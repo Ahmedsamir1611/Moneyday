@@ -172,24 +172,21 @@
   /* ---------- the scroll starts right under the header, not 40px below it ----------
      The app stamps the scroll's top padding once from the header's height at load; after the
      header got tighter that number was stale and left a hole. Re-stamp it from the live height. */
-  var scObserved = null;
+  var topWant = null;
   function paintTop() {
     var tb = document.querySelector('.mt-topbar');
     var sc = document.querySelector('.mt-scroll');
     if (!tb || !sc) return;
-    if (scObserved !== sc) {
-      try { new MutationObserver(soon).observe(sc, { attributes: true, attributeFilter: ['style'] }); scObserved = sc; } catch (e) {}
-    }
-    var want = Math.round(tb.getBoundingClientRect().height); /* frame: the first block keeps its own
-       margin and there is no extra clearance under the header (Home's month bar lands at 82
-       in frame terms, an Accounts hero at 94). The topbar's own top padding carries the
-       device's status-bar allowance, which the frames do not draw. */
-    if (sc.style.getPropertyValue('padding-top') !== want + 'px') {
-      sc.style.setProperty('padding-top', want + 'px', 'important');
-      sc.setAttribute('data-mdpad', String(want));
-    }
+    var want = Math.round(tb.getBoundingClientRect().height);
+    /* The value travels in a custom property, so nothing here ever writes padding-top: the app's
+       own fit() owns that inline property and compares it to what it last wrote. Two writers of
+       the same inline property alternated 88 and 70 every cycle, which is the jump. One reader,
+       one writer, and the rule in the stylesheet carries the value with !important. */
+    if (topWant === want && sc.getAttribute('data-mdpad') === String(want) && sc.style.getPropertyValue('--md-pad') === want + 'px') return;
+    sc.style.setProperty('--md-pad', want + 'px');
+    sc.setAttribute('data-mdpad', String(want));
+    topWant = want;
   }
-
 
   /* ---------- Arabic weekday labels and the month chevrons ----------
      The app prints the weekday as the first three letters of the Arabic name, which turns
@@ -421,8 +418,6 @@
   try {
     var mo = new MutationObserver(soon);
     mo.observe(document.body, { childList: true, subtree: true });
-    var scObs = document.querySelector('.mt-scroll');
-    if (scObs) mo.observe(scObs, { attributes: true, attributeFilter: ['style'] });
   } catch (e) {}
   setInterval(pass, 400);
 })();

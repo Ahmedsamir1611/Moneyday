@@ -435,7 +435,7 @@ html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero::before {displa
    block keeps its own 24 margin, so Home's month bar lands at 82 and a hero at 94.
    Live had a fixed 88 topbar + 12 clearance = 100. Match the frame. */
 html body .mt-root.mt-root .mt-topbar {padding-bottom: 0 !important}
-html body .mt-root.mt-root .mt-scroll {padding-top: 70px !important}
+html body .mt-root.mt-root .mt-scroll {padding-top: var(--md-pad, 70px) !important}
 
 /* ---------- Activity + Analysis: the frame fits four filter items on one line ---------- */
 html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-seg,
