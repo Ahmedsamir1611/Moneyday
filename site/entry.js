@@ -860,7 +860,86 @@
 
   ensureCss();
   setInterval(attachInline, 600);
-  setInterval(decorateRows, 700);
+  setInterval(decorateRows, 700)
+/* Biggest entries follows the chart toggle: only the selected side's rows, in the app's own order and
+   with the app's own icons. Nothing is rebuilt, rows are only shown or hidden. */
+function anBigFilter(){
+  try{
+    var cards=document.querySelectorAll('.mt-analysis .mlan-oldbig'), i, j;
+    var seg=document.querySelector('.mt-analysis .mlan-card .mt-seg .mt-seg-btn.is-on');
+    var on=seg?String(seg.textContent||'').trim():'';
+    var inc=/^(الدخل|Income)$/.test(on);
+    for(i=0;i<cards.length;i++){
+      var rows=cards[i].querySelectorAll('.mt-row');
+      for(j=0;j<rows.length;j++){
+        var amt=rows[j].querySelector('.mt-row-amt');
+        var isIn=!!(amt&&amt.classList.contains('is-in'));
+        rows[j].style.display=(isIn===inc)?'':'none';
+      }
+    }
+  }catch(e){}
+}
+setInterval(anBigFilter, 700); anBigFilter();;
+/* Dates in rows and captions follow the page language. The app formats a date string once, when the
+   screen mounts, so switching language while a screen is open leaves that screen's dates in the old
+   language until it is reopened. This pass keeps the rendered text in the page's language, using the
+   app's own weekday and month words and leaving the numerals alone. Display only: no entry, setting
+   or stored value is read differently or written. */
+var AND_WD = {en:["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ar:["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"]};
+var AND_MO = {en:["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], ar:["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]};
+var AND_MS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function andDateish(t, to){
+  var s = String(t || '').trim(), i;
+  if (!s) return false;
+  if (/[0-9]/.test(s)) return true;
+  if (s.length > 12) return false;
+  if (to === 'ar') {
+    for (i = 0; i < 12; i++) if (s === AND_MO.en[i] || s === AND_MS[i]) return true;
+    for (i = 0; i < 7; i++) if (s === AND_WD.en[i]) return true;
+  } else {
+    for (i = 0; i < 12; i++) if (s === AND_MO.ar[i]) return true;
+    for (i = 0; i < 7; i++) if (s === AND_WD.ar[i]) return true;
+  }
+  return false;
+}
+function andFix(t, to){
+  var s = String(t || ''), i;
+  if (to === 'ar') {
+    for (i = 0; i < 7; i++) s = s.replace(new RegExp('\\b' + AND_WD.en[i] + '(?:day)?\\b', 'g'), AND_WD.ar[i]);
+    for (i = 0; i < 12; i++) s = s.replace(new RegExp('\\b(?:' + AND_MO.en[i] + '|' + AND_MS[i] + ')\\b', 'g'), AND_MO.ar[i]);
+  } else {
+    for (i = 0; i < 7; i++) s = s.split(AND_WD.ar[i]).join(AND_WD.en[i]);
+    for (i = 0; i < 12; i++) s = s.split(AND_MO.ar[i]).join(AND_MO.en[i]);
+  }
+  return s;
+}
+function anDatePass(){
+  try{
+    var root = document.querySelector('.mt-root');
+    if (!root) return;
+    var to = lang() === 'ar' ? 'ar' : 'en';
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false), n, p, tag, tx, list = [], i;
+    while ((n = w.nextNode())) {
+      p = n.parentElement;
+      if (!p) continue;
+      tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') continue;
+      if (p.classList && p.classList.contains('mt-row-meta')) continue;
+      tx = n.nodeValue;
+      if (!tx || tx.length > 80) continue;
+      if (to === 'ar' ? !/[A-Za-z]{3}/.test(tx) : !/[\u0600-\u06FF]{2}/.test(tx)) continue;
+      if (!andDateish(tx, to)) continue;
+      list.push(n);
+    }
+    for (i = 0; i < list.length; i++) {
+      tx = list[i].nodeValue;
+      var nx = andFix(tx, to);
+      if (nx !== tx) list[i].nodeValue = nx;
+    }
+  }catch(e){}
+}
+setInterval(anDatePass, 900); anDatePass();
+
   /* profile tiles: no App icon button, and Sync does the real sync and says what happened */
   function doSync(tile) {
     var lab = tile.querySelector('span:last-child') || tile;
@@ -1189,7 +1268,7 @@
     return [s, e];
   }
   function anCss() {
-    if (!document.getElementById('mlmh-css')) { var ms = document.createElement('style'); ms.id = 'mlmh-css'; ms.textContent = '.mlan-mh .mlmh-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.mlan-mh .mlmh-list li{display:flex;flex-direction:column;gap:5px}.mlan-mh .mlmh-n{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--mt-text)}.mlan-mh .mlmh-n b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlan-mh .mlmh-n s{text-decoration:none;font-size:12px;font-weight:600;color:var(--mt-ink2);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}.mlan-mh .mlmh-b{height:6px;border-radius:99px;background:var(--mt-track);overflow:hidden}.mlan-mh .mlmh-b u{display:block;height:100%;border-radius:99px;background:var(--mt-accent)}'; document.head.appendChild(ms); }
+    if (!document.getElementById('mlmh-css')) { var ms = document.createElement('style'); ms.id = 'mlmh-css'; ms.textContent = '.mlan-mh .mlmh-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}.mlan-mh .mlmh-list li{display:flex;flex-direction:column;gap:5px}.mlan-mh .mlmh-n{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--mt-text)}.mlan-mh .mlmh-n b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlan-mh .mlmh-n s{text-decoration:none;font-size:12px;font-weight:600;color:var(--mt-ink2);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}.mlan-mh .mlmh-b{height:6px;border-radius:99px;background:var(--mt-track);overflow:hidden}.mlan-mh .mlmh-b u{display:block;height:100%;border-radius:99px;background:var(--accent)}'; document.head.appendChild(ms); }
     if (document.getElementById('mlan-css')) return;
     var c = document.createElement('style'); c.id = 'mlan-css';
     c.textContent = '.mt-analysis.mlan-on>.mt-monthbar,.mt-analysis.mlan-on>.mt-seg.is-scroll,.mt-analysis.mlan-on>.mt-card-chart,.mt-analysis.mlan-on>.mt-statgrid{display:none!important}'
@@ -1222,29 +1301,84 @@
       + '.mlan-bigwrap{display:flex;flex-direction:column;gap:14px}'
       + '.mlan-bc{padding:14px 16px!important}'
       + '.mlan-bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}'
+      + '.mlan-bh h2{flex:0 0 auto;white-space:nowrap}'
+      + '.mlan-bh>span{max-width:58%;text-wrap:balance}'
       + '.mlan-bh span{font-size:12px;color:var(--mt-ink2);text-align:end}'
       + '.mlan-big{display:flex;align-items:baseline;gap:10px;margin:8px 0 10px;flex-wrap:nowrap}'
       + '.mlan-big b{font-size:26px;font-weight:780;letter-spacing:-.03em;font-variant-numeric:tabular-nums}'
       + '.mlan-big em{font-style:normal;font-size:15px;font-weight:660;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-      + '.mlan-big b,.mlan-big s{flex:0 0 auto;white-space:nowrap}'
+      + '.mlan-big b,.mlan-big s{flex:0 0 auto;white-space:nowrap;direction:ltr;unicode-bidi:isolate}'
       + '.mlan-big s{text-decoration:none;font-size:12.5px;color:var(--mt-ink2);margin-inline-start:auto}'
       + '.mlan-r{display:grid;grid-template-columns:104px 1fr 52px;gap:10px;align-items:center;font-size:12px;color:var(--mt-ink2);height:22px}'
       + '.mlan-r div{height:8px;border-radius:99px;background:var(--mt-track);overflow:hidden}'
       + '.mlan-r u{display:block;height:100%;border-radius:99px}'
       + '.mlan-r span:last-child{text-align:end;color:var(--mt-text);font-weight:650;font-variant-numeric:tabular-nums}'
       + '.mlan-t{margin-top:8px;padding-top:9px;border-top:1px solid var(--mt-hair);font-size:12.5px;color:var(--mt-ink2);display:flex;justify-content:space-between;gap:8px}'
-      + '.mlan-t b{color:var(--mt-text)}'
+      + '.mlan-t b{color:var(--mt-text);direction:ltr;unicode-bidi:isolate}'
+      + '.mlan-t i{font-style:normal;direction:ltr;unicode-bidi:isolate}'
       + '.mlan-pop{position:fixed;z-index:2147482000;padding:6px;border-radius:16px;border:1px solid var(--mt-line);background-color:var(--a2);background-image:var(--mt-sheet);box-shadow:var(--mt-shadow),var(--mt-highlight);max-height:60vh;overflow:auto}'
       + '.mlan-opt{display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;border:0;border-radius:11px;background:transparent;color:var(--mt-text);font:inherit;font-size:14.5px;font-weight:600;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}'
       + '.mlan-opt.on{background:var(--mt-fill-strong)}'
       + '.mlan-opt i{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--mt-in)}'
       + '.mlan-opt i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}'
       + '.mlan-opt span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-      + '.mlan-empty{font-size:12.5px;color:var(--mt-ink2);padding:6px 2px 2px}';
+      + '.mlan-empty{font-size:12.5px;color:var(--mt-ink2);padding:6px 2px 2px}'
+      /* the app's two Analysis cards that were still drawn the old way: rows lose the tinted tile,
+         the dividers run the full card width, and the bills tiles become two plain rows */
+      + '.mt-card.mlan-oldbig{padding-bottom:6px!important}'
+      + '.mt-card.mlan-oldbig .mt-rows{display:flex;flex-direction:column}'
+      + '.mt-card.mlan-oldbig .mt-row{box-sizing:border-box;min-height:58px!important;padding:9px 16px!important;margin:0 -16px!important;gap:10px!important;border-top:1px solid var(--mt-hair)!important;animation:none}'
+      + '.mt-card.mlan-oldbig .mt-row:first-child{border-top:0!important}'
+      + '.mt-card.mlan-oldbig .mt-row-icon{width:26px!important;height:26px!important;border-radius:8px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--ml-ink-2)!important}'
+      + '.mt-card.mlan-oldbig .mt-row-icon svg{width:18px!important;height:18px!important}'
+      + '.mt-card.mlan-oldbig .mt-row-icon.is-in{color:color-mix(in srgb,var(--mt-in) 82%,var(--mt-text))!important}'
+      + '.mt-card.mlan-oldbig .mt-row-name{font-size:13.5px!important;font-weight:500!important;letter-spacing:-.005em!important}'
+      + '.mt-card.mlan-oldbig .mt-row-meta{font-size:11.5px!important;color:var(--ml-ink-3)!important}'
+      + '.mt-card.mlan-oldbig .mt-row-amt{font-size:13.5px!important;font-weight:500!important;letter-spacing:-.01em!important}'
+      + '.mt-card.mlan-oldbills .mt-card-head{display:none!important}'
+      + '.mt-card.mlan-oldbills .mt-statgrid{display:block!important}'
+      + '.mt-card.mlan-oldbills .mt-stat{display:grid!important;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:1px;padding:9px 0!important;border:0!important;border-top:1px solid var(--mt-hair)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}'
+      + '.mt-card.mlan-oldbills .mt-stat:first-child{border-top:0!important;padding-top:2px!important}'
+      + '.mt-card.mlan-oldbills .mt-stat-k{grid-area:1/1;display:block;min-width:0;font-size:13.5px!important;font-weight:500!important;letter-spacing:-.005em!important;text-transform:none!important;color:var(--mt-text)!important;white-space:normal!important}'
+      + '.mt-card.mlan-oldbills .mt-stat-v{grid-area:1/2;text-align:end;font-size:13.5px!important;font-weight:500!important;letter-spacing:-.01em!important;color:var(--mt-text)!important}'
+      + '.mt-card.mlan-oldbills .mt-stat-sub{grid-area:2/1;font-size:11.5px!important;color:var(--ml-ink-3)!important}'
+      + '.mt-card.mlan-oldbills .mt-hint{margin:10px 0 0!important}';
     document.head.appendChild(c);
   }
   var AN_TICK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var AN_CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  /* income-mode cards: the toggle drives the whole screen, so these need their own skin */
+  (function () {
+    if (document.getElementById('mlan-inc-css')) return;
+    var ic = document.createElement('style'); ic.id = 'mlan-inc-css';
+    ic.textContent = '.mlan-incards{display:flex;flex-direction:column;gap:14px}'
+      + '.mlan-don{display:flex;align-items:center;gap:14px}'
+      + '.mlan-ring{position:relative;width:110px;height:110px;flex:none}'
+      + '.mlan-ring svg{width:110px;height:110px;display:block}'
+      + '.mlan-ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:0 18px}'
+      + '.mlan-ringc b{font-size:15px;font-weight:780;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--mt-text)}'
+      + '.mlan-ringc small{font-size:8.5px;font-weight:700;letter-spacing:.09em;color:var(--mt-ink2);text-transform:uppercase}'
+      + '.mlan-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;flex:1 1 auto;min-width:0}'
+      + '.mlan-leg li{display:grid;grid-template-columns:8px minmax(0,1fr);column-gap:7px;row-gap:2px;align-items:center;font-size:12px;color:var(--mt-text);min-width:0}'
+      + '.mlan-leg li i{grid-area:1/1;width:8px;height:8px;border-radius:3px;align-self:center}'
+      + '.mlan-leg .n{grid-area:1/2;min-width:0;white-space:normal;overflow-wrap:break-word;line-height:1.2}'
+      + '.mlan-leg .v{grid-area:2/2;display:flex;align-items:baseline;gap:8px;min-width:0}'
+      + '.mlan-leg b{font-weight:700;color:var(--mt-ink2);font-size:11px}'
+      + '.mlan-leg s{text-decoration:none;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}'
+      + '.mlan-imr{display:flex;gap:28px}'
+      + '.mlan-imr b{display:block;font-size:22px;font-weight:780;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--mt-text)}'
+      + '.mlan-imr span{font-size:11.5px;color:var(--mt-ink2)}'
+      + '.mlan-it ul,.mlan-ia ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}'
+      + '.mlan-it li,.mlan-ia li{display:flex;flex-direction:column;gap:5px}'
+      + '.mlan-tn{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:var(--mt-text)}'
+      + '.mlan-tn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '.mlan-tn b{font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;flex:none}'
+      + '.mlan-tb{height:6px;border-radius:99px;background:var(--mt-track);overflow:hidden}'
+      + '.mlan-tb u{display:block;height:100%;border-radius:99px}'
+      + '.mlan-ia small{font-size:11px;color:var(--mt-ink2)}'
+      + '[dir="rtl"] .mlan-leg .v{justify-content:flex-start}';
+    document.head.appendChild(ic);
+  })();
   function anChart(vals, n, el2, mode) {
     var W = 330, H = 214, pl = 34, pr = 6, pt = 30, pb = 26, cw = W - pl - pr, ch = H - pt - pb;
     var lc = mode === 'in' ? 'var(--mt-in)' : 'var(--mt-out)';
@@ -1253,11 +1387,17 @@
     var nums = [];
     for (i = 0; i < n; i++) if (vals[i] != null) nums.push(vals[i]);
     var sorted = nums.slice().sort(function (a, b) { return b - a; });
-    var v1 = sorted[0] || 0, v2 = sorted[1] || 0;
-    var YM = (v2 > 0 && v1 > v2 * 1.8) ? Math.ceil(v2 * 1.2 / 500) * 500 : Math.ceil(v1 * 1.1 / 500) * 500;
-    if (!(YM > 0)) YM = 500;
-    var steps = [100, 200, 500, 1000, 2000, 2500, 5000, 10000, 20000, 50000, 100000], step = steps[steps.length - 1];
-    for (i = 0; i < steps.length; i++) { if (YM / steps[i] <= 4.5) { step = steps[i]; break; } }
+    var v1 = sorted[0] || 0;
+    /* the axis is scaled to the tallest plotted day, never to the second tallest: the top tick has to sit
+       at or above the highest point, or the line reads against an axis that contradicts its own label */
+    var steps = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000, 200000, 250000, 500000, 1000000, 2000000, 5000000];
+    var YM = 0, step = 0;
+    for (i = 0; i < steps.length; i++) {
+      var sT = steps[i], top = Math.ceil(v1 * 1.02 / sT) * sT;
+      if (top > 0 && top / sT <= 4) { step = sT; YM = top; break; }
+    }
+    if (!YM) { step = steps[steps.length - 1]; YM = Math.ceil(v1 * 1.02 / step) * step; }
+    if (!(YM > 0)) { YM = 500; step = 100; }
     function Y(v) { return pt + ch * (1 - Math.min(v, YM) / YM); }
     var g = '<defs><linearGradient id="mlan-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + lc + '" stop-opacity=".28"/><stop offset="1" stop-color="' + lc + '" stop-opacity="0"/></linearGradient></defs>';
     for (var gv = 0; gv <= YM + 0.5; gv += step) {
@@ -1333,7 +1473,7 @@
     /* the spike, when one day towers over the rest */
     var mx = null;
     c.pts.forEach(function (p) { if (!mx || p[2] > mx[2]) mx = p; });
-    if (mx && mx[2] > c.YM) {
+    if (mx && mx[2] > 0) {
       var bigc = '', bc = 0, dd = win.days[mx[3]];
       for (i = 0; i < E.length; i++) {
         var r3 = E[i];
@@ -1425,7 +1565,7 @@
         + '<div class="mlan-big"><em>' + esc(bestName || buName(best.c)) + '</em><b style="color:' + bcol + '">' + (best.d > 0 ? '+' : '\u2212') + anFmt(Math.abs(best.d)) + '</b><s>' + (pct === null ? t('new this period', 'جديد الفترة دي') : (best.d > 0 ? t('up ', 'زيادة ') : t('down ', 'نقص ')) + Math.abs(pct) + '%') + '</s></div>'
         + '<div class="mlan-r"><span>' + esc(anDay(cStart.t)) + ' - ' + esc(anDay(cEnd.t)) + '</span><div><u style="width:' + (best.now / mxv * 100) + '%;background:' + bcol + '"></u></div><span>' + anFmt(best.now) + '</span></div>'
         + '<div class="mlan-r"><span>' + esc(anDay(pStart.t)) + ' - ' + esc(anDay(pEnd.t)) + '</span><div><u style="width:' + (best.was / mxv * 100) + '%;background:var(--mt-ink2);opacity:.55"></u></div><span>' + anFmt(best.was) + '</span></div>'
-        + '<div class="mlan-t"><span>' + (mode === 'in' ? t('All income', 'إجمالي الدخل') : t('All spending', 'إجمالي المصروف')) + '</span><span><b>' + anFmt(total) + '</b> ' + t('vs', 'مقابل') + ' ' + anFmt(ptotal) + ' \u00b7 ' + (tot > 0 ? '+' : '') + totPct + '%</span></div></section>';
+        + '<div class="mlan-t"><span>' + (mode === 'in' ? t('All income', 'إجمالي الدخل') : t('All spending', 'إجمالي المصروف')) + '</span><span><b>' + anFmt(total) + '</b> ' + anTail(tot, ptotal, totPct) + '</span></div></section>';
     } else {
       bcHtml = '<section class="mt-card mlan-bc"><div class="mlan-bh"><h2 class="mt-h" style="margin:0">' + t('Biggest change', 'أكبر تغيير') + '</h2></div><div class="mlan-empty">' + (keys.length ? t('No category with a name changed in this period.', 'مفيش تغيير في تصنيف ليه اسم في الفترة دي.') : t('Nothing to compare yet for this period.', 'مفيش حاجة تتقارن في الفترة دي لسه.')) + '</div></section>';
     }
@@ -1434,7 +1574,7 @@
     var ncol = net > 0 ? 'var(--mt-in)' : net < 0 ? 'var(--mt-out)' : 'var(--mt-ink2)';
     var spPct = psp.v ? Math.round((sp.v - psp.v) / psp.v * 100) : null;
     var spLine = spPct === null
-      ? t('Nothing in the previous ' + el2 + ' days', 'مفيش صرف في الـ' + el2 + ' يوم اللي فاتوا')
+      ? t('No spending in the previous ' + el2 + ' days to compare', 'مفيش صرف في الـ' + el2 + ' يوم اللي فاتوا للمقارنة')
       : (spPct > 0 ? '+' : '') + spPct + '% ' + anCmpNote(st.r, el2) + ' \u00b7 ' + anFmt(psp.v);
     var curTx = t('EGP', 'ج.م');
     var aName = t('All accounts', 'كل الحسابات');
@@ -1485,9 +1625,102 @@
             + '<div class="mlmh-b"><u style="width:' + Math.max(3, Math.round(mhMap[top9[k9]] / mx9 * 100)) + '%"></u></div></li>';
         }
         mhHtml = '<section class="mt-card mlan-mh"><div class="mlan-bh"><h2 class="mt-h" style="margin:0">' + t('Per merchant', 'حسب المحل') + '</h2><span>'
-          + esc(t(mhKeys.length === 1 ? '1 merchant' : mhKeys.length + ' merchants', mhKeys.length + ' محل')) + '</span></div><ul class="mlmh-list">' + li9 + '</ul></section>';
+          + esc(t(mhKeys.length === 1 ? '1 merchant' : mhKeys.length + ' merchants', anArCount(mhKeys.length, 'محل واحد', 'محلين', 'محلات', 'محل'))) + '</span></div><ul class="mlmh-list">' + li9 + '</ul></section>';
       }
     } catch (e9) { }
+
+    /* ===== the Expenses/Income toggle drives the whole screen =====
+       The app's own four cards under the chart (where it goes, month by month, trends, by
+       account) have no income state at all, so in income mode they step aside and these
+       stand in their place. Every figure comes from the same window and account filter as
+       the chart above, so the two can never tell different stories. */
+    var incCards = '';
+    if (mode === 'in') {
+      var gi = {}, gkeys = [], gname = {}, kx;
+      /* an entry stores its category as a position in the app's list, not as an id: resolve the
+         position first, or every old row collapses into one unnamed group */
+      var normId = function (c) {
+        var sid = String(c == null ? '' : c).trim();
+        if (/^\d+$/.test(sid) && typeof window.__mlIdx === 'function') {
+          try { var ix0 = window.__mlIdx(+sid); if (ix0 && ix0.id) return String(ix0.id); } catch (eN) { }
+        }
+        return sid;
+      };
+      for (kx in inc.c) {
+        var nid = normId(kx), par = nid;
+        try { if (typeof window.__mlParentOf === 'function') par = window.__mlParentOf(nid) || nid; } catch (ep) { }
+        gi[par] = (gi[par] || 0) + inc.c[kx];
+      }
+      for (kx in gi) gkeys.push(kx);
+      gkeys.sort(function (p1, q1) { return gi[q1] - gi[p1]; });
+      var incTot = inc.v || 0;
+      var ramp = ['var(--accent)', 'color-mix(in srgb,var(--accent) 58%,#2fb8a0)', 'color-mix(in srgb,var(--accent) 48%,#8b5cf6)', 'color-mix(in srgb,var(--accent) 42%,#e0a33a)', 'color-mix(in srgb,var(--accent) 34%,#d2743c)', 'var(--mt-ink2)'];
+      var top = gkeys.slice(0, 6), restSum = 0;
+      for (kx = 6; kx < gkeys.length; kx++) restSum += gi[gkeys[kx]];
+      var segs = [], legRows = '';
+      top.forEach(function (g, ix) {
+        var nm = anCatName(g) || g;
+        var col = ramp[ix % ramp.length];
+        segs.push({ v: gi[g], c: col });
+        legRows += '<li><i style="background:' + col + '"></i><span class="mt-donut-name">' + esc(nm) + '</span><span class="mt-donut-share" dir="ltr">' + Math.round(gi[g] / (incTot || 1) * 100) + '%</span><span class="mt-donut-amt" dir="ltr">' + anFmt(gi[g]) + '</span></li>';
+      });
+      if (restSum > 0) {
+        segs.push({ v: restSum, c: ramp[5] });
+        legRows += '<li><i style="background:' + ramp[5] + '"></i><span class="mt-donut-name">' + t('Other categories', '\u062a\u0635\u0646\u064a\u0641\u0627\u062a \u062a\u0627\u0646\u064a\u0629') + '</span><span class="mt-donut-share" dir="ltr">' + Math.round(restSum / (incTot || 1) * 100) + '%</span><span class="mt-donut-amt" dir="ltr">' + anFmt(restSum) + '</span></li>';
+      }
+      /* the ring, drawn the same way round as the app's */
+      var RC = 2 * Math.PI * 42, offc = 0, ring = '';
+      segs.forEach(function (sg) {
+        var len = incTot ? (sg.v / incTot) * RC : 0;
+        ring += '<circle cx="50" cy="50" r="42" fill="none" stroke="' + sg.c + '" stroke-width="13" stroke-dasharray="' + len.toFixed(2) + ' ' + (RC - len).toFixed(2) + '" stroke-dashoffset="' + (-offc).toFixed(2) + '"/>';
+        offc += len;
+      });
+      var donut = '<div class="mlan-don"><div class="mlan-ring"><svg viewBox="0 0 100 100" aria-hidden="true" style="transform:rotate(-90deg)">' + ring + '</svg>'
+        + '<div class="mlan-ringc"><b>' + anFmt(incTot) + '</b><small>' + t('INCOME', '\u0627\u0644\u062f\u062e\u0644') + '</small></div></div>'
+        + '<ul class="mt-donut-legend">' + legRows + '</ul></div>';
+      /* a day and a month, over income */
+      var iDay = el2 > 0 ? incTot / el2 : 0;
+      var dayCard = '<section class="mt-card mlan-im"><h2 class="mt-h" style="margin:0 0 10px">' + t('Month by month', '\u0634\u0647\u0631 \u0628\u0634\u0647\u0631') + '</h2>'
+        + '<div class="mlan-imr"><div><b>' + anFmt(iDay) + '</b><span>' + t('A day', '\u0641\u064a \u0627\u0644\u064a\u0648\u0645') + '</span></div>'
+        + '<div><b>' + anFmt(incTot) + '</b><span>' + t('A month', '\u0641\u064a \u0627\u0644\u0634\u0647\u0631') + '</span></div></div></section>';
+      /* category trends, over income */
+      var tRows = '';
+      top.forEach(function (g, ix) {
+        var nm = anCatName(g) || g, mx0 = gi[top[0]] || 1;
+        var col = ramp[ix % ramp.length];
+        tRows += '<li><div class="mlan-tn"><span>' + esc(nm) + '</span><b>' + anFmt(gi[g]) + '</b></div><div class="mlan-tb"><u style="width:' + Math.max(4, Math.round(gi[g] / mx0 * 100)) + '%;background:' + col + '"></u></div></li>';
+      });
+      var trendCard = '<section class="mt-card mlan-it"><h2 class="mt-h" style="margin:0 0 10px">' + t('Category trends', '\u0627\u062a\u062c\u0627\u0647\u0627\u062a \u0627\u0644\u062a\u0635\u0646\u064a\u0641\u0627\u062a') + '</h2><ul>' + tRows + '</ul></section>';
+      /* by account, as a share of income */
+      var byAcc = {}, accName = {}, accOrder = [], r9b;
+      for (kx = 0; kx < E.length; kx++) {
+        r9b = E[kx];
+        if (!Array.isArray(r9b) || +r9b[2] !== 1) continue;
+        if (accId && +r9b[5] !== accId) continue;
+        var d9b = String(r9b[1] || '').slice(0, 8);
+        if (!/^\d{8}$/.test(d9b)) continue;
+        var tm9b = Date.UTC(+d9b.slice(0, 4), +d9b.slice(4, 6) - 1, +d9b.slice(6, 8));
+        if (!(tm9b >= win.s && tm9b <= win.e) || tm9b > t0) continue;
+        var aid = String(r9b[5] == null ? '0' : r9b[5]);
+        if (!byAcc[aid]) { byAcc[aid] = 0; accName[aid] = ''; accOrder.push(aid); }
+        byAcc[aid] += (+r9b[3] || 0) / 100;
+      }
+      for (kx = 0; kx < accs.length; kx++) if (byAcc[String(accs[kx].id)]) accName[String(accs[kx].id)] = accs[kx].name;
+      accOrder.sort(function (p2, q2) { return byAcc[q2] - byAcc[p2]; });
+      var aRows = '';
+      accOrder.forEach(function (id0) {
+        if (!byAcc[id0]) return;
+        aRows += '<li><div class="mlan-tn"><span>' + esc(accName[id0] || t('Unknown account', '\u062d\u0633\u0627\u0628 \u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641')) + '</span><b>' + anFmt(byAcc[id0]) + '</b></div>'
+          + '<div class="mlan-tb"><u style="width:' + Math.max(4, Math.round(byAcc[id0] / (incTot || 1) * 100)) + '%;background:var(--mt-in)"></u></div>'
+          + '<small>' + Math.round(byAcc[id0] / (incTot || 1) * 100) + '% ' + t('of income', '\u0645\u0646 \u0627\u0644\u062f\u062e\u0644') + '</small></li>';
+      });
+      var accCard = aRows ? '<section class="mt-card mlan-ia"><h2 class="mt-h" style="margin:0 0 10px">' + t('By account', '\u062d\u0633\u0628 \u0627\u0644\u062d\u0633\u0627\u0628') + '</h2><ul>' + aRows + '</ul></section>' : '';
+      incCards = '<div class="mlan-incards">'
+        + '<section class="mt-card mlan-iw"><div class="mlan-bh"><h2 class="mt-h" style="margin:0">' + t('Where it goes', '\u0631\u0627\u062d\u062a \u0641\u064a\u0646') + '</h2><span>' + esc(t('1 month', '\u0634\u0647\u0631')) + '</span></div>' + donut + '</section>'
+        + dayCard + trendCard + accCard + '</div>';
+    }
+    body += incCards;
+
     return { sig: [mode, st.r, accId, key, lang(), el2, len, fp, S, t0, Math.round(sp.v), Math.round(inc.v)].join('|'), body: body, big: mhHtml + bcHtml };
   }
   function anClosePop() { var p = document.getElementById('mlan-pop'); if (p && p.parentNode) p.parentNode.removeChild(p); }
@@ -1512,11 +1745,18 @@
   function anPlural() {
     var a = document.querySelector('.mt-analysis');
     if (!a) return;
-    var d = a.querySelectorAll('.mt-card .mt-dim'), i, x;
+    var ar = lang() === 'ar';
+    var d = a.querySelectorAll('.mt-card .mt-dim'), i, x, mm, n;
     for (i = 0; i < d.length; i++) {
       x = String(d[i].textContent || '').trim();
-      if (x === '1 months') d[i].textContent = '1 month';
-      else if (x === '1 شهور') d[i].textContent = '1 شهر';
+      mm = /^(\d+)\s*months?$/.exec(x);
+      if (mm) {
+        n = parseInt(mm[1], 10);
+        /* the app leaves this period label in English in both languages, and in Arabic it read "month 1" */
+        d[i].textContent = ar ? (n === 1 ? 'شهر واحد' : n + ' شهور') : (n === 1 ? '1 month' : n + ' months');
+      } else if (x === '1 شهور') d[i].textContent = ar ? 'شهر واحد' : '1 month';
+      else if (x === '1 month' && ar) d[i].textContent = 'شهر واحد';
+      else if (x === 'شهر واحد' && !ar) d[i].textContent = '1 month';
     }
   }
   /* the app's own category labels on this screen: a name that is only a shop name reads Uncategorized.
@@ -1557,6 +1797,84 @@
       }
     } catch (e) { }
   }
+  /* the app's four spending-only cards, English and Arabic headings */
+  var AN_SPEND = /^(Where it goes|Month by month|Category trends|By account|فلوسك رايحة فين|راحت فين|شهر بشهر|ترند التصنيفات|اتجاهات التصنيفات|حسب الحساب)$/;
+  var anHid = [];
+  /* the app's headings for the two cards this pass restyles, in both languages */
+  var AN_BIG = /^(Biggest entries|\u0623\u0643\u0628\u0631 \u0627\u0644\u062d\u0631\u0643\u0627\u062a)$/;
+  var AN_BILLS = /^(Bills and subscriptions|\u0627\u0644\u0641\u0648\u0627\u062a\u064a\u0631 \u0648\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643\u0627\u062a)$/;
+  function anTag() {
+    try {
+      var a = document.querySelector('.mt-analysis');
+      if (!a) return;
+      var cards = a.querySelectorAll('.mt-card'), i, c, h, tx;
+      for (i = 0; i < cards.length; i++) {
+        c = cards[i];
+        if (c.classList.contains('mlan-oldbig') || c.classList.contains('mlan-oldbills')) continue;
+        h = c.querySelector(':scope > .mt-card-head > h2');
+        tx = h ? String(h.textContent || '').trim() : '';
+        if (!tx) continue;
+        if (AN_BIG.test(tx)) c.classList.add('mlan-oldbig');
+        else if (AN_BILLS.test(tx)) c.classList.add('mlan-oldbills');
+      }
+    } catch (e) { }
+  }
+  /* a comparison against a zero base is "new", not 0%. Each number is isolated so the
+     sign and the percent stay on the correct side in Arabic. */
+  function anTail(tot, ptotal, pct) {
+    var iso = function (v) { return '<i>' + v + '</i>'; };
+    if (!ptotal) return '\u00b7 ' + (tot > 0 ? t('new', 'جديد') : '\u2014');
+    return t('vs', 'مقابل') + ' ' + iso(anFmt(ptotal)) + ' \u00b7 '
+      + iso((tot > 0 ? '+' : (tot < 0 ? '\u2212' : '')) + Math.abs(pct) + '%');
+  }
+  /* Arabic counts: one, dual, 3-10 plural, 11+ singular. A bare numeral in front of a
+     singular noun is wrong in Arabic. */
+  function anArCount(n, one, dual, few, many) {
+    if (n === 1) return one;
+    if (n === 2) return dual;
+    if (n >= 3 && n <= 10) return n + ' ' + few;
+    return n + ' ' + many;
+  }
+  /* the app's Arabic hint under the bills card is machine Arabic; use his wording */
+  function anHint() {
+    try {
+      if (lang() !== 'ar') return;
+      var hs = document.querySelectorAll('.mt-root .mt-hint'), i, e, s, n;
+      for (i = 0; i < hs.length; i++) {
+        e = hs[i]; s = String(e.textContent || '');
+        if (s.indexOf('بتضيفها بنفسك') < 0) continue;
+        n = s.replace(/إنّ?\s*اللي/, 'إنت اللي').replace(/من بنك/g, 'من البنك');
+        if (n !== s) e.textContent = n;
+      }
+    } catch (e2) { }
+  }
+  /* a row subtitle must never end in an ellipsis mid-value. The app joins the parts of a subtitle
+     with a middot (type, account, time, then the note, which can be a 150-character bank line), so
+     the tail segments are dropped until the line fits whole. The note stays on the entry itself. */
+  function anSub() {
+    try {
+      var metas = document.querySelectorAll('.mt-root .mt-row-meta, .mt-root .mt-account-meta'), i, m, cur, full, seg, guard;
+      for (i = 0; i < metas.length; i++) {
+        m = metas[i];
+        cur = String(m.textContent || '');
+        full = m.__mlfull;
+        if (full === undefined || (cur !== full && cur.indexOf(' \u00b7 ') >= 0)) { full = m.__mlfull = cur; }
+        /* the subtitle keeps the page's language even when the app formatted it before a language switch */
+        var lf = andFix(full, lang() === 'ar' ? 'ar' : 'en');
+        if (lf !== full) { full = lf; m.__mlfull = lf; }
+        if (cur !== full) { m.textContent = full; }
+        if (!m.clientWidth) continue;
+        if (m.scrollWidth <= m.clientWidth + 1) continue;
+        seg = full.split(' \u00b7 ');
+        guard = 0;
+        while (seg.length > 1 && guard++ < 12) {
+          seg.pop();
+          m.textContent = seg.join(' \u00b7 ');
+          if (m.scrollWidth <= m.clientWidth + 1) break;
+        }
+      }
+    } catch (e) { }
+  }
   function anPass() {
     var a = document.querySelector('.mt-analysis');
     if (!a) return;
@@ -1577,6 +1895,34 @@
     if (foot ? node.nextElementSibling !== foot : a.lastElementChild !== node) a.insertBefore(node, foot || null);
     anPlural();
     mlLabelPass(a);
+    anTag();
+    anSub();
+    /* in income mode the app's spending-only cards step aside for the income versions above.
+       Track the nodes we hid: the app renames the same cards in Arabic, so a heading match
+       alone left them hidden for good after a language switch. */
+    try {
+      var inm = anSt().m === 'in', secs = a.children, si, ch2, h2, ht;
+      for (si = 0; si < secs.length; si++) {
+        ch2 = secs[si];
+        if (!ch2.classList || !ch2.classList.contains('mt-card')) continue;
+        if (ch2.classList.contains('mlan-iw') || ch2.classList.contains('mlan-it') || ch2.classList.contains('mlan-ia') || ch2.classList.contains('mlan-im')) continue;
+        h2 = ch2.querySelector('h2'); ht = h2 ? String(h2.textContent || '').trim() : '';
+        if (!AN_SPEND.test(ht)) continue;
+        if (inm) { ch2.style.display = 'none'; if (anHid.indexOf(ch2) < 0) anHid.push(ch2); }
+      }
+      if (!inm) {
+        for (si = 0; si < anHid.length; si++) { try { anHid[si].style.display = ''; } catch (e0) { } }
+        anHid.length = 0;
+        /* belt and braces: nothing of ours may leave one of those cards hidden in Expenses */
+        var allc = a.querySelectorAll('.mt-card');
+        for (si = 0; si < allc.length; si++) {
+          if (allc[si].style.display === 'none') {
+            var ah = allc[si].querySelector('h2');
+            if (ah && AN_SPEND.test(String(ah.textContent || '').trim())) allc[si].style.display = '';
+          }
+        }
+      }
+    } catch (ein) { }
   }
   document.addEventListener('click', function (ev) {
     var tg = ev.target;
@@ -1602,6 +1948,8 @@
     anPass(); setTimeout(anPass, 50); setTimeout(anPass, 220); setTimeout(anPass, 520);
   }, true);
   setInterval(function () { try { anPass(); } catch (e) { } }, 400);
+  /* row subtitles are trimmed on every screen, not only while Analysis is mounted */
+  setInterval(function () { try { anSub(); anHint(); } catch (e) { } }, 700);
   /* ===== Budgets: the cycle pulse, then the categories closest to their limit =====
      Replaces the app's hero and its long category list. Everything here is a theme token,
      so it follows light/dark and every accent. The app's own edit flow is left alone:
@@ -1638,12 +1986,18 @@
     return nm === 'transfer' || nm === 'cash withdrawal' || nm === '\u0633\u062d\u0628 \u0643\u0627\u0634' || nm === '\u062a\u062d\u0648\u064a\u0644';
   }
   function buKey(id) {
+    /* the key has to be the category id, never its label: a label changes with the language, so
+       name-keyed limits and id-keyed spending stop meeting the moment the app switches to Arabic */
     try {
       var s = String(id == null ? '' : id).trim();
       /* older entries stored the category as its position in the app's category list */
       if (/^\d+$/.test(s) && typeof window.__mlIdx === 'function') {
         var ix = window.__mlIdx(+s);
         if (ix && ix.id) return String(ix.id).toLowerCase();
+      }
+      if (s && typeof window.__mlCat === 'function') {
+        var cc = window.__mlCat(s);
+        if (cc && cc.id) return String(cc.id).toLowerCase();
       }
     } catch (e) { }
     try { var n = buNameRaw(id); if (n) return String(n).trim().toLowerCase(); } catch (e) { }
@@ -1663,7 +2017,7 @@ function buData() {
       if (!Array.isArray(x) || +x[2] !== 0) continue;
       d = String(x[1] || '').slice(0, 8);
       if (!d || d < start || d > end) continue;
-      c = String(x[4] || 'other'); a = (+x[3] || 0) / 100;
+      c = (x[4] === 0 || x[4]) ? String(x[4]) : 'other'; a = (+x[3] || 0) / 100;
       /* money moving between his own accounts is not spending: no transfer leg, no cash withdrawal */
       if (buIsMove(c)) continue;
       spend[c] = (spend[c] || 0) + a;

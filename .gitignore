@@ -1,1 +1,5 @@
+# build output, not source: the APKs live in site/ so the deploy still publishes them,
+# but they are produced by the Android build and do not belong in the history.
+*.apk
 .wrangler/
+.DS_Store

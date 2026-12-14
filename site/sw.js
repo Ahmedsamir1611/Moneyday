@@ -1,5 +1,5 @@
 /* Money tracker service worker: network first for the page, cache as the offline copy. */
-const CACHE = 'money-tracker-v228';
+const CACHE = 'money-tracker-v233';
 const ASSETS = ['./', './index.html', './automation.js', './chat.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/icon-tile-512.png', './icons/m-white-512.png', './icons/m-outline-512.png'];
 
 self.addEventListener('install', (event) => {

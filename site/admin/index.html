@@ -108,18 +108,19 @@ textarea.in{min-height:72px;resize:vertical}
   .side{top:16px!important;height:calc(100vh - 32px)!important;margin:16px 0 16px 16px;border:1px solid var(--hair)!important;border-radius:30px;box-shadow:0 18px 50px rgba(0,0,0,.28)}
   html[dir=rtl] .side{margin:16px 16px 16px 0}
 }
-</style></head>
+</style><link rel="stylesheet" href="/admin/restyle.css">
+</head>
 <body>
-<div id="gate" class="gate hide"><div class="glass"><img src="/icons/ic-blue.png" width="64" height="64" style="border-radius:20px"><h1 id="gt">Control Panel</h1><p id="gp"></p><a class="btn pri" href="/" style="margin-top:8px;justify-content:center">Open Moneyday</a></div></div>
+<div id="gate" class="gate hide"><div class="glass"><img src="/icons/moneyday-icon.svg" width="64" height="64" style="border-radius:20px"><h1 id="gt">Control Panel</h1><p id="gp"></p><a class="btn pri" href="/" style="margin-top:8px;justify-content:center">Open Moneyday</a></div></div>
 <div id="app" class="app hide">
-  <aside class="side"><div class="brand"><img id="lg" src="/icons/ic-blue.png" alt="">Control Panel</div>
+  <aside class="side"><div class="brand"><img id="lg" src="/icons/moneyday-icon.svg" alt="">Control Panel</div>
     <button data-t="ov" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</button>
     <button data-t="ac"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>Accounts</button>
     <button data-t="ap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>App controls</button>
     <div style="flex:1"></div><a class="btn" href="/" style="justify-content:center">Back to app</a>
   </aside>
   <div class="main">
-    <div class="top"><img src="/icons/ic-blue.png" alt=""><h1><span id="ttl">Overview</span><small id="who"></small></h1><button class="btn" id="rf" type="button">Refresh</button><a class="btn" href="/" id="back">App</a></div>
+    <div class="top"><img src="/icons/moneyday-icon.svg" alt=""><h1><span id="ttl">Overview</span><small id="who"></small></h1><button class="btn" id="rf" type="button">Refresh</button><a class="btn" href="/" id="back">App</a></div>
     <section id="p-ov"></section><section id="p-ac" class="hide"></section><section id="p-ap" class="hide"></section>
   </div>
   <nav class="tabs glass">
