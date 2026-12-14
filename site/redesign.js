@@ -248,8 +248,11 @@
     if (seg && seg.parentElement === card) chips.insertAdjacentElement('afterend', seg);
     if (sp.parentElement !== pair) pair.insertBefore(sp, pair.firstChild);
     for (i = 0; i < pair.children.length; i++) {
-      if (/Net cashflow|صافي التدفق/i.test(pair.children[i].textContent || '')) { net = pair.children[i]; break; }
+      var nt = (pair.children[i].textContent || '').replace(/\s+/g, '');
+      if (/netcashflow|صافيالتدفق|صافىالتدفق/i.test(nt)) { net = pair.children[i]; break; }
     }
+    /* the net card is the third card in the pair; fall back to it if the label is worded differently */
+    if (!net && pair.children.length > 2) net = pair.children[pair.children.length - 1];
     if (net && net.parentElement === pair) { net.classList.add('md-ana-net'); pair.insertAdjacentElement('afterend', net); }
   }
   /* ---------- Bills: the frame draws one hero card ----------
