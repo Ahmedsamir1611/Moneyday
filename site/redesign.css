@@ -157,7 +157,9 @@ html body .mt-root.mt-root .mt-quick-btn.is-xfer .mt-quick-ic {--qa-mask: url("d
 html body .mt-root.mt-root .mt-quick-btn.is-bud .mt-quick-ic {--qa-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h16M4 12h16M4 17h10'/></svg>") !important}
 
 /* 5. the top block is tight: the header keeps only the status-bar allowance */
-html body .mt-root.mt-root .mt-topbar {padding-top: calc(10px + var(--ml-sat, env(safe-area-inset-top, 0px))) !important; padding-bottom: 0 !important}
+/* The header keeps the app's own top spacing: 38px of its own plus the status-bar inset it
+   reads. The redesign had tightened the 38 to 10, which left the title under the clock. */
+html body .mt-root.mt-root .mt-topbar {padding-top: calc(38px + var(--ml-sat, env(safe-area-inset-top, 0px))) !important; padding-bottom: 0 !important}
 
 /* 6. the dock: frame numbers and the frame's thinner marks */
 html body .mt-root.mt-root .mt-tab-label {font: 400 9.5px/1 var(--ml-font) !important}
@@ -261,7 +263,7 @@ html body .mt-root.mt-root .mt-monthbar {margin-bottom: 0 !important}
    ============================================================ */
 
 /* ---- page bar: 40px back tile radius 14, title 17/650, sub 11.5 ---- */
-html body .mt-root.mt-root .mt-page.is-on .mt-page-bar {padding: calc(17px + env(safe-area-inset-top,0px)) var(--pad-page) 16px !important;
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar {padding: calc(17px + var(--ml-sat, env(safe-area-inset-top, 0px))) var(--pad-page) 16px !important;
   gap: 12px !important; background: transparent !important; border: 0 !important; box-shadow: none !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important}
 html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-btn {width: 40px !important; height: 40px !important; flex: 0 0 40px !important;
@@ -436,7 +438,10 @@ html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero::before {displa
    Live had a fixed 88 topbar + 12 clearance = 100. Match the frame. */
 html body .mt-root.mt-root .mt-topbar {padding-bottom: 0 !important}
 html body .mt-root.mt-root .mt-scroll {padding-top: var(--md-pad, 70px) !important}
-html body .mt-root.mt-root .mt-scroll {padding-top: max(var(--md-pad, 70px), 10px) !important}
+/* Screens with a header carry its height in --md-pad, and that height already includes the top
+   inset. A screen with no header (Activity) has no --md-pad, so its own floor has to carry the
+   status bar itself, or its first row is drawn under the clock. */
+html body .mt-root.mt-root .mt-scroll {padding-top: max(var(--md-pad, 0px), calc(38px + var(--ml-sat, env(safe-area-inset-top, 0px)))) !important}
 
 /* ---------- Activity + Analysis: the frame fits four filter items on one line ---------- */
 html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-seg,
@@ -566,7 +571,7 @@ html body .mt-root.mt-root .mt-scrollrow > * {flex: 0 0 auto !important}
 /* Activity rows: the frame's density */
 html body .mt-root.mt-root .mt-days .mt-row {min-height: 52px !important; padding: 6px 0 !important}
 /* Home and Accounts: once the header slides away, a scrim keeps the status bar legible */
-html body .mt-root.mt-root:has(.mt-topbar.ml-hide)::before {content: "" !important; position: fixed !important; inset-inline: 0 !important; top: 0 !important; height: calc(env(safe-area-inset-top, 0px) + 26px) !important; background: linear-gradient(180deg, var(--mt-bg, #0b1226) 0%, transparent 100%) !important; z-index: 7 !important; pointer-events: none !important}
+html body .mt-root.mt-root:has(.mt-topbar.ml-hide)::before {content: "" !important; position: fixed !important; inset-inline: 0 !important; top: 0 !important; height: calc(var(--ml-sat, env(safe-area-inset-top, 0px)) + 26px) !important; background: linear-gradient(180deg, var(--mt-bg, #0b1226) 0%, transparent 100%) !important; z-index: 7 !important; pointer-events: none !important}
 
 /* Arabic typography, keyed off the class the script sets on <html>: the app letterspaces and
    uppercases its kicker labels, which breaks Arabic joining, and no dir attribute exists to
