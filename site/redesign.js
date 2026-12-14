@@ -278,6 +278,22 @@
     if (seg) seg.classList.add('md-ana-seg');
     pair.classList.add('md-ana-one');
   }
+  /* The app re-renders its own cards on every range and tab change, and it draws them in its own
+     order: Spent alone, Income and Net side by side, the toggle inside the chart card. The pass
+     below re-applies the frame's order, but a pass runs up to 400ms later, so between the app's
+     render and that pass the raw order is what sits in the flow: for a frame or two the screen
+     shows the app's layout where the frame's layout was, which reads as a second page under it.
+     Re-apply the order from a MutationObserver instead. Its callback runs as a microtask right
+     after the app's render and before the browser paints, so the raw order is never painted. */
+  var anaHost = null, anaMo = null;
+  function anaWatch() {
+    var host = document.querySelector('.mt-analysis');
+    if (!host || (host === anaHost && anaMo)) return;
+    if (anaMo) { anaMo.disconnect(); anaMo = null; }
+    anaHost = host;
+    anaMo = new MutationObserver(function () { try { paintAnalysis(); } catch (e) { } });
+    anaMo.observe(host, { childList: true, subtree: true });
+  }
 
   /* ---------- the category form's icon picker: a row on the form that opens a sheet ----------
      The app draws a grid of icon buttons inline on the form. The rule is a row that opens a
@@ -601,7 +617,7 @@
     aBtn.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); mdMenuOpen(aBtn, aNodes); };
   }
 
-  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); filterDropdowns(); billsFacts(); budgetNote(); iconPick(); dailyBars(); } catch (e) {} }
+  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); filterDropdowns(); billsFacts(); budgetNote(); iconPick(); dailyBars(); anaWatch(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
