@@ -582,3 +582,11 @@ html body .md-bars rect {animation: mt-rise .45s cubic-bezier(.2,.9,.24,1) both 
 html.md-ar .mt-root.mt-root .md-ana-net .mlan-lb {font-size: 11.5px !important}
 /* the net card's label is the one word that has to read at a glance */
 html body .mt-root.mt-root .md-ana-net .mlan-lb {font-size: 12px !important; color: var(--ml-ink-2) !important}
+
+/* Analysis stat cards: numbers sit flush left like the frames, card height matched */
+html body .mt-root.mt-root.mt-root .md-ana-net{padding:12px 14px 13px !important}
+html body .mt-root.mt-root.mt-root .md-ana-net .mlan-lb{font-size:10px !important;line-height:1.4 !important;letter-spacing:.08em !important;white-space:nowrap !important;overflow:visible !important}
+html body .mt-root.mt-root.mt-root .md-ana-net > b{display:block !important;font-size:20px !important;line-height:1.4 !important;margin:6px 0 0 !important;direction:ltr !important;unicode-bidi:isolate !important;text-align:left !important}
+html body .mt-root.mt-root.mt-root .md-ana-net .mlan-ch{margin-top:9px !important;font-size:11px !important;line-height:1.2 !important;padding:3px 9px !important}
+html body .mt-root.mt-root.mt-root .md-ana-one > .mt-card > b{display:block !important;direction:ltr !important;unicode-bidi:isolate !important;text-align:left !important;line-height:1.25 !important}
+html body .mt-root.mt-root.mt-root.mt-root .md-ana-one .md-ana-seg .mt-seg-btn.is-on{background:var(--accent) !important;color:#fff !important;box-shadow:none !important}
