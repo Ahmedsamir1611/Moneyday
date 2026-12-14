@@ -598,3 +598,21 @@ html.md-ar body .mt-root.mt-root.mt-root .md-ana-net .mlan-lb{letter-spacing:0 !
 html body .mt-root.mt-root .mt-topbar[data-mdact="1"] {display: none !important}
 /* Arabic net-card label: the mono stack cannot shape an initial sad, so it uses the Arabic face */
 html.md-ar body .mt-root.mt-root.mt-root .md-ana-net .mlan-lb {font-family: var(--ml-font-ar) !important; font-size: 11px !important; letter-spacing: 0 !important; text-transform: none !important}
+
+/* Transaction lists: the frames inset the row content inside its card */
+html body .mt-root.mt-root .mt-card .mt-row,
+html body .mt-root.mt-root .mt-rows .mt-row,
+html body .mt-root.mt-root .mbu-row,
+html body .mt-root.mt-root .mt-account {margin-inline: 0 !important; padding-inline: 14px !important}
+/* Activity filters: two dropdowns on one line instead of two chip rows */
+html body .mt-root.mt-root .md-filters {display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin: 12px 0 6px !important}
+html body .mt-root.mt-root .md-dd {display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; height: 40px !important; padding: 0 14px !important; border-radius: 14px !important; background: var(--ml-surface-2) !important; border: 1px solid var(--ml-rim) !important; color: var(--ml-ink) !important; font-size: 13px !important; font-weight: 600 !important; min-width: 0 !important}
+html body .mt-root.mt-root .md-dd-v {overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important}
+html body .mt-root.mt-root .md-dd-c {opacity: .55 !important; flex: none !important}
+html body .mt-root.mt-root .md-menu {position: fixed !important; z-index: 90 !important; background: var(--ml-surface) !important; border: 1px solid var(--ml-rim) !important; border-radius: 16px !important; padding: 6px !important; box-shadow: 0 24px 60px -20px rgba(0,0,0,.65) !important; max-height: 280px !important; overflow: auto !important}
+html body .mt-root.mt-root .md-menu button {display: block !important; width: 100% !important; text-align: start !important; padding: 11px 12px !important; border-radius: 11px !important; background: none !important; border: 0 !important; color: var(--ml-ink) !important; font-size: 13px !important}
+html body .mt-root.mt-root .md-menu button.is-on {background: var(--ml-surface-2) !important; font-weight: 700 !important}
+html body .md-menu {position: fixed !important; z-index: 90 !important; background: var(--ml-surface) !important; border: 1px solid var(--ml-rim) !important; border-radius: 16px !important; padding: 6px !important; box-shadow: 0 24px 60px -20px rgba(0,0,0,.65) !important; max-height: 280px !important; overflow: auto !important}
+html body .md-menu button {display: block !important; width: 100% !important; text-align: start !important; padding: 11px 12px !important; border-radius: 11px !important; background: none !important; border: 0 !important; color: var(--ml-ink, #e8ecf7) !important; font-size: 13px !important}
+html body .md-menu button.is-on {background: var(--ml-surface-2, #1a2236) !important; font-weight: 700 !important}
+html body .mt-root.mt-root .mt-rows .mt-row {padding-inline: 0 !important; margin-inline: 0 !important}

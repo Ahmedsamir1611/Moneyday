@@ -515,7 +515,93 @@
     svg.setAttribute('data-mdbars', '1');
   }
 
-  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); billsFacts(); budgetNote(); iconPick(); dailyBars(); } catch (e) {} }
+  /* ---------- Activity filters: two dropdowns on one line ----------
+     The app's own controls stay in the DOM and keep every handler: the chips and the segment
+     are only hidden, and choosing a row in a menu clicks the matching original button. */
+  function mdMenuClose() {
+    var m = document.querySelector('.md-menu');
+    if (m && m.parentNode) m.parentNode.removeChild(m);
+  }
+  function mdMenuOpen(anchor, nodes) {
+    mdMenuClose();
+    var r = anchor.getBoundingClientRect();
+    var m = document.createElement('div');
+    m.className = 'md-menu';
+    m.style.top = Math.round(r.bottom + 6) + 'px';
+    m.style.left = Math.round(r.left) + 'px';
+    m.style.width = Math.round(r.width) + 'px';
+    for (var i = 0; i < nodes.length; i++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = nodes[i].textContent.trim();
+      if (nodes[i].classList.contains('is-on') || nodes[i].getAttribute('aria-pressed') === 'true') b.className = 'is-on';
+      b.setAttribute('data-md-i', String(i));
+      m.appendChild(b);
+    }
+    m.addEventListener('click', function (ev) {
+      var t = ev.target;
+      while (t && t !== m && t.tagName !== 'BUTTON') t = t.parentNode;
+      if (!t || t === m) return;
+      var idx = parseInt(t.getAttribute('data-md-i'), 10);
+      mdMenuClose();
+      if (nodes[idx] && nodes[idx].click) nodes[idx].click();
+      setTimeout(filterDropdowns, 60);
+    });
+    (document.querySelector('.mt-root') || document.body).appendChild(m);
+  }
+  function filterDropdowns() {
+    var seg = null, i;
+    var segs = document.querySelectorAll('.mt-seg');
+    for (i = 0; i < segs.length; i++) {
+      if (segs[i].querySelectorAll('.mt-seg-btn').length >= 3 && segs[i].parentElement && segs[i].parentElement.classList.contains('mt-screen')) { seg = segs[i]; break; }
+    }
+    if (!seg) return;
+    var host = seg.parentElement, row = null;
+    for (i = 0; i < host.children.length; i++) {
+      if (host.children[i].classList.contains('mt-scrollrow')) { row = host.children[i]; break; }
+    }
+    if (!row) return;
+    seg.style.display = 'none';
+    row.style.display = 'none';
+    var bar = host.querySelector('.md-filters');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'md-filters';
+      var mk = function (k) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'md-dd'; b.setAttribute('data-k', k);
+        var v = document.createElement('span'); v.className = 'md-dd-v';
+        b.appendChild(v);
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'md-dd-c'); svg.setAttribute('width', '12'); svg.setAttribute('height', '12');
+        svg.setAttribute('viewBox', '0 0 20 20'); svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+        var pa = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        pa.setAttribute('d', 'M5 8l5 5 5-5');
+        svg.appendChild(pa); b.appendChild(svg);
+        return b;
+      };
+      bar.appendChild(mk('type'));
+      bar.appendChild(mk('acct'));
+      host.insertBefore(bar, seg);
+    }
+    var tNodes = seg.querySelectorAll('.mt-seg-btn'), aNodes = row.querySelectorAll('.mt-chip');
+    var pick = function (nodes) {
+      for (var k = 0; k < nodes.length; k++) { if (nodes[k].classList.contains('is-on') || nodes[k].getAttribute('aria-pressed') === 'true') return nodes[k]; }
+      return nodes[0];
+    };
+    var tSel = pick(tNodes), aSel = pick(aNodes);
+    var tBtn = bar.querySelector('[data-k="type"]'), aBtn = bar.querySelector('[data-k="acct"]');
+    var tVal = tSel ? tSel.textContent.trim() : '', aVal = aSel ? aSel.textContent.trim() : '';
+    var tv = tBtn.querySelector('.md-dd-v'), av = aBtn.querySelector('.md-dd-v');
+    if (tv.textContent !== tVal) tv.textContent = tVal;
+    if (av.textContent !== aVal) av.textContent = aVal;
+    tBtn.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); mdMenuOpen(tBtn, tNodes); };
+    aBtn.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); mdMenuOpen(aBtn, aNodes); };
+  }
+
+  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); filterDropdowns(); billsFacts(); budgetNote(); iconPick(); dailyBars(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
