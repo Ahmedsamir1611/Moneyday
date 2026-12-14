@@ -255,6 +255,66 @@
     if (!net && pair.children.length > 2) net = pair.children[pair.children.length - 1];
     if (net && net.parentElement === pair) { net.classList.add('md-ana-net'); pair.insertAdjacentElement('afterend', net); }
   }
+  /* ---------- the category form's icon picker: a row on the form that opens a sheet ----------
+     The app draws a grid of icon buttons inline on the form. The rule is a row that opens a
+     sheet, so the row goes above the grid, the grid stays exactly where it is and only moves
+     into a sheet visually, and the sheet's buttons forward their click to the app's own button.
+     That keeps the value written on save identical to today's. */
+  function iconPick() {
+    var grid = document.querySelector('.mt-iconpick');
+    if (!grid || !grid.parentNode) return;
+    var host = grid.parentNode;
+    var rowEl = host.querySelector('.md-icrow');
+    if (grid.getAttribute('data-mdic') !== '1' || !rowEl) {
+      grid.setAttribute('data-mdic', '1');
+      if (!rowEl) {
+        rowEl = document.createElement('button');
+        rowEl.type = 'button';
+        rowEl.className = 'md-icrow';
+        host.insertBefore(rowEl, grid);
+      }
+      var label = isArabic() ? '\u0627\u0644\u0623\u064A\u0642\u0648\u0646\u0629' : 'Icon';
+      rowEl.innerHTML = '<span class="md-ictile"></span><span class="md-icname">' + label +
+        '</span><span class="md-icchev"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4l6 6-6 6"/></svg></span>';
+      var sh = document.getElementById('md-icsheet');
+      if (!sh) {
+        sh = document.createElement('div');
+        sh.id = 'md-icsheet';
+        sh.className = 'md-icsheet';
+        sh.innerHTML = '<div class="md-icback"></div><div class="md-icpanel"><div class="md-ich"><b>' + label +
+          '</b><button type="button" class="md-icx" aria-label="Close">\u00d7</button></div><div class="md-icgrid"></div></div>';
+        document.body.appendChild(sh);
+      }
+      rowEl.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var g2 = sh.querySelector('.md-icgrid');
+        g2.innerHTML = '';
+        var btns = grid.querySelectorAll('.mt-iconpick-btn');
+        for (var i = 0; i < btns.length; i++) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'mt-iconpick-btn' + (btns[i].classList.contains('is-on') ? ' is-on' : '');
+          b.innerHTML = btns[i].innerHTML;
+          b.setAttribute('data-mdfor', String(i));
+          g2.appendChild(b);
+        }
+        sh.classList.add('is-open');
+      });
+      sh.addEventListener('click', function (ev) {
+        var t = ev.target.closest ? ev.target.closest('[data-mdfor]') : null;
+        if (t) {
+          var real = grid.querySelectorAll('.mt-iconpick-btn')[Number(t.getAttribute('data-mdfor'))];
+          if (real) real.click();
+          sh.classList.remove('is-open');
+          return;
+        }
+        if (ev.target.closest('.md-icback') || ev.target.closest('.md-icx')) sh.classList.remove('is-open');
+      });
+    }
+    var tile = rowEl.querySelector('.md-ictile');
+    var onNow = grid.querySelector('.mt-iconpick-btn.is-on');
+    if (tile && onNow && tile.innerHTML !== onNow.innerHTML) tile.innerHTML = onNow.innerHTML;
+  }
   /* ---------- Bills: the frame draws one hero card ----------
      label, total, three facts, a hairline, then the cycle's last two weeks as a date strip, and
      "Add a bill" as a link in the section head rather than a full-width button under it.
@@ -353,7 +413,7 @@
     card.setAttribute('data-mdnote', '1');
   }
 
-  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); billsFacts(); budgetNote(); } catch (e) {} }
+  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); billsFacts(); budgetNote(); iconPick(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);

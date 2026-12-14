@@ -483,3 +483,20 @@ html body [dir="rtl"] .mt-root.mt-root .md-bnote {font-family: var(--ml-font-ar)
 
 /* net cashflow card keeps the full row width in both directions */
 html body .mt-root.mt-root .md-ana-net{inline-size:100% !important;width:100% !important;flex:1 1 100% !important;margin-inline:0 !important;box-sizing:border-box !important}
+
+/* icon picker: a row on the form that opens a sheet */
+html body .mt-root.mt-root .md-icrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;border-radius:14px;border:1px solid var(--ml-rim);background:var(--ml-surface);text-align:start;cursor:pointer;font:inherit;color:inherit}
+html body .mt-root.mt-root .md-icrow .md-ictile{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+html body .mt-root.mt-root .md-icrow .md-icname{flex:1 1 auto;font:500 14px/1.2 var(--ml-font);color:var(--ml-ink)}
+html body .mt-root.mt-root .md-icrow .md-icchev{flex:0 0 auto;display:grid;place-items:center;color:var(--ml-ink-3)}
+html body .mt-root.mt-root .mt-iconpick[data-mdic="1"]{display:none !important}
+.md-icsheet{position:fixed;inset:0;z-index:100000;display:none}
+.md-icsheet.is-open{display:block}
+.md-icsheet .md-icback{position:absolute;inset:0;background:rgba(4,8,20,.55)}
+.md-icsheet .md-icpanel{position:absolute;inset-inline:0;bottom:0;max-height:72vh;overflow:auto;border-radius:24px 24px 0 0;background:var(--ml-surface);border-top:1px solid var(--ml-rim);padding:10px 16px 22px;box-shadow:0 -20px 60px -20px rgba(0,0,0,.6)}
+.md-icsheet .md-ich{display:flex;align-items:center;justify-content:space-between;padding:6px 0 14px}
+.md-icsheet .md-ich b{font:600 17px/1.2 var(--ml-font);color:var(--ml-ink)}
+.md-icsheet .md-icx{width:34px;height:34px;border-radius:50%;border:1px solid var(--ml-rim);background:transparent;color:var(--ml-ink-2);font:400 18px/1 var(--ml-font)}
+.md-icsheet .md-icgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.md-icsheet .md-icgrid .mt-iconpick-btn{width:100%;aspect-ratio:1;border-radius:14px;display:grid;place-items:center;background:var(--ml-surface-2);border:1px solid transparent;color:var(--ml-ink)}
+.md-icsheet .md-icgrid .mt-iconpick-btn.is-on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
