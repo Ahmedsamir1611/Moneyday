@@ -196,3 +196,15 @@ html body .mt-root.mt-root #md-ringrow .mt-legend-value {grid-column: auto !impo
   html body .mt-root.mt-root #md-ringrow .mt-ring-wrap svg {width: 96px !important; height: 96px !important}
   html body .mt-root.mt-root #md-ringrow .mt-ring-wrap .mt-ring-center {width: 96px !important; height: 96px !important}
 }
+
+/* the hero's own pixels, measured off the frame render at 364 (3x PNG / 3):
+   label glyph top 25, figure cap 62.7 with a 29.3 cap height, sentence 101.7,
+   track 128.3, day line 144.7, card 169.7 tall. Nothing here is scaled from 500. */
+html body .mt-root.mt-root .mt-hero.mlh-on {padding: 14px 18px 14px !important}
+html body .mt-root.mt-root .mt-hero .mlh-k {font-size: 11.3px !important; line-height: 1 !important}
+html body .mt-root.mt-root .mt-hero .mlh-v {margin: 30.5px 0 0 !important; gap: 7px !important}
+html body .mt-root.mt-root .mt-hero .mlh-v b {font: 700 43px/1 var(--ml-font) !important; letter-spacing: -.032em !important}
+html body .mt-root.mt-root .mt-hero .mlh-v i {font: 600 15px/1 var(--ml-font) !important}
+html body .mt-root.mt-root .mt-hero .mlh-l {font: 400 13.5px/1.1 var(--ml-font) !important; margin-top: 1px !important}
+html body .mt-root.mt-root .mt-hero .mlh-bar {margin: 13.5px 0 0 !important; height: 6px !important}
+html body .mt-root.mt-root .mt-hero .mlh-s {font: 400 11px/1.1 var(--ml-font) !important; margin-top: 10px !important}
