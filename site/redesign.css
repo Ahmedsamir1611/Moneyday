@@ -224,3 +224,186 @@ html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-v b {font-size: 34px !impor
 html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-l {margin-top: 14.5px !important}
 html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-bar {margin-top: 13px !important}
 html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-s {margin-top: 9px !important}
+
+/* Arabic weekday labels: the app slices the Arabic name to three letters, so every cell reads
+   "ال..." and they stop telling days apart. redesign.js writes short distinct names; this gives
+   them the Arabic face at a size that fits the cell, with no tracking and no uppercasing. */
+html body [dir="rtl"] .mt-root.mt-root .mt-daycell-wd {font: 500 10px/1 var(--ml-font-ar) !important; letter-spacing: 0 !important; text-transform: none !important}
+/* the month chevrons: U+2039/U+203A are bidi-mirrored, so an RTL paragraph draws "‹" as "›"
+   and the two arrows swap direction. Forcing LTR on the glyph makes it draw what it says.
+   The app already puts "next cycle" on the left in Arabic, so this lands the frame's pair:
+   left points left, right points right, and the forward control points forward. */
+html body .mt-root.mt-root .mt-monthbar .mt-nav {direction: ltr !important; unicode-bidi: isolate !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-monthbar .mt-nav:first-child,
+html body [dir="rtl"] .mt-root.mt-root .mt-monthbar .mt-nav:last-child {transform: none !important}
+
+/* every card in the Home stack is 24 apart, which is the frame's --r-block (--s5). The app
+   mixes 12 and 28 between them, which is why the hero's shadow lands on the quick row. */
+html body .mt-root.mt-root .mt-screen > .mt-hero,
+html body .mt-root.mt-root .mt-screen > .mt-quick,
+html body .mt-root.mt-root .mt-screen > .mt-card {margin-top: 24px !important; margin-bottom: 0 !important}
+/* the quick row sits 17 inside its card in the frame, so hero edge to tile top is 24 + 17 = 41 */
+html body .mt-root.mt-root .mt-quick {padding-top: 17px !important}
+/* the stack is a flex column with its own gap, so the 24 above would double up with it */
+html body .mt-root.mt-root .mt-screen {gap: 0 !important}
+html body .mt-root.mt-root .mt-screen > .mt-src,
+html body .mt-root.mt-root .mt-screen > .mt-source {margin-top: 24px !important}
+/* the view wrapper carries its own 12px flex gap above the screen, and the month bar its own
+   bottom margin; both would stack on top of the 24 the stack now uses */
+html body .mt-root.mt-root .mt-view {gap: 0 !important}
+html body .mt-root.mt-root .mt-monthbar {margin-bottom: 0 !important}
+
+/* ============================================================
+   ENTRY (md-entry7 frame): page bar, pill segment, amount card,
+   field cards on the frame's --r-block 24, foot pill.
+   Values read from the frame's own CSS: .ent-bar, .ent-seg,
+   .ent-amt, .ent-card, .ent-pick, .field, .ent-pair, .ent-foot.
+   ============================================================ */
+
+/* ---- page bar: 40px back tile radius 14, title 17/650, sub 11.5 ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar {padding: calc(17px + env(safe-area-inset-top,0px)) var(--pad-page) 16px !important;
+  gap: 12px !important; background: transparent !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-btn {width: 40px !important; height: 40px !important; flex: 0 0 40px !important;
+  border-radius: 14px !important; background: var(--ml-surface) !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring), inset 0 1px 0 var(--ml-rim) !important; color: var(--ml-ink) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-btn.is-confirm {background: var(--accent) !important; color: #fff !important;
+  box-shadow: none !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-back svg,
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-btn svg {width: 18px !important; height: 18px !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-heading {align-items: flex-start !important; gap: 1px !important; text-align: start !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-title {font: 650 17px/1.15 var(--ml-font) !important; letter-spacing: -.022em !important; color: var(--ml-ink) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-title {font-family: var(--ml-font-ar) !important; letter-spacing: 0 !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-sub {font: 400 11.5px/1.35 var(--ml-font) !important; color: var(--ml-ink-3) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-page-bar .mt-page-sub {font-family: var(--ml-font-ar) !important}
+
+/* ---- body: one rhythm, the frame's 24 between blocks ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body {gap: 0 !important; padding: 0 var(--pad-page) 24px !important}
+
+/* ---- segment: one well pill, the selected one is a surface pill ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch {background: var(--ml-surface-2) !important; border: 0 !important;
+  border-radius: 999px !important; padding: 3px !important; gap: 3px !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring) !important; height: auto !important; margin-top: 0 !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn {height: 34px !important; border-radius: 999px !important;
+  background: none !important; box-shadow: none !important; color: var(--ml-ink-2) !important;
+  font: 560 12.5px/1 var(--ml-font) !important; letter-spacing: 0 !important; gap: 0 !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn {font-family: var(--ml-font-ar) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn svg {display: none !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn.is-on,
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn.is-on.is-out,
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn.is-on.is-in,
+html body .mt-root.mt-root .mt-page.is-on .mt-typeswitch-btn.is-on.is-xfer {background: var(--ml-surface) !important;
+  color: var(--ml-ink) !important; font-weight: 620 !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring), 0 2px 6px -3px rgba(20,30,90,.30) !important}
+
+/* ---- amount: the frame's card, cap label, 48 figure, currency pill, hint as its last line ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-bigamt {display: flex !important; flex-wrap: wrap !important;
+  align-items: baseline !important; justify-content: center !important; gap: 6px !important;
+  height: auto !important; padding: 36px 16px 22px !important; margin-top: 24px !important;
+  background: var(--ml-surface) !important; border: 0 !important; border-radius: 24px 24px 0 0 !important;
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring), inset 0 1px 0 var(--ml-rim) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-bigamt::before {content: "AMOUNT"; flex: 0 0 100%; text-align: center;
+  font: 500 9.5px/1 var(--ml-mono) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--ml-ink-3); margin-bottom: 6px}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt::before {content: "المبلغ"; font-family: var(--ml-font-ar);
+  letter-spacing: 0; text-transform: none; font-size: 10px}
+html body .mt-root.mt-root .mt-page.is-on .mt-bigamt-sign {font: 600 26px/1 var(--ml-font) !important; color: var(--ml-ink-3) !important; min-width: 0 !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-bigamt-value {font: 660 48px/1.06 var(--ml-font) !important; letter-spacing: -.045em !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-value {letter-spacing: 0 !important; font-weight: 600 !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-bigamt-cur {font: 600 11px/1 var(--ml-font) !important; color: var(--ml-ink-2) !important;
+  padding: 4px 8px !important; border-radius: 999px !important; background: var(--ml-surface-2) !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-cur {font-family: var(--ml-font-ar) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-bigamt-hint {margin: 0 !important; padding: 0 16px 15px !important;
+  background: var(--ml-surface) !important; border-radius: 0 0 24px 24px !important;
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring), inset 0 -1px 0 var(--ml-ring) !important;
+  font: 400 11px/1.4 var(--ml-font) !important; color: var(--ml-ink-3) !important; text-align: center !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-hint {font-family: var(--ml-font-ar) !important}
+
+/* ---- the three capture rows (voice, receipt, attach): quiet system tiles, not amber alerts ---- */
+html body .mt-root.mt-root .mt-page.is-on .mlv-inline {display: flex !important; align-items: center !important; justify-content: center !important;
+  gap: 7px !important; min-height: 44px !important; height: auto !important; padding: 11px 14px !important;
+  border: 0 !important; border-radius: 14px !important; background: var(--ml-surface-2) !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring) !important; color: var(--ml-ink-2) !important;
+  font: 500 12px/1.35 var(--ml-font) !important; text-align: center !important}
+html body .mt-root.mt-root .mt-page.is-on .mlv-inline:first-of-type {margin-top: 24px !important}
+html body .mt-root.mt-root .mt-page.is-on .mlv-inline + .mlv-inline {margin-top: 8px !important}
+html body .mt-root.mt-root .mt-page.is-on .mlv-inline-3 {background: none !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring) !important; color: var(--ml-ink-3) !important}
+html body .mt-root.mt-root .mt-page.is-on .mlv-inline svg {width: 16px !important; height: 16px !important; color: var(--ml-ink-3) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mlv-inline {font-family: var(--ml-font-ar) !important}
+
+/* ---- fields: one card per run, label leading, value trailing, hairline between rows ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field {display: flex !important; flex-direction: row !important;
+  align-items: center !important; gap: 10px !important; margin: 0 !important; padding: 13px 14px !important;
+  background: var(--ml-surface) !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field + .mt-field {
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring), inset 0 1px 0 var(--ml-ring) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field > .mt-field-label {flex: 0 0 auto !important;
+  font: 400 12.5px/1.2 var(--ml-font) !important; color: var(--ml-ink-2) !important; letter-spacing: 0 !important;
+  text-transform: none !important; margin: 0 !important; width: auto !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field > .mt-field-label {font-family: var(--ml-font-ar) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field > .mt-input {flex: 1 1 auto !important; min-width: 0 !important;
+  height: auto !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important;
+  box-shadow: none !important; text-align: end !important; font: 500 12.5px/1.35 var(--ml-font) !important; color: var(--ml-ink) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field > .mt-input::placeholder {color: var(--ml-ink-3) !important; font-weight: 400 !important}
+
+/* the category row: label above its chip scroller, first row of the first card */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-chipsrow) {display: block !important;
+  margin-top: 24px !important; padding: 13px 14px 10px !important; border-radius: 24px 24px 0 0 !important;
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring), inset 0 1px 0 var(--ml-rim) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-chipsrow) > .mt-field-label {display: block !important; margin-bottom: 8px !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-chipsrow) .mt-chipsrow {padding: 0 !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-chipsrow) .mt-catchip {height: 34px !important; font-size: 12px !important}
+/* the tags row closes the first card */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) {border-radius: 0 0 24px 24px !important;
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring), inset 0 1px 0 var(--ml-ring), inset 0 -1px 0 var(--ml-ring) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) > .mt-tagrow {flex: 1 1 auto !important;
+  min-height: 0 !important; justify-content: flex-end !important; padding: 0 !important; border: 0 !important;
+  background: none !important; box-shadow: none !important; gap: 6px !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) .mt-taginput {flex: 0 1 auto !important; min-width: 0 !important;
+  text-align: end !important; height: 26px !important; font: 500 12.5px/1.35 var(--ml-font) !important; color: var(--ml-ink) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) .mt-tagadd {width: 26px !important; height: 26px !important;
+  border-radius: 8px !important; background: none !important; border: 0 !important; box-shadow: inset 0 0 0 1px var(--ml-ring) !important;
+  color: var(--ml-ink-3) !important}
+
+/* ---- date and time: the frame's pair card, cap above value, one hairline between ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair {display: grid !important; grid-template-columns: 1fr 1fr !important;
+  gap: 0 !important; margin: 24px 0 0 !important; padding: 0 !important; background: var(--ml-surface) !important;
+  border-radius: 24px 24px 0 0 !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring), inset 0 1px 0 var(--ml-rim) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair > .mt-field {display: flex !important; flex-direction: column !important;
+  align-items: flex-start !important; gap: 3px !important; padding: 12px 14px !important; background: none !important;
+  box-shadow: none !important; margin: 0 !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair > .mt-field + .mt-field {
+  box-shadow: inset 1px 0 0 var(--ml-ring) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair > .mt-field + .mt-field {
+  box-shadow: inset -1px 0 0 var(--ml-ring) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair .mt-field-label {font: 500 9.5px/1 var(--ml-mono) !important;
+  letter-spacing: .1em !important; text-transform: uppercase !important; color: var(--ml-ink-3) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair .mt-field-label {font-family: var(--ml-font-ar) !important;
+  letter-spacing: 0 !important; text-transform: none !important; font-size: 10.5px !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair .mt-input {height: auto !important; min-height: 0 !important;
+  padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+  font: 600 13.5px/1.3 var(--ml-font) !important; color: var(--ml-ink) !important; text-align: start !important}
+/* the account row closes the second card */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-scrollrow) {display: block !important;
+  padding: 13px 14px 10px !important; border-radius: 0 0 24px 24px !important;
+  box-shadow: inset 1px 0 0 var(--ml-ring), inset -1px 0 0 var(--ml-ring), inset 0 1px 0 var(--ml-ring), inset 0 -1px 0 var(--ml-ring) !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-scrollrow) > .mt-field-label {display: block !important; margin-bottom: 8px !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-scrollrow) .mt-chip {height: 34px !important; font-size: 12px !important}
+
+/* ---- foot: the frame's full-width pill, inset 18, sitting 26 off the floor ---- */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-foot {padding: 0 var(--pad-page) calc(26px + env(safe-area-inset-bottom,0px)) !important;
+  background: none !important; border: 0 !important; box-shadow: none !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-page-foot .mt-primary {height: 50px !important; border-radius: 999px !important;
+  font: 500 14px/1 var(--ml-font) !important; background: var(--accent) !important; box-shadow: none !important}
+
+/* the frame's date and time cells are plain values, not browser widgets */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-pair .mt-input::-webkit-calendar-picker-indicator {opacity: 0 !important; width: 0 !important; margin: 0 !important; padding: 0 !important}
+/* Arabic reads the frame's order: the currency pill on the left, then the signed number */
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-value {order: -1 !important}
+/* Arabic: the frame runs the currency pill, then the sign, then the digits */
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-value {order: 0 !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-sign {order: 1 !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-cur {order: 2 !important}

@@ -172,10 +172,14 @@
   /* ---------- the scroll starts right under the header, not 40px below it ----------
      The app stamps the scroll's top padding once from the header's height at load; after the
      header got tighter that number was stale and left a hole. Re-stamp it from the live height. */
+  var scObserved = null;
   function paintTop() {
     var tb = document.querySelector('.mt-topbar');
     var sc = document.querySelector('.mt-scroll');
     if (!tb || !sc) return;
+    if (scObserved !== sc) {
+      try { new MutationObserver(soon).observe(sc, { attributes: true, attributeFilter: ['style'] }); scObserved = sc; } catch (e) {}
+    }
     var want = Math.round(tb.getBoundingClientRect().height) + 12;
     if (sc.style.getPropertyValue('padding-top') !== want + 'px') {
       sc.style.setProperty('padding-top', want + 'px', 'important');
@@ -183,7 +187,45 @@
     }
   }
 
-  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); } catch (e) {} }
+
+  /* ---------- Arabic weekday labels and the month chevrons ----------
+     The app prints the weekday as the first three letters of the Arabic name, which turns
+     every day into a word starting with "ال" and leaves five identical labels in the strip.
+     The strip is consecutive days, so one unambiguous label fixes the whole run. */
+  var AR_WD = ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت']; /* 0 = Sunday */
+  var AR_KEY = { 'الا': 1, 'الت': 2, 'الخ': 4, 'الج': 5, 'الس': 6 };
+  function isArabic() {
+    var root = document.querySelector('.mt-root');
+    if (root && getComputedStyle(root).direction === 'rtl') return true;
+    return document.documentElement.getAttribute('dir') === 'rtl' || /^ar/i.test(document.documentElement.lang || '');
+  }
+  function paintWeekdays() {
+    if (!isArabic()) return;
+    var strip = document.querySelector('.mt-daystrip');
+    if (!strip) return;
+    var cells = strip.children, n = cells.length, i, el;
+    var anchor = -1, anchorDow = -1;
+    for (i = 0; i < n; i++) {
+      if (cells[i].getAttribute('data-mddow') !== null) continue;
+      el = cells[i].querySelector('.mt-daycell-wd');
+      var t = el ? (el.textContent || '').trim() : '';
+      if (AR_KEY[t] !== undefined) { anchor = i; anchorDow = AR_KEY[t]; break; }
+    }
+    if (anchor >= 0) {
+      for (i = 0; i < n; i++) {
+        cells[i].setAttribute('data-mddow', String((((anchorDow + (i - anchor)) % 7) + 7) % 7));
+      }
+    }
+    for (i = 0; i < n; i++) {
+      var d = cells[i].getAttribute('data-mddow');
+      if (d === null) continue;
+      el = cells[i].querySelector('.mt-daycell-wd');
+      if (!el) continue;
+      var want = AR_WD[Number(d) % 7];
+      if (el.textContent !== want) el.textContent = want;
+    }
+  }
+  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
@@ -194,5 +236,5 @@
     var scObs = document.querySelector('.mt-scroll');
     if (scObs) mo.observe(scObs, { attributes: true, attributeFilter: ['style'] });
   } catch (e) {}
-  setInterval(pass, 1200);
+  setInterval(pass, 400);
 })();
