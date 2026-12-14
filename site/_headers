@@ -1,0 +1,25 @@
+/icons/*
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: no-cache
+
+/admin/*
+  Cache-Control: no-store
+/admin
+  Cache-Control: no-store
+
+/logos/*
+  Cache-Control: public, max-age=604800
+
+/download/*
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment
+  Cache-Control: no-cache
+
+/Moneyday.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment
+  Cache-Control: no-cache
