@@ -157,9 +157,10 @@ html body .mt-root.mt-root .mt-quick-btn.is-xfer .mt-quick-ic {--qa-mask: url("d
 html body .mt-root.mt-root .mt-quick-btn.is-bud .mt-quick-ic {--qa-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h16M4 12h16M4 17h10'/></svg>") !important}
 
 /* 5. the top block is tight: the header keeps only the status-bar allowance */
-/* The header keeps the app's own top spacing: 38px of its own plus the status-bar inset it
-   reads. The redesign had tightened the 38 to 10, which left the title under the clock. */
-html body .mt-root.mt-root .mt-topbar {padding-top: calc(38px + var(--ml-sat, env(safe-area-inset-top, 0px))) !important; padding-bottom: 0 !important}
+/* The header keeps the app's own top spacing: the live app's own rule was
+   calc(var(--ml-sat) + 34px), and the redesign had cut that to 10px, which left the title
+   under the clock. 34 is the app's number, not a new one. */
+html body .mt-root.mt-root .mt-topbar {padding-top: calc(34px + var(--ml-sat, env(safe-area-inset-top, 0px))) !important; padding-bottom: 0 !important}
 
 /* 6. the dock: frame numbers and the frame's thinner marks */
 html body .mt-root.mt-root .mt-tab-label {font: 400 9.5px/1 var(--ml-font) !important}
@@ -441,7 +442,7 @@ html body .mt-root.mt-root .mt-scroll {padding-top: var(--md-pad, 70px) !importa
 /* Screens with a header carry its height in --md-pad, and that height already includes the top
    inset. A screen with no header (Activity) has no --md-pad, so its own floor has to carry the
    status bar itself, or its first row is drawn under the clock. */
-html body .mt-root.mt-root .mt-scroll {padding-top: max(var(--md-pad, 0px), calc(38px + var(--ml-sat, env(safe-area-inset-top, 0px)))) !important}
+html body .mt-root.mt-root .mt-scroll {padding-top: max(var(--md-pad, 0px), calc(34px + var(--ml-sat, env(safe-area-inset-top, 0px)))) !important}
 
 /* ---------- Activity + Analysis: the frame fits four filter items on one line ---------- */
 html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-seg,
