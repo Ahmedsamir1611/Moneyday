@@ -407,3 +407,79 @@ html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-value {order: -
 html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-value {order: 0 !important}
 html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-sign {order: 1 !important}
 html body [dir="rtl"] .mt-root.mt-root .mt-page.is-on .mt-bigamt-cur {order: 2 !important}
+
+/* ============================================================
+   ACCOUNTS + ACTIVITY: the frame's flat accent card and its 24
+   ============================================================ */
+/* the total card is one flat accent fill, the same value the Home hero uses */
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero {background: var(--accent) !important; background-image: none !important;
+  border: 0 !important; border-radius: 22px !important; box-shadow: 0 8px 20px -14px var(--accent-glow) !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero-label {font: 500 10.5px/1 var(--ml-mono) !important; letter-spacing: .09em !important;
+  text-transform: uppercase !important; color: rgba(255,255,255,.82) !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero-value {font: 700 34px/1.05 var(--ml-font) !important; letter-spacing: -.032em !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero-note {font: 400 12.5px/1.4 var(--ml-font) !important; color: rgba(255,255,255,.9) !important}
+/* the section head sits 24 under the card, the way every block on Home does */
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero + .mt-card-head {margin-top: 24px !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-card-head {margin-bottom: 12px !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-accounts {gap: 8px !important}
+/* Activity: day heads and their rows keep the frame's rhythm */
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-day {margin-top: 24px !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-day:first-child {margin-top: 12px !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-day-head {margin-bottom: 4px !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-day-name {font: 500 10.5px/1 var(--ml-mono) !important; letter-spacing: .09em !important; text-transform: uppercase !important; color: var(--ml-ink-2) !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-day-sum {font: 500 11.5px/1 var(--ml-mono) !important; color: var(--ml-ink-2) !important}
+/* the app paints a white-to-transparent overlay on the card's ::after; the frame's fill is flat */
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero::after,
+html body .mt-root.mt-root .mt-screen:has(.mt-accounts) .mt-hero::before {display: none !important; background: none !important}
+/* header clearance: the frame's header block ends at 70 (16 top pad + 54 head) and the first
+   block keeps its own 24 margin, so Home's month bar lands at 82 and a hero at 94.
+   Live had a fixed 88 topbar + 12 clearance = 100. Match the frame. */
+html body .mt-root.mt-root .mt-topbar {padding-bottom: 0 !important}
+html body .mt-root.mt-root .mt-scroll {padding-top: 70px !important}
+
+/* ---------- Activity + Analysis: the frame fits four filter items on one line ---------- */
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-seg,
+html body .mt-root.mt-root .mlan-chips .mt-seg {flex-wrap: nowrap !important; overflow-x: auto !important; height: 38px !important}
+html body .mt-root.mt-root .mt-screen:has(.mt-days) .mt-seg > *,
+html body .mt-root.mt-root .mlan-chips .mt-seg > * {flex: 1 1 0 !important; min-width: 0 !important; padding: 0 6px !important; font-size: 12.5px !important; white-space: nowrap !important}
+/* Activity day label reads as a mono caption above the rows in the frame */
+html body .mt-root.mt-root .mt-day-name {font-family: var(--ml-mono) !important; font-size: 10.5px !important; letter-spacing: .09em !important; text-transform: uppercase !important; font-weight: 500 !important}
+html body .mt-root.mt-root .mt-day-sum {font-family: var(--ml-mono) !important; font-size: 11.5px !important}
+/* Analysis: the net cashflow card leaves the two-up grid, so it becomes a full-width stack
+   (label, value, badge) and must not keep the grid's content-box width, which overflowed the screen. */
+html body .mt-root.mt-root .mlan-root > .mt-card {width: auto !important; box-sizing: border-box !important; display: block !important}
+html body .mt-root.mt-root .mlan-pair + .mt-card > * {display: block !important}
+html body .mt-root.mt-root .mlan-pair + .mt-card > .mlan-lb {font: 500 10.5px/1 var(--ml-mono) !important; letter-spacing: .09em !important; text-transform: uppercase !important; color: var(--ink-3) !important}
+html body .mt-root.mt-root .mlan-pair + .mt-card > b {font: 700 34px/1.05 var(--ml-font) !important; letter-spacing: -.032em !important; margin: 8px 0 10px !important}
+html body .mt-root.mt-root .mlan-pair + .mt-card > .mlan-ch {display: inline-block !important; width: auto !important; margin: 0 !important}
+
+/* ---------- Bills: one hero card carries the facts and the cycle strip ---------- */
+html body .mt-root.mt-root .md-bfacts {display: flex; gap: 8px; align-items: flex-end; margin-top: 14px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.18) !important}
+html body .mt-root.mt-root .md-bfacts .md-bf {display: flex; flex-direction: column; gap: 2px; min-width: 34px}
+html body .mt-root.mt-root .md-bfacts .md-bf-wide {margin-inline-start: auto; text-align: end}
+html body .mt-root.mt-root .md-bfacts b {font: 600 13px/1.15 var(--ml-font) !important; color: #fff !important}
+html body .mt-root.mt-root .md-bfacts span {font: 400 10.5px/1.2 var(--ml-font) !important; color: rgba(255,255,255,.72) !important}
+html body .mt-root.mt-root .md-bstrip {display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px 4px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.18) !important}
+html body .mt-root.mt-root .md-bcell {position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 6px; border-radius: 10px}
+html body .mt-root.mt-root .md-bcell i {font: 400 9.5px/1 var(--ml-font) !important; font-style: normal; color: rgba(255,255,255,.62) !important}
+html body .mt-root.mt-root .md-bcell b {font: 600 12px/1 var(--ml-font) !important; color: #fff !important}
+html body .mt-root.mt-root .md-bcell.is-today {background: rgba(255,255,255,.18) !important}
+html body .mt-root.mt-root .md-bcell u {width: 4px; height: 4px; border-radius: 99px; background: #fff; text-decoration: none}
+/* "Add a bill" is a link in the section head in the frame, not a full-width button */
+html body .mt-root.mt-root .mbu-sec {display: flex !important; align-items: center !important; gap: 10px !important; height: auto !important; padding: 0 !important}
+html body .mt-root.mt-root .mbu-sec .mbu-add {margin-inline-start: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; padding: 0 !important; background: none !important; box-shadow: none !important; color: var(--ml-accent-ink) !important; font: 600 12.5px/1 var(--ml-font) !important}
+
+/* the merged hero keeps its own foot row out of the way */
+html body .mt-root.mt-root .mt-hero.is-tight:has(.md-bfacts) .mt-hero-foot {display: none !important}
+/* "Add a bill" stays on the section head row */
+html body .mt-root.mt-root .mbu-sec {flex-wrap: nowrap !important}
+html body .mt-root.mt-root .mbu-sec .mbu-add.mbu-add {width: auto !important; flex: 0 0 auto !important; margin-inline-start: auto !important}
+/* the day label wins over the earlier Activity rule */
+html body .mt-root.mt-root .mt-day-name.mt-day-name {font-family: var(--ml-mono) !important; font-size: 10.5px !important; letter-spacing: .09em !important; text-transform: uppercase !important; font-weight: 500 !important; color: var(--ml-ink-3) !important}
+html body .mt-root.mt-root .mt-day-sum.mt-day-sum {font-family: var(--ml-mono) !important; font-size: 11.5px !important}
+/* Budgets: the standing note under the empty-state button */
+html body .mt-root.mt-root .md-bnote {margin: 14px 0 0 !important; font: 400 11.5px/1.45 var(--ml-font) !important; color: var(--ml-ink-3) !important; text-align: center !important}
+html body [dir="rtl"] .mt-root.mt-root .md-bnote {font-family: var(--ml-font-ar) !important}
+
+/* net cashflow card keeps the full row width in both directions */
+html body .mt-root.mt-root .md-ana-net{inline-size:100% !important;width:100% !important;flex:1 1 100% !important;margin-inline:0 !important;box-sizing:border-box !important}

@@ -180,7 +180,10 @@
     if (scObserved !== sc) {
       try { new MutationObserver(soon).observe(sc, { attributes: true, attributeFilter: ['style'] }); scObserved = sc; } catch (e) {}
     }
-    var want = Math.round(tb.getBoundingClientRect().height) + 12;
+    var want = Math.round(tb.getBoundingClientRect().height); /* frame: the first block keeps its own
+       margin and there is no extra clearance under the header (Home's month bar lands at 82
+       in frame terms, an Accounts hero at 94). The topbar's own top padding carries the
+       device's status-bar allowance, which the frames do not draw. */
     if (sc.style.getPropertyValue('padding-top') !== want + 'px') {
       sc.style.setProperty('padding-top', want + 'px', 'important');
       sc.setAttribute('data-mdpad', String(want));
@@ -225,7 +228,129 @@
       if (el.textContent !== want) el.textContent = want;
     }
   }
-  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); } catch (e) {} }
+  /* ---------- Analysis: the frame's order ----------
+     filter row, then the Expenses|Income toggle, then Spent beside Income, then Net cashflow
+     full width, then the chart. The app draws Spent alone, Income and Net cashflow side by side,
+     and the toggle inside the chart card. Move the nodes once; each guard makes the move a no-op
+     afterwards so the 400ms pass cannot loop. */
+  function paintAnalysis() {
+    var root = document.querySelector('.mlan-root');
+    if (!root) return;
+    var chips = root.querySelector('.mlan-chips');
+    var sp = root.querySelector('.mlan-sp');
+    var pair = root.querySelector('.mlan-pair');
+    var card = root.querySelector('.mlan-card');
+    if (!chips || !sp || !pair || !card) return;
+    var i, seg = null, net = null;
+    for (i = 0; i < card.children.length; i++) {
+      if (card.children[i].classList.contains('mt-seg')) { seg = card.children[i]; break; }
+    }
+    if (seg && seg.parentElement === card) chips.insertAdjacentElement('afterend', seg);
+    if (sp.parentElement !== pair) pair.insertBefore(sp, pair.firstChild);
+    for (i = 0; i < pair.children.length; i++) {
+      if (/Net cashflow|صافي التدفق/i.test(pair.children[i].textContent || '')) { net = pair.children[i]; break; }
+    }
+    if (net && net.parentElement === pair) { net.classList.add('md-ana-net'); pair.insertAdjacentElement('afterend', net); }
+  }
+  /* ---------- Bills: the frame draws one hero card ----------
+     label, total, three facts, a hairline, then the cycle's last two weeks as a date strip, and
+     "Add a bill" as a link in the section head rather than a full-width button under it.
+     The app draws two stacked cards and a button. Merge the facts into the hero, build the strip
+     from the cycle's own dates, and hide the second card. Runs once. */
+  function billsFacts() {
+    var hero = document.querySelector('.mt-hero.is-tight');
+    var mbu = document.querySelector('.mbu');
+    if (!hero || !mbu) return;
+    var second = mbu.querySelector('.mbu-hero');
+    if (!second || hero.getAttribute('data-mdbills') === '1') return;
+    var ar = isArabic();
+    var nf = new Intl.NumberFormat(ar ? 'ar-EG' : 'en-GB');
+    var paidN = '', openN = '';
+    var foot = hero.querySelector('.mt-hero-foot');
+    if (foot) {
+      var t = (foot.textContent || '');
+      var m = t.match(/(\d+)\s*paid/i) || t.match(/([\u0660-\u0669\d]+)\s*مدفوع/);
+      if (m) paidN = m[1];
+      foot.style.display = 'none';
+    }
+    var pace = second.querySelector('.mbu-pace');
+    if (pace) {
+      var cells = pace.children;
+      for (var i = 0; i < cells.length; i++) {
+        var txt = (cells[i].textContent || '').trim();
+        var num = (txt.match(/[\u0660-\u0669\d]+/) || [''])[0];
+        if (/open|متبق|مفتوح/i.test(txt)) openN = num;
+        else if (/paid|مدفوع/i.test(txt) && !paidN) paidN = num;
+      }
+    }
+    /* the next bill due, from the first row in the list */
+    var row = mbu.querySelector('.mbu-row');
+    var nextName = '', nextDate = '';
+    if (row) {
+      var nameEl = row.querySelector('.mbu-t > span') || row.querySelector('.mbu-t');
+      if (nameEl) nextName = (nameEl.textContent || '').trim();
+      var dateEl = row.querySelector('.mbu-t2 > span');
+      if (dateEl) nextDate = (dateEl.textContent || '').trim();
+    }
+    /* counts straight from the list, so they never depend on the wording */
+    var allRows = mbu.querySelectorAll('.mbu-row');
+    var paidRows = 0;
+    for (var r2 = 0; r2 < allRows.length; r2++) { if (allRows[r2].querySelector('s')) paidRows++; }
+    paidN = String(paidRows);
+    openN = String(allRows.length - paidRows);
+    var facts = document.createElement('div');
+    facts.className = 'md-bfacts';
+    facts.innerHTML =
+      '<div class="md-bf"><b>' + (paidN ? nf.format(Number(paidN.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); }))) : '0') + '</b><span>' + (ar ? 'مدفوع' : 'paid') + '</span></div>' +
+      '<div class="md-bf"><b>' + (openN ? nf.format(Number(openN.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); }))) : '0') + '</b><span>' + (ar ? 'لسه مفتوح' : 'still open') + '</span></div>' +
+      '<div class="md-bf md-bf-wide"><b>' + (nextName || (ar ? 'مفيش فواتير' : 'No bills')) + '</b><span>' + (nextDate ? (ar ? 'مستحق ' + nextDate : 'next due ' + nextDate) : '') + '</span></div>';
+    hero.appendChild(facts);
+
+    /* the cycle's last two weeks, ending today */
+    var strip = document.createElement('div');
+    strip.className = 'md-bstrip';
+    var today = new Date();
+    var AR_WD2 = ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'];
+    var EN_WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var dueDays = {};
+    var rows = mbu.querySelectorAll('.mbu-row');
+    for (var r = 0; r < rows.length; r++) {
+      var rt = rows[r].textContent || '';
+      var dm = rt.match(/(\d{1,2})\s+[A-Za-z\u0600-\u06FF]{3,}/);
+      if (dm) dueDays[Number(dm[1])] = 1;
+    }
+    for (var d = 13; d >= 0; d--) {
+      var dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - d);
+      var cell = document.createElement('div');
+      cell.className = 'md-bcell' + (d === 0 ? ' is-today' : '');
+      var wd = document.createElement('i');
+      wd.textContent = ar ? AR_WD2[dt.getDay()] : EN_WD[dt.getDay()];
+      var num = document.createElement('b');
+      num.textContent = nf.format(dt.getDate());
+      cell.appendChild(wd); cell.appendChild(num);
+      if (dueDays[dt.getDate()]) { var dot = document.createElement('u'); cell.appendChild(dot); }
+      strip.appendChild(cell);
+    }
+    hero.appendChild(strip);
+    second.style.display = 'none';
+    hero.setAttribute('data-mdbills', '1');
+  }
+
+  /* ---------- Budgets: the frame closes the empty-state card with the standing note ---------- */
+  function budgetNote() {
+    var card = document.querySelector('.mbu-empty');
+    if (!card || card.getAttribute('data-mdnote') === '1') return;
+    var ar = isArabic();
+    var p = document.createElement('p');
+    p.className = 'md-bnote';
+    p.textContent = ar
+      ? 'ميزانية لكل تصنيف بتفضل شغالة في كل الشهور لحد ما تغيرها.'
+      : 'A budget per category carries to every month until you change it.';
+    card.appendChild(p);
+    card.setAttribute('data-mdnote', '1');
+  }
+
+  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); billsFacts(); budgetNote(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
