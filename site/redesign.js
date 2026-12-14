@@ -5,6 +5,24 @@
 (function () {
   'use strict';
 
+  /* ---------- motion runs whatever the device's reduced-motion setting says ----------
+     He asked for the design's motion to play regardless. This answers the JS side; the
+     stylesheet re-declares the app's own timings for the CSS side. */
+  try {
+    var mqOrig = window.matchMedia;
+    if (mqOrig) {
+      window.matchMedia = function (q) {
+        var m = mqOrig.apply(window, arguments);
+        try {
+          if (typeof q === 'string' && q.indexOf('prefers-reduced-motion') !== -1) {
+            Object.defineProperty(m, 'matches', { configurable: true, get: function () { return false; } });
+          }
+        } catch (e) {}
+        return m;
+      };
+    }
+  } catch (e) {}
+
   /* ---------- preview harness: pin the language from ?lang=, and go read-only ---------- */
   var P = new URLSearchParams(location.search);
   var pinLang = P.get('lang');
@@ -133,7 +151,8 @@
     ['days left this month', 'days left this cycle'],
     ['Transfers', 'Transfer'],
     ['فلوسك راحت فين', 'راحت فين'],
-    ['الحركات', 'الحركة']
+    ['الحركات', 'الحركة'],
+    ['صافي الكاش', 'الصافي']
   ];
   function paintCopy() {
     var hero = document.querySelector('.mlh-l');
@@ -242,16 +261,24 @@
     for (i = 0; i < card.children.length; i++) {
       if (card.children[i].classList.contains('mt-seg')) { seg = card.children[i]; break; }
     }
-    if (seg && seg.parentElement === card) chips.insertAdjacentElement('afterend', seg);
     if (sp.parentElement !== pair) pair.insertBefore(sp, pair.firstChild);
+    /* the summary cards, never the toggle once it lives inside the pair */
+    var cards = [];
     for (i = 0; i < pair.children.length; i++) {
-      var nt = (pair.children[i].textContent || '').replace(/\s+/g, '');
-      if (/netcashflow|صافيالتدفق|صافىالتدفق/i.test(nt)) { net = pair.children[i]; break; }
+      if (pair.children[i].classList.contains('mt-seg')) continue;
+      cards.push(pair.children[i]);
     }
-    /* the net card is the third card in the pair; fall back to it if the label is worded differently */
-    if (!net && pair.children.length > 2) net = pair.children[pair.children.length - 1];
+    for (i = 0; i < cards.length; i++) {
+      var nt = (cards[i].textContent || '').replace(/\s+/g, '');
+      if (/netcashflow|الصافي|صافيالتدفق|صافىالتدفق|صافيالكاش|صافىالكاش/i.test(nt)) { net = cards[i]; break; }
+    }
     if (net && net.parentElement === pair) { net.classList.add('md-ana-net'); pair.insertAdjacentElement('afterend', net); }
+    /* the toggle goes back inside the card, above the two columns */
+    if (seg && seg.parentElement !== pair) pair.insertBefore(seg, pair.firstChild);
+    if (seg) seg.classList.add('md-ana-seg');
+    pair.classList.add('md-ana-one');
   }
+
   /* ---------- the category form's icon picker: a row on the form that opens a sheet ----------
      The app draws a grid of icon buttons inline on the form. The rule is a row that opens a
      sheet, so the row goes above the grid, the grid stays exactly where it is and only moves
@@ -410,7 +437,79 @@
     card.setAttribute('data-mdnote', '1');
   }
 
-  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); billsFacts(); budgetNote(); iconPick(); } catch (e) {} }
+  /* ---------- Activity: the frame opens straight into the month bar ----------
+     The title and subtitle live in the shared topbar, so they are hidden only while that
+     tab is the active one, and the padding under the header re-stamps from the new height. */
+  function activityHead() {
+    var tabs = document.querySelectorAll('.mt-tab'), idx = -1, i;
+    for (i = 0; i < tabs.length; i++) { if (tabs[i].classList.contains('is-on')) { idx = i; break; } }
+    var tb = document.querySelector('.mt-topbar');
+    if (!tb) return;
+    var title = null;
+    for (i = 0; i < tb.children.length; i++) {
+      if (tb.children[i].classList.contains('mt-top-actions')) continue;
+      if ((tb.children[i].textContent || '').trim().length) { title = tb.children[i]; break; }
+    }
+    if (!title) return;
+    if (idx === 1) title.setAttribute('data-mdhide', '1');
+    else if (title.getAttribute('data-mdhide')) title.removeAttribute('data-mdhide');
+  }
+
+  function markLang() {
+    try {
+      var root = document.querySelector('.mt-root');
+      var ar = (pin && pin.lang === 'ar') || (root && getComputedStyle(root).direction === 'rtl') || /^ar/i.test(document.documentElement.lang || '') || (root && root.getAttribute('dir') === 'rtl');
+      document.documentElement.classList.toggle('md-ar', !!ar);
+    } catch (e) {}
+  }
+  /* ---------- Analysis: the frame draws the daily spend as bars, not a line ----------
+     Same series the app already computes: the polyline it draws carries one point per day.
+     The bars are built from those points, so nothing about the data or its maths changes;
+     the line, its area and its dots are hidden and the bars take their place. */
+  function dailyBars() {
+    var svgs = document.querySelectorAll('.mlan-card svg'), svg = null, line = null;
+    for (var k = 0; k < svgs.length; k++) {
+      var pl = svgs[k].querySelector('polyline');
+      if (pl) { svg = svgs[k]; line = pl; break; }
+    }
+    if (!svg || !line || svg.getAttribute('data-mdbars') === '1') return;
+    var pts = (line.getAttribute('points') || '').trim().split(/\s+/).map(function (p) {
+      var a = p.split(',');
+      return [parseFloat(a[0]), parseFloat(a[1])];
+    }).filter(function (p) { return isFinite(p[0]) && isFinite(p[1]); });
+    if (!pts.length) return;
+    var grid = svg.querySelector('line');
+    var base = grid ? parseFloat(grid.getAttribute('y1')) : 188;
+    var area = svg.querySelector('path');
+    if (area) area.style.display = 'none';
+    line.style.display = 'none';
+    var dots = svg.querySelectorAll('circle');
+    for (var d = 0; d < dots.length; d++) dots[d].style.display = 'none';
+    var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'md-bars');
+    for (var i = 0; i < pts.length; i++) {
+      var h = base - pts[i][1];
+      if (h < 1) continue;
+      var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      r.setAttribute('x', (pts[i][0] - 3).toFixed(1));
+      r.setAttribute('y', pts[i][1].toFixed(1));
+      r.setAttribute('width', '6');
+      r.setAttribute('height', h.toFixed(1));
+      r.setAttribute('rx', '2.4');
+      r.setAttribute('fill', 'var(--mt-out)');
+      r.setAttribute('opacity', '.92');
+      g.appendChild(r);
+    }
+    /* under the shading the app draws over the days that have not happened yet */
+    var shade = null;
+    var rects = svg.querySelectorAll('rect');
+    for (var j = 0; j < rects.length; j++) { shade = rects[j]; break; }
+    if (shade && shade.parentNode === svg) svg.insertBefore(g, shade);
+    else svg.appendChild(g);
+    svg.setAttribute('data-mdbars', '1');
+  }
+
+  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); billsFacts(); budgetNote(); iconPick(); dailyBars(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);

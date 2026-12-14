@@ -500,3 +500,85 @@ html body .mt-root.mt-root .mt-iconpick[data-mdic="1"]{display:none !important}
 .md-icsheet .md-icgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .md-icsheet .md-icgrid .mt-iconpick-btn{width:100%;aspect-ratio:1;border-radius:14px;display:grid;place-items:center;background:var(--ml-surface-2);border:1px solid transparent;color:var(--ml-ink)}
 .md-icsheet .md-icgrid .mt-iconpick-btn.is-on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+
+/* ---------- motion ----------
+   He asked for the design's motion to run regardless of the device's reduced-motion setting.
+   These re-declare the app's own timings and curves at a specificity its reduce block cannot
+   beat, so nothing else in the app changes. */
+html body .mt-view {animation: mt-in .2s cubic-bezier(.2,.9,.24,1) !important}
+html body .mt-page.mt-page {transition: opacity .18s ease, transform .26s cubic-bezier(.16,1,.3,1), visibility 0s linear .26s !important}
+html body .mt-page.mt-page.is-on {transition: opacity .18s ease, transform .26s cubic-bezier(.16,1,.3,1), visibility 0s !important}
+html body .mt-sheet {animation: mt-sheet-in .28s cubic-bezier(.16,1,.3,1) !important}
+html body .mt-toast {animation: mt-toast-in .22s cubic-bezier(.16,1,.3,1) !important}
+html body .mt-row {transition: opacity .16s ease, transform .16s ease !important; animation: mt-row-in .24s cubic-bezier(.2,.9,.24,1) !important}
+html body .mt-tab svg {transition: transform .26s cubic-bezier(.22,.9,.24,1) !important}
+html body .mt-bar-fill {animation: mt-bar-in .45s cubic-bezier(.2,.9,.24,1) !important}
+html body .mt-chart-line {animation: mt-draw .65s cubic-bezier(.25,.9,.3,1) !important}
+html body .mt-bars-fill {animation: mt-rise .45s cubic-bezier(.2,.9,.24,1) !important}
+html body .mt-ring circle {animation: mt-arc-in .5s cubic-bezier(.2,.9,.24,1) !important}
+html body .mt-keypad {animation: mt-keypad-in .2s cubic-bezier(.16,1,.3,1) !important}
+html body .mt-key {transition: transform .12s ease, background .16s ease !important}
+html body .mt-topbar {transition: transform .28s cubic-bezier(.22,.8,.24,1), opacity .22s ease !important}
+
+/* Activity: the frame opens straight into the month bar, so the shared topbar's title block
+   is hidden while that tab is on and the header's height collapses with it. */
+html body [data-mdhide="1"] {display: none !important}
+
+/* Activity chips: the frame's rows are tighter than the app's, and its chips sit at 32. */
+html body .mt-root.mt-root .mt-scrollrow > * {height: 32px !important; font-size: 12px !important; padding: 0 13px !important}
+html body .mt-root.mt-root .mt-scrollrow {height: 36px !important; padding: 1px 0 3px !important}
+
+/* Analysis: the frame's summary is one card with the toggle on its own top row and the two
+   figures as columns inside it. */
+html body .mt-root.mt-root .mlan-pair.md-ana-one {display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 0 18px !important; align-items: start !important; background: var(--ml-surface) !important; border: 1px solid var(--ml-rim) !important; border-radius: 18px !important; padding: 14px 16px 16px !important}
+html body .mt-root.mt-root .mlan-pair.md-ana-one > .mt-card {background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; min-width: 0 !important}
+html body .mt-root.mt-root .mlan-pair.md-ana-one > .md-ana-seg {grid-column: 1 / -1 !important; justify-self: start !important; width: auto !important; height: 30px !important; margin: 0 0 14px !important; padding: 3px !important; background: var(--ml-surface-2) !important; border-radius: 999px !important; gap: 2px !important}
+html body .mt-root.mt-root .mlan-pair.md-ana-one > .md-ana-seg .mt-seg-btn {height: 24px !important; padding: 0 14px !important; font-size: 12px !important; border-radius: 999px !important; background: transparent !important}
+html body .mt-root.mt-root .mlan-pair.md-ana-one > .md-ana-seg .mt-seg-btn.is-on {background: var(--ml-surface) !important; color: var(--ml-ink) !important}
+html body .mt-root.mt-root .mlan-pair.md-ana-one .mlan-sub {display: block !important; margin-top: 2px !important}
+
+/* Bills: the section head was 23px tall with its text flush to the card edge, and the row's
+   own height (44.5) was smaller than its content, which cut the date's last line. */
+html body .mt-root.mt-root .mbu-sec {min-height: 26px !important; align-items: center !important; padding: 0 2px !important; overflow: visible !important}
+html body .mt-root.mt-root .mbu-sec > * {line-height: 1.4 !important; overflow: visible !important}
+html body .mt-root.mt-root .mbu-row {height: auto !important; min-height: 66px !important; overflow: visible !important}
+html body .mt-root.mt-root .mbu-row .mbu-open {height: auto !important; padding-inline-end: 10px !important}
+html body .mt-root.mt-root .mbu-row .mbu-t2 {line-height: 1.5 !important; padding-bottom: 1px !important}
+
+/* ---------- regressions seen in the captures ---------- */
+/* the toggle inside the Analysis card: segments size to their label, never ellipsize */
+html body .mt-root.mt-root .mlan-pair.md-ana-one > .md-ana-seg {width: auto !important; max-width: 100% !important; display: inline-flex !important}
+html body .mt-root.mt-root .mlan-pair.md-ana-one > .md-ana-seg .mt-seg-btn {flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; padding: 0 16px !important; white-space: nowrap !important; overflow: visible !important; text-overflow: clip !important; font-size: 12.5px !important}
+/* Arabic labels: the app letterspaces and uppercases its kicker labels, which breaks Arabic
+   joining and made الصافي read as a smear. Arabic gets its natural spacing instead. */
+html body [dir="rtl"] .mt-root.mt-root .mlan-lb,
+html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-k,
+html body [dir="rtl"] .mt-root.mt-root .mt-insights .mt-k {letter-spacing: 0 !important; text-transform: none !important; font-size: 11px !important}
+/* the net card: compact around its number, label on one line */
+html body .mt-root.mt-root .md-ana-net {padding: 14px 16px 15px !important; min-height: 0 !important; height: auto !important; display: block !important}
+html body .mt-root.mt-root .md-ana-net .mlan-lb {white-space: nowrap !important; overflow: visible !important; letter-spacing: 0 !important; text-transform: none !important; font-size: 11px !important}
+html body .mt-root.mt-root .md-ana-net b {margin: 3px 0 9px !important; line-height: 1.02 !important}
+html body .mt-root.mt-root .md-ana-net .mlan-ch {margin-top: 0 !important}
+/* Activity: the account chips wrap instead of running off the screen edge */
+html body .mt-root.mt-root .mt-scrollrow {flex-wrap: wrap !important; height: auto !important; overflow: visible !important; row-gap: 6px !important}
+/* Activity rows: the frame's density */
+html body .mt-root.mt-root .mt-days .mt-row {min-height: 52px !important; padding: 6px 0 !important}
+/* Home and Accounts: once the header slides away, a scrim keeps the status bar legible */
+html body .mt-root.mt-root:has(.mt-topbar.ml-hide)::before {content: "" !important; position: fixed !important; inset-inline: 0 !important; top: 0 !important; height: calc(env(safe-area-inset-top, 0px) + 26px) !important; background: linear-gradient(180deg, var(--mt-bg, #0b1226) 0%, transparent 100%) !important; z-index: 7 !important; pointer-events: none !important}
+
+/* Arabic typography, keyed off the class the script sets on <html>: the app letterspaces and
+   uppercases its kicker labels, which breaks Arabic joining, and no dir attribute exists to
+   hang a rule on. */
+html.md-ar .mt-root.mt-root .mlan-lb,
+html.md-ar .mt-root.mt-root .mt-hero .mlh-k,
+html.md-ar .mt-root.mt-root .mt-insights .mt-k,
+html.md-ar .mt-root.mt-root .mt-field-label,
+html.md-ar .mt-root.mt-root .mt-ring-label,
+html.md-ar .mt-root.mt-root .mt-day-name {letter-spacing: 0 !important; text-transform: none !important}
+html.md-ar .mt-root.mt-root .md-ana-net .mlan-lb {font-size: 11px !important; letter-spacing: 0 !important}
+html.md-ar .mt-root.mt-root .md-ana-net b {font-size: 32px !important; margin: 2px 0 8px !important}
+/* the frame's daily chart is bars: the rise the app gives its own bars, on ours */
+html body .md-bars rect {animation: mt-rise .45s cubic-bezier(.2,.9,.24,1) both !important; transform-origin: bottom center}
+html.md-ar .mt-root.mt-root .md-ana-net .mlan-lb {font-size: 11.5px !important}
+/* the net card's label is the one word that has to read at a glance */
+html body .mt-root.mt-root .md-ana-net .mlan-lb {font-size: 12px !important; color: var(--ml-ink-2) !important}
