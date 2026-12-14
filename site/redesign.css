@@ -1,0 +1,132 @@
+/* Moneyday redesign: step 0 (shared base) + step 1 (Home).
+   Every number here is measured from the signed-off frames' own CSS (app.css in the frame
+   package), not from the prose table and not from memory. Where the two disagreed the frame
+   won, and the four Home numbers corrected on 14 Dec are marked FIX.
+   Selectors are the live app's own classes, so no markup is rewritten. */
+
+/* ---------- faces ---------- */
+@font-face { font-family: 'PlexSans'; font-style: normal; font-weight: 100 700; font-display: swap;
+  src: url(fonts/plexsans-latin-400.woff2) format('woff2'); }
+@font-face { font-family: 'PlexArabic'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/arabic-400.woff2) format('woff2'); }
+@font-face { font-family: 'PlexArabic'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url(fonts/arabic-500.woff2) format('woff2'); }
+@font-face { font-family: 'PlexArabic'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(fonts/arabic-600.woff2) format('woff2'); }
+@font-face { font-family: 'PlexMono'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(fonts/mono-400.woff2) format('woff2'); }
+@font-face { font-family: 'PlexMono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url(fonts/mono-500.woff2) format('woff2'); }
+
+/* ---------- header ---------- */
+html body .mt-root.mt-root .mt-brand-name {font: 500 26px/1.1 var(--ml-font) !important; letter-spacing: -.02em !important}
+html body .mt-root.mt-root .mt-brand-sub {font: 400 12.5px/1.5 var(--ml-font) !important; color: var(--ml-ink-2) !important; margin-top: 4px !important}
+
+/* ---------- month bar: two 34 circles, label 13.5/500 ---------- */
+html body .mt-root.mt-root .mt-monthbar .mt-nav {width:34px !important; height:34px !important; flex:0 0 34px !important; border-radius: 999px !important; background: var(--ml-surface-2) !important; border: 1px solid var(--ml-ring) !important; box-shadow: inset 0 1px 0 var(--ml-rim) !important; color: var(--ml-ink-2) !important; font: 400 15px/1 var(--ml-font) !important; padding: 0 !important}
+html body .mt-root.mt-root .mt-monthbar .mt-nav svg {width:15px !important; height:15px !important; opacity:1 !important}
+html body .mt-root.mt-root .mt-monthbar .mt-month-name {font: 500 13.5px/1.2 var(--ml-font) !important; letter-spacing: -.005em !important}
+
+/* ---------- hero: radius 22, 16/18/14, the accent gradient with the bloom ---------- */
+html body .mt-root.mt-root .mt-hero.mlh-on {margin-inline: 0 !important; padding: 16px 18px 14px !important; border-radius: 22px !important; border: 0 !important; background:
+  radial-gradient(118% 104% at 92% -18%, rgba(255,255,255,.26) 0%, rgba(255,255,255,0) 54%),
+  radial-gradient(102% 92% at 2% 112%, #0f1a52 0%, rgba(0,0,0,0) 62%),
+  linear-gradient(150deg, #3f68e8 0%, #2b4cc2 55%, #0f1a52 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 8px 20px -14px var(--accent-glow) !important}
+html body .mt-root.mt-root .mt-hero .mlh-eye {width: 30px !important; height: 30px !important; border-radius: 999px !important; top: 0 !important}
+html body .mt-root.mt-root .mt-hero .mlh-eye svg {width: 15px !important; height: 15px !important}
+html body .mt-root.mt-root .mt-hero .mlh-k {font: 500 10.5px/1 var(--ml-mono) !important; letter-spacing: .09em !important; text-transform: uppercase !important; color: rgba(255,255,255,.82) !important}
+html body .mt-root.mt-root .mt-hero .mlh-v {margin: 8px 0 2px !important; gap: 7px !important}
+html body .mt-root.mt-root .mt-hero .mlh-v b {font: 700 34px/1.05 var(--ml-font) !important; letter-spacing: -.032em !important}
+html body .mt-root.mt-root .mt-hero .mlh-v i {font: 600 13px/1 var(--ml-font) !important; letter-spacing: 0 !important; opacity: .9 !important; color: #fff !important}
+html body .mt-root.mt-root .mt-hero .mlh-l {font: 400 12.5px/1.35 var(--ml-font) !important; color: rgba(255,255,255,.92) !important; margin-top: 4px !important}
+/* the track is 6px; the app's own fill is a real child (.mlh-bw i) whose width it computes from the cycle */
+html body .mt-root.mt-root .mt-hero .mlh-bar {display:block !important; height:6px !important; border-radius:99px !important; background: rgba(255,255,255,.26) !important; margin: 14px 0 7px !important; overflow: hidden !important}
+html body .mt-root.mt-root .mt-hero .mlh-bw {display:block !important; height:6px !important; border-radius:99px !important; margin-top:-6px !important; overflow:hidden !important}
+html body .mt-root.mt-root .mt-hero .mlh-bw i {display:block !important; height:100% !important; border-radius:99px !important; background:#fff !important}
+html body .mt-root.mt-root .mt-hero .mlh-s {display:flex !important; justify-content:flex-start !important; font: 400 11px/1.4 var(--ml-font) !important; letter-spacing: 0 !important; text-transform: none !important; color: rgba(255,255,255,.88) !important; margin-top: 0 !important}
+html body .mt-root.mt-root .mt-hero .mlh-s > *:not(:first-child) {display:none !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-k,
+html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-s {font-family: var(--ml-font-ar) !important; letter-spacing: 0 !important; text-transform: none !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-hero .mlh-v b {letter-spacing: 0 !important; font-weight: 500 !important}
+
+/* ---------- quick actions: one panel, four tiles inside it ---------- */
+html body .mt-root.mt-root .mt-quick {display: grid !important; grid-template-columns: repeat(4, minmax(0,1fr)) !important; gap: 6px !important; padding: 10px 8px !important; margin-top: 0 !important;
+  border: 0 !important; border-radius: 22px !important; background: var(--ml-surface) !important;
+  box-shadow: inset 0 0 0 1px var(--ml-ring), inset 0 1px 0 var(--ml-rim) !important}
+html body .mt-root.mt-root .mt-quick-btn {height: 70px !important; padding: 6px 2px 4px !important; gap: 6px !important; border-radius: 20px !important; background: none !important; border: 0 !important; box-shadow: none !important}
+html body .mt-root.mt-root .mt-quick-ic {width: 40px !important; height: 40px !important; border-radius: 14px !important;
+  background: linear-gradient(160deg, var(--a1, var(--accent)), var(--a2, var(--accent-deep))) !important}
+html body .mt-root.mt-root .mt-quick-label {font: 620 10.5px/1.1 var(--ml-font) !important; color: var(--ml-ink-2) !important; white-space: nowrap !important}
+
+/* ---------- cards ---------- */
+html body .mt-root.mt-root .mt-card {padding: 18px !important; border-radius: 22px !important}
+html body .mt-root.mt-root .mt-card-head .mt-h,
+html body .mt-root.mt-root .mt-card .mt-h {font: 500 14.5px/1.25 var(--ml-font) !important; letter-spacing: -.01em !important}
+html body .mt-root.mt-root .mt-link {font: 500 12px/1 var(--ml-font) !important; color: var(--ml-ink-2) !important; gap: 4px !important}
+
+/* ---------- ask card ---------- */
+html body .mt-root.mt-root .mt-card:has(.mlk-ic) {padding: 18px !important; gap: 11px !important; border-radius: 22px !important}
+html body .mt-root.mt-root .mlk-ic {width: 34px !important; height: 34px !important; border-radius: 12px !important; flex: 0 0 34px !important}
+html body .mt-root.mt-root .mlk-ic svg {width: 18px !important; height: 18px !important}
+html body .mt-root.mt-root .mlk-t {font: 640 13.5px/1.2 var(--ml-font) !important}
+html body .mt-root.mt-root .mlk-s {font: 400 11.5px/1.35 var(--ml-font) !important; color: var(--ml-ink-3) !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important}
+
+/* ---------- where it went: 108 ring, 13 figure, 8.5 kicker, 11 legend ---------- */
+html body .mt-root.mt-root .mt-ring-row {display: flex !important; align-items: center !important; gap: 16px !important}
+html body .mt-root.mt-root .mt-ring-wrap {width: 108px !important; height: 108px !important; flex: 0 0 108px !important; order: -1 !important}
+html body .mt-root.mt-root .mt-ring {width: 108px !important; height: 108px !important}
+html body .mt-root.mt-root .mt-ring-value {font: 500 13px/1 var(--ml-font) !important; letter-spacing: -.012em !important}
+html body .mt-root.mt-root .mt-ring-label {font: 500 8.5px/1 var(--ml-mono) !important; letter-spacing: .12em !important; text-transform: uppercase !important; color: var(--ml-ink-3) !important; margin-top: 3px !important}
+html body .mt-root.mt-root .mt-legend {gap: 8px !important}
+html body .mt-root.mt-root .mt-legend-item {gap: 2px 8px !important}
+html body .mt-root.mt-root .mt-legend-dot {width: 7px !important; height: 7px !important}
+html body .mt-root.mt-root .mt-legend-name {font: 400 11px/1.25 var(--ml-font) !important; color: var(--ml-ink-2) !important}
+html body .mt-root.mt-root .mt-legend-value {font: 500 11px/1 var(--ml-font) !important}
+
+/* ---------- insights: the kicker, the three wells ---------- */
+html body .mt-root.mt-root .mt-insights {gap: 10px !important; margin-top: 4px !important}
+html body .mt-root.mt-root .mt-insight {border-radius: 13px !important; padding: 9px 10px !important; gap: 4px !important; background: var(--ml-surface-2) !important; box-shadow: inset 0 0 0 1px var(--ml-ring) !important}
+html body .mt-root.mt-root .mt-insights .mt-k {font: 500 8.5px/1 var(--ml-mono) !important; letter-spacing: .1em !important; text-transform: uppercase !important; color: var(--ml-ink-3) !important}
+html body .mt-root.mt-root .mt-insight-value {font: 660 14.5px/1.1 var(--ml-font) !important; margin-top: 4px !important}
+html body .mt-root.mt-root .mt-insight-sub {font: 400 11.5px/1.3 var(--ml-font) !important; color: var(--ml-ink-3) !important; margin-top: 2px !important}
+
+/* ---------- coming up: day cells ---------- */
+html body .mt-root.mt-root .mt-daystrip {gap: 4px !important; align-items: start !important}
+html body .mt-root.mt-root .mt-daycell {box-sizing: border-box !important; width: 56px !important; height: 47px !important; border-radius: 12px !important; padding: 6px 0 5px !important}
+html body .mt-root.mt-root .mt-daycell-wd {font: 400 9.5px/1 var(--ml-font) !important; letter-spacing: 0 !important; color: var(--ml-ink-3) !important}
+html body .mt-root.mt-root .mt-daycell-num {font: 620 12.5px/1 var(--ml-font) !important}
+
+/* ---------- money rows: 12 and 10 type, 8px gaps, 8px padding, 30 icon at radius 10 ---------- */
+html body .mt-root.mt-root .mt-rows .mt-row {min-height: 0 !important; padding: 8px 0 !important; gap: 8px !important}
+html body .mt-root.mt-root .mt-rows .mt-row-icon {width: 30px !important; height: 30px !important; border-radius: 10px !important; flex: 0 0 30px !important}
+html body .mt-root.mt-root .mt-rows .mt-row-name {font: 400 12px/1.3 var(--ml-font) !important}
+html body .mt-root.mt-root .mt-rows .mt-row-meta {font: 400 10px/1.3 var(--ml-font) !important; color: var(--ml-ink-3) !important}
+html body .mt-root.mt-root .mt-rows .mt-row-amt {font: 500 12px/1 var(--ml-font) !important}
+
+/* ---------- empty state ---------- */
+html body .mt-root.mt-root .mt-empty-hint {font: 400 11.5px/1.5 var(--ml-font) !important; color: var(--ml-ink-3) !important}
+
+/* ---------- dock + fab ---------- */
+html body .mt-root.mt-root .mt-tabs {inset-inline: 18px !important; height: 64px !important; border-radius: 22px !important; padding: 0 6px !important}
+html body .mt-root.mt-root .mt-tab {height: 52px !important; gap: 4px !important; border-radius: 16px !important; padding: 6px 2px 4px !important}
+html body .mt-root.mt-root .mt-tab-label {font: 400 9.5px/1 var(--ml-font) !important}
+html body .mt-root.mt-root .mt-tab.is-active .mt-tab-label,
+html body .mt-root.mt-root .mt-tab[aria-current] .mt-tab-label {font-weight: 500 !important}
+html body .mt-root.mt-root .mt-fab {width: 58px !important; height: 58px !important; bottom: calc(88px + var(--ml-sab, env(safe-area-inset-bottom, 0px))) !important; border-radius: 50% !important; background: linear-gradient(160deg, var(--a1, var(--accent)), var(--a2, var(--accent))) !important; box-shadow: 0 8px 20px -10px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,.35) !important}
+
+/* ---------- sheets and fields: the base the later screens inherit ---------- */
+html body .mt-root.mt-root .mt-sheet {border-radius: 26px 26px 0 0 !important; background: var(--ml-surface) !important}
+html body .mt-root.mt-root .mt-field-label {font: 500 9.5px/1 var(--ml-mono) !important; letter-spacing: .1em !important; text-transform: uppercase !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-field-label {font-family: var(--ml-font-ar) !important; letter-spacing: 0 !important; text-transform: none !important}
+html body .mt-root.mt-root .mt-primary {border-radius: 14px !important; background: var(--accent) !important}
+
+/* ---------- rhythm ----------
+   The header is an absolute overlay and the app pads the scroll to clear it (146px on his phone).
+   That padding and the topbar's own top inset are the app's, and are left alone: overriding them
+   slid the month bar under the header. Only the gaps between blocks are set here. */
+html body .mt-root.mt-root .mt-view,
+html body .mt-root.mt-root .mt-screen {gap: 12px !important}
+
+/* ---------- page padding: 18 a side, the doc's --pad-page ---------- */
+html body .mt-root.mt-root .mt-scroll {padding-inline: 18px !important}
