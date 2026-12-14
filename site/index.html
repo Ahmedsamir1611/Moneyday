@@ -1753,7 +1753,7 @@ if(document.readyState==='complete')setTimeout(tick,30);else window.addEventList
       var mode="in";
       var uname=el("input",{type:"text",autocomplete:"nickname",autocapitalize:"none",autocorrect:"off",spellcheck:"false",maxlength:"20",style:"display:none"});
       var lblUn=el("label",{text:x.userL,style:"display:none"});
-      var email=el("input",{type:"text",inputmode:"email",autocomplete:"username",autocapitalize:"none",autocorrect:"off",spellcheck:"false",value:g("ml:email")||""});
+      var email=el("input",{type:"text",inputmode:"email",autocomplete:"username",autocapitalize:"none",autocorrect:"off",spellcheck:"false",value:(function(){var v=g("ml:email");return (v&&v!=="undefined"&&v!=="null")?v:"";})()});
       var pw=el("input",{type:"password",autocomplete:"current-password"});
       var pw2=el("input",{type:"password",autocomplete:"new-password",style:"display:none"});
       var lblPw=el("label",{text:x.pw});
