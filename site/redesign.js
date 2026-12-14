@@ -453,6 +453,8 @@
     if (!title) return;
     if (idx === 1) title.setAttribute('data-mdhide', '1');
     else if (title.getAttribute('data-mdhide')) title.removeAttribute('data-mdhide');
+    /* the frame has no avatar or header on Activity either: the whole bar goes */
+    tb.setAttribute('data-mdact', idx === 1 ? '1' : '0');
   }
 
   function markLang() {
@@ -485,27 +487,31 @@
     line.style.display = 'none';
     var dots = svg.querySelectorAll('circle');
     for (var d = 0; d < dots.length; d++) dots[d].style.display = 'none';
+    /* the app shades the days that have not happened yet; the frame has no such panel */
+    var rects = svg.querySelectorAll('rect');
+    for (var q = 0; q < rects.length; q++) {
+      var f = rects[q].getAttribute('fill') || '';
+      if (f.indexOf('fut') > -1) rects[q].style.display = 'none';
+    }
+    var gap = pts.length > 1 ? Math.abs(pts[1][0] - pts[0][0]) : 14.6;
+    var w = Math.max(3, Math.min(11.8, gap * 0.8));
     var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', 'md-bars');
     for (var i = 0; i < pts.length; i++) {
+      /* one slot per day, including the days with nothing spent: the frame draws a thin mark */
       var h = base - pts[i][1];
-      if (h < 1) continue;
+      if (!(h > 1.5)) h = 1.5;
       var r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      r.setAttribute('x', (pts[i][0] - 3).toFixed(1));
-      r.setAttribute('y', pts[i][1].toFixed(1));
-      r.setAttribute('width', '6');
+      r.setAttribute('x', (pts[i][0] - w / 2).toFixed(1));
+      r.setAttribute('y', (base - h).toFixed(1));
+      r.setAttribute('width', w.toFixed(1));
       r.setAttribute('height', h.toFixed(1));
-      r.setAttribute('rx', '2.4');
-      r.setAttribute('fill', 'var(--mt-out)');
-      r.setAttribute('opacity', '.92');
+      r.setAttribute('rx', '2.5');
+      r.setAttribute('fill', 'var(--accent)');
+      r.setAttribute('opacity', '.82');
       g.appendChild(r);
     }
-    /* under the shading the app draws over the days that have not happened yet */
-    var shade = null;
-    var rects = svg.querySelectorAll('rect');
-    for (var j = 0; j < rects.length; j++) { shade = rects[j]; break; }
-    if (shade && shade.parentNode === svg) svg.insertBefore(g, shade);
-    else svg.appendChild(g);
+    svg.appendChild(g);
     svg.setAttribute('data-mdbars', '1');
   }
 
