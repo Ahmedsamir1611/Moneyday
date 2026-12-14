@@ -84,13 +84,115 @@
     }
   }
 
-  function pass() { try { paintQuick(); } catch (e) {} }
+
+  /* ---------- the ring block: one row, ring at the reading start, legend beside it ---------- */
+  function paintRing() {
+    var wrap = document.querySelector('.mt-ring-wrap');
+    var leg = document.querySelector('.mt-legend');
+    if (!wrap || !leg) return;
+    var row = document.getElementById('md-ringrow');
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'md-ringrow';
+      wrap.parentNode.insertBefore(row, wrap);
+      row.appendChild(wrap);
+      row.appendChild(leg);
+      return;
+    }
+    if (wrap.parentNode !== row) row.appendChild(wrap);
+    if (leg.parentNode !== row) row.appendChild(leg);
+  }
+
+  /* ---------- the dock marks: the frame's six, drawn at 1.5 on a 20 box ---------- */
+  var NAV = [
+    '<path d="M3.2 9.6 10 4.2l6.8 5.4V16a1.4 1.4 0 0 1-1.4 1.4H4.6A1.4 1.4 0 0 1 3.2 16Z"/><path d="M8 17.4v-5.2h4v5.2"/>',
+    '<path d="M3.4 6.5h13.2M3.4 10h13.2M3.4 13.5h8.4"/>',
+    '<path d="M4 15.6V9.2M8 15.6V4.8M12 15.6v-4.2M16 15.6V7"/>',
+    '<rect x="3.6" y="4.6" width="12.8" height="12" rx="2.4"/><path d="M3.6 8.4h12.8M7.2 12.4h3.4"/>',
+    '<path d="M3.4 7.4h9.2a2.6 2.6 0 0 1 2.6 2.6v3.6a2.6 2.6 0 0 1-2.6 2.6H6a2.6 2.6 0 0 1-2.6-2.6Z"/><path d="M13.6 10.4h3M4.9 7.4V6.2A1.6 1.6 0 0 1 6.5 4.6h7"/>',
+    '<rect x="2.9" y="5.4" width="14.2" height="9.4" rx="2.2"/><path d="M2.9 8.6h14.2"/>'
+  ];
+  function paintNav() {
+    var tabs = document.querySelectorAll('.mt-tab');
+    for (var i = 0; i < tabs.length && i < NAV.length; i++) {
+      var svg = tabs[i].querySelector('svg');
+      if (!svg || svg.getAttribute('data-mdnav') === String(i)) continue;
+      svg.setAttribute('viewBox', '0 0 20 20');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.5');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.innerHTML = NAV[i];
+      svg.setAttribute('data-mdnav', String(i));
+    }
+  }
+
+  /* ---------- the frame's words on this screen ---------- */
+  var COPY = [
+    ['days left this month', 'days left this cycle'],
+    ['Transfers', 'Transfer'],
+    ['فلوسك راحت فين', 'راحت فين'],
+    ['الحركات', 'الحركة']
+  ];
+  function paintCopy() {
+    var hero = document.querySelector('.mlh-l');
+    if (hero && hero.textContent.indexOf('في الشهر') !== -1) {
+      hero.textContent = hero.textContent.split('في الشهر').join('في الفترة');
+    }
+    var scr = document.querySelector('.mt-root');
+    if (!scr) return;
+    var walker = document.createTreeWalker(scr, NodeFilter.SHOW_TEXT, null, false);
+    var n;
+    while ((n = walker.nextNode())) {
+      var t = n.nodeValue;
+      for (var i = 0; i < COPY.length; i++) {
+        if (t.indexOf(COPY[i][0]) !== -1) t = t.split(COPY[i][0]).join(COPY[i][1]);
+      }
+      if (t !== n.nodeValue) n.nodeValue = t;
+    }
+  }
+
+  /* ---------- the source line, only while pinned: the session's own read moment ---------- */
+  var LOADED = new Date();
+  function paintSource() {
+    if (!pin) return;
+    var scr = document.querySelector('.mt-screen');
+    if (!scr || document.getElementById('md-src')) return;
+    var ar = (pin.lang === 'ar') || (document.querySelector('.mt-root') && document.querySelector('.mt-root').getAttribute('dir') === 'rtl');
+    var d = LOADED.getDate();
+    var mon = LOADED.toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { month: ar ? 'long' : 'short' });
+    var el = document.createElement('div');
+    el.id = 'md-src';
+    el.textContent = ar ? ('من بياناتك، قُرئت ' + d + ' ' + mon) : ('From your data, read ' + d + ' ' + mon);
+    scr.appendChild(el);
+  }
+
+
+  /* ---------- the scroll starts right under the header, not 40px below it ----------
+     The app stamps the scroll's top padding once from the header's height at load; after the
+     header got tighter that number was stale and left a hole. Re-stamp it from the live height. */
+  function paintTop() {
+    var tb = document.querySelector('.mt-topbar');
+    var sc = document.querySelector('.mt-scroll');
+    if (!tb || !sc) return;
+    var want = Math.round(tb.getBoundingClientRect().height) + 12;
+    if (sc.style.getPropertyValue('padding-top') !== want + 'px') {
+      sc.style.setProperty('padding-top', want + 'px', 'important');
+      sc.setAttribute('data-mdpad', String(want));
+    }
+  }
+
+  function pass() { try { paintTop(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); } catch (e) {} }
   var t = null;
   function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
   else soon();
   try {
-    new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+    var mo = new MutationObserver(soon);
+    mo.observe(document.body, { childList: true, subtree: true });
+    var scObs = document.querySelector('.mt-scroll');
+    if (scObs) mo.observe(scObs, { attributes: true, attributeFilter: ['style'] });
   } catch (e) {}
   setInterval(pass, 1200);
 })();

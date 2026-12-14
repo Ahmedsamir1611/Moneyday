@@ -130,3 +130,69 @@ html body .mt-root.mt-root .mt-screen {gap: 12px !important}
 
 /* ---------- page padding: 18 a side, the doc's --pad-page ---------- */
 html body .mt-root.mt-root .mt-scroll {padding-inline: 18px !important}
+
+/* ---------- review pass 2 (16:23 list) ---------- */
+/* 1. the ring block is one row: ring and legend side by side, reading-start first.
+      The wrapper #md-ringrow is built in redesign.js because the app's own row class does
+      not hold on a narrow screen. */
+html body .mt-root.mt-root #md-ringrow {flex: 1 1 100% !important; width: 100% !important; box-sizing: border-box !important; display: flex !important; flex-direction: row !important; align-items: center !important; gap: 16px !important; direction: inherit !important}
+html body .mt-root.mt-root #md-ringrow .mt-ring-wrap {flex: 0 0 108px !important; order: 0 !important}
+html body .mt-root.mt-root #md-ringrow .mt-legend {flex: 1 1 auto !important; min-width: 0 !important; order: 1 !important}
+
+/* 3. hero: flat accent with a white bloom, taken from the frame's own rendering
+      (background-color #3f68e8, no ramp, shadow 0 18px 34px -22px of the accent) */
+html body .mt-root.mt-root .mt-hero.mlh-on {background:
+  radial-gradient(120% 108% at 92% -20%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 58%),
+  var(--accent) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 18px 34px -22px var(--accent) !important}
+/* 2. the track sits between the sentence and the day line, with the frame's gaps */
+html body .mt-root.mt-root .mt-hero .mlh-bar {margin: 14px 0 7px !important}
+html body .mt-root.mt-root .mt-hero .mlh-s {margin-top: 0 !important}
+html body .mt-root.mt-root .mt-hero {margin-bottom: 0 !important}
+
+/* 4. the four quick glyphs: the app paints them with a CSS mask, not with the inline svg */
+html body .mt-root.mt-root .mt-quick-btn .mt-quick-ic {--qa-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M12 5v14M5 12h14'/></svg>") !important}
+html body .mt-root.mt-root .mt-quick-btn.is-in .mt-quick-ic {--qa-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M12 5v14M5 12h14'/></svg>") !important}
+html body .mt-root.mt-root .mt-quick-btn.is-xfer .mt-quick-ic {--qa-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M4 8h13l-3-3M20 16H7l3 3'/></svg>") !important}
+html body .mt-root.mt-root .mt-quick-btn.is-bud .mt-quick-ic {--qa-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h16M4 12h16M4 17h10'/></svg>") !important}
+
+/* 5. the top block is tight: the header keeps only the status-bar allowance */
+html body .mt-root.mt-root .mt-topbar {padding-top: calc(10px + var(--ml-sat, env(safe-area-inset-top, 0px))) !important; padding-bottom: 0 !important}
+
+/* 6. the dock: frame numbers and the frame's thinner marks */
+html body .mt-root.mt-root .mt-tab-label {font: 400 9.5px/1 var(--ml-font) !important}
+html body .mt-root.mt-root .mt-tab.is-active .mt-tab-label,
+html body .mt-root.mt-root .mt-tab[aria-current] .mt-tab-label,
+html body .mt-root.mt-root .mt-tab.active .mt-tab-label {font-weight: 500 !important}
+html body .mt-root.mt-root .mt-tab svg {width: 20px !important; height: 20px !important; stroke-width: 1.5 !important}
+html body .mt-root.mt-root .mt-tab svg path {stroke-width: 1.5 !important}
+
+/* 8. month bar: no slack around the chevrons, and the back chevron points the reading way */
+html body .mt-root.mt-root .mt-monthbar {padding: 0 !important; margin-top: 0 !important}
+html body .mt-root.mt-root .mt-monthbar .mt-nav {height: 30px !important; flex: 0 0 30px !important; width: 30px !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-monthbar .mt-nav:first-child {transform: scaleX(-1) !important}
+html body [dir="rtl"] .mt-root.mt-root .mt-monthbar .mt-nav:last-child {transform: scaleX(-1) !important}
+/* the source line, frame style; rendered only while pinned, from the session's read moment */
+html body .mt-root.mt-root #md-src {margin: 16px 4px 0 !important; font: 400 9.5px/1.4 var(--ml-font) !important; color: var(--ml-ink-3) !important; text-align: center !important}
+html body .mt-root.mt-root .mt-ring-row {justify-content: flex-start !important; width: 100% !important; gap: 16px !important}
+html body .mt-root.mt-root #md-ringrow {justify-content: flex-start !important; flex: 1 1 auto !important; width: 100% !important}
+html body .mt-root.mt-root #md-ringrow .mt-legend {flex: 1 1 0 !important; width: auto !important; min-width: 0 !important}
+/* cards take the same column as the hero: the app insets them 18 a side on top of the page padding */
+html body .mt-root.mt-root .mt-card {margin-inline: 0 !important}
+/* 3. the frame's stack: sentence, 7, track, 7, day line, and the card ends there */
+html body .mt-root.mt-root .mt-hero .mlh-bar {margin: 7px 0 7px !important}
+html body .mt-root.mt-root .mt-hero .mlh {padding-bottom: 0 !important}
+html body .mt-root.mt-root .mt-hero .mlh-s {margin-bottom: 0 !important}
+
+/* legend rows are one line each: the app turns the item into a grid with the name spanning
+   both columns, which stacks the amount under the label. Name truncates, amount keeps its width. */
+html body .mt-root.mt-root #md-ringrow .mt-legend-item {display: flex !important; align-items: center !important; grid-template-columns: none !important; column-gap: 8px !important; row-gap: 0 !important}
+html body .mt-root.mt-root #md-ringrow .mt-legend-name {grid-column: auto !important; flex: 1 1 auto !important; min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important}
+html body .mt-root.mt-root #md-ringrow .mt-legend-value {grid-column: auto !important; justify-self: auto !important; flex: 0 0 auto !important; white-space: nowrap !important; margin-inline-start: auto !important}
+/* under 340 the ring gives up 12px so the legend keeps the amount whole */
+@media (max-width: 339px) {
+  html body .mt-root.mt-root #md-ringrow {gap: 12px !important}
+  html body .mt-root.mt-root #md-ringrow .mt-ring-wrap {flex: 0 0 96px !important; width: 96px !important}
+  html body .mt-root.mt-root #md-ringrow .mt-ring-wrap svg {width: 96px !important; height: 96px !important}
+  html body .mt-root.mt-root #md-ringrow .mt-ring-wrap .mt-ring-center {width: 96px !important; height: 96px !important}
+}
