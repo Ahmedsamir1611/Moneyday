@@ -618,8 +618,19 @@
   }
 
   function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); filterDropdowns(); billsFacts(); budgetNote(); iconPick(); dailyBars(); anaWatch(); } catch (e) {} }
-  var t = null;
-  function soon() { clearTimeout(t); t = setTimeout(pass, 60); }
+  /* The app re-renders the whole screen on a route change, on a sheet, and on most taps, and the
+     frame is applied by pass(). That ran from a 60ms timer, so the app's own chrome was painted
+     for the first frame or two of a screen before the frame's arrived: on Activity that is the
+     legacy chip rows and the Automation card showing under the search field before the frame's
+     header landed. Apply the pass in the next animation frame instead. rAF callbacks run before
+     the browser paints, so the frame is in place for the first paint of every screen. The 60ms
+     timer stays as a backstop for when no frame runs (background tab). */
+  var t = null, raf = 0;
+  function soon() {
+    clearTimeout(t); t = setTimeout(pass, 60);
+    if (raf) return;
+    raf = requestAnimationFrame(function () { raf = 0; clearTimeout(t); try { pass(); } catch (e) { } });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
   else soon();
   try {
