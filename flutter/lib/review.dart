@@ -1,0 +1,56 @@
+/// Review-only switches, set from the URL when a screen is captured for
+/// review. All of them are inert in normal use: an empty sheet name, no seeded
+/// bill, and budgets closed.
+///
+/// The point of the seeded bill is to drive the same store call the sheet's
+/// Save button drives, so a capture can show where a bill he adds lands in the
+/// day order and how the hero total picks it up.
+String reviewSheet = '';
+
+/// Day of the month for a bill seeded through the store at startup, or 0 for
+/// no seeded bill.
+int reviewAddBillDay = 0;
+
+/// Opens the budget rows in edit mode.
+bool reviewBudgetEdit = false;
+
+/// Opens the add-account sheet on the Accounts screen.
+bool reviewAccountSheet = false;
+
+/// Which category control the entry page draws: 0 is the current chip wrap,
+/// 1 a tile grid, 2 a scrolling pill row, 3 a single field with a picker.
+int reviewCats = 0;
+
+/// Opens the sign-in screen at startup, for capturing its states.
+bool reviewSignIn = false;
+
+/// Pushes the Settings page at startup, so a capture can show it without a tap.
+bool reviewSettings = false;
+
+/// Draws the app in this accent for a capture, instead of the saved one.
+String reviewAccent = '';
+
+/// Pushes the Automation page at startup, for capturing its states.
+bool reviewAutomation = false;
+
+/// Fills the Automation page's unread queue, so both of its states can be
+/// captured. The queue itself is the device side's to supply.
+bool reviewQueue = false;
+
+/// Opens the entry sheet with this type ('out', 'in', 'xfer'), or '' for none.
+String reviewEntrySheet = '';
+
+/// Seeds one entry through the store at startup, of this type ('out', 'in',
+/// 'xfer'), or '' for none, so a capture can show where a saved entry lands.
+String reviewAddEntry = '';
+
+/// Opens the goal sheet on the Accounts screen, for captures.
+String reviewGoalSheet = '';
+
+/// Seeds one goal through the store at startup, the same call the goal
+/// sheet's Save makes.
+bool reviewAddGoal = false;
+
+/// Fires one of Home's quick tiles through the tile's own callback, of
+/// 'out', 'in', 'xfer' or 'budget', so a capture can show where it leads.
+String reviewQuick = '';

@@ -1,0 +1,42 @@
+import 'dart:io';
+
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+const bool kCsvDownloadSupported = true;
+
+/// A phone can open the saved file, a browser cannot, so the dialog only
+/// offers what actually works where it is running.
+const bool kCsvCanOpen = true;
+
+/// Writes the CSV into this app's own storage and returns its path, or an
+/// empty string when the write failed. Nothing is claimed as saved until this
+/// returns a path.
+Future<String> saveCsv(String filename, String content) async {
+  try {
+    final Directory dir = await getApplicationDocumentsDirectory();
+    final File file = File('${dir.path}/$filename');
+    await file.writeAsString(content);
+    return file.path;
+  } catch (_) {
+    return '';
+  }
+}
+
+/// Hands the saved file to the share sheet. Returns 'shared' when a target
+/// took it, 'dismissed' when he closed the sheet without choosing.
+Future<String> shareCsv(String path) async {
+  final ShareResult result = await SharePlus.instance.share(
+    ShareParams(files: <XFile>[XFile(path)], fileNameOverrides: <String>[path.split('/').last]),
+  );
+  if (result.status == ShareResultStatus.success) return 'shared';
+  if (result.status == ShareResultStatus.dismissed) return 'dismissed';
+  return 'unavailable';
+}
+
+/// Opens the saved file in whatever app can read a CSV.
+Future<bool> openCsv(String path) async {
+  final OpenResult r = await OpenFilex.open(path);
+  return r.type == ResultType.done;
+}

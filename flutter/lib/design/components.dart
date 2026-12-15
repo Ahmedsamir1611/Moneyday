@@ -1,0 +1,1519 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import '../data/store.dart';
+import '../screens/profile_page.dart';
+import '../data/format.dart';
+import 'theme.dart';
+import 'tokens.dart';
+
+/// The M mark: accent tile, white M.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 34});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color.lerp(kAccent, Colors.white, 0.10)!, kAccent],
+        ),
+        borderRadius: BorderRadius.circular(size * 0.35),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: p.accentBloom, blurRadius: 18, offset: const Offset(0, 6)),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        'M',
+        style: TextStyle(
+          fontFamily: kFont,
+          fontSize: size * 0.52,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
+/// .mt-topbar: brand on the leading edge, round 42px actions on the trailing.
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[]});
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 14, Space.page, 8),
+      child: Row(
+        children: <Widget>[
+          // The avatar is the way into his own file.
+          GestureDetector(
+            onTap: () {
+              final MoneyStore? s = MoneyStore.active;
+              if (s != null) showProfilePage(context, store: s);
+            },
+            behavior: HitTestBehavior.opaque,
+            child: const BrandMark(),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(title, style: MoneyText.base(p, size: 16, w: FontWeight.w600, tracking: -0.02, height: 1.15)),
+              if (subtitle != null) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(subtitle!, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.1)),
+              ],
+            ],
+          ),
+          const Spacer(),
+          for (final Widget a in actions) ...<Widget>[a, const SizedBox(width: 8)],
+        ],
+      ),
+    );
+  }
+}
+
+/// A 42px round action button, the topbar's pill.
+class PillButton extends StatelessWidget {
+  const PillButton({super.key, required this.icon, this.onTap, this.label});
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: p.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: p.ring),
+        ),
+        alignment: Alignment.center,
+        child: label != null
+            ? Text(label!, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1))
+            : Icon(icon, size: 19, color: p.ink),
+      ),
+    );
+  }
+}
+
+/// .mt-monthbar: 40px round nav either side of the month name.
+class MonthBar extends StatelessWidget {
+  const MonthBar({super.key, required this.label, this.onPrev, this.onNext});
+  final String label;
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.page),
+      child: Row(
+        children: <Widget>[
+          _nav(context, Icons.chevron_left_rounded, onPrev, p),
+          Expanded(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: MoneyText.base(p, size: 14.5, w: FontWeight.w500, height: 1.2, tracking: 0),
+            ),
+          ),
+          _nav(context, Icons.chevron_right_rounded, onNext, p),
+        ],
+      ),
+    );
+  }
+
+  Widget _nav(BuildContext context, IconData icon, VoidCallback? onTap, Palette p) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: p.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: p.ring),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 20, color: p.ink2),
+      ),
+    );
+  }
+}
+
+/// The accent hero: label, the big number, two split cells, a foot row.
+class HeroCard extends StatelessWidget {
+  const HeroCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.currency,
+    required this.cells,
+    required this.footLabel,
+    required this.footValue,
+    this.negative = false,
+    this.contextLine,
+  });
+
+  final String label;
+  final String value;
+  final String currency;
+  final List<MapEntry<String, String>> cells;
+  final String footLabel;
+  final String footValue;
+  final bool negative;
+
+  /// A second line under the big number, so it never stands alone.
+  final String? contextLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Radii.hero),
+        gradient: LinearGradient(
+          begin: const Alignment(-0.6, -1),
+          end: const Alignment(0.6, 1),
+          colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
+          stops: const <double>[0, 0.55, 1],
+        ),
+        border: p.bright ? null : Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: p.heroShadow, blurRadius: 40, spreadRadius: -18, offset: const Offset(0, 18)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            MoneyScope.of(context).strings.ar ? label : label.toUpperCase(),
+            style: MoneyText.heroLabel(p, color: Colors.white),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(value, style: MoneyText.hero(p)),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(currency, style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72), height: 1.1)),
+            ],
+          ),
+          if (contextLine != null) ...<Widget>[
+            const SizedBox(height: 7),
+            Text(
+              contextLine!,
+              style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.74), height: 1.2, tracking: 0),
+            ),
+          ],
+          const SizedBox(height: 15),
+          Row(
+            children: <Widget>[
+              for (int i = 0; i < cells.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: 9),
+                Expanded(child: _cell(context, p, cells[i].key, cells[i].value)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: <Widget>[
+              Text(footLabel.toUpperCase(), style: MoneyText.label(p, color: Colors.white.withValues(alpha: 0.70))),
+              const Spacer(),
+              Text(
+                '$footValue $currency',
+                style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.1, tracking: 0),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, Palette p, String k, String v) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.20),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.26)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(k.toUpperCase(), style: MoneyText.label(p, color: Colors.white.withValues(alpha: 0.74))),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(v, style: MoneyText.base(p, size: 15.5, w: FontWeight.w600, color: Colors.white, height: 1.1, tracking: 0)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The four quick tiles: Expense, Income, Transfer, Budget.
+class QuickRow extends StatelessWidget {
+  const QuickRow({super.key, required this.labels, required this.icons});
+  final List<String> labels;
+  final List<IconData> icons;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < labels.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(6, 10, 6, 12),
+                decoration: cardDecoration(p, radius: Radii.tile),
+                child: Column(
+                  children: <Widget>[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: kAccent,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(icons[i], size: 21, color: Colors.white),
+                    ),
+                    const SizedBox(height: 9),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(labels[i], style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink2, height: 1.1, tracking: 0)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A dark tile in both modes: the goal card.
+class GoalTile extends StatelessWidget {
+  const GoalTile({super.key, required this.kicker, required this.name, required this.saved, required this.target, required this.currency, required this.ofLabel});
+  final String kicker;
+  final String name;
+  final double saved;
+  final double target;
+  final String currency;
+  final String ofLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final double pct = target <= 0 ? 0 : (saved / target).clamp(0.0, 1.0);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101A33),
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: const Color(0x66000000), blurRadius: 30, spreadRadius: -18, offset: const Offset(0, 14)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(kicker.toUpperCase(), style: MoneyText.label(p, color: const Color(0x8FFFFFFF))),
+          const SizedBox(height: 6),
+          Text(name, style: MoneyText.base(p, size: 15, w: FontWeight.w600, color: Colors.white, height: 1.2, tracking: -0.02)),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(formatMoney(saved), style: MoneyText.base(p, size: 18, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: -0.02)),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '$ofLabel ${formatMoney(target)} $currency',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(p, size: 11.5, color: const Color(0xA6FFFFFF), height: 1.1, tracking: 0),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '· ${(pct * 100).round()}%',
+                  style: MoneyText.base(p, size: 11.5, color: const Color(0xA6FFFFFF), height: 1.1, tracking: 0),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Bar(value: pct, height: 6, track: const Color(0x33FFFFFF), fill: Colors.white),
+        ],
+      ),
+    );
+  }
+}
+
+/// A 6px progress bar.
+class Bar extends StatelessWidget {
+  const Bar({super.key, required this.value, this.height = 6, this.track, this.fill});
+  final double value;
+  final double height;
+  final Color? track;
+  final Color? fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.control),
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(child: ColoredBox(color: track ?? p.track)),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FractionallySizedBox(
+                widthFactor: value.clamp(0.0, 1.0),
+                heightFactor: 1,
+                child: ColoredBox(color: fill ?? kAccent),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A plain surface card with the app's ring and padding.
+class SurfaceCard extends StatelessWidget {
+  const SurfaceCard({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 16)});
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      padding: padding,
+      decoration: cardDecoration(p, radius: Radii.panel),
+      child: child,
+    );
+  }
+}
+
+/// Card head: title on the leading edge, a link on the trailing edge.
+class SectionHead extends StatelessWidget {
+  const SectionHead({super.key, required this.title, this.link, this.onTap});
+  final String title;
+  final String? link;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Row(
+      children: <Widget>[
+        Expanded(child: Text(title, style: MoneyText.h(p), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        if (link != null)
+          GestureDetector(
+            onTap: onTap,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(link!, style: MoneyText.link(p)),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right_rounded, size: 15, color: p.accentText),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One transaction row: plain glyph, title, sub, amount.
+class MoneyRow extends StatelessWidget {
+  const MoneyRow({super.key, required this.title, required this.sub, required this.amount, required this.isIncome, this.icon, this.showTop = true, this.onTap});
+  final String title;
+  final String sub;
+  final String amount;
+  final bool isIncome;
+  final IconData? icon;
+  final bool showTop;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final Widget row = Container(
+      constraints: const BoxConstraints(minHeight: 58),
+      decoration: BoxDecoration(
+        border: showTop ? Border(top: BorderSide(color: p.ring)) : null,
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: isIncome ? p.pos.withValues(alpha: 0.14) : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon ?? (isIncome ? Icons.south_west_rounded : Icons.north_east_rounded), size: 16, color: isIncome ? p.pos : p.ink3),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.25, tracking: -0.01)),
+                const SizedBox(height: 2),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              '${isIncome ? '+' : '-'}$amount',
+              style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: isIncome ? p.pos : p.ink, height: 1.2, tracking: 0),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: row);
+  }
+}
+
+/// Donut plus legend: "Where it went".
+/// One hue set for category charts, shared by every Home variant: a fixed
+/// colour per category, the same in every accent and both modes. A category's
+/// colour is how he recognises it at a glance, so it cannot move when he
+/// changes the theme. The accent is deliberately not in this set: the chart is
+/// data, the accent is chrome.
+const List<Color> kCategoryHues = <Color>[
+  Color(0xFFE0A05F), // amber
+  Color(0xFF9DBE4E), // lime
+  Color(0xFF4FA85C), // green
+  Color(0xFF3FA9C9), // cyan
+  Color(0xFFA05CD0), // orchid
+  Color(0xFFD2537A), // coral
+];
+
+class DonutCard extends StatelessWidget {
+  const DonutCard({super.key, required this.title, required this.link, required this.center, required this.caption, required this.rows});
+  final String title;
+  final String link;
+  final String center;
+  final String caption;
+  final List<MapEntry<String, double>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final double total = rows.fold<double>(0, (double a, MapEntry<String, double> e) => a + e.value);
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SectionHead(title: title, link: link),
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              SizedBox(
+                width: 108,
+                height: 108,
+                child: CustomPaint(
+                  painter: _DonutPainter(
+                    values: rows.map((MapEntry<String, double> e) => e.value).toList(),
+                    colors: <Color>[for (int i = 0; i < rows.length; i++) kCategoryHues[i % kCategoryHues.length]],
+                    track: p.track,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(center, style: MoneyText.base(p, size: 15.5, w: FontWeight.w700, height: 1.1, tracking: -0.02)),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(caption, style: MoneyText.base(p, size: 10, color: p.ink3, height: 1.1, tracking: 0)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  children: <Widget>[
+                    for (int i = 0; i < rows.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: <Widget>[
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(color: kCategoryHues[i % kCategoryHues.length], shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(rows[i].key, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.2, tracking: 0)),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(formatMoney(rows[i].value), style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                          ],
+                        ),
+                      ),
+                    if (total == 0)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(caption, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.3, tracking: 0)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutPainter extends CustomPainter {
+  _DonutPainter({required this.values, required this.colors, required this.track});
+  final List<double> values;
+  final List<Color> colors;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double stroke = 13;
+    final Rect rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final Paint base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = track;
+    canvas.drawArc(rect, 0, math.pi * 2, false, base);
+
+    final double total = values.fold<double>(0, (double a, double b) => a + b);
+    if (total <= 0) return;
+    double start = -math.pi / 2;
+    const double gap = 0.055;
+    for (int i = 0; i < values.length; i++) {
+      final double sweep = (values[i] / total) * (math.pi * 2);
+      if (sweep <= gap) continue;
+      final Paint paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.butt
+        ..color = colors[i % colors.length];
+      canvas.drawArc(rect, start + gap / 2, sweep - gap, false, paint);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DonutPainter old) => old.values != values || old.colors != colors;
+}
+
+/// Rounded segmented filter, the app's .mt-seg.
+class SegmentedFilter extends StatelessWidget {
+  const SegmentedFilter({super.key, required this.options, required this.index, required this.onChanged});
+  final List<String> options;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: options.length,
+        separatorBuilder: (BuildContext c, int i) => const SizedBox(width: 8),
+        itemBuilder: (BuildContext c, int i) {
+          final bool on = i == index;
+          return GestureDetector(
+            onTap: () => onChanged(i),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? kAccent : p.surface,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: on ? Colors.transparent : p.ring),
+              ),
+              child: Text(
+                options[i],
+                style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: on ? Colors.white : p.ink2, height: 1, tracking: 0),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The search field, .mt-search.
+class SearchField extends StatefulWidget {
+  const SearchField({super.key, required this.hint, this.onChanged});
+  final String hint;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  final TextEditingController _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final bool ar = scope.strings.ar;
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.ring),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.search_rounded, size: 18, color: p.ink3),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: <Widget>[
+                if (_c.text.isEmpty)
+                  IgnorePointer(
+                    child: Text(widget.hint, style: MoneyText.base(p, size: 13.5, color: p.ink3, height: 1.4, tracking: 0)),
+                  ),
+                TextField(
+                  controller: _c,
+                  onChanged: (String v) {
+                    setState(() {});
+                    widget.onChanged?.call(v);
+                  },
+                  textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+                  textAlign: TextAlign.start,
+                  cursorColor: kAccent,
+                  style: MoneyText.base(p, size: 13.5, height: 1.4, tracking: 0),
+                  decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A horizontally scrolling chip, .mt-chip.
+class ChipRow extends StatelessWidget {
+  const ChipRow({super.key, required this.labels, required this.index, required this.onChanged});
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: labels.length,
+        separatorBuilder: (BuildContext c, int i) => const SizedBox(width: 8),
+        itemBuilder: (BuildContext c, int i) {
+          final bool on = i == index;
+          return GestureDetector(
+            onTap: () => onChanged(i),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? p.accentWash : p.surface,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: on ? p.accentLine : p.ring),
+              ),
+              child: Text(
+                labels[i],
+                style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: on ? p.accentText : p.ink2, height: 1, tracking: 0),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The floating dock, .mt-tabs: 68 high, radius 22, accent bar over the tab.
+class Dock extends StatelessWidget {
+  const Dock({super.key, required this.labels, required this.icons, required this.index, required this.onChanged});
+  final List<String> labels;
+  final List<IconData> icons;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final double safe = bottomInset(context);
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: 10 + safe,
+      child: Container(
+        height: 68,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        decoration: BoxDecoration(
+          color: p.dock,
+          borderRadius: BorderRadius.circular(Radii.panel),
+          border: Border.all(color: p.ring),
+          boxShadow: <BoxShadow>[
+            BoxShadow(color: const Color(0xE6030822), blurRadius: 40, spreadRadius: -22, offset: const Offset(0, 18)),
+          ],
+        ),
+        child: Row(
+          children: <Widget>[
+            for (int i = 0; i < labels.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(i),
+                  child: Stack(
+                    alignment: Alignment.topCenter,
+                    children: <Widget>[
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Icon(icons[i], size: 20, color: i == index ? kAccent : p.ink3),
+                          const SizedBox(height: 5),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              labels[i],
+                              maxLines: 1,
+                              style: MoneyText.base(p, size: 9.5, w: i == index ? FontWeight.w600 : FontWeight.w500, color: i == index ? kAccent : p.ink3, height: 1, tracking: 0),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (i == index)
+                        Positioned(
+                          top: 0,
+                          child: Container(
+                            width: 16,
+                            height: 3,
+                            decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(99)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder body for the screens still to come.
+class PlaceholderBody extends StatelessWidget {
+  const PlaceholderBody({super.key, required this.title, required this.note});
+  final String title;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.page),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: cardDecoration(p, radius: Radii.panel),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(title, style: MoneyText.h(p), textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              Text(note, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0), textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section of the canvas: a hairline, a small caps label, an optional
+/// trailing figure and link, then the content. This is the card replacement in
+/// the approved Home B language, shared by every screen.
+class CanvasSection extends StatelessWidget {
+  const CanvasSection({
+    super.key,
+    required this.label,
+    required this.child,
+    this.trailing,
+    this.onTrailing,
+    this.value,
+    this.valueColor,
+    this.top = 32,
+  });
+
+  final String label;
+  final Widget child;
+  final String? trailing;
+  final VoidCallback? onTrailing;
+
+  /// A figure that belongs to the section as a whole, such as its total.
+  final String? value;
+
+  /// Set when that figure is a change rather than a level, so it carries the
+  /// same colour rule as every other change figure.
+  final Color? valueColor;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(Space.page, top, Space.page, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(height: 1, color: p.ring),
+          const SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Expanded(child: Text(label.toUpperCase(), style: MoneyText.label(p))),
+              if (value != null)
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(value!, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: valueColor, height: 1.1, tracking: 0)),
+                ),
+              if (trailing != null) ...<Widget>[
+                if (value != null) const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: onTrailing,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        trailing!,
+                        style: onTrailing == null
+                            ? MoneyText.base(p, size: 12, w: FontWeight.w600, color: p.ink3, height: 1.1, tracking: 0)
+                            : MoneyText.link(p),
+                      ),
+                      if (onTrailing != null) ...<Widget>[
+                        const SizedBox(width: 2),
+                        Icon(Icons.chevron_right_rounded, size: 15, color: p.accentText),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// One horizontal bar, split by category: readable at a glance.
+class CategoryBar extends StatelessWidget {
+  const CategoryBar({super.key, required this.values, required this.total, this.height = 12});
+  final List<double> values;
+  final double total;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    if (total <= 0) {
+      return Container(height: height, decoration: BoxDecoration(color: p.track, borderRadius: BorderRadius.circular(height / 2)));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2),
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < values.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                flex: (values[i] / total * 1000).round().clamp(1, 1000),
+                child: ColoredBox(color: kCategoryHues[i % kCategoryHues.length]),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One category line under a CategoryBar: dot, name, share, figure.
+class CategoryShareRow extends StatelessWidget {
+  const CategoryShareRow({
+    super.key,
+    required this.name,
+    required this.value,
+    required this.share,
+    required this.color,
+    this.showTop = true,
+    this.trailing,
+  });
+
+  final String name;
+  final double value;
+  final double share;
+  final Color color;
+  final bool showTop;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: BoxDecoration(border: showTop ? Border(top: BorderSide(color: p.ring)) : null),
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: <Widget>[
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13, w: FontWeight.w500, height: 1.2, tracking: 0)),
+          ),
+          if (trailing != null) ...<Widget>[
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(trailing!, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text('${(share * 100).round()}%', style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 66,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                formatMoney(value),
+                textAlign: TextAlign.end,
+                style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One point on a grouped bar chart: two series and an optional tick label.
+class ChartPoint {
+  const ChartPoint({required this.a, required this.b, this.tick = ''});
+  final double a;
+  final double b;
+  final String tick;
+}
+
+/// Grouped bars straight on the canvas, no card. Pass [single] to draw one
+/// series only, centred.
+class BarsChart extends StatelessWidget {
+  const BarsChart({
+    super.key,
+    required this.points,
+    required this.colorA,
+    required this.colorB,
+    this.height = 148,
+    this.single = false,
+  });
+
+  final List<ChartPoint> points;
+  final Color colorA;
+  final Color colorB;
+  final double height;
+  final bool single;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _BarsPainter(
+          points: points,
+          colorA: colorA,
+          colorB: colorB,
+          baseline: p.ring,
+          tickColor: p.ink3,
+          single: single,
+        ),
+      ),
+    );
+  }
+}
+
+class _BarsPainter extends CustomPainter {
+  _BarsPainter({
+    required this.points,
+    required this.colorA,
+    required this.colorB,
+    required this.baseline,
+    required this.tickColor,
+    required this.single,
+  });
+
+  final List<ChartPoint> points;
+  final Color colorA;
+  final Color colorB;
+  final Color baseline;
+  final Color tickColor;
+  final bool single;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    const double tickBand = 16;
+    final double chartH = size.height - tickBand;
+    double maxV = 0;
+    for (final ChartPoint pt in points) {
+      // In single mode only the drawn series sets the scale, otherwise a series
+      // that is not drawn (a monthly salary, say) flattens every bar.
+      if (!single && pt.a > maxV) maxV = pt.a;
+      if (pt.b > maxV) maxV = pt.b;
+    }
+    if (maxV <= 0) maxV = 1;
+
+    canvas.drawLine(
+      Offset(0, chartH),
+      Offset(size.width, chartH),
+      Paint()
+        ..color = baseline
+        ..strokeWidth = 1,
+    );
+
+    final double slot = size.width / points.length;
+    final double barW = single
+        ? math.min(slot * 0.62, 64)
+        : math.min(slot * 0.34, 18);
+    final double radius = math.min(barW / 2, 6);
+
+    for (int i = 0; i < points.length; i++) {
+      final ChartPoint pt = points[i];
+      final double x = slot * i + slot / 2;
+      if (single) {
+        _bar(canvas, x - barW / 2, barW, (pt.b / maxV) * chartH, chartH, colorB, radius);
+      } else {
+        _bar(canvas, x - barW - 0.5, barW, (pt.a / maxV) * chartH, chartH, colorA, radius);
+        _bar(canvas, x + 0.5, barW, (pt.b / maxV) * chartH, chartH, colorB, radius);
+      }
+      if (pt.tick.isNotEmpty) {
+        final TextPainter tp = TextPainter(
+          text: TextSpan(
+            text: pt.tick,
+            style: TextStyle(fontFamily: kFont, fontFamilyFallback: kFontFallback, fontSize: 9.5, color: tickColor),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x - tp.width / 2, chartH + 3));
+      }
+    }
+  }
+
+  void _bar(Canvas canvas, double left, double width, double h, double chartH, Color color, double radius) {
+    if (h <= 0) return;
+    final Rect r = Rect.fromLTWH(left, chartH - h, width, h);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(r, topLeft: Radius.circular(radius), topRight: Radius.circular(radius)),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) => old.points != points || old.single != single;
+}
+
+/// Fourteen days from today, with a dot under the days something falls due.
+/// Fixed-width cells in a row that scrolls sideways: the Arabic weekday names
+/// are long words, and squeezing fourteen of them into 390 ran them together.
+class DayStrip extends StatelessWidget {
+  const DayStrip({
+    super.key,
+    required this.days,
+    required this.dueDays,
+    required this.today,
+    required this.ar,
+  });
+
+  /// `yyyy-MM-dd`, first one is today.
+  final List<String> days;
+  final Set<String> dueDays;
+  final String today;
+  final bool ar;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final double cellWidth = ar ? 48 : 40;
+    return SizedBox(
+      height: 58,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        physics: const BouncingScrollPhysics(),
+        itemCount: days.length,
+        itemBuilder: (BuildContext context, int i) {
+          final String day = days[i];
+          return SizedBox(
+            width: cellWidth,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: <Widget>[
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _weekday(day),
+                    maxLines: 1,
+                    style: MoneyText.base(
+                      p,
+                      size: 9.5,
+                      w: FontWeight.w600,
+                      color: day == today ? p.accentText : p.ink3,
+                      height: 1.1,
+                      tracking: 0.02,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: day == today ? kAccent : Colors.transparent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${int.tryParse(day.substring(8)) ?? 1}',
+                      style: MoneyText.base(
+                        p,
+                        size: 11.5,
+                        w: day == today ? FontWeight.w700 : FontWeight.w500,
+                        color: day == today ? Colors.white : p.ink2,
+                        height: 1,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: 4,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: dueDays.contains(day) ? p.neg : Colors.transparent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _weekday(String ymd) {
+    final List<String> parts = ymd.split('-');
+    final DateTime date = DateTime(
+      int.tryParse(parts[0]) ?? 2026,
+      int.tryParse(parts[1]) ?? 1,
+      int.tryParse(parts[2]) ?? 1,
+    );
+    final int idx = date.weekday % 7; // DateTime: Mon=1 … Sun=7
+    return (ar ? kWeekdaysAr : kWeekdaysEn)[idx];
+  }
+}
+
+/// Two readings of the same data, as screen-level tabs: two labels over a
+/// hairline with the accent under the active one. Deliberately not another
+/// pill row, so it never competes with the range control below it.
+class ModeTabs extends StatelessWidget {
+  const ModeTabs({
+    super.key,
+    required this.options,
+    required this.index,
+    required this.onChanged,
+  });
+
+  final List<String> options;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ring))),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < options.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Text(
+                        options[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: MoneyText.base(
+                          p,
+                          size: 14,
+                          w: i == index ? FontWeight.w700 : FontWeight.w500,
+                          color: i == index ? p.ink : p.ink3,
+                          height: 1.1,
+                          tracking: -0.01,
+                        ),
+                      ),
+                    ),
+                    Container(height: 2, color: i == index ? kAccent : Colors.transparent),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A segmented control whose cells share the width equally, so a long label
+/// can never push the row past the screen. The app's .mt-seg with a track.
+class SegmentedControl extends StatelessWidget {
+  const SegmentedControl({
+    super.key,
+    required this.options,
+    required this.index,
+    required this.onChanged,
+  });
+
+  final List<String> options;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: p.surface2,
+        borderRadius: BorderRadius.circular(Radii.control),
+        border: Border.all(color: p.ring),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < options.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == index ? kAccent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(Radii.control),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        options[i],
+                        maxLines: 1,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          w: FontWeight.w600,
+                          color: i == index ? Colors.white : p.ink2,
+                          height: 1,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// .mt-toast - the pill the web app shows after a delete: a check in a tinted
+/// circle plus the message, gone after 2.4s. Sits just above the dock.
+class ToastPill extends StatelessWidget {
+  const ToastPill({super.key, required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final double safe = bottomInset(context);
+    return IgnorePointer(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: 104 + safe),
+          child: AnimatedOpacity(
+            opacity: message.isEmpty ? 0 : 1,
+            duration: const Duration(milliseconds: 200),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+              child: Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: p.ring),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(color: const Color(0x66030822), blurRadius: 26, spreadRadius: -12, offset: const Offset(0, 10)),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(color: p.pos.withValues(alpha: 0.32), shape: BoxShape.circle),
+                        child: Icon(Icons.check_rounded, size: 14, color: kAccent),
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          message,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
