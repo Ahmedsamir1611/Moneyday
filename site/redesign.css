@@ -622,3 +622,15 @@ html body .md-menu {position: fixed !important; z-index: 90 !important; backgrou
 html body .md-menu button {display: block !important; width: 100% !important; text-align: start !important; padding: 11px 12px !important; border-radius: 11px !important; background: none !important; border: 0 !important; color: var(--ml-ink, #e8ecf7) !important; font-size: 13px !important}
 html body .md-menu button.is-on {background: var(--ml-surface-2, #1a2236) !important; font-weight: 700 !important}
 html body .mt-root.mt-root .mt-rows .mt-row {padding-inline: 0 !important; margin-inline: 0 !important}
+
+/* ---------- Activity: the frame's own header ----------
+   The app's topbar is hidden on this screen, so the frame draws the title and subtitle above the
+   date bar, in a clone of the app's own brand block. The numbers here are the ones the topbar
+   measures on Home and Analysis at 364: brand block 54 tall (26/500 title, 12.5 subtitle), page
+   inset 18, and the date bar right under it. */
+html body .mt-root.mt-root .md-acthead {display: block !important; padding: 0 !important; margin: 0 !important}
+html body .mt-root.mt-root .md-acthead .mt-brand {height: auto !important; padding: 0 !important; margin: 0 !important}
+html body .mt-root.mt-root .md-acthead + .mt-monthbar {margin-top: 0 !important}
+/* the two blocks under the search field: the frame's own rhythm, 12 inside a block, 24 between */
+html body .mt-root.mt-root .md-filters {margin-bottom: 0 !important}
+html body .mt-root.mt-root .md-filters + .mt-card {margin-top: 24px !important}

@@ -471,6 +471,43 @@
     else if (title.getAttribute('data-mdhide')) title.removeAttribute('data-mdhide');
     /* the frame has no avatar or header on Activity either: the whole bar goes */
     tb.setAttribute('data-mdact', idx === 1 ? '1' : '0');
+    /* Activity carries the frame's own header. The app's topbar is hidden on that screen, so the
+       frame draws the title and the subtitle itself, as a clone of the app's own brand block: the
+       type, the line heights, the rhythm and the RTL mirroring are then the same as Home and
+       Analysis by construction rather than by copying numbers. It sits above the date bar, so the
+       bar lands where it lands on Home. */
+    var host = null, mbs = document.querySelectorAll('.mt-monthbar'), j;
+    for (j = 0; j < mbs.length; j++) {
+      if (mbs[j].getBoundingClientRect().height > 1 && shownIn(mbs[j])) { host = mbs[j].parentElement; break; }
+    }
+    if (!host) return;
+    var hd = host.querySelector('.md-acthead');
+    if (idx === 1) {
+      if (!hd) {
+        hd = document.createElement('div');
+        hd.className = 'md-acthead';
+        host.insertBefore(hd, host.firstChild);
+      }
+      var bn = title.querySelector('.mt-brand-name'), bs = title.querySelector('.mt-brand-sub');
+      var sig = (bn ? bn.textContent : '') + '|' + (bs ? bs.textContent : '');
+      if (hd.getAttribute('data-t') !== sig) {
+        var cp = title.cloneNode(true);
+        cp.removeAttribute('data-mdhide');
+        hd.innerHTML = '';
+        hd.appendChild(cp);
+        hd.setAttribute('data-t', sig);
+      }
+    } else if (hd) {
+      hd.parentNode.removeChild(hd);
+    }
+  }
+  /* an element that is actually painted: its own box and every ancestor's visibility */
+  function shownIn(n) {
+    for (var e = n; e && e.nodeType === 1; e = e.parentElement) {
+      var c = getComputedStyle(e);
+      if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) === 0) return false;
+    }
+    return true;
   }
 
   function markLang() {
