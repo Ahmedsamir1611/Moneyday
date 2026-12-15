@@ -849,11 +849,24 @@
     } catch (e) { }
     return out;
   }
+  /* The manual-pick latch lives in the module, not on a node: the app replaces nodes on most
+     taps, so an attribute written on one pass can be read on a different node by the next.
+     MD_TOUCH is "he picked the category himself in this form"; MD_FRESH is "the sheet just
+     opened", the only point at which the form is genuinely new. */
+  var MD_TOUCH = false, MD_FRESH = true, MD_MERCH_PREV = '', MD_BODY = null;
   function entrySheet() {
-    var page = document.querySelector('.mt-page.is-on');
-    if (!page) return;
-    var body = page.querySelector('.mt-page-body');
-    if (!body || !body.querySelector('.mt-bigamt')) return;
+    /* Find the sheet by its own amount, not by which page happens to be .is-on: opened from
+       Activity the app does not leave .is-on on the sheet's page, and looking for it that way
+       meant every pass bailed out and the sheet's rows stopped tracking the app's real state
+       (the category row kept showing the last label it had painted while the app wrote
+       something else). The amount is the sheet's own anchor and exists wherever it opens. */
+    var big = document.querySelector('.mt-bigamt');
+    if (!big) { MD_BODY = null; return; }
+    var body = big.closest ? big.closest('.mt-page-body') : null;
+    if (!body) { MD_BODY = null; return; }
+    /* the app builds the entry sheet as a new node each time it opens, so a different body
+       node is a new form, however it was opened */
+    if (MD_BODY !== body) { MD_BODY = body; MD_FRESH = true; }
     var fields = [].slice.call(body.querySelectorAll('.mt-field'));
     var catField = null, accField = null, merchField = null;
     for (var i = 0; i < fields.length; i++) {
@@ -900,14 +913,16 @@
                      : ('From your data, read ' + dS + ' ' + monS);
       if (srcEl.textContent !== txtS) srcEl.textContent = txtS;
     }
-    /* a manual pick latches for THIS form, not for the node: an empty merchant field means a
-       fresh form, so the latch starts clear */
-    if (merchField) {
-      var mi = merchField.querySelector('input');
-      if (mi && !(mi.value || '').trim() && catField && catField.getAttribute('data-mdtouch-user') === '1') {
-        catField.removeAttribute('data-mdtouch-user');
-      }
-    }
+    /* The latch clears at two edges only: when the sheet opens (a fresh form), and when the
+       merchant text goes from something to nothing (he deleted it, so a typo does not leave
+       the category stuck). It is NOT cleared just because the merchant field is empty: right
+       after a pick it always is, and clearing on that state is what wiped the latch on the
+       very next pass and let the suggestion overwrite his choice. */
+    var mInp = merchField ? merchField.querySelector('input') : null;
+    var mNow = mInp ? (mInp.value || '').trim() : '';
+    if (MD_FRESH) { MD_TOUCH = false; MD_FRESH = false; }
+    else if (MD_MERCH_PREV && !mNow) { MD_TOUCH = false; }
+    MD_MERCH_PREV = mNow;
     var ar = document.documentElement.classList.contains('md-ar');
     entryPick(catField, 'md-catsheet', ar ? '\u0627\u0644\u062a\u0635\u0646\u064a\u0641' : 'Category', '.mt-chipsrow');
     entryPick(accField, 'md-accsheet', ar ? '\u0627\u0644\u062d\u0633\u0627\u0628' : 'Account', '.mt-scrollrow');
@@ -916,7 +931,7 @@
       if (inp && inp.getAttribute('data-mdsug') !== '1') {
         inp.setAttribute('data-mdsug', '1');
         inp.addEventListener('input', function () {
-          if (catField.getAttribute('data-mdtouch-user') === '1') return;
+          if (MD_TOUCH) return;
           var raw = (inp.value || '').trim();
           if (raw.length < 3) return;
           var id = catByMerchant(raw);
@@ -942,7 +957,7 @@
       catField.setAttribute('data-mdtouch', '1');
       catField.addEventListener('click', function (ev) {
         var t = ev.target;
-        if (t && t.closest && t.closest('.mt-catchip, .md-lrow, .md-erow')) catField.setAttribute('data-mdtouch-user', '1');
+        if (t && t.closest && t.closest('.mt-catchip, .md-lrow, .md-erow')) MD_TOUCH = true;
       }, true);
     }
     /* the sheets forward a pick to the app's own chip */
@@ -961,7 +976,7 @@
         var chips = [].slice.call(field.querySelectorAll(sel + ' button'));
         var pick = chips[Number(row.getAttribute('data-i'))];
         if (pick) {
-          if (id === 'md-catsheet') field.setAttribute('data-mdtouch-user', '1');
+          if (id === 'md-catsheet') MD_TOUCH = true;
           pick.click();
         }
         sh.classList.remove('is-open');
@@ -984,6 +999,11 @@
     if (raf) return;
     raf = requestAnimationFrame(function () { raf = 0; clearTimeout(t); try { pass(); } catch (e) { } });
   }
+  /* the plus opens the New entry sheet: the one moment the form starts clean */
+  document.addEventListener('click', function (ev) {
+    var q = ev.target;
+    if (q && q.closest && q.closest('.mt-quick-btn')) MD_FRESH = true;
+  }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon);
   else soon();
   try {
