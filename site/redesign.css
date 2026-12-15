@@ -677,3 +677,15 @@ html body .mt-root.mt-root .md-entry .md-entsrc {margin: 12px 18px 0 !important;
   color: var(--ml-ink-3) !important; text-align: center !important}
 html body .mt-root.mt-root .md-erow .md-erow-tile.logo {background: #fff !important; overflow: hidden !important; padding: 0 !important}
 html body .mt-root.mt-root .md-erow .md-erow-tile.logo img {width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important}
+
+/* Analysis: one vertical rhythm between every pair of cards, 30px, which is what the app's own
+   cards inside the analysis column already use (its 14px flex gap plus a 16px card margin).
+   The tail of the page was on a different scale: 32px between the cards after the column, a
+   48px jump into Biggest entries (the column's last card kept a 16px bottom margin), and the
+   bills card touching the merchant card at 0px. Only the space between cards changes here;
+   nothing inside a card moves. */
+html body .mt-root.mt-root .mt-analysis .mlan-bigwrap {display: flex !important; flex-direction: column !important; gap: 30px !important; margin-top: 30px !important; padding-bottom: 16px !important}
+html body .mt-root.mt-root .mt-analysis .mlan-bigwrap > .mt-card {margin-bottom: 0 !important}
+html body .mt-root.mt-root .mt-analysis > .mt-card {margin-top: 30px !important}
+html body .mt-root.mt-root .mt-analysis .mlan-incards > .mt-card:last-child {margin-bottom: 0 !important}
+html body .mt-root.mt-root .mt-analysis .mlan-pair + .mt-card {margin-top: 16px !important}
