@@ -364,7 +364,9 @@ html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagr
 html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) > .mt-tagrow {flex: 1 1 auto !important;
   min-height: 0 !important; justify-content: flex-end !important; padding: 0 !important; border: 0 !important;
   background: none !important; box-shadow: none !important; gap: 6px !important}
-html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) .mt-taginput {flex: 0 1 auto !important; min-width: 0 !important;
+/* the input kept its intrinsic width and pushed the + onto a second line; a small basis lets the
+   two share one line and still wrap together when chips fill it */
+html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) .mt-taginput {flex: 1 1 60px !important; width: 0 !important; min-width: 40px !important;
   text-align: end !important; height: 26px !important; font: 500 12.5px/1.35 var(--ml-font) !important; color: var(--ml-ink) !important}
 html body .mt-root.mt-root .mt-page.is-on .mt-page-body > .mt-field:has(.mt-tagrow) .mt-tagadd {width: 26px !important; height: 26px !important;
   border-radius: 8px !important; background: none !important; border: 0 !important; box-shadow: inset 0 0 0 1px var(--ml-ring) !important;
@@ -652,11 +654,34 @@ html body .mt-root.mt-root .md-erow-n {font-size: 14px !important; font-weight: 
 html body .mt-root.mt-root .md-erow-m {font-size: 11.5px !important; color: var(--ml-ink-3) !important}
 html body .mt-root.mt-root .md-erow-c {flex: none !important; color: var(--ml-ink-3) !important; display: grid !important; place-items: center !important}
 html body [dir="rtl"] .mt-root.mt-root .md-erow-c svg {transform: scaleX(-1) !important}
-html body .mt-root.mt-root .md-listsheet .md-listbody {max-height: 58vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px}
-html body .mt-root.mt-root .md-lrow {display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px;
-  border: 0; border-radius: 14px; background: transparent; color: var(--ml-ink); font: inherit; font-size: 14px; font-weight: 600; text-align: start}
-html body .mt-root.mt-root .md-lrow.is-on {background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text, var(--ml-ink))}
-html body .mt-root.mt-root .md-lrow:active {background: color-mix(in srgb, var(--ml-ink) 8%, transparent)}
+/* The picker sheets are appended to document.body, outside .mt-root, so any rule written with
+   that ancestor never matches them. The list rows were written under .mt-root and the browser
+   painted them as default grey buttons: seven of them wrapping across the dimmed page, no
+   surface, no tile, no selected state. These rules carry no .mt-root and style the row itself. */
+.md-listsheet .md-listbody {max-height: 56vh; overflow: auto; display: flex; flex-direction: column;
+  background: var(--ml-surface-2); border: 1px solid var(--ml-rim); border-radius: 18px; padding: 4px 0;
+  -webkit-overflow-scrolling: touch}
+.md-listsheet .md-lrow {display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 14px;
+  border: 0; border-radius: 0; background: transparent; color: var(--ml-ink); box-sizing: border-box;
+  font: 600 15px/1.2 var(--ml-font); letter-spacing: 0; text-align: start}
+.md-listsheet .md-lrow + .md-lrow {box-shadow: inset 0 1px 0 var(--ml-rim)}
+.md-listsheet .md-lrow .md-erow-tile {width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; display: grid;
+  place-items: center; background: var(--ml-surface); color: var(--ml-ink-2); overflow: hidden}
+.md-listsheet .md-lrow .md-erow-tile {position: relative}
+.md-listsheet .md-lrow .md-erow-tile.logo {background: #fff}
+.md-listsheet .md-lrow .md-erow-tile .md-lrow-m {font: 600 14px/1 var(--ml-font); color: var(--ml-ink-2)}
+.md-listsheet .md-lrow .md-erow-tile img {position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block}
+.md-listsheet .md-lrow .md-erow-tile svg {width: 18px; height: 18px; display: block}
+.md-listsheet .md-lrow .md-lrow-n {flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.md-listsheet .md-lrow .md-lrow-k {flex: 0 0 18px; height: 18px; color: var(--accent); display: none}
+.md-listsheet .md-lrow.is-on {background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-text, var(--ml-ink))}
+.md-listsheet .md-lrow.is-on .md-lrow-k {display: block}
+.md-listsheet .md-lrow:active {background: color-mix(in srgb, var(--ml-ink) 8%, transparent)}
+/* the app puts its own RTL on .mt-root, and these sheets live outside it, so the panel sets the
+   direction itself: title on the reading-start side, tiles on the right, the mark on the left */
+html.md-ar .md-listsheet .md-icpanel {direction: rtl}
+html.md-ar .md-listsheet .md-lrow {font-family: var(--ml-font-ar); text-align: right}
+html.md-ar .md-listsheet .md-ich b {font-family: var(--ml-font-ar)}
 
 /* the three inline actions under the amount: 24 from the amount card, 12 between themselves */
 html body .mt-root.mt-root .mlv-inline {margin-top: 32px !important; margin-bottom: 0 !important}

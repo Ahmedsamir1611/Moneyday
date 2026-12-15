@@ -685,6 +685,7 @@
     var slug = n.toLowerCase().replace(/[^a-z]/g, '');
     return slug ? '/logos/' + slug + '.webp' : '';
   }
+  var MD_TICK = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-8"/></svg>';
   function openList(field, id, title, chipSel, rowEl) {
     var sh = mdListSheet(id, title), bodyEl = sh.querySelector('.md-listbody');
     bodyEl.innerHTML = '';
@@ -692,12 +693,29 @@
     chips.forEach(function (c, i) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'md-lrow' + (c.classList.contains('is-on') ? ' is-on' : '');
+      var on = c.classList.contains('is-on');
+      b.className = 'md-lrow' + (on ? ' is-on' : '');
       b.setAttribute('data-i', String(i));
-      b.textContent = (c.textContent || '').trim();
+      var name = (c.textContent || '').trim();
+      var tile;
+      if (id === 'md-accsheet') {
+        var lg = logoFor(name), mono = (name.slice(0, 1).toUpperCase() || '?');
+        /* a name with no logo file still gets its letter: the image sits on top of the monogram
+           and takes itself out when it fails, so a missing webp never paints a broken box */
+        tile = '<span class="md-erow-tile' + (lg ? ' logo' : '') + '"><span class="md-lrow-m">' + mono + '</span>' +
+          (lg ? '<img src="' + lg + '" alt="" onerror="this.parentNode.classList.remove(\'logo\');this.remove()">' : '') +
+          '</span>';
+      } else {
+        var gl = c.querySelector('.mt-catchip-icon');
+        tile = '<span class="md-erow-tile">' + (gl ? gl.innerHTML : '') + '</span>';
+      }
+      b.innerHTML = tile + '<span class="md-lrow-n"></span><span class="md-lrow-k">' + MD_TICK + '</span>';
+      b.querySelector('.md-lrow-n').textContent = name;
       bodyEl.appendChild(b);
     });
     sh.classList.add('is-open');
+    var sel = bodyEl.querySelector('.md-lrow.is-on');
+    if (sel && sel.scrollIntoView) { try { sel.scrollIntoView({ block: 'center' }); } catch (e) { } }
   }
   function entryPick(field, id, title, chipSel) {
     if (!field) return;
@@ -729,7 +747,12 @@
       var lg = logoFor(name);
       if (!tile) { tile = document.createElement('span'); tile.className = 'md-erow-tile logo'; rowEl.insertBefore(tile, rowEl.firstChild); }
       if (lg) {
-        if (tile.getAttribute('data-l') !== lg) { tile.innerHTML = '<img src="' + lg + '" alt="">'; tile.setAttribute('data-l', lg); }
+        var mono0 = name.slice(0, 1).toUpperCase() || '?';
+        if (tile.getAttribute('data-l') !== lg) {
+          tile.className = 'md-erow-tile logo';
+          tile.innerHTML = '<img src="' + lg + '" alt="" onerror="this.parentNode.className=\'md-erow-tile\';this.parentNode.textContent=\'' + mono0 + '\'">';
+          tile.setAttribute('data-l', lg);
+        }
       } else if (tile.getAttribute('data-l') !== 'x') {
         tile.textContent = name.slice(0, 1).toUpperCase(); tile.setAttribute('data-l', 'x');
       }
