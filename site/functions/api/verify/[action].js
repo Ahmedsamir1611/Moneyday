@@ -127,20 +127,20 @@ export async function onRequest({request,env,params}){
     /* verify needs a session: it confirms an address on an account you are signed in to.
        reset and signup may name the account instead, because neither can count on a session. */
     if(purpose==="verify")return json({error:"unauthorized"},401);
-    /* no such account: the same answer a real one gets, nothing sent */
-    if(a==="start")return genericOk(purpose);
     if(a==="check")return json({ok:false,verified:false,error:"no code is waiting for this address, ask for a new one",code:"expired"},410);
-    return json({error:"not found"},404);
+    if(a!=="start")return json({error:"not found"},404);
+    /* No account. A reset or signup start still claims the whole budget below and answers exactly
+       as it would for an account that exists, so this path cannot be told apart from the real one. */
   }
 
   /* the only address this endpoint can ever mail */
-  const stored=String(u.em||"").trim().toLowerCase();
-  const dest=purpose==="verify"?stored:(stored||(acct.includes("@")?acct:""));
-  /* rate limits follow the address that was asked about, so an unknown address still spends
-     its own budget rather than someone else's */
+  const stored=u?String(u.em||"").trim().toLowerCase():"";
+  const dest=purpose==="verify"?stored:(stored||(u&&acct.includes("@")?acct:""));
+  /* the budget follows the address that was asked about, so an unknown address spends its own
+     rather than someone else's, and never skips the counters */
   const addrId=purpose==="verify"?dest:(canonEmail(String(b.email||""))||dest);
-  const lockKey="vl:"+await sha(dest||addrId);
   const ip=request.headers.get("CF-Connecting-IP")||"x";
+  const lockKey="vl:"+await sha(dest||addrId||ip);
 
   if(a==="start"){
     if(purpose==="verify"){
@@ -156,19 +156,20 @@ export async function onRequest({request,env,params}){
     if(purpose==="signup"&&s&&dest&&b.email&&canonEmail(String(b.email))!==canonEmail(dest)){
       return json({ok:false,verified:false,error:"that address is not on this account",code:"address_mismatch"},403);
     }
+    /* a signed-in signup on an account with no address can be told the truth; every other case
+       with nothing to mail is answered after the budget is claimed, further down */
+    if(purpose==="signup"&&s&&!dest){
+      return json({ok:false,verified:false,error:"this account has no email address to verify yet",code:"no_email"},409);
+    }
     /* a session-less caller is never told whether the account exists or whether the mail went
        out; the pattern /api/auth/forgot already uses, so this cannot enumerate accounts */
     const canTell=!!s;
-    if(!dest){
-      if(purpose==="signup"&&canTell)return json({ok:false,verified:false,error:"this account has no email address to verify yet",code:"no_email"},409);
-      return genericOk(purpose);
-    }
 
     const lockUntil=+(await env.ACC.get(lockKey))||0;
     if(lockUntil>Date.now())return locked(Math.ceil((lockUntil-Date.now())/1000));
 
-    const aMin="rl:vs:a:"+await sha(addrId);
-    const aHour="rl:vs:ah:"+await sha(addrId);
+    const aMin="rl:vs:a:"+await sha(addrId||ip);
+    const aHour="rl:vs:ah:"+await sha(addrId||ip);
     const iMin="rl:vs:im:"+await sha(ip);
     const iHour="rl:vs:ih:"+await sha(ip);
     const [last,ah,im,ih]=await Promise.all([env.ACC.get(aMin),env.ACC.get(aHour),env.ACC.get(iMin),env.ACC.get(iHour)]);
@@ -180,28 +181,44 @@ export async function onRequest({request,env,params}){
     if((+im||0)>=IP_MIN_MAX)return json({ok:false,error:"too many codes requested, try again in a minute",code:"throttled",retryAfter:60},429);
     if((+ih||0)>=IP_HOUR_MAX)return json({ok:false,error:"too many codes requested, try again later",code:"throttled",retryAfter:3600},429);
 
-    const code=sixDigits(), salt=randHex(16);
-    const rec={h:await sha(code+"|"+salt),salt,em:dest,exp:t+CODE_TTL*1000,at:t,tries:0,purpose,acct};
     /* claim the minute slot before sending so two taps cannot both send */
     await env.ACC.put(aMin,String(t),{expirationTtl:RESEND_SEC*2});
+
+    if(purpose!=="verify"){
+      /* reset and signup claim the hourly budgets up front too, for an address with an account
+         and for one without, so the next call inside the minute answers the same either way */
+      await Promise.all([
+        env.ACC.put(aHour,String((+ah||0)+1),{expirationTtl:3600}),
+        env.ACC.put(iMin,String((+im||0)+1),{expirationTtl:120}),
+        env.ACC.put(iHour,String((+ih||0)+1),{expirationTtl:3600})
+      ]);
+      /* nothing to mail: an address with no account, or an account with no address at all */
+      if(!u||!dest)return genericOk(purpose);
+    }
+
+    const code=sixDigits(), salt=randHex(16);
+    const rec={h:await sha(code+"|"+salt),salt,em:dest,exp:t+CODE_TTL*1000,at:t,tries:0,purpose,acct};
     const r=await sendCode(env,dest,code,purpose);
     if(!r.ok){
-      await env.ACC.delete(aMin);
+      /* a signed-out caller hears the same thing as one whose address has no account */
       if(!canTell)return genericOk(purpose);
+      await env.ACC.delete(aMin);
       return json({ok:false,error:"the code could not be sent right now, try again",code:"send_failed"},502);
     }
     if(r.id)rec.mid=r.id;
     await env.ACC.put(await codeKey(acct,purpose),JSON.stringify(rec),{expirationTtl:CODE_TTL+120});
-    await Promise.all([
-      env.ACC.put(aHour,String((+ah||0)+1),{expirationTtl:3600}),
-      env.ACC.put(iMin,String((+im||0)+1),{expirationTtl:120}),
-      env.ACC.put(iHour,String((+ih||0)+1),{expirationTtl:3600})
-    ]);
+    if(purpose==="verify"){
+      await Promise.all([
+        env.ACC.put(aHour,String((+ah||0)+1),{expirationTtl:3600}),
+        env.ACC.put(iMin,String((+im||0)+1),{expirationTtl:120}),
+        env.ACC.put(iHour,String((+ih||0)+1),{expirationTtl:3600})
+      ]);
+      return json({ok:true,sent:true,verified:!!u.ev,email:dest,expiresIn:CODE_TTL,retryAfter:RESEND_SEC});
+    }
     if(purpose==="reset")return genericOk("reset");
-    if(purpose==="signup")return canTell
+    return canTell
       ? json({ok:true,sent:true,purpose:"signup",verified:!!u.ev,email:dest,expiresIn:CODE_TTL,retryAfter:RESEND_SEC})
       : genericOk("signup");
-    return json({ok:true,sent:true,verified:!!u.ev,email:dest,expiresIn:CODE_TTL,retryAfter:RESEND_SEC});
   }
 
   if(a!=="check")return json({error:"not found"},404);
