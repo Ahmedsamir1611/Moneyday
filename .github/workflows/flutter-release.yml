@@ -54,6 +54,13 @@ jobs:
           channel: stable
           cache: true
 
+      # The checked-in gradle.properties is tuned for the 2 GB development box
+      # and says -Xmx192m since the 0.1.1 tree, which is far too little for three
+      # ABIs on a runner: assembleRelease died with "Gradle build ran out of Java
+      # heap space". Same line the build-apk workflow uses.
+      - name: Give Gradle the memory a runner has
+        run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' flutter/android/gradle.properties
+
       - name: Build
         working-directory: flutter
         # Regenerates lib/data/version.dart from pubspec, then builds
