@@ -3,13 +3,16 @@
    POST /api/verify/start  { email?, purpose? }        -> sends a code
    POST /api/verify/check  { email?, code, purpose? }  -> confirms it
 
-   One capability, two purposes:
+   One capability, three purposes:
      "verify" (default) confirms the address already on the signed-in account and sets the
               Verified badge. Needs a session, exactly as before.
      "reset"  proves control of the account's address for someone who cannot sign in, and on
               success hands back the same one-time token POST /api/auth/reset already accepts.
               It works without a session because a locked-out person has none; the account
               email in the body is an identifier, never a destination.
+     "signup" confirms the address an account was created with and marks the account verified.
+              Same code, same mail path, same limits; reachable with the session sign-up handed
+              back or, if that was not kept, by naming the account.
 
    The destination never comes from the request. For "reset" the code goes to the address
    stored on the account that the identifier resolves to, and an address with no account gets
@@ -98,16 +101,17 @@ async function resolveAccount(env,ident){
 /* codes are kept per purpose, so a code issued to confirm an address can never reset a
    password, and the reverse */
 async function codeKey(acct,purpose){
-  return (purpose==="reset"?"vcr:":"vc:")+await sha(acct);
+  return (purpose==="reset"?"vcr:":(purpose==="signup"?"vcs:":"vc:"))+await sha(acct);
 }
-const genericReset=()=>json({ok:true,sent:true,purpose:"reset",expiresIn:CODE_TTL,retryAfter:RESEND_SEC});
+/* one body for an address with an account and one without, so the two cannot be told apart */
+const genericOk=(purpose)=>json({ok:true,sent:true,purpose,expiresIn:CODE_TTL,retryAfter:RESEND_SEC});
 
 export async function onRequest({request,env,params}){
   if(!env.ACC)return json({error:"not configured"},500);
   if(request.method!=="POST")return json({error:"method"},405);
   let b;try{b=await request.json();}catch{b={};}
   if(b===null||typeof b!=="object")b={};
-  const purpose=b.purpose==="reset"?"reset":"verify";
+  const purpose=b.purpose==="reset"?"reset":(b.purpose==="signup"?"signup":"verify");
   const a=params.action;
 
   /* Who is asking. A session settles it. For "reset" only, an account email may stand in,
@@ -115,24 +119,26 @@ export async function onRequest({request,env,params}){
   const s=await authed(request,env);
   let acct=null,u=null;
   if(s){acct=s.email;u=await env.ACC.get("u:"+acct,"json");}
-  if(!u&&purpose==="reset"){
+  if(!u&&purpose!=="verify"){
     const rs=await resolveAccount(env,b.email);
     if(rs){acct=rs.id;u=rs.u;}
   }
   if(!u){
-    if(purpose!=="reset")return json({error:"unauthorized"},401);
+    /* verify needs a session: it confirms an address on an account you are signed in to.
+       reset and signup may name the account instead, because neither can count on a session. */
+    if(purpose==="verify")return json({error:"unauthorized"},401);
     /* no such account: the same answer a real one gets, nothing sent */
-    if(a==="start")return genericReset();
+    if(a==="start")return genericOk(purpose);
     if(a==="check")return json({ok:false,verified:false,error:"no code is waiting for this address, ask for a new one",code:"expired"},410);
     return json({error:"not found"},404);
   }
 
   /* the only address this endpoint can ever mail */
   const stored=String(u.em||"").trim().toLowerCase();
-  const dest=purpose==="reset"?(stored||(acct.includes("@")?acct:"")):stored;
+  const dest=purpose==="verify"?stored:(stored||(acct.includes("@")?acct:""));
   /* rate limits follow the address that was asked about, so an unknown address still spends
      its own budget rather than someone else's */
-  const addrId=purpose==="reset"?(canonEmail(String(b.email||""))||dest):dest;
+  const addrId=purpose==="verify"?dest:(canonEmail(String(b.email||""))||dest);
   const lockKey="vl:"+await sha(dest||addrId);
   const ip=request.headers.get("CF-Connecting-IP")||"x";
 
@@ -146,10 +152,17 @@ export async function onRequest({request,env,params}){
         return json({ok:false,verified:false,error:"that address is not on this account",code:"address_mismatch"},403);
       }
     }
+    /* signup takes the same check when there is a session to compare the typed address to */
+    if(purpose==="signup"&&s&&dest&&b.email&&canonEmail(String(b.email))!==canonEmail(dest)){
+      return json({ok:false,verified:false,error:"that address is not on this account",code:"address_mismatch"},403);
+    }
     /* a session-less caller is never told whether the account exists or whether the mail went
        out; the pattern /api/auth/forgot already uses, so this cannot enumerate accounts */
     const canTell=!!s;
-    if(!dest)return genericReset();
+    if(!dest){
+      if(purpose==="signup"&&canTell)return json({ok:false,verified:false,error:"this account has no email address to verify yet",code:"no_email"},409);
+      return genericOk(purpose);
+    }
 
     const lockUntil=+(await env.ACC.get(lockKey))||0;
     if(lockUntil>Date.now())return locked(Math.ceil((lockUntil-Date.now())/1000));
@@ -174,7 +187,7 @@ export async function onRequest({request,env,params}){
     const r=await sendCode(env,dest,code,purpose);
     if(!r.ok){
       await env.ACC.delete(aMin);
-      if(!canTell)return genericReset();
+      if(!canTell)return genericOk(purpose);
       return json({ok:false,error:"the code could not be sent right now, try again",code:"send_failed"},502);
     }
     if(r.id)rec.mid=r.id;
@@ -184,7 +197,10 @@ export async function onRequest({request,env,params}){
       env.ACC.put(iMin,String((+im||0)+1),{expirationTtl:120}),
       env.ACC.put(iHour,String((+ih||0)+1),{expirationTtl:3600})
     ]);
-    if(purpose==="reset")return json({ok:true,sent:true,purpose:"reset",expiresIn:CODE_TTL,retryAfter:RESEND_SEC});
+    if(purpose==="reset")return genericOk("reset");
+    if(purpose==="signup")return canTell
+      ? json({ok:true,sent:true,purpose:"signup",verified:!!u.ev,email:dest,expiresIn:CODE_TTL,retryAfter:RESEND_SEC})
+      : genericOk("signup");
     return json({ok:true,sent:true,verified:!!u.ev,email:dest,expiresIn:CODE_TTL,retryAfter:RESEND_SEC});
   }
 
@@ -233,5 +249,6 @@ export async function onRequest({request,env,params}){
   u.ev=1;
   u.evat=Date.now();
   await env.ACC.put("u:"+acct,JSON.stringify(u));
+  if(purpose==="signup")return json({ok:true,verified:true,purpose:"signup",email:dest,at:u.evat});
   return json({ok:true,verified:true,email:dest,at:u.evat});
 }
