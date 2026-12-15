@@ -22,7 +22,12 @@ Storage.prototype.setItem=function(k,v){if(k===SK&&this===window.localStorage){t
 <link rel="icon" href="./icons/icon-192.png?v=4" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=4">
 <script id="mledge">(function(){var d=document.documentElement;
-function set(t,b){t=+t||0;b=+b||0;if(window.MoneydayNative&&t<30)t=30;var r=window.devicePixelRatio||1;if(t>60&&r>1)t=Math.round(t/r);if(b>60&&r>1)b=Math.round(b/r);window.__mlInsetTop=t;d.style.setProperty("--ml-sat",t+"px");d.style.setProperty("--ml-sab",b+"px");}
+/* --ml-sab is the one variable every bottom-anchored element reads: the dock, the FAB, the toast,
+   the sheets, the page foot, the keypad and the chat bar. Chrome on Android with gesture
+   navigation reports env(safe-area-inset-bottom) as 0, so it resolved to 0 and the dock sat
+   10px off the screen edge with the gesture pill crossing it. The floor below is the 24px the
+   gesture band occupies: a device that reports a real inset above 24 keeps it as reported. */
+function set(t,b){t=+t||0;b=+b||0;if(window.MoneydayNative&&t<30)t=30;var r=window.devicePixelRatio||1;if(t>60&&r>1)t=Math.round(t/r);if(b>60&&r>1)b=Math.round(b/r);if(b<24)b=24;window.__mlInsetTop=t;d.style.setProperty("--ml-sat",t+"px");d.style.setProperty("--ml-sab",b+"px");}
 window.mlInsets=set;
 try{if(window.MoneydayNative&&MoneydayNative.insets){var p=String(MoneydayNative.insets()).split(",");if(p.length===2)set(+p[0]||0,+p[1]||0);}}catch(e){}
 function bars(){try{if(window.MoneydayNative&&MoneydayNative.setSystemBars)MoneydayNative.setSystemBars(d.getAttribute("data-eff")==="dark");}catch(e){}}
@@ -3151,7 +3156,9 @@ window.addEventListener("storage",tick);setInterval(function(){if(document.query
       if (window.MoneydayNative && t < 30) t = 30;
       root.style.setProperty('--ml-sat', t + 'px');
     }
-    root.style.setProperty('--ml-sab', Math.round(i.b) + 'px');
+    /* Same 24px gesture floor as window.mlInsets, so the dock, FAB, toast and sheets clear the
+       Android gesture pill even when env(safe-area-inset-bottom) measures 0. */
+    root.style.setProperty('--ml-sab', Math.max(24, Math.round(i.b)) + 'px');
     fit();
     window.addEventListener('resize', soon);
     window.addEventListener('orientationchange', soon);
