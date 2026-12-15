@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/motion.dart';
 import 'package:flutter/services.dart';
 import '../data/format.dart';
 import '../data/models.dart';
@@ -55,6 +56,7 @@ class _BillsScreenState extends State<BillsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _BillSheet(
         store: widget.store,
@@ -71,6 +73,7 @@ class _BillsScreenState extends State<BillsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _PaySheet(
         store: widget.store,

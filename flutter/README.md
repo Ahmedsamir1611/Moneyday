@@ -73,3 +73,22 @@ box, pass your own limits instead of editing that file:
 
 A debug APK needs no ahead-of-time compile and will build where a release will
 not; a release APK is the one to ship.
+
+## Device permissions and what they cost later
+
+The build reads bank SMS to record entries, and schedules reminders. Both are
+asked at the moment the feature is switched on, never at launch, and both
+degrade to a plain sentence on screen when refused.
+
+- `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` for the daily reminders.
+  Scheduling is inexact (`inexactAllowWhileIdle`): exact alarms need a separate
+  permission on recent Android, and a nudge a few minutes late beats a nudge
+  that needs another grant to exist. The system restores the schedule after a
+  reboot because of the boot grant.
+- `READ_SMS` for the automation page. A message that carries only a one-time
+  code is dropped in `SmsInbox.readNow` before anything can store or show it.
+
+Note for the day this stops being a sideload: Google Play restricts the SMS
+permission to apps whose core function is SMS, and a personal finance app is not
+one, so a Play build would need a different source for those messages. This is
+recorded rather than designed around; nothing in the current code depends on it.

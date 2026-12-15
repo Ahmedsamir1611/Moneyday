@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../data/reminders.dart';
+import '../design/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,9 +21,8 @@ import 'signin_page.dart';
 Future<void> showSettingsPage(BuildContext context, {required MoneyStore store}) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (BuildContext ctx) => MoneyScope(
+    appPageRoute<void>(
+      MoneyScope(
         palette: scope.palette,
         strings: scope.strings,
         rtl: scope.rtl,
@@ -274,6 +275,10 @@ class _SettingsPageState extends State<_SettingsPage> {
         const SizedBox(height: 10),
         _accentRow(p),
         const SizedBox(height: 22),
+        Text(t.remindersLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        _remindersRow(p, t),
+        const SizedBox(height: 22),
         Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         Container(
@@ -380,6 +385,63 @@ class _SettingsPageState extends State<_SettingsPage> {
               decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
               child: Text(store.signedIn ? t.reloadLabel : t.signInLabel,
                   style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Reminders say what is true rather than what we hope: whether the
+  /// permission is granted, and when the next nudge is due.
+  Widget _remindersRow(Palette p, MoneyStrings t) {
+    final bool on = Reminders.granted;
+    final DateTime? next = Reminders.nextDue;
+    final String when = next == null
+        ? ''
+        : '${next.hour.toString().padLeft(2, '0')}:${next.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Row(
+        children: <Widget>[
+          Icon(on ? Icons.notifications_active_rounded : Icons.notifications_off_rounded, size: 19, color: on ? p.ink2 : p.ink3),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(on ? t.remindersOn : t.remindersOff,
+                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
+                const SizedBox(height: 3),
+                Text(on && when.isNotEmpty ? t.remindersNext(when) : t.remindersOffBody,
+                    style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.25, tracking: 0)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () async {
+              if (on) {
+                await Reminders.scheduleAll();
+                if (mounted) setState(() {});
+                store.showToast(t.remindersToastOn);
+              } else {
+                final bool ok = await Reminders.ask();
+                if (mounted) setState(() {});
+                store.showToast(ok ? t.remindersToastOn : t.remindersToastOff);
+              }
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: on ? p.surface2 : kAccent,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: on ? p.ring : kAccent),
+              ),
+              child: Text(on ? t.remindersRearm : t.remindersEnable,
+                  style: MoneyText.base(p, size: 12, w: FontWeight.w700, height: 1.1, tracking: 0, color: on ? p.ink2 : Colors.white)),
             ),
           ),
         ],

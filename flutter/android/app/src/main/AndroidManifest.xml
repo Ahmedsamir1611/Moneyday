@@ -2,6 +2,13 @@
     <!-- The account side is an HTTP call, so the installed app needs this in
          the main manifest; Flutter only adds it to the debug one. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Reminders: the runtime prompt on Android 13+, and the grant that lets
+         the system restore scheduled reminders after a reboot. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Reading bank messages to record entries. Asked at the moment he turns
+         message reading on, never at launch. -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
     <application
         android:label="moneyday"
         android:name="${applicationName}"

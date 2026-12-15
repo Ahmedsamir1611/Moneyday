@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/motion.dart';
 
 import '../data/models.dart';
 import '../data/store.dart';
@@ -13,9 +14,8 @@ import '../i18n/strings.dart';
 Future<void> showVerifyPage(BuildContext context, {required MoneyStore store}) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (BuildContext ctx) => MoneyScope(
+    appPageRoute<void>(
+      MoneyScope(
         palette: scope.palette,
         strings: scope.strings,
         rtl: scope.rtl,

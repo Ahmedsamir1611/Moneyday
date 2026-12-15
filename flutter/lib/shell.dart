@@ -24,8 +24,28 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   late int _tab = widget.initialTab;
+
+  /// Replays on every tab change. The stack itself never moves in the tree, so
+  /// each tab keeps its scroll position; only the fade and the small rise run.
+  late final AnimationController _tabIn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+
+  void _goTo(int i) {
+    if (i == _tab) return;
+    setState(() => _tab = i);
+    _tabIn.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _tabIn.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,13 +75,18 @@ class _ShellState extends State<Shell> {
             child: Stack(
               children: <Widget>[
                 Positioned.fill(
-                  child: IndexedStack(
+                  child: FadeTransition(
+                    opacity: CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic),
+                    child: SlideTransition(
+                      position: Tween<Offset>(begin: const Offset(0, 0.018), end: Offset.zero)
+                          .animate(CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic)),
+                      child: IndexedStack(
                     index: _tab,
                     children: <Widget>[
                       HomeScreenB(
                         store: widget.store,
-                        onOpenActivity: () => setState(() => _tab = 1),
-                        onSelectTab: (int i) => setState(() => _tab = i),
+                        onOpenActivity: () => _goTo(1),
+                        onSelectTab: _goTo,
                       ),
                       ActivityScreen(store: widget.store),
                       AnalysisScreen(store: widget.store),
@@ -69,6 +94,8 @@ class _ShellState extends State<Shell> {
                       BudgetScreen(store: widget.store),
                       AccountsScreen(store: widget.store),
                     ],
+                      ),
+                    ),
                   ),
                 ),
                 Positioned(
@@ -131,7 +158,7 @@ class _ShellState extends State<Shell> {
                     Icons.account_balance_wallet_rounded,
                   ],
                   index: _tab,
-                  onChanged: (int i) => setState(() => _tab = i),
+                  onChanged: _goTo,
                 ),
                 Positioned.fill(
                   child: AnimatedBuilder(

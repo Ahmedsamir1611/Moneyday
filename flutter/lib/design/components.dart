@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../screens/profile_page.dart';
 import '../data/format.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -221,7 +222,19 @@ class HeroCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(value, style: MoneyText.hero(p)),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (Widget kid, Animation<double> a) => FadeTransition(
+                      opacity: a,
+                      child: SlideTransition(
+                        position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(a),
+                        child: kid,
+                      ),
+                    ),
+                    child: Text(value, key: ValueKey<String>(value), style: MoneyText.hero(p)),
+                  ),
                 ),
               ),
               const SizedBox(width: 7),
@@ -278,7 +291,11 @@ class HeroCard extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: Text(v, style: MoneyText.base(p, size: 15.5, w: FontWeight.w600, color: Colors.white, height: 1.1, tracking: 0)),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                child: Text(v, key: ValueKey<String>(v), style: MoneyText.base(p, size: 15.5, w: FontWeight.w600, color: Colors.white, height: 1.1, tracking: 0)),
+              ),
             ),
           ),
         ],
@@ -422,10 +439,13 @@ class Bar extends StatelessWidget {
             Positioned.fill(child: ColoredBox(color: track ?? p.track)),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: FractionallySizedBox(
-                widthFactor: value.clamp(0.0, 1.0),
-                heightFactor: 1,
-                child: ColoredBox(color: fill ?? kAccent),
+              child: GrowIn(
+                axis: Axis.horizontal,
+                child: FractionallySizedBox(
+                  widthFactor: value.clamp(0.0, 1.0),
+                  heightFactor: 1,
+                  child: ColoredBox(color: fill ?? kAccent),
+                ),
               ),
             ),
           ],

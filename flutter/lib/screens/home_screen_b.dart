@@ -4,6 +4,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../design/components.dart';
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import 'entry_page.dart';
@@ -270,7 +271,9 @@ class HomeScreenB extends StatelessWidget {
           child: Column(
             children: <Widget>[
               for (int i = 0; i < top.length; i++)
-                MoneyRow(
+                StaggerIn(
+                  index: i,
+                  child: MoneyRow(
                   title: top[i].merchant.isEmpty ? (d.categoryOf(top[i].categoryId)?.name(ar) ?? '') : top[i].merchant,
                   // Category and time only: the note is the title above, and
                   // when the note is just the category name it would print twice.
@@ -281,6 +284,7 @@ class HomeScreenB extends StatelessWidget {
                   amount: formatMoney(top[i].amount),
                   isIncome: top[i].isIncome,
                   showTop: i > 0,
+                ),
                 ),
             ],
           ),

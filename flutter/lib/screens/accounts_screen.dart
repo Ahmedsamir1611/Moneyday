@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/motion.dart';
 import 'package:flutter/services.dart';
 import '../data/format.dart';
 import '../data/models.dart';
@@ -63,6 +64,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _AccountSheet(
         store: widget.store,
@@ -79,6 +81,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _GoalSheet(
         store: widget.store,

@@ -6,10 +6,14 @@ plugins {
 
 android {
     namespace = "com.moneyday.moneyday"
-    compileSdk = flutter.compileSdkVersion
+    // The notifications plugin needs 37; Flutter's default is 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // The notifications plugin uses java.time, which needs desugaring on
+        // the older Android versions this app still supports.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,4 +50,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

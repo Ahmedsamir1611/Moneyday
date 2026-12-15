@@ -188,6 +188,37 @@ class MoneyStrings {
   String get csvNotShared => ar ? 'مشاركة اتلغت' : 'Not shared';
   String get csvUnavailable => ar ? 'مقدرتش' : 'Could not';
 
+  // ---- Reminders ----
+  String get remindersLabel => ar ? 'التنبيهات' : 'Reminders';
+  String get remindersOn => ar ? 'التنبيهات شغالة' : 'Reminders are on';
+  String get remindersOff => ar ? 'التنبيهات مقفولة' : 'Reminders are off';
+  String get remindersOffBody => ar ? 'من غير إذن التنبيهات مش هقدر أفكّرك.' : 'Without permission I cannot remind you.';
+  String get remindersEnable => ar ? 'شغّلها' : 'Turn on';
+  String get remindersRearm => ar ? 'ظبّطها تاني' : 'Re-arm';
+  String remindersNext(String when) => ar ? 'الجاي $when' : 'Next $when';
+  String get remindersToastOn => ar ? 'التنبيهات اتظبطت' : 'Reminders are set';
+  String get remindersToastOff => ar ? 'مفيش إذن تنبيهات، افتحها من إعدادات الموبايل.' : 'No notification permission. Turn it on in the phone settings.';
+
+  // ---- Phone side of automation ----
+  String get smsLabel => ar ? 'قراءة الرسايل' : 'Message reading';
+  String get smsGranted => ar ? 'الإذن متاح' : 'Permission granted';
+  String get smsDenied => ar ? 'مفيش إذن لقراءة الرسايل' : 'No permission to read messages';
+  String get smsDeniedBody => ar ? 'من غير الإذن مش هقدر أقرا رسايل البنك.' : 'Without it I cannot read bank messages.';
+  String get smsEnable => ar ? 'اسمح' : 'Allow';
+  String get smsReading => ar ? 'بيقرا...' : 'Reading...';
+  String get smsNever => ar ? 'لسه مقرتش' : 'Not checked yet';
+  String smsLastCheck(String when) => ar ? 'آخر قراءة $when' : 'Last check $when';
+  String smsCount(int n) {
+    if (ar) {
+      if (n == 0) return 'مفيش رسايل جديدة';
+      if (n == 1) return 'قرأت رسالة واحدة';
+      if (n == 2) return 'قرأت رسالتين';
+      if (n >= 3 && n <= 10) return 'قرأت $n رسايل';
+      return 'قرأت $n رسالة';
+    }
+    return n == 1 ? 'Read 1 message' : 'Read $n messages';
+  }
+
   // ---- Automation ----
   String get autoTitle => ar ? 'التسجيل التلقائي' : 'Automation';
   String get autoRunning => ar ? 'شغالة' : 'Running';

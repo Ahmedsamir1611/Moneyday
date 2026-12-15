@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/models.dart';
+import 'data/reminders.dart';
 import 'data/store.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
@@ -74,8 +75,31 @@ class MoneydayApp extends StatefulWidget {
   State<MoneydayApp> createState() => _MoneydayAppState();
 }
 
-class _MoneydayAppState extends State<MoneydayApp> {
+class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStateMixin {
   final MoneyStore _store = MoneyStore();
+
+  /// A soft dip whenever the accent changes. The whole app repaints at once on
+  /// a new accent, and a hard cut reads as a flicker; this fades down and back
+  /// over 280ms, so the colour arrives rather than snapping.
+  late final AnimationController _accentFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: 1,
+  );
+  String _lastAccent = '';
+
+  void _watchAccent() {
+    if (_store.accent == _lastAccent) return;
+    _lastAccent = _store.accent;
+    _accentFade.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_watchAccent);
+    _accentFade.dispose();
+    super.dispose();
+  }
   /// Review hook: ?inset=34 pretends the phone reports a gesture band, so the
   /// dock, the Add button and the scroll padding can be seen clear of it.
   double _inset = 0;
@@ -87,10 +111,13 @@ class _MoneydayAppState extends State<MoneydayApp> {
     _store.uiLang = widget.lang;
     _store.lightTheme = widget.palette.bright;
     _store.accent = widget.accentId;
+    _lastAccent = _store.accent;
+    _store.addListener(_watchAccent);
     // A saved choice is what he sees, unless this URL asked for a mode.
     final Map<String, String> q = Uri.base.queryParameters;
     final bool askedLang = q.containsKey('lang');
     final bool askedTheme = q.containsKey('theme');
+    Reminders.init();
     _store.load().then((_) {
           if (!askedLang) _store.uiLang = _store.data.settings.lang;
           if (!askedTheme) _store.lightTheme = _store.data.settings.theme == 'light';
@@ -159,6 +186,14 @@ class _MoneydayAppState extends State<MoneydayApp> {
             palette: _store.lightTheme ? Palette.light : Palette.dark,
             strings: MoneyStrings(_store.uiLang),
             initialTab: widget.initialTab,
+          );
+          shell = AnimatedBuilder(
+            animation: _accentFade,
+            builder: (BuildContext context, Widget? kid) {
+              final double v = Curves.easeInOut.transform(_accentFade.value);
+              return Opacity(opacity: 0.72 + 0.28 * v, child: kid);
+            },
+            child: shell,
           );
           if (_inset > 0) {
             final MediaQueryData m = MediaQuery.of(context);

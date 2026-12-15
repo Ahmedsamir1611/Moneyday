@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/motion.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
@@ -18,9 +19,8 @@ Future<void> showEntryPage(
 }) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (BuildContext ctx) => EntryPage(
+    appPageRoute<void>(
+      EntryPage(
         store: store,
         type: type,
         entry: entry,
@@ -890,6 +890,7 @@ class _EntryPageState extends State<EntryPage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
       builder: (BuildContext ctx) => MoneyScope(
         palette: p,
         strings: t,
@@ -1007,6 +1008,7 @@ class _EntryPageState extends State<EntryPage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
       builder: (BuildContext ctx) => StatefulBuilder(
         builder: (BuildContext ctx, void Function(void Function()) setSheet) => MoneyScope(
           palette: p,

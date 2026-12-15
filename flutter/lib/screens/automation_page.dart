@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/sms_inbox.dart';
 import '../data/store.dart';
 import '../data/format.dart';
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
@@ -9,15 +11,11 @@ import '../review.dart';
 
 Future<void> showAutomationPage(BuildContext context, {required MoneyStore store}) {
   return Navigator.of(context).push(
-    PageRouteBuilder<void>(
-      opaque: false,
-      transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (BuildContext context, Animation<double> a, Animation<double> b) => Directionality(
+    appPageRoute<void>(
+      Directionality(
         textDirection: MoneyStrings(store.uiLang).ar ? TextDirection.rtl : TextDirection.ltr,
         child: _AutomationPage(store: store),
       ),
-      transitionsBuilder: (BuildContext context, Animation<double> a, Animation<double> b, Widget child) =>
-          FadeTransition(opacity: a, child: child),
     ),
   );
 }
@@ -71,6 +69,33 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// owns it.
   bool _running = true;
 
+  /// What the phone actually handed over on this open. Empty until the
+  /// permission exists, and empty when it does not.
+  List<SmsMessage> _messages = const <SmsMessage>[];
+  bool _reading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<void> _read() async {
+    setState(() => _reading = true);
+    await SmsInbox.refreshPermission();
+    final List<SmsMessage> got = SmsInbox.granted ? await SmsInbox.readNow() : const <SmsMessage>[];
+    if (!mounted) return;
+    setState(() {
+      _messages = got;
+      _reading = false;
+    });
+  }
+
+  Future<void> _allow() async {
+    await SmsInbox.ask();
+    await _read();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -99,7 +124,18 @@ class _AutomationPageState extends State<_AutomationPage> {
   }
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
-    final List<UnreadMessage> queue = reviewQueue ? kAutoQueue : const <UnreadMessage>[];
+    // Real messages first: anything the parser could not read is what he has
+    // to teach. The review list only appears when a capture asks for it.
+    final List<UnreadMessage> queue = <UnreadMessage>[
+      for (final SmsMessage m in _messages)
+        if (!m.readable)
+          UnreadMessage(
+            sender: m.address,
+            time: '${m.date.hour.toString().padLeft(2, '0')}:${m.date.minute.toString().padLeft(2, '0')}',
+            body: m.body,
+          ),
+      if (reviewQueue) ...kAutoQueue,
+    ];
     return ListView(
       padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 10, Space.page, 28 + bottomInset(context)),
       children: <Widget>[
@@ -125,6 +161,8 @@ class _AutomationPageState extends State<_AutomationPage> {
         ),
         const SizedBox(height: 18),
         _status(p, t),
+        const SizedBox(height: 10),
+        _smsStatus(p, t),
         const SizedBox(height: 16),
         if (queue.isNotEmpty) ...<Widget>[
           _queue(p, t, queue),
@@ -155,15 +193,10 @@ class _AutomationPageState extends State<_AutomationPage> {
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _running ? kAccent : p.ink3,
-              boxShadow: _running ? <BoxShadow>[BoxShadow(color: kAccent.withValues(alpha: 0.55), blurRadius: 10, spreadRadius: 1)] : null,
-            ),
-          ),
+          if (_running)
+            PulseDot(color: kAccent)
+          else
+            Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: p.ink3)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -192,6 +225,58 @@ class _AutomationPageState extends State<_AutomationPage> {
                   style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, height: 1.1, tracking: 0, color: _running ? p.ink : Colors.white)),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// What the phone says, in his words: whether it may read messages, when it
+  /// last looked, and how many it got. This is the line that turns "it did not
+  /// work" into something he can read back to us.
+  Widget _smsStatus(Palette p, MoneyStrings t) {
+    final bool ok = SmsInbox.granted;
+    final DateTime? last = SmsInbox.lastCheck;
+    final String when = last == null
+        ? t.smsNever
+        : '${last.hour.toString().padLeft(2, '0')}:${last.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Row(
+        children: <Widget>[
+          Icon(ok ? Icons.sms_rounded : Icons.sms_failed_rounded, size: 18, color: ok ? p.ink2 : p.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(ok ? t.smsGranted : t.smsDenied,
+                    style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
+                const SizedBox(height: 3),
+                Text(
+                  ok
+                      ? (_reading
+                          ? t.smsReading
+                          : '${t.smsLastCheck(when)} · ${t.smsCount(SmsInbox.readCount)}')
+                      : t.smsDeniedBody,
+                  style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.ink3, height: 1.25, tracking: 0),
+                ),
+              ],
+            ),
+          ),
+          if (!ok) ...<Widget>[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: _allow,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
+                child: Text(t.smsEnable,
+                    style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
+              ),
+            ),
+          ],
         ],
       ),
     );
