@@ -14,17 +14,18 @@ name: Release APK
 # The project is expected at ./flutter in this repository, because the repository
 # root holds the web app. If it is placed elsewhere, change working-directory and
 # the artifact path below.
+#
+# History: this file used to run on every push and build --split-per-abi. The
+# 0.1.1 tree pins the app to arm64, which makes splitting impossible, and
+# build-apk.yml now owns the push trigger. Hence manual only, arm64 only.
 
+# Manual only. It builds the same arm64 APK as build-apk.yml, which owns the
+# push trigger, so running this on every push would spend a runner to produce a
+# duplicate. Dispatch it with the API against the flutter branch:
+#   POST /repos/<owner>/<repo>/actions/workflows/flutter-release.yml/dispatches
+#   {"ref":"flutter"}
 on:
   workflow_dispatch:
-  push:
-    # The default branch, plus the branch the Flutter work lands on: GitHub
-    # refuses a manual dispatch for a workflow that is not on the default
-    # branch, so both have to be listed or a push starts nothing.
-    branches: [main, flutter]
-    paths:
-      - 'flutter/**'
-      - '.github/workflows/flutter-release.yml'
 
 jobs:
   apk:
@@ -61,17 +62,26 @@ jobs:
       - name: Give Gradle the memory a runner has
         run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' flutter/android/gradle.properties
 
+      # tools/version.sh regenerates lib/data/version.dart from pubspec; the
+      # repository's rule is that nothing else types that number.
+      - name: Version the build from pubspec
+        run: bash tools/version.sh
+        working-directory: flutter
+
+      # arm64 only, no splits. app/build.gradle.kts pins ndk abiFilters to
+      # arm64-v8a on purpose - without it the jni plugin adds helper libs for
+      # armeabi-v7a and x86_64 and the APK claims ABIs it cannot run - and
+      # Gradle refuses to split ABIs while that filter is set, so this cannot
+      # be the --split-per-abi build tools/build_release.sh runs.
+      #
+      # Signing: this project has no keystore, so Flutter's template signs the
+      # release build with the debug key. That installs by sideload on a phone
+      # and is not acceptable for any store. Adding a real keystore means a
+      # signingConfig in android/app/build.gradle.kts and the key material in
+      # repository secrets, which is a separate decision.
       - name: Build
         working-directory: flutter
-        # Regenerates lib/data/version.dart from pubspec, then builds
-        # flutter build apk --release --split-per-abi.
-        #
-        # Signing: this project has no keystore, so Flutter's template signs the
-        # release build with the debug key. That installs by sideload on a phone
-        # and is not acceptable for any store. Adding a real keystore means a
-        # signingConfig in android/app/build.gradle.kts and the key material in
-        # repository secrets, which is a separate decision.
-        run: bash tools/build_release.sh
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
