@@ -877,6 +877,238 @@
      MD_TOUCH is "he picked the category himself in this form"; MD_FRESH is "the sheet just
      opened", the only point at which the form is genuinely new. */
   var MD_TOUCH = false, MD_FRESH = true, MD_MERCH_PREV = '', MD_BODY = null;
+
+  /* ---------- date and time: the frame's own pickers ----------
+     The app renders <input type=date> and <input type=time>, so the form showed the browser's
+     own control and its own format: 12/15/2026 and 10:53 AM, in Arabic too. The inputs stay in
+     the form, untouched and still the thing that gets saved; the frame hides them and paints a
+     row that opens a sheet. The sheet writes the value back into the app's own input with the
+     native setter plus input and change, so what the form saves is exactly what it saved before. */
+  var MD_MON_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var MD_MON_AR = ['\u064a\u0646\u0627\u064a\u0631','\u0641\u0628\u0631\u0627\u064a\u0631','\u0645\u0627\u0631\u0633','\u0623\u0628\u0631\u064a\u0644','\u0645\u0627\u064a\u0648','\u064a\u0648\u0646\u064a\u0648','\u064a\u0648\u0644\u064a\u0648','\u0623\u063a\u0633\u0637\u0633','\u0633\u0628\u062a\u0645\u0628\u0631','\u0623\u0643\u062a\u0648\u0628\u0631','\u0646\u0648\u0641\u0645\u0628\u0631','\u062f\u064a\u0633\u0645\u0628\u0631'];
+  var MD_WD_EN = ['Mo','Tu','We','Th','Fr','Sa','Su'];
+  var MD_WD_AR = ['\u0633\u0628','\u0623\u062d','\u0625\u062b','\u062b\u0644','\u0623\u0631','\u062e\u0645','\u062c\u0645'];
+  var MD_CHEV = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l5 5-5 5"/></svg>';
+  function mdIsAr() { return document.documentElement.classList.contains('md-ar'); }
+  function mdP2(n) { return (n < 10 ? '0' : '') + n; }
+  function mdISO(d) { return d.getFullYear() + '-' + mdP2(d.getMonth() + 1) + '-' + mdP2(d.getDate()); }
+  function mdDateText(v) {
+    var p = String(v || '').split('-');
+    if (p.length !== 3) return '';
+    var m = Number(p[1]) - 1;
+    if (m < 0 || m > 11) return '';
+    return Number(p[2]) + ' ' + (mdIsAr() ? MD_MON_AR[m] : MD_MON_EN[m]);
+  }
+  function mdTimeText(v) {
+    var p = String(v || '').split(':');
+    if (p.length < 2) return '';
+    var h = Number(p[0]), mi = Number(p[1]);
+    if (isNaN(h) || isNaN(mi)) return '';
+    var pm = h >= 12, h12 = h % 12; if (!h12) h12 = 12;
+    return h12 + ':' + mdP2(mi) + (mdIsAr() ? (pm ? ' \u0645' : ' \u0635') : (pm ? ' PM' : ' AM'));
+  }
+  function mdWriteInput(inp, val) {
+    try {
+      var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      set.call(inp, val);
+    } catch (e) { inp.value = val; }
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function mdPickerShell(id) {
+    var sh = document.getElementById(id);
+    if (!sh) {
+      sh = document.createElement('div');
+      sh.id = id;
+      sh.className = 'md-icsheet ' + (id === 'md-datesheet' ? 'md-datesheet' : 'md-timesheet');
+      sh.innerHTML = '<div class="md-icback"></div><div class="md-icpanel">' +
+        '<div class="md-ich"><b></b><button type="button" class="md-icx" aria-label="Close">\u00d7</button></div>' +
+        '<div class="md-pickbody"></div></div>';
+      document.body.appendChild(sh);
+    }
+    return sh;
+  }
+  /* the calendar: one month, a weekday header, the selected day and today both marked */
+  var MD_CAL_Y = 0, MD_CAL_M = 0, MD_CAL_TARGET = null;
+  function mdCalPaint(sh) {
+    var ar = mdIsAr();
+    var lab = sh.querySelector('.md-callab');
+    lab.textContent = (ar ? MD_MON_AR[MD_CAL_M] : MD_MON_EN[MD_CAL_M]) + ' ' + MD_CAL_Y;
+    var wd = sh.querySelector('.md-cal-w');
+    var names = ar ? MD_WD_AR : MD_WD_EN;
+    wd.innerHTML = names.map(function (n) { return '<span>' + n + '</span>'; }).join('');
+    var sel = MD_CAL_TARGET ? MD_CAL_TARGET.value : '';
+    var today = mdISO(new Date());
+    var first = new Date(MD_CAL_Y, MD_CAL_M, 1);
+    var startIdx = ar ? 6 : 1; /* Saturday in Arabic, Monday in English */
+    var off = (first.getDay() - startIdx + 7) % 7;
+    var days = new Date(MD_CAL_Y, MD_CAL_M + 1, 0).getDate();
+    var cells = [];
+    for (var i = 0; i < off; i++) {
+      var pd = new Date(MD_CAL_Y, MD_CAL_M, i - off + 1);
+      cells.push('<button type="button" class="is-out" data-v="' + mdISO(pd) + '">' + pd.getDate() + '</button>');
+    }
+    for (var d = 1; d <= days; d++) {
+      var iso = MD_CAL_Y + '-' + mdP2(MD_CAL_M + 1) + '-' + mdP2(d);
+      var cls = (iso === sel ? ' is-on' : '') + (iso === today ? ' is-today' : '');
+      cells.push('<button type="button" class="' + cls.trim() + '" data-v="' + iso + '">' + d + '</button>');
+    }
+    var tail = (7 - (cells.length % 7)) % 7;
+    for (var t = 1; t <= tail; t++) {
+      var nd = new Date(MD_CAL_Y, MD_CAL_M + 1, t);
+      cells.push('<button type="button" class="is-out" data-v="' + mdISO(nd) + '">' + nd.getDate() + '</button>');
+    }
+    sh.querySelector('.md-cal').innerHTML = cells.join('');
+  }
+  function mdOpenDate(inp) {
+    MD_CAL_TARGET = inp;
+    var sh = mdPickerShell('md-datesheet');
+    sh.querySelector('.md-ich b').textContent = mdIsAr() ? '\u0627\u0644\u062a\u0627\u0631\u064a\u062e' : 'Date';
+    var body = sh.querySelector('.md-pickbody');
+    if (!body.querySelector('.md-calbar')) {
+      body.innerHTML = '<div class="md-calbar"><button type="button" class="md-calnav" data-d="-1" aria-label="Previous">' +
+        MD_CHEV + '</button><b class="md-callab"></b><button type="button" class="md-calnav" data-d="1" aria-label="Next">' +
+        MD_CHEV + '</button></div><div class="md-cal-w"></div><div class="md-cal"></div>';
+      body.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        var nav = t.closest('.md-calnav');
+        if (nav) {
+          var step = Number(nav.getAttribute('data-d')) || 1;
+          MD_CAL_M += step;
+          if (MD_CAL_M > 11) { MD_CAL_M = 0; MD_CAL_Y++; }
+          if (MD_CAL_M < 0) { MD_CAL_M = 11; MD_CAL_Y--; }
+          mdCalPaint(sh);
+          return;
+        }
+        var day = t.closest('.md-cal button');
+        if (!day || !MD_CAL_TARGET) return;
+        mdWriteInput(MD_CAL_TARGET, day.getAttribute('data-v'));
+        MD_CAL_TARGET = null;
+        sh.classList.remove('is-open');
+        try { pass(); } catch (e) { }
+      });
+      sh.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('.md-icback, .md-icx')) { sh.classList.remove('is-open'); MD_CAL_TARGET = null; }
+      });
+    }
+    var base = inp.value ? new Date(inp.value + 'T12:00:00') : new Date();
+    if (isNaN(base.getTime())) base = new Date();
+    MD_CAL_Y = base.getFullYear(); MD_CAL_M = base.getMonth();
+    mdCalPaint(sh);
+    sh.classList.add('is-open');
+  }
+  /* the clock: hours, minutes in fives, and the half of the day, all tappable */
+  var MD_TIME_TARGET = null;
+  function mdTimePaint(sh) {
+    var v = String((MD_TIME_TARGET && MD_TIME_TARGET.value) || '00:00').split(':');
+    var h = Number(v[0]) || 0, mi = Number(v[1]) || 0;
+    var pm = h >= 12, h12 = h % 12; if (!h12) h12 = 12;
+    var ar = mdIsAr();
+    var hs = '', ms = '', mlist = [];
+    for (var i = 1; i <= 12; i++) hs += '<button type="button" data-h="' + i + '" class="' + (i === h12 ? 'is-on' : '') + '">' + i + '</button>';
+    /* fives, plus the exact minute he already has, in order */
+    for (var m0 = 0; m0 < 60; m0 += 5) mlist.push(m0);
+    if (mlist.indexOf(mi) < 0) mlist.push(mi);
+    mlist.sort(function (a, b) { return a - b; });
+    for (var mi2 = 0; mi2 < mlist.length; mi2++) {
+      var mv = mlist[mi2];
+      ms += '<button type="button" data-m="' + mv + '" class="' + (mv === mi ? 'is-on' : '') + '">' + mdP2(mv) + '</button>';
+    }
+    sh.querySelector('[data-k="h"]').innerHTML = hs;
+    sh.querySelector('[data-k="m"]').innerHTML = ms;
+    var mer = sh.querySelector('.md-tp-mer');
+    mer.innerHTML = '<button type="button" data-p="0" class="' + (!pm ? 'is-on' : '') + '">' + (ar ? '\u0635' : 'AM') +
+      '</button><button type="button" data-p="1" class="' + (pm ? 'is-on' : '') + '">' + (ar ? '\u0645' : 'PM') + '</button>';
+    mdCenterCols(sh);
+  }
+  /* the panel is display:none until it opens, so the columns are centred after it is on screen */
+  function mdCenterCols(sh) {
+    if (!sh) return;
+    ['h', 'm'].forEach(function (k) {
+      var col = sh.querySelector('.md-tp-col[data-k="' + k + '"]');
+      if (!col) return;
+      var on = col.querySelector('.is-on');
+      if (!on) return;
+      var ct = col.getBoundingClientRect().top, ot = on.getBoundingClientRect().top;
+      var target = col.scrollTop + (ot - ct) - (col.clientHeight - on.offsetHeight) / 2;
+      col.scrollTop = Math.max(0, target);
+    });
+  }
+  function mdSetTime(h, m) {
+    mdWriteInput(MD_TIME_TARGET, mdP2(h % 24) + ':' + mdP2(m));
+    mdTimePaint(document.getElementById('md-timesheet'));
+    try { pass(); } catch (e) { }
+  }
+  function mdOpenTime(inp) {
+    MD_TIME_TARGET = inp;
+    var sh = mdPickerShell('md-timesheet');
+    sh.querySelector('.md-ich b').textContent = mdIsAr() ? '\u0627\u0644\u0648\u0642\u062a' : 'Time';
+    var body = sh.querySelector('.md-pickbody');
+    if (!body.querySelector('.md-tp')) {
+      body.innerHTML = '<div class="md-tp"><div class="md-tp-col" data-k="h"></div>' +
+        '<div class="md-tp-col" data-k="m"></div><div class="md-tp-mer"></div></div>' +
+        '<button type="button" class="md-tp-done"></button>';
+      body.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest || !MD_TIME_TARGET) return;
+        var v = String(MD_TIME_TARGET.value || '00:00').split(':');
+        var h = Number(v[0]) || 0, m = Number(v[1]) || 0;
+        var hb = t.closest('[data-h]'), mb = t.closest('[data-m]'), pb = t.closest('[data-p]');
+        var pm = h >= 12;
+        if (hb) {
+          var nh = Number(hb.getAttribute('data-h')) % 12;
+          mdSetTime(pm ? nh + 12 : nh, m); return;
+        }
+        if (mb) { mdSetTime(h, Number(mb.getAttribute('data-m'))); return; }
+        if (pb) {
+          var wantPm = pb.getAttribute('data-p') === '1';
+          var base = h % 12;
+          mdSetTime(wantPm ? base + 12 : base, m); return;
+        }
+        if (t.closest('.md-tp-done')) { sh.classList.remove('is-open'); MD_TIME_TARGET = null; }
+      });
+      sh.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('.md-icback, .md-icx')) { sh.classList.remove('is-open'); MD_TIME_TARGET = null; }
+      });
+    }
+    body.querySelector('.md-tp-done').textContent = mdIsAr() ? '\u062a\u0645' : 'Done';
+    mdTimePaint(sh);
+    sh.classList.add('is-open');
+    requestAnimationFrame(function () { mdCenterCols(sh); });
+  }
+  /* the pair card: each field gets a row that shows the value the app holds and opens its sheet */
+  function entryPickers(body) {
+    var pair = body.querySelector('.mt-pair');
+    if (!pair) return;
+    var fields = [].slice.call(pair.querySelectorAll('.mt-field'));
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      var din = f.querySelector('input[type=date]'), tin = f.querySelector('input[type=time]');
+      var inp = din || tin;
+      if (!inp) continue;
+      var kind = din ? 'date' : 'time';
+      var row = f.querySelector('.md-daterow');
+      if (!row) {
+        row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'md-daterow';
+        row.innerHTML = '<b></b><span class="md-chev">' + MD_CHEV + '</span>';
+        f.appendChild(row);
+        (function (inp2, kind2) {
+          row.addEventListener('click', function (ev) {
+            ev.preventDefault(); ev.stopPropagation();
+            if (kind2 === 'date') mdOpenDate(inp2); else mdOpenTime(inp2);
+          });
+        })(inp, kind);
+      }
+      var txt = kind === 'date' ? mdDateText(inp.value) : mdTimeText(inp.value);
+      var b = row.querySelector('b');
+      if (b && b.textContent !== txt) b.textContent = txt;
+    }
+  }
   function entrySheet() {
     /* Find the sheet by its own amount, not by which page happens to be .is-on: opened from
        Activity the app does not leave .is-on on the sheet's page, and looking for it that way
@@ -949,6 +1181,7 @@
     var ar = document.documentElement.classList.contains('md-ar');
     entryPick(catField, 'md-catsheet', ar ? '\u0627\u0644\u062a\u0635\u0646\u064a\u0641' : 'Category', '.mt-chipsrow');
     entryPick(accField, 'md-accsheet', ar ? '\u0627\u0644\u062d\u0633\u0627\u0628' : 'Account', '.mt-scrollrow');
+    entryPickers(body);
     if (catField && merchField) {
       var inp = merchField.querySelector('input');
       if (inp && inp.getAttribute('data-mdsug') !== '1') {

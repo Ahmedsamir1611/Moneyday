@@ -714,3 +714,228 @@ html body .mt-root.mt-root .mt-analysis .mlan-bigwrap > .mt-card {margin-bottom:
 html body .mt-root.mt-root .mt-analysis > .mt-card {margin-top: 30px !important}
 html body .mt-root.mt-root .mt-analysis .mlan-incards > .mt-card:last-child {margin-bottom: 0 !important}
 html body .mt-root.mt-root .mt-analysis .mlan-pair + .mt-card {margin-top: 16px !important}
+
+/* ============================================================================
+   DESKTOP. Every rule below sits inside a min-width query, so 320-1023 keeps
+   the phone layout exactly as it is. At 1024 the floating dock becomes a fixed
+   rail and the column gets a measure; at 1280 the screens with enough material
+   compose into a dashboard instead of stretching a phone column.
+   ========================================================================== */
+@media (min-width: 1024px) {
+
+  /* ---- the rail ---- */
+  html body .mt-root.mt-root .mt-tabs {
+    position: fixed !important; top: 0 !important; bottom: 0 !important;
+    inset-inline-start: 0 !important; inset-inline-end: auto !important;
+    width: 248px !important; height: auto !important; box-sizing: border-box !important;
+    display: flex !important; flex-direction: column !important; align-items: stretch !important;
+    justify-content: flex-start !important; gap: 2px !important;
+    padding: 0 14px 22px !important; border-radius: 0 !important;
+    background: color-mix(in srgb, var(--ml-surface) 94%, var(--ml-bg)) !important;
+    border: 0 !important; border-inline-end: 1px solid var(--ml-rim) !important;
+    box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    z-index: 40 !important;
+  }
+  /* the wordmark takes its own line above the tabs, never over them */
+  html body .mt-root.mt-root .mt-tabs::before {
+    content: "Moneyday" !important; position: static !important; inset: auto !important;
+    margin: 28px 8px 20px !important; height: 34px !important; line-height: 34px !important;
+    padding-inline-start: 46px !important;
+    font: 600 19px/34px var(--ml-font) !important; letter-spacing: -.02em !important;
+    color: var(--ml-ink) !important; border-radius: 0 !important;
+    background: var(--ml-icon) no-repeat left center / 34px 34px !important;
+  }
+  html.md-ar body .mt-root.mt-root .mt-tabs::before {background-position: right center !important}
+  html body .mt-root.mt-root .mt-tab {
+    height: 46px !important; margin: 0 !important; padding: 0 14px !important;
+    flex-direction: row !important; justify-content: flex-start !important; align-items: center !important;
+    gap: 12px !important; border-radius: 14px !important;
+    background: none !important; box-shadow: none !important; color: var(--ml-ink-2) !important;
+  }
+  html body .mt-root.mt-root .mt-tab svg {width: 19px !important; height: 19px !important; flex: 0 0 19px !important; stroke-width: 1.6 !important}
+  html body .mt-root.mt-root .mt-tab-label {font: 500 13.5px/1 var(--ml-font) !important; max-width: none !important; letter-spacing: 0 !important}
+  html.md-ar body .mt-root.mt-root .mt-tab-label {font-family: var(--ml-font-ar) !important}
+  html body .mt-root.mt-root .mt-tab.is-on,
+  html body .mt-root.mt-root .mt-tab.is-active,
+  html body .mt-root.mt-root .mt-tab[aria-current] {
+    background: var(--ml-surface-2) !important; color: var(--ml-ink) !important;
+    box-shadow: inset 0 0 0 1px var(--ml-rim) !important;
+  }
+  html body .mt-root.mt-root .mt-tab.is-on svg,
+  html body .mt-root.mt-root .mt-tab.is-active svg,
+  html body .mt-root.mt-root .mt-tab[aria-current] svg {color: var(--accent) !important}
+
+  /* the app's active-tab pill was drawn for a horizontal bar; on a vertical rail
+     it lands as a stray dash above the row, so it becomes a bar on the leading edge */
+  html body .mt-root.mt-root .mt-tab.is-on::before,
+  html body .mt-root.mt-root .mt-tab.is-active::before,
+  html body .mt-root.mt-root .mt-tab[aria-current]::before {
+    left: 0 !important; inset-inline-start: 0 !important; top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 3px !important; height: 20px !important; border-radius: 999px !important;
+    background: var(--accent) !important;
+  }
+
+  /* ---- the page column ---- */
+  html body .mt-root.mt-root .mt-shell {padding-inline-start: 248px !important}
+  html body .mt-root.mt-root .mt-topbar {
+    position: relative !important; inset: auto !important; transform: none !important; opacity: 1 !important;
+    max-width: 1180px !important; margin-inline: auto !important;
+    padding: 34px 44px 6px !important; background: none !important; border: 0 !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  html body .mt-root.mt-root .mt-scroll {max-width: 1180px !important; margin-inline: auto !important; padding: 6px 44px 88px !important}
+  html body .mt-root.mt-root .mt-screen {gap: 16px !important}
+  html body .mt-root.mt-root .mt-fab {inset-inline-end: 40px !important; bottom: 40px !important}
+  html body .mt-root.mt-root .mt-brand-name {font-size: 30px !important}
+  html body .mt-root.mt-root .mt-brand-sub {font-size: 13.5px !important}
+  html body .mt-root.mt-root .mt-screen > .mt-monthbar:not(.is-compact) {max-width: 460px !important; margin-inline: auto !important}
+
+  /* ---- Home: the frame's two columns, with room for the balance ---- */
+  html body .mt-root.mt-root .mt-screen:has(> .mt-quick) {column-gap: 18px !important}
+  html body .mt-root.mt-root .mt-hero.mlh-on {padding: 22px 22px 18px !important; border-radius: 26px !important}
+  html body .mt-root.mt-root .mt-hero.mlh-on .mlh-v b {font: 700 42px/1.02 var(--ml-font) !important}
+  html body .mt-root.mt-root .mt-quick {padding: 14px 10px !important}
+  html body .mt-root.mt-root .mt-quick-btn {height: 78px !important}
+  html body .mt-root.mt-root .mt-quick-ic {width: 46px !important; height: 46px !important; border-radius: 16px !important}
+  html body .mt-root.mt-root .mt-quick-label {font-size: 11.5px !important}
+
+  /* ---- Activity: month, search and filters on one line, then the list ---- */
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) {display: grid !important; grid-template-columns: repeat(12, minmax(0,1fr)) !important; gap: 14px 16px !important}
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) > * {grid-column: 1 / -1}
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) > .mt-monthbar {grid-column: 1 / 4; align-self: center; max-width: none !important; margin: 0 !important}
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) > .mt-search {grid-column: 4 / -1; margin: 0 !important}
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) > .md-filters {grid-column: 1 / 8; margin: 0 !important}
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) > .mt-card {grid-column: 8 / -1; margin: 0 !important; align-self: stretch}
+  html body .mt-root.mt-root .mt-screen:has(> .md-acthead) > .mt-days {grid-column: 1 / -1; margin: 0 !important}
+
+  /* ---- Bills: the month card beside what is left to pay ---- */
+  html body .mt-root.mt-root .mt-screen:has(> .mt-bills) {display: grid !important; grid-template-columns: repeat(12, minmax(0,1fr)) !important; gap: 16px !important}
+  html body .mt-root.mt-root .mt-screen:has(> .mt-bills) > * {grid-column: 1 / -1}
+  html body .mt-root.mt-root .mt-screen:has(> .mt-bills) > .mt-hero {grid-column: 1 / 9; margin: 0 !important}
+  html body .mt-root.mt-root .mt-screen:has(> .mt-bills) > .mbu {grid-column: 9 / -1; margin: 0 !important; align-self: start}
+
+  /* ---- Budget: the empty state is a card, not a band across the page ---- */
+  html body .mt-root.mt-root .mt-screen:has(> .mt-buds) > .mbu {max-width: 760px !important; margin-inline: auto !important}
+
+  /* ---- the pickers open as a dialog on a desk, not as a sheet from the bottom ---- */
+  html body .md-icsheet .md-icback {position: fixed !important}
+  html body .md-icsheet .md-icpanel {
+    position: fixed !important; inset: auto !important; top: 50% !important; left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(560px, 92vw) !important; max-height: min(760px, 86vh) !important;
+    border-radius: 26px !important; border: 1px solid var(--ml-rim) !important;
+    padding: 14px 18px 20px !important; box-shadow: 0 40px 90px -30px rgba(0,0,0,.7) !important;
+  }
+  html body .md-icsheet .md-listbody {max-height: min(560px, 62vh) !important}
+  html body .md-icsheet .md-icgrid {grid-template-columns: repeat(6, minmax(0,1fr)) !important}
+
+  /* ---- a desk has a pointer: say so on hover and on focus ---- */
+  @media (hover: hover) and (pointer: fine) {
+    html body .mt-root.mt-root .mt-tab:not(.is-on):not(.is-active):not([aria-current]):hover {background: color-mix(in srgb, var(--ml-ink) 6%, transparent) !important; color: var(--ml-ink) !important}
+    html body .mt-root.mt-root .mt-quick-btn:hover .mt-quick-ic {transform: translateY(-2px)}
+    html body .mt-root.mt-root .mt-row:hover {background: color-mix(in srgb, var(--ml-ink) 5%, transparent) !important}
+    html body .mt-root.mt-root .mt-acc:hover,
+    html body .mt-root.mt-root .mt-bill:hover {background: var(--ml-surface-2) !important; border-color: var(--ml-ring) !important}
+    html body .mt-root.mt-root .mt-primary:hover,
+    html body .mt-root.mt-root .mt-page-btn.is-confirm:hover {filter: brightness(1.06)}
+    html body .mt-root.mt-root .mt-fab:hover {transform: translateY(-2px)}
+    html body .mt-root.mt-root .md-lrow:hover {background: color-mix(in srgb, var(--ml-ink) 5%, transparent) !important}
+    html body .mt-root.mt-root .mt-link:hover {text-decoration: underline}
+    html body .mt-root.mt-root :is(.mt-tab,.mt-quick-btn,.mt-row,.mt-primary,.mt-fab,.md-lrow,.mt-link,.mt-acc,.mt-bill):focus-visible {outline: 2px solid var(--accent) !important; outline-offset: 2px}
+  }
+}
+
+/* ---- Analysis composes into a dashboard once the column can hold it ---- */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html body .mt-root.mt-root .mlan-root {max-width: 780px !important; margin-inline: auto !important}
+}
+@media (min-width: 1280px) {
+  html body .mt-root.mt-root .mlan-root {display: grid !important; grid-template-columns: repeat(6, minmax(0,1fr)) !important; gap: 16px !important}
+  html body .mt-root.mt-root .mlan-top {grid-column: 1 / -1; grid-row: 1}
+  html body .mt-root.mt-root .mlan-chips {grid-column: 1 / -1; grid-row: 2}
+  html body .mt-root.mt-root .mlan-pair {grid-column: 1 / 5; grid-row: 3}
+  html body .mt-root.mt-root .md-ana-net {grid-column: 5 / 7; grid-row: 3}
+  html body .mt-root.mt-root .mlan-card {grid-column: 1 / 5; grid-row: 4}
+  html body .mt-root.mt-root .mlan-incards {grid-column: 5 / 7; grid-row: 4 / 8}
+  html body .mt-root.mt-root .mlan-oldbig {grid-column: 1 / 5; grid-row: 5}
+  html body .mt-root.mt-root .mlan-oldbills {grid-column: 1 / 5; grid-row: 6}
+  html body .mt-root.mt-root .mlan-bigwrap {grid-column: 1 / 5; grid-row: 7}
+  html body .mt-root.mt-root .mlan-root > .mt-hint {grid-column: 1 / -1; grid-row: 8}
+  html body .mt-root.mt-root .mlan-root > .mlan-top,
+  html body .mt-root.mt-root .mlan-root > .mlan-chips {margin: 0 !important}
+  /* the range toggle is a control, not a band across the page */
+  html body .mt-root.mt-root .mlan-root > .mlan-chips {max-width: 520px !important; width: 100% !important}
+  html body .mt-root.mt-root .mlan-root > .mt-card,
+  html body .mt-root.mt-root .mlan-root > .mlan-bigwrap,
+  html body .mt-root.mt-root .mlan-root > .mlan-incards {margin: 0 !important; align-self: start}
+}
+
+/* ---------- date and time: the app's native inputs stay in the form, unseen ---------- */
+html body .mt-root.mt-root .mt-page.is-on .mt-pair .mt-field {position: relative !important}
+html body .mt-root.mt-root .mt-page.is-on .mt-pair .mt-field input[type="date"],
+html body .mt-root.mt-root .mt-page.is-on .mt-pair .mt-field input[type="time"] {
+  position: absolute !important; inset-block-start: 0 !important; inset-inline-start: 0 !important;
+  width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important;
+}
+html body .mt-root.mt-root .md-daterow {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 20px;
+  padding: 0; margin: 0; border: 0; background: none; color: var(--ml-ink);
+  font: 500 13.5px/1.2 var(--ml-font); letter-spacing: 0; text-align: start; cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+html.md-ar body .mt-root.mt-root .md-daterow {font-family: var(--ml-font-ar) !important}
+html body .mt-root.mt-root .md-daterow .md-chev {width: 13px; height: 13px; flex: 0 0 13px; margin-inline-start: auto; color: var(--ml-ink-3); display: inline-flex}
+html body .mt-root.mt-root .md-daterow .md-chev svg {width: 13px; height: 13px}
+html.md-ar body .mt-root.mt-root .md-daterow .md-chev svg {transform: scaleX(-1)}
+
+/* the picker panels are outside .mt-root, so Arabic sets their direction here */
+html.md-ar .md-datesheet .md-icpanel,
+html.md-ar .md-timesheet .md-icpanel {direction: rtl}
+html.md-ar .md-datesheet .md-ich b,
+html.md-ar .md-timesheet .md-ich b {font-family: var(--ml-font-ar)}
+
+/* the calendar */
+.md-datesheet .md-calbar {display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 0 12px}
+.md-datesheet .md-callab {font: 600 14px/1 var(--ml-font); color: var(--ml-ink); letter-spacing: -.01em}
+html.md-ar .md-datesheet .md-callab {font-family: var(--ml-font-ar); letter-spacing: 0}
+.md-datesheet .md-calnav {width: 32px; height: 32px; flex: 0 0 32px; border-radius: 999px; border: 1px solid var(--ml-ring);
+  background: var(--ml-surface-2); color: var(--ml-ink-2); display: grid; place-items: center; padding: 0}
+.md-datesheet .md-calnav svg {width: 14px; height: 14px}
+.md-datesheet .md-calnav[data-d="-1"] svg {transform: scaleX(-1)}
+html.md-ar .md-datesheet .md-calnav[data-d="-1"] svg {transform: none}
+html.md-ar .md-datesheet .md-calnav[data-d="1"] svg {transform: scaleX(-1)}
+.md-datesheet .md-cal-w {display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding-bottom: 2px}
+.md-datesheet .md-cal-w span {font: 500 9.5px/1 var(--ml-mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ml-ink-3); text-align: center; padding: 5px 0}
+html.md-ar .md-datesheet .md-cal-w span {font-family: var(--ml-font-ar); letter-spacing: 0; text-transform: none; font-size: 10.5px}
+.md-datesheet .md-cal {display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px}
+.md-datesheet .md-cal button {height: 42px; border: 0; border-radius: 12px; background: none; color: var(--ml-ink);
+  font: 500 14px/1 var(--ml-font); font-variant-numeric: tabular-nums; position: relative; padding: 0}
+html.md-ar .md-datesheet .md-cal button {font-family: var(--ml-font-ar)}
+.md-datesheet .md-cal button.is-out {color: var(--ml-ink-3)}
+.md-datesheet .md-cal button.is-on {background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-text, var(--accent)); box-shadow: inset 0 0 0 1px var(--accent-line)}
+.md-datesheet .md-cal button.is-today::after {content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px;
+  margin-left: -2px; border-radius: 50%; background: var(--accent)}
+.md-datesheet .md-cal button.is-on.is-today::after {background: currentColor}
+
+/* the clock */
+.md-timesheet .md-tp {display: grid; grid-template-columns: 1fr 1fr 84px; gap: 10px; height: 288px}
+.md-timesheet .md-tp-col {overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 124px 4px;
+  background: var(--ml-surface-2); border: 1px solid var(--ml-rim); border-radius: 14px; scrollbar-width: none}
+.md-timesheet .md-tp-col::-webkit-scrollbar {display: none}
+.md-timesheet .md-tp-col button {flex: none; height: 40px; border: 0; border-radius: 10px; background: none;
+  color: var(--ml-ink); font: 500 15px/1 var(--ml-font); font-variant-numeric: tabular-nums; padding: 0}
+html.md-ar .md-timesheet .md-tp-col button {font-family: var(--ml-font-ar)}
+.md-timesheet .md-tp-col button.is-on {background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text, var(--accent))}
+.md-timesheet .md-tp-mer {display: flex; flex-direction: column; justify-content: center; gap: 8px}
+.md-timesheet .md-tp-mer button {flex: 0 0 62px; min-height: 0; border: 1px solid var(--ml-rim); border-radius: 14px;
+  background: var(--ml-surface-2); color: var(--ml-ink-2); font: 600 13px/1 var(--ml-font); padding: 0}
+html.md-ar .md-timesheet .md-tp-mer button {font-family: var(--ml-font-ar); font-size: 14px}
+.md-timesheet .md-tp-mer button.is-on {background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: var(--accent-line); color: var(--accent-text, var(--accent))}
+.md-timesheet .md-tp-done {margin-top: 12px; width: 100%; height: 46px; border: 0; border-radius: 16px;
+  background: var(--accent); color: #fff; font: 600 14px/1 var(--ml-font); padding: 0}
+html.md-ar .md-timesheet .md-tp-done {font-family: var(--ml-font-ar)}
