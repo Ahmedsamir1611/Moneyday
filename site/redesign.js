@@ -654,7 +654,323 @@
     aBtn.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); mdMenuOpen(aBtn, aNodes); };
   }
 
-  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); filterDropdowns(); billsFacts(); budgetNote(); iconPick(); dailyBars(); anaWatch(); } catch (e) {} }
+
+  /* ---------- the New entry page: one row per choice ----------
+     The app draws the category and the account as chip rows inside the form, and the frame had
+     only skinned them. The frame's entry page gives each one a single row that opens a sheet, so
+     the form reads as a list of choices. The app's chips stay exactly where they are and only
+     stop being painted; the sheet's buttons forward their click to the app's own chip, so the
+     value written on save is the same one it writes today. */
+  function mdListSheet(id, title) {
+    var sh = document.getElementById(id);
+    if (!sh) {
+      sh = document.createElement('div');
+      sh.id = id;
+      sh.className = 'md-icsheet md-listsheet';
+      sh.innerHTML = '<div class="md-icback"></div><div class="md-icpanel"><div class="md-ich"><b></b>' +
+        '<button type="button" class="md-icx" aria-label="Close">\u00d7</button></div><div class="md-listbody"></div></div>';
+      document.body.appendChild(sh);
+    }
+    sh.querySelector('.md-ich b').textContent = title;
+    return sh;
+  }
+  /* his accounts carry a bank or wallet logo in the frame; the tile shows it when there is one */
+  function logoFor(name) {
+    var n = String(name || '').trim();
+    if (!n) return '';
+    var map = { 'HSBC': 'hsbc', 'Telda': 'telda', 'Vodafone Cash': 'vodafone', 'QNB': 'qnb', 'NBE': 'nbe',
+      'CIB': 'cib', 'Banque Misr': 'banquemisr', 'Alex Bank': 'alexbank', 'ADCB': 'adcb', 'Al Baraka': 'albaraka',
+      'Aman': 'aman', 'Attijari': 'attijari', 'BDC': 'bdc', 'Blom': 'blom', 'Contact': 'contact' };
+    if (map[n]) return '/logos/' + map[n] + '.webp';
+    var slug = n.toLowerCase().replace(/[^a-z]/g, '');
+    return slug ? '/logos/' + slug + '.webp' : '';
+  }
+  function openList(field, id, title, chipSel, rowEl) {
+    var sh = mdListSheet(id, title), bodyEl = sh.querySelector('.md-listbody');
+    bodyEl.innerHTML = '';
+    var chips = [].slice.call(field.querySelectorAll(chipSel + ' button'));
+    chips.forEach(function (c, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'md-lrow' + (c.classList.contains('is-on') ? ' is-on' : '');
+      b.setAttribute('data-i', String(i));
+      b.textContent = (c.textContent || '').trim();
+      bodyEl.appendChild(b);
+    });
+    sh.classList.add('is-open');
+  }
+  function entryPick(field, id, title, chipSel) {
+    if (!field) return;
+    var holder = field.querySelector(chipSel);
+    if (!holder) return;
+    var rowEl = field.querySelector('.md-erow');
+    if (!rowEl) {
+      rowEl = document.createElement('button');
+      rowEl.type = 'button';
+      rowEl.className = 'md-erow';
+      rowEl.innerHTML = '<span class="md-erow-main"><span class="md-erow-n"></span><span class="md-erow-m"></span></span>' +
+        '<span class="md-erow-c"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4l6 6-6 6"/></svg></span>';
+      var lab = field.querySelector('.mt-field-label');
+      if (lab && lab.nextSibling) field.insertBefore(rowEl, lab.nextSibling); else field.appendChild(rowEl);
+      rowEl.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        openList(field, id, title, chipSel, rowEl);
+      });
+    }
+    holder.style.display = 'none';
+    var chips = [].slice.call(holder.querySelectorAll('button'));
+    var on = null;
+    for (var i = 0; i < chips.length; i++) if (chips[i].classList.contains('is-on')) { on = chips[i]; break; }
+    if (!on && chips.length) on = chips[0];
+    var name = on ? (on.textContent || '').trim() : '';
+    var tile = rowEl.querySelector('.md-erow-tile');
+    var glyph = on ? on.querySelector('.mt-catchip-icon') : null;
+    if (id === 'md-accsheet') {
+      var lg = logoFor(name);
+      if (!tile) { tile = document.createElement('span'); tile.className = 'md-erow-tile logo'; rowEl.insertBefore(tile, rowEl.firstChild); }
+      if (lg) {
+        if (tile.getAttribute('data-l') !== lg) { tile.innerHTML = '<img src="' + lg + '" alt="">'; tile.setAttribute('data-l', lg); }
+      } else if (tile.getAttribute('data-l') !== 'x') {
+        tile.textContent = name.slice(0, 1).toUpperCase(); tile.setAttribute('data-l', 'x');
+      }
+      var n0 = rowEl.querySelector('.md-erow-n'), m0 = rowEl.querySelector('.md-erow-m');
+      if (n0 && name && n0.textContent !== name) n0.textContent = name;
+      if (m0 && m0.textContent !== title) m0.textContent = title;
+      return;
+    }
+    if (glyph) {
+      if (!tile) { tile = document.createElement('span'); tile.className = 'md-erow-tile'; rowEl.insertBefore(tile, rowEl.firstChild); }
+      var gi = glyph.innerHTML;
+      if (tile.getAttribute('data-g') !== gi) { tile.innerHTML = gi; tile.setAttribute('data-g', gi); }
+    } else if (tile) { tile.parentNode.removeChild(tile); }
+    var n = rowEl.querySelector('.md-erow-n'), m = rowEl.querySelector('.md-erow-m');
+    if (n && name && n.textContent !== name) n.textContent = name;
+    if (m && m.textContent !== title) m.textContent = title;
+  }
+  /* what he already did with a merchant, from his own entries: the category he uses most for it */
+  function catHistory() {
+    var out = {};
+    try {
+      var raw = localStorage.getItem('money-tracker.entries.v1');
+      if (!raw) return out;
+      var arr = JSON.parse(raw);
+      if (!arr || !arr.length) return out;
+      var names = catNames();
+      var tally = {};
+      for (var i = 0; i < arr.length; i++) {
+        var e = arr[i] || {}, m = '', c = '';
+        if (Object.prototype.toString.call(e) === '[object Array]') {
+          var cid = String(e[4] == null ? '' : e[4]);
+          c = mdCatLabel(cid) || names[cid] || '';
+          m = String(e[8] == null ? '' : e[8]);
+        }
+        else { m = String(e.merchant || ''); c = String(e.cat || e.category || ''); }
+        m = m.trim().toLowerCase(); c = c.trim();
+        if (!m || !c) continue;
+        var k = m + '|' + c.toLowerCase();
+        tally[k] = (tally[k] || 0) + 1;
+      }
+      var best = {};
+      for (var k2 in tally) {
+        var p2 = k2.split('|');
+        if (!best[p2[0]] || tally[k2] > best[p2[0]][1]) best[p2[0]] = [p2[1], tally[k2]];
+      }
+      for (var k3 in best) out[k3] = best[k3][0];
+    } catch (err) { }
+    return out;
+  }
+  /* the app's own merchant keywords, one alias string per category, taken from the bundle:
+     every built-in category carries the words its shops are written with, in both languages.
+     That table is the merchant-to-category mapping the app already has; typing a merchant
+     reads it, so the suggestion does not depend on his history being filed. */
+  var MD_CAT_AL = [["groceries","\\u0633\\u0648\\u0628\\u0631 \\u0645\\u0627\\u0631\\u0643\\u062A \\u0633\\u0648\\u0642 \\u062E\\u0636\\u0627\\u0631 \\u0641\\u0627\\u0643\\u0647\\u0629 \\u0628\\u0642\\u0627\\u0644\\u0629 grocery supermarket market"],["restaurants","\\u0645\\u0637\\u0639\\u0645 \\u0627\\u0643\\u0644 \\u0628\\u0631\\u0647 restaurant eating out"],["coffee","\\u0643\\u0627\\u0641\\u064A\\u0647 \\u0642\\u0647\\u0648\\u0629 \\u0643\\u0627\\u0641\\u064A\\u0647\\u0627\\u062A cafe"],["delivery","\\u062A\\u0648\\u0635\\u064A\\u0644 \\u0627\\u0648\\u0631\\u062F\\u0631 \\u062F\\u0644\\u064A\\u0641\\u0631\\u064A delivery takeaway"],["bakery","\\u0639\\u064A\\u0634 \\u0641\\u0631\\u0646 \\u0641\\u0637\\u064A\\u0631 \\u062E\\u0628\\u0632 bakery bread"],["butcher","\\u0644\\u062D\\u0645\\u0629 \\u0641\\u0631\\u0627\\u062E \\u062C\\u0632\\u0627\\u0631 \\u0633\\u0645\\u0643 butcher meat chicken"],["produce","\\u062E\\u0636\\u0627\\u0631 \\u0641\\u0627\\u0643\\u0647\\u0629 \\u0633\\u0648\\u0642 fruit veg vegetables"],["snacks","\\u0633\\u0646\\u0627\\u0643\\u0633 \\u0634\\u064A\\u0628\\u0633\\u064A \\u062D\\u0644\\u0648\\u064A\\u0627\\u062A \\u062D\\u0644\\u0648\\u0627\\u0646\\u064A snacks sweets"],["rent","\\u0627\\u064A\\u062C\\u0627\\u0631 \\u0634\\u0642\\u0629 \\u0633\\u0643\\u0646 rent"],["electricity","\\u0643\\u0647\\u0631\\u0628\\u0627 \\u0646\\u0648\\u0631 \\u0641\\u0627\\u062A\\u0648\\u0631\\u0629 \\u0643\\u0647\\u0631\\u0628\\u0627\\u0621 electricity"],["water","\\u0645\\u064A\\u0627\\u0647 \\u0645\\u064A\\u0629 \\u0641\\u0627\\u062A\\u0648\\u0631\\u0629 \\u0645\\u064A\\u0627\\u0647 water"],["gas","\\u063A\\u0627\\u0632 \\u0627\\u0646\\u0628\\u0648\\u0628\\u0629 \\u0628\\u0648\\u062A\\u0627\\u062C\\u0627\\u0632 gas"],["internet","\\u0646\\u062A \\u0627\\u0646\\u062A\\u0631\\u0646\\u062A \\u0631\\u0627\\u0648\\u062A\\u0631 \\u0648\\u064A \\u0641\\u0627\\u064A\\u0628\\u0631 internet wifi"],["mobile","\\u0645\\u0648\\u0628\\u0627\\u064A\\u0644 \\u062E\\u0637 \\u0634\\u062D\\u0646 \\u0631\\u0635\\u064A\\u062F \\u0641\\u0648\\u062F\\u0627\\u0641\\u0648\\u0646 \\u0627\\u062A\\u0635\\u0627\\u0644\\u0627\\u062A \\u0627\\u0648\\u0631\\u0646\\u062C \\u0648\\u064A mobile phone"],["supplies","\\u0645\\u0646\\u0638\\u0641\\u0627\\u062A \\u0645\\u0633\\u062A\\u0644\\u0632\\u0645\\u0627\\u062A \\u0627\\u062F\\u0648\\u0627\\u062A \\u0627\\u0644\\u0628\\u064A\\u062A cleaning supplies"],["repairs","\\u0635\\u064A\\u0627\\u0646\\u0629 \\u062A\\u0635\\u0644\\u064A\\u062D \\u0633\\u0628\\u0627\\u0643 \\u0643\\u0647\\u0631\\u0628\\u0627\\u0626\\u064A \\u0646\\u062C\\u0627\\u0631 repairs"],["furniture","\\u0627\\u062B\\u0627\\u062B \\u0643\\u0646\\u0628\\u0629 \\u0633\\u0631\\u064A\\u0631 \\u062A\\u0631\\u0627\\u0628\\u064A\\u0632\\u0629 furniture"],["home-cleaning","\\u062A\\u0646\\u0638\\u064A\\u0641 \\u0634\\u063A\\u0627\\u0644\\u0629 \\u062E\\u062F\\u0627\\u0645\\u0629 cleaning maid"],["building","\\u0627\\u062A\\u062D\\u0627\\u062F \\u0634\\u0627\\u063A\\u0644\\u064A\\u0646 \\u0645\\u0635\\u0627\\u0631\\u064A\\u0641 \\u0639\\u0645\\u0627\\u0631\\u0629 building fees"],["fuel","\\u0628\\u0646\\u0632\\u064A\\u0646 \\u0633\\u0648\\u0644\\u0627\\u0631 \\u062A\\u0639\\u0628\\u0626\\u0629 \\u0645\\u062D\\u0637\\u0629 fuel petrol"],["taxi","\\u0627\\u0648\\u0628\\u0631 \\u0643\\u0631\\u064A\\u0645 \\u062A\\u0627\\u0643\\u0633\\u064A \\u0633\\u0648\\u0627\\u0642 \\u0645\\u0634\\u0648\\u0627\\u0631 uber careem taxi"],["transit","\\u0645\\u062A\\u0631\\u0648 \\u0627\\u062A\\u0648\\u0628\\u064A\\u0633 \\u0645\\u064A\\u0643\\u0631\\u0648\\u0628\\u0627\\u0635 \\u062A\\u0630\\u0643\\u0631\\u0629 metro bus"],["car","\\u0635\\u064A\\u0627\\u0646\\u0629 \\u0639\\u0631\\u0628\\u064A\\u0629 \\u0645\\u064A\\u0643\\u0627\\u0646\\u064A\\u0643\\u064A \\u0632\\u064A\\u062A \\u0643\\u0627\\u0648\\u062A\\u0634 car service"],["parking","\\u0627\\u0646\\u062A\\u0638\\u0627\\u0631 \\u0628\\u0627\\u0631\\u0643\\u064A\\u0646\\u062C \\u062C\\u0631\\u0627\\u062C parking"],["car-insurance","\\u062A\\u0627\\u0645\\u064A\\u0646 \\u0639\\u0631\\u0628\\u064A\\u0629 car insurance"],["car-license","\\u0631\\u062E\\u0635\\u0629 \\u062A\\u0631\\u062E\\u064A\\u0635 \\u0641\\u062D\\u0635 \\u0639\\u0631\\u0628\\u064A\\u0629 licence"],["tolls","\\u0643\\u0648\\u0628\\u0631\\u064A \\u0645\\u062D\\u0648\\u0631 \\u0637\\u0631\\u064A\\u0642 \\u0631\\u0633\\u0648\\u0645 toll"],["pharmacy","\\u0635\\u064A\\u062F\\u0644\\u064A\\u0629 \\u062F\\u0648\\u0627 \\u0639\\u0644\\u0627\\u062C pharmacy medicine"],["doctor","\\u062F\\u0643\\u062A\\u0648\\u0631 \\u0639\\u064A\\u0627\\u062F\\u0629 \\u0643\\u0634\\u0641 doctor clinic"],["dentist","\\u0633\\u0646\\u0627\\u0646 \\u0627\\u0633\\u0646\\u0627\\u0646 \\u062F\\u0643\\u062A\\u0648\\u0631 \\u0627\\u0633\\u0646\\u0627\\u0646 dentist"],["gym","\\u062C\\u064A\\u0645 \\u0631\\u064A\\u0627\\u0636\\u0629 \\u062A\\u0645\\u0631\\u064A\\u0646 gym fitness"],["insurance","\\u062A\\u0627\\u0645\\u064A\\u0646 \\u0635\\u062D\\u064A health insurance"],["lab","\\u062A\\u062D\\u0627\\u0644\\u064A\\u0644 \\u0627\\u0634\\u0639\\u0629 \\u0645\\u0639\\u0645\\u0644 lab scan"],["hospital","\\u0645\\u0633\\u062A\\u0634\\u0641\\u0649 \\u0639\\u0645\\u0644\\u064A\\u0627\\u062A hospital"],["therapy","\\u0639\\u0644\\u0627\\u062C \\u0646\\u0641\\u0633\\u064A \\u062F\\u0643\\u062A\\u0648\\u0631 \\u0646\\u0641\\u0633\\u064A therapy"],["glasses","\\u0646\\u0636\\u0627\\u0631\\u0629 \\u0646\\u0638\\u0627\\u0631\\u0629 \\u0639\\u062F\\u0633\\u0627\\u062A glasses"],["clothing","\\u0647\\u062F\\u0648\\u0645 \\u0644\\u0628\\u0633 \\u062A\\u064A\\u0634\\u0631\\u062A \\u0628\\u0646\\u0637\\u0644\\u0648\\u0646 clothing clothes"],["shoes","\\u062C\\u0632\\u0645\\u0629 \\u062C\\u0632\\u0645 \\u0643\\u0648\\u062A\\u0634\\u064A shoes"],["care","\\u062D\\u0644\\u0627\\u0642\\u0629 \\u0639\\u0646\\u0627\\u064A\\u0629 \\u0643\\u0648\\u0627\\u0641\\u064A\\u0631 \\u0645\\u0643\\u064A\\u0627\\u062C care salon"],["laundry","\\u063A\\u0633\\u064A\\u0644 \\u062F\\u0631\\u0627\\u064A \\u0643\\u0644\\u064A\\u0646 \\u0645\\u0643\\u0648\\u0649 laundry"],["perfume","\\u0628\\u0631\\u0641\\u0627\\u0646 \\u0639\\u0637\\u0631 perfume"],["cosmetics","\\u0645\\u0643\\u064A\\u0627\\u062C \\u0645\\u0633\\u062A\\u062D\\u0636\\u0631\\u0627\\u062A \\u0643\\u0631\\u064A\\u0645 cosmetics makeup"],["spa","\\u0645\\u0633\\u0627\\u062C \\u0633\\u0628\\u0627 spa massage"],["family-support","\\u0645\\u0635\\u0627\\u0631\\u064A\\u0641 \\u0627\\u0644\\u0639\\u064A\\u0644\\u0629 \\u0627\\u0647\\u0644\\u064A \\u0648\\u0627\\u0644\\u062F\\u062A\\u064A family support"],["gifts","\\u0647\\u062F\\u064A\\u0629 \\u0647\\u062F\\u0627\\u064A\\u0627 gifts"],["weddings","\\u0641\\u0631\\u062D \\u0627\\u0641\\u0631\\u0627\\u062D \\u0634\\u0628\\u0643\\u0629 weddings"],["charity","\\u0635\\u062F\\u0642\\u0629 \\u0632\\u0643\\u0627\\u0629 \\u062A\\u0628\\u0631\\u0639 charity zakat"],["kids","\\u0639\\u064A\\u0627\\u0644 \\u0648\\u0644\\u0627\\u062F \\u0628\\u0646\\u0627\\u062A kids children"],["kids-school","\\u0645\\u062F\\u0631\\u0633\\u0629 \\u0645\\u0635\\u0627\\u0631\\u064A\\u0641 \\u0645\\u062F\\u0631\\u0633\\u0629 school fees"],["babysitter","\\u062C\\u0644\\u064A\\u0633 \\u0628\\u064A\\u0628\\u064A \\u0633\\u064A\\u062A\\u0631 babysitter"],["electronics","\\u0627\\u0644\\u0643\\u062A\\u0631\\u0648\\u0646\\u064A\\u0627\\u062A \\u0644\\u0627\\u0628\\u062A\\u0648\\u0628 \\u0634\\u0627\\u0634\\u0629 electronics"],["appliances","\\u062A\\u0644\\u0627\\u062C\\u0629 \\u063A\\u0633\\u0627\\u0644\\u0629 \\u0628\\u0648\\u062A\\u0627\\u062C\\u0627\\u0632 \\u062A\\u0643\\u064A\\u064A\\u0641 appliances"],["phones","\\u0645\\u0648\\u0628\\u0627\\u064A\\u0644 \\u062C\\u062F\\u064A\\u062F \\u062A\\u0644\\u064A\\u0641\\u0648\\u0646 \\u0634\\u0627\\u062D\\u0646 phone"],["games","\\u0627\\u0644\\u0639\\u0627\\u0628 \\u0628\\u0644\\u0627\\u064A\\u0633\\u062A\\u064A\\u0634\\u0646 games"],["jewelry","\\u062F\\u0647\\u0628 \\u0645\\u062C\\u0648\\u0647\\u0631\\u0627\\u062A \\u0633\\u0644\\u0633\\u0644\\u0629 \\u062E\\u0627\\u062A\\u0645 jewellery gold"],["online","\\u0627\\u0648\\u0646\\u0644\\u0627\\u064A\\u0646 \\u0627\\u0645\\u0627\\u0632\\u0648\\u0646 \\u0646\\u0648\\u0646 \\u0637\\u0644\\u0628 \\u0627\\u0648\\u0646\\u0644\\u0627\\u064A\\u0646 online amazon noon"],["tuition","\\u0645\\u0635\\u0627\\u0631\\u064A\\u0641 \\u062F\\u0631\\u0627\\u0633\\u0629 \\u062C\\u0627\\u0645\\u0639\\u0629 \\u062A\\u0639\\u0644\\u064A\\u0645 tuition"],["courses","\\u0643\\u0648\\u0631\\u0633 \\u0643\\u0648\\u0631\\u0633\\u0627\\u062A \\u062A\\u062F\\u0631\\u064A\\u0628 courses"],["books","\\u0643\\u062A\\u0627\\u0628 \\u0643\\u062A\\u0628 books"],["school-supplies","\\u0627\\u062F\\u0648\\u0627\\u062A \\u0645\\u062F\\u0631\\u0633\\u064A\\u0629 \\u0643\\u0634\\u0643\\u0648\\u0644 \\u0627\\u0642\\u0644\\u0627\\u0645 stationery"],["exams","\\u0627\\u0645\\u062A\\u062D\\u0627\\u0646 \\u0634\\u0647\\u0627\\u062F\\u0629 \\u0643\\u0648\\u0631\\u0633 \\u0627\\u0645\\u062A\\u062D\\u0627\\u0646\\u0627\\u062A exams"],["education","\\u062A\\u0639\\u0644\\u064A\\u0645 \\u062F\\u0631\\u0627\\u0633\\u0629 education"],["flights","\\u0637\\u064A\\u0631\\u0627\\u0646 \\u062A\\u0630\\u0643\\u0631\\u0629 \\u0637\\u064A\\u0627\\u0631\\u0629 flights"],["hotels","\\u0641\\u0646\\u062F\\u0642 \\u0627\\u0642\\u0627\\u0645\\u0629 hotels"],["visa","\\u0641\\u064A\\u0632\\u0627 \\u0628\\u0627\\u0633\\u0628\\u0648\\u0631 \\u062A\\u0627\\u0634\\u064A\\u0631\\u0629 visa passport"],["travel","\\u0633\\u0641\\u0631 \\u0631\\u062D\\u0644\\u0629 travel trip"],["trip-food","\\u0627\\u0643\\u0644 \\u0633\\u0641\\u0631 \\u0645\\u0637\\u0627\\u0639\\u0645 \\u0641\\u064A \\u0627\\u0644\\u0633\\u0641\\u0631 travel food"],["tools","\\u0627\\u062F\\u0648\\u0627\\u062A \\u0634\\u063A\\u0644 \\u0645\\u0639\\u062F\\u0627\\u062A tools"],["office","\\u0645\\u0643\\u062A\\u0628 \\u0645\\u0633\\u062A\\u0644\\u0632\\u0645\\u0627\\u062A \\u0634\\u063A\\u0644 office"],["coworking","\\u0645\\u0633\\u0627\\u062D\\u0629 \\u0639\\u0645\\u0644 \\u0643\\u0648\\u0648\\u0631\\u0643\\u064A\\u0646\\u062C coworking"],["marketing","\\u062A\\u0633\\u0648\\u064A\\u0642 \\u0627\\u0639\\u0644\\u0627\\u0646\\u0627\\u062A marketing ads"],["work-license","\\u062A\\u0631\\u062E\\u064A\\u0635 \\u0633\\u062C\\u0644 \\u062A\\u062C\\u0627\\u0631\\u064A licence"],["fees","\\u0645\\u0635\\u0627\\u0631\\u064A\\u0641 \\u0628\\u0646\\u0643 \\u0639\\u0645\\u0648\\u0644\\u0629 bank fees"],["taxes","\\u0636\\u0631\\u0627\\u064A\\u0628 \\u0636\\u0631\\u064A\\u0628\\u0629 taxes"],["savings","\\u062A\\u0648\\u0641\\u064A\\u0631 \\u062D\\u0648\\u0634 savings"],["debt","\\u062F\\u064A\\u0646 \\u0642\\u0631\\u0636 \\u0633\\u062F\\u0627\\u062F loan debt"],["cash-withdrawal","\\u0633\\u062D\\u0628 \\u0643\\u0627\\u0634 atm \\u0645\\u0627\\u0643\\u064A\\u0646\\u0629 cash withdrawal"],["transfer-out","\\u062A\\u062D\\u0648\\u064A\\u0644 \\u062D\\u0648\\u0627\\u0644\\u0629 transfer"],["insurance-general","\\u062A\\u0627\\u0645\\u064A\\u0646 insurance"],["gold","\\u0630\\u0647\\u0628 \\u062F\\u0647\\u0628 gold"],["inst-car","\\u0642\\u0633\\u0637 \\u0639\\u0631\\u0628\\u064A\\u0629 \\u062A\\u0642\\u0633\\u064A\\u0637 \\u0639\\u0631\\u0628\\u064A\\u0629 car installment"],["inst-mobile","\\u0642\\u0633\\u0637 \\u0645\\u0648\\u0628\\u0627\\u064A\\u0644 \\u062A\\u0642\\u0633\\u064A\\u0637 \\u0645\\u0648\\u0628\\u0627\\u064A\\u0644 phone installment"],["inst-phone","\\u0642\\u0633\\u0637 \\u062A\\u0644\\u064A\\u0641\\u0648\\u0646 \\u062A\\u0642\\u0633\\u064A\\u0637 \\u062A\\u0644\\u064A\\u0641\\u0648\\u0646 phone installment"],["inst-furniture","\\u0642\\u0633\\u0637 \\u0627\\u062B\\u0627\\u062B \\u062A\\u0642\\u0633\\u064A\\u0637 \\u0627\\u062B\\u0627\\u062B furniture installment"],["inst-appliance","\\u0642\\u0633\\u0637 \\u0627\\u062C\\u0647\\u0632\\u0629 \\u062A\\u0644\\u0627\\u062C\\u0629 \\u063A\\u0633\\u0627\\u0644\\u0629 \\u062A\\u0642\\u0633\\u064A\\u0637 appliances installment"],["inst-tv","\\u0642\\u0633\\u0637 \\u0634\\u0627\\u0634\\u0629 \\u0627\\u0644\\u0643\\u062A\\u0631\\u0648\\u0646\\u064A\\u0627\\u062A \\u062A\\u0642\\u0633\\u064A\\u0637 tv installment"],["inst-education","\\u0642\\u0633\\u0637 \\u062A\\u0639\\u0644\\u064A\\u0645 \\u0645\\u062F\\u0631\\u0633\\u0629 \\u062C\\u0627\\u0645\\u0639\\u0629 \\u062A\\u0642\\u0633\\u064A\\u0637 education installment"],["inst-other","\\u0642\\u0633\\u0637 \\u062A\\u0642\\u0633\\u064A\\u0637 \\u0627\\u0642\\u0633\\u0627\\u0637 installment"],["pet-food","\\u0627\\u0643\\u0644 \\u0642\\u0637\\u0637 \\u0643\\u0644\\u0627\\u0628 pet food"],["vet","\\u0628\\u064A\\u0637\\u0631\\u064A \\u062F\\u0643\\u062A\\u0648\\u0631 \\u062D\\u064A\\u0648\\u0627\\u0646\\u0627\\u062A vet"],["pet-supplies","\\u0645\\u0633\\u062A\\u0644\\u0632\\u0645\\u0627\\u062A \\u0642\\u0637\\u0637 \\u0643\\u0644\\u0627\\u0628 pet supplies"],["subscriptions","\\u0627\\u0634\\u062A\\u0631\\u0627\\u0643 \\u0646\\u062Aflix \\u0634\\u0627\\u0647\\u062F \\u0633\\u0628\\u0648\\u062A\\u064A\\u0641\\u0627\\u064A \\u064A\\u0648\\u062A\\u064A\\u0648\\u0628 subscription"],["entertainment","\\u062A\\u0631\\u0641\\u064A\\u0647 \\u0633\\u064A\\u0646\\u0645\\u0627 \\u062E\\u0631\\u0648\\u062C\\u0629 entertainment cinema"],["hobbies","\\u0647\\u0648\\u0627\\u064A\\u0629 \\u0647\\u0648\\u0627\\u064A\\u0627\\u062A hobbies"],["other","\\u0627\\u062E\\u0631\\u0649 \\u0645\\u062A\\u0641\\u0631\\u0642\\u0627\\u062A other misc"],["salary","\\u0645\\u0631\\u062A\\u0628 \\u0631\\u0627\\u062A\\u0628 salary"],["freelance","\\u0634\\u063A\\u0644 \\u062D\\u0631 \\u0641\\u0631\\u064A\\u0644\\u0627\\u0646\\u0633 freelance"],["bonus","\\u0628\\u0648\\u0646\\u0635 \\u0645\\u0643\\u0627\\u0641\\u0623\\u0629 bonus"],["investment","\\u0627\\u0633\\u062A\\u062B\\u0645\\u0627\\u0631 \\u0627\\u0631\\u0628\\u0627\\u062D investment"],["gift-in","\\u0647\\u062F\\u064A\\u0629 \\u062C\\u0627\\u062A\\u0644\\u064A gift"],["refund","\\u0645\\u0628\\u0644\\u063A \\u0631\\u062C\\u0639 \\u0627\\u0633\\u062A\\u0631\\u062F\\u0627\\u062F refund"],["other-income","\\u062F\\u062E\\u0644 \\u062A\\u0627\\u0646\\u064A other income"],["transfer-in","\\u062A\\u062D\\u0648\\u064A\\u0644 \\u062D\\u0648\\u0627\\u0644\\u0629 transfer"],["rent-in","\\u0627\\u064A\\u062C\\u0627\\u0631 \\u0639\\u0642\\u0627\\u0631 \\u062F\\u062E\\u0644 \\u0627\\u064A\\u062C\\u0627\\u0631 rent"],["dividends","\\u0627\\u0631\\u0628\\u0627\\u062D \\u0627\\u0633\\u0647\\u0645 \\u062A\\u0648\\u0632\\u064A\\u0639\\u0627\\u062A dividends"],["side-hustle","\\u0645\\u0634\\u0631\\u0648\\u0639 \\u0635\\u063A\\u064A\\u0631 \\u0628\\u0632\\u0646\\u0633 side business"]];
+  function mdNorm(t) { return String(t == null ? '' : t).toLowerCase().replace(/[\u064b-\u0652]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+  function catByMerchant(text) {
+    var q = mdNorm(text);
+    if (q.length < 3) return '';
+    var best = '', bestLen = 0, i, w;
+    for (i = 0; i < MD_CAT_AL.length; i++) {
+      var words = mdNorm(MD_CAT_AL[i][1]).split(' ');
+      for (w = 0; w < words.length; w++) {
+        var wd = words[w];
+        if (wd.length < 3) continue;
+        if (wd === q || q.indexOf(wd) === 0 || wd.indexOf(q) === 0) {
+          if (wd.length > bestLen) { bestLen = wd.length; best = MD_CAT_AL[i][0]; }
+        }
+      }
+    }
+    return best;
+  }
+
+  /* one category id, read back as the label the app itself would print for it */
+  function mdCatLabel(id) {
+    var sid = String(id == null ? '' : id);
+    if (!sid) return '';
+    var ar = document.documentElement.classList.contains('md-ar');
+    try {
+      if (typeof window.__mlCat === 'function') {
+        var c = window.__mlCat(sid);
+        if (c && String(c.id) === sid) {
+          var n = String(c[ar ? 'ar' : 'en'] || c.en || c.ar || '').trim();
+          if (n) return n;
+        }
+      }
+    } catch (e) { }
+    try {
+      if (typeof window.__mlGrp === 'function') {
+        var g = window.__mlGrp(sid);
+        if (g) { var gn = String(g[ar ? 'ar' : 'en'] || g.en || g.ar || '').trim(); if (gn) return gn; }
+      }
+    } catch (e) { }
+    return '';
+  }
+  /* the category id his entries store, read back as the label the chip carries */
+  function catNames() {
+    var out = {};
+    /* the app's own resolvers are the single source of truth: they cover the built-in table and
+       his custom categories alike */
+    try {
+      if (typeof window.__mlCat === 'function' || typeof window.__mlGrp === 'function') {
+        out.__app = 1;
+      }
+    } catch (e0) { }
+    try {
+      var raw = localStorage.getItem('money-tracker.categories.v1');
+      if (!raw) return out;
+      var j = JSON.parse(raw);
+      var put = function (o) {
+        if (!o) return;
+        var id = o.id != null ? String(o.id) : (o.key != null ? String(o.key) : '');
+        var nm = o.name || o.en || o.label || '';
+        if (id && nm) out[id] = String(nm);
+      };
+      if (Object.prototype.toString.call(j) === '[object Array]') { for (var i = 0; i < j.length; i++) put(j[i]); }
+      else if (j && typeof j === 'object') { for (var k in j) { var v = j[k]; if (v && typeof v === 'object') { if (v.id == null) v.id = k; put(v); } } }
+    } catch (e) { }
+    return out;
+  }
+  function entrySheet() {
+    var page = document.querySelector('.mt-page.is-on');
+    if (!page) return;
+    var body = page.querySelector('.mt-page-body');
+    if (!body || !body.querySelector('.mt-bigamt')) return;
+    var fields = [].slice.call(body.querySelectorAll('.mt-field'));
+    var catField = null, accField = null, merchField = null;
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i], lab = ((f.querySelector('.mt-field-label') || {}).textContent || '').trim();
+      if (!catField && f.querySelector('.mt-chipsrow .mt-catchip')) catField = f;
+      else if (!accField && f.querySelector('.mt-scrollrow .mt-chip')) accField = f;
+      else if (!merchField && /merchant|\u0645\u062d\u0644/i.test(lab)) merchField = f;
+    }
+    /* the three inline actions: 24 under the amount card, 12 between themselves, 24 to the
+       category block. The app sets its own margins on those rows, so the numbers go on as inline
+       properties with important, which the app's rules cannot outrank. */
+    var rows3 = [body.querySelector('.mlv-inline'), body.querySelector('.mlv-inline-2'), body.querySelector('.mlv-inline-3')];
+    var gaps3 = ['24px', '12px', '12px'];
+    for (var r3 = 0; r3 < rows3.length; r3++) {
+      if (!rows3[r3]) continue;
+      if (rows3[r3].style.getPropertyValue('margin-top') !== gaps3[r3]) {
+        rows3[r3].style.setProperty('margin-top', gaps3[r3], 'important');
+        rows3[r3].style.setProperty('margin-bottom', '0px', 'important');
+      }
+    }
+    body.classList.add('md-entry');
+    /* the fields read as one card: a hairline between them, rounded at the two ends, and the
+       frame's source line under it */
+    var group = [], gi;
+    for (gi = 0; gi < body.children.length; gi++) {
+      var ch = body.children[gi];
+      if (ch.classList && (ch.classList.contains('mt-field') || ch.classList.contains('mt-pair'))) group.push(ch);
+      else if (group.length) break;
+    }
+    if (group.length) {
+      group[0].setAttribute('data-mdfirst', '1');
+      var lastF = group[group.length - 1];
+      lastF.setAttribute('data-mdlast', '1');
+      var srcEl = body.querySelector('.md-entsrc');
+      if (!srcEl) {
+        srcEl = document.createElement('div');
+        srcEl.className = 'md-entsrc';
+        lastF.parentNode.insertBefore(srcEl, lastF.nextSibling);
+      }
+      var arS = document.documentElement.classList.contains('md-ar');
+      var dS = LOADED.getDate();
+      var monS = LOADED.toLocaleDateString(arS ? 'ar-EG' : 'en-GB', { month: arS ? 'long' : 'short' });
+      var txtS = arS ? ('\u0645\u0646 \u0628\u064a\u0627\u0646\u0627\u062a\u0643\u060c \u0642\u064f\u0631\u0626\u062a ' + dS + ' ' + monS)
+                     : ('From your data, read ' + dS + ' ' + monS);
+      if (srcEl.textContent !== txtS) srcEl.textContent = txtS;
+    }
+    /* a manual pick latches for THIS form, not for the node: an empty merchant field means a
+       fresh form, so the latch starts clear */
+    if (merchField) {
+      var mi = merchField.querySelector('input');
+      if (mi && !(mi.value || '').trim() && catField && catField.getAttribute('data-mdtouch-user') === '1') {
+        catField.removeAttribute('data-mdtouch-user');
+      }
+    }
+    var ar = document.documentElement.classList.contains('md-ar');
+    entryPick(catField, 'md-catsheet', ar ? '\u0627\u0644\u062a\u0635\u0646\u064a\u0641' : 'Category', '.mt-chipsrow');
+    entryPick(accField, 'md-accsheet', ar ? '\u0627\u0644\u062d\u0633\u0627\u0628' : 'Account', '.mt-scrollrow');
+    if (catField && merchField) {
+      var inp = merchField.querySelector('input');
+      if (inp && inp.getAttribute('data-mdsug') !== '1') {
+        inp.setAttribute('data-mdsug', '1');
+        inp.addEventListener('input', function () {
+          if (catField.getAttribute('data-mdtouch-user') === '1') return;
+          var raw = (inp.value || '').trim();
+          if (raw.length < 3) return;
+          var id = catByMerchant(raw);
+          var label = id ? mdCatLabel(id) : '';
+          if (!label) {
+            var h = catHistory()[mdNorm(raw)];
+            if (h && h !== mdNorm('غير مصنف') && h !== 'uncategorized') label = h;
+          }
+          if (!label) return;
+          var chips = [].slice.call(catField.querySelectorAll('.mt-catchip'));
+          for (var j = 0; j < chips.length; j++) {
+            var t = mdNorm(chips[j].textContent);
+            if (t && (t === mdNorm(label) || t.indexOf(mdNorm(label)) === 0)) {
+              if (!chips[j].classList.contains('is-on')) chips[j].click();
+              return;
+            }
+          }
+        });
+      }
+    }
+    /* a manual pick is his: from then on the merchant does not overwrite it */
+    if (catField && catField.getAttribute('data-mdtouch') !== '1') {
+      catField.setAttribute('data-mdtouch', '1');
+      catField.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('.mt-catchip, .md-lrow, .md-erow')) catField.setAttribute('data-mdtouch-user', '1');
+      }, true);
+    }
+    /* the sheets forward a pick to the app's own chip */
+    ['md-catsheet', 'md-accsheet'].forEach(function (id) {
+      var sh = document.getElementById(id);
+      if (!sh || sh.getAttribute('data-mdwire') === '1') return;
+      sh.setAttribute('data-mdwire', '1');
+      sh.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('.md-icback, .md-icx')) { sh.classList.remove('is-open'); return; }
+        var row = t && t.closest ? t.closest('.md-lrow') : null;
+        if (!row) return;
+        var field = id === 'md-catsheet' ? catField : accField;
+        if (!field) return;
+        var sel = id === 'md-catsheet' ? '.mt-chipsrow' : '.mt-scrollrow';
+        var chips = [].slice.call(field.querySelectorAll(sel + ' button'));
+        var pick = chips[Number(row.getAttribute('data-i'))];
+        if (pick) {
+          if (id === 'md-catsheet') field.setAttribute('data-mdtouch-user', '1');
+          pick.click();
+        }
+        sh.classList.remove('is-open');
+        try { pass(); } catch (e) { }
+      });
+    });
+  }
+
+  function pass() { try { markLang(); paintTop(); activityHead(); paintQuick(); paintRing(); paintNav(); paintCopy(); paintSource(); paintWeekdays(); paintAnalysis(); filterDropdowns(); billsFacts(); budgetNote(); iconPick(); dailyBars(); anaWatch(); entrySheet(); } catch (e) {} }
   /* The app re-renders the whole screen on a route change, on a sheet, and on most taps, and the
      frame is applied by pass(). That ran from a 60ms timer, so the app's own chrome was painted
      for the first frame or two of a screen before the frame's arrived: on Activity that is the

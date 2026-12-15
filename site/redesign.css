@@ -244,7 +244,7 @@ html body [dir="rtl"] .mt-root.mt-root .mt-monthbar .mt-nav:last-child {transfor
    mixes 12 and 28 between them, which is why the hero's shadow lands on the quick row. */
 html body .mt-root.mt-root .mt-screen > .mt-hero,
 html body .mt-root.mt-root .mt-screen > .mt-quick,
-html body .mt-root.mt-root .mt-screen > .mt-card {margin-top: 24px !important; margin-bottom: 0 !important}
+html body .mt-root.mt-root .mt-screen > .mt-card {margin-top: 32px !important; margin-bottom: 0 !important}
 /* the quick row sits 17 inside its card in the frame, so hero edge to tile top is 24 + 17 = 41 */
 html body .mt-root.mt-root .mt-quick {padding-top: 17px !important}
 /* the stack is a flex column with its own gap, so the 24 above would double up with it */
@@ -634,3 +634,46 @@ html body .mt-root.mt-root .md-acthead + .mt-monthbar {margin-top: 0 !important}
 /* the two blocks under the search field: the frame's own rhythm, 12 inside a block, 24 between */
 html body .mt-root.mt-root .md-filters {margin-bottom: 0 !important}
 html body .mt-root.mt-root .md-filters + .mt-card {margin-top: 24px !important}
+
+/* ---------- the New entry page: one row per choice ----------
+   The category and the account are one row each that opens a sheet, the way the frame draws the
+   entry page; the app's chip rows stay in the DOM unpainted and the sheet forwards its pick to
+   the app's own chip. */
+html body .mt-root.mt-root .md-erow {display: flex !important; align-items: center !important; gap: 12px !important;
+  width: 100% !important; padding: 12px 14px !important; border: 0 !important; background: transparent !important;
+  color: var(--ml-ink) !important; font: inherit !important; text-align: start !important; cursor: pointer !important;
+  border-radius: 16px !important}
+html body .mt-root.mt-root .md-erow:active {background: color-mix(in srgb, var(--ml-ink) 6%, transparent) !important}
+html body .mt-root.mt-root .md-erow .md-erow-tile {width: 34px !important; height: 34px !important; border-radius: 12px !important; flex: none !important;
+  display: grid !important; place-items: center !important; background: color-mix(in srgb, var(--ml-ink) 7%, transparent) !important; color: var(--ml-ink-2) !important}
+html body .mt-root.mt-root .md-erow .md-erow-tile svg {width: 17px !important; height: 17px !important}
+html body .mt-root.mt-root .md-erow-main {display: flex !important; flex-direction: column !important; gap: 2px !important; min-width: 0 !important; flex: 1 1 0 !important; align-items: flex-start !important}
+html body .mt-root.mt-root .md-erow-n {font-size: 14px !important; font-weight: 640 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; max-width: 100% !important}
+html body .mt-root.mt-root .md-erow-m {font-size: 11.5px !important; color: var(--ml-ink-3) !important}
+html body .mt-root.mt-root .md-erow-c {flex: none !important; color: var(--ml-ink-3) !important; display: grid !important; place-items: center !important}
+html body [dir="rtl"] .mt-root.mt-root .md-erow-c svg {transform: scaleX(-1) !important}
+html body .mt-root.mt-root .md-listsheet .md-listbody {max-height: 58vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px}
+html body .mt-root.mt-root .md-lrow {display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--ml-ink); font: inherit; font-size: 14px; font-weight: 600; text-align: start}
+html body .mt-root.mt-root .md-lrow.is-on {background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text, var(--ml-ink))}
+html body .mt-root.mt-root .md-lrow:active {background: color-mix(in srgb, var(--ml-ink) 8%, transparent)}
+
+/* the three inline actions under the amount: 24 from the amount card, 12 between themselves */
+html body .mt-root.mt-root .mlv-inline {margin-top: 32px !important; margin-bottom: 0 !important}
+html body .mt-root.mt-root .mlv-inline-2,
+html body .mt-root.mt-root .mlv-inline-3 {margin-top: 32px !important; margin-bottom: 0 !important}
+html body .mt-root.mt-root .mlv-inline-3 {margin-bottom: 0 !important}
+
+/* the entry form's fields read as one card, hairline between, rounded at the two ends */
+html body .mt-root.mt-root .md-entry > .mt-field,
+html body .mt-root.mt-root .md-entry > .mt-pair {background: var(--ml-surface) !important; margin: 0 18px !important;
+  padding: 12px 16px !important; border-radius: 0 !important; box-shadow: inset 0 1px 0 var(--ml-rim) !important}
+html body .mt-root.mt-root .md-entry > .mt-field[data-mdfirst],
+html body .mt-root.mt-root .md-entry > .mt-pair[data-mdfirst] {border-radius: 22px 22px 0 0 !important; box-shadow: none !important}
+html body .mt-root.mt-root .md-entry > .mt-field[data-mdlast],
+html body .mt-root.mt-root .md-entry > .mt-pair[data-mdlast] {border-radius: 0 0 22px 22px !important}
+html body .mt-root.mt-root .md-entry > .mt-field[data-mdfirst][data-mdlast] {border-radius: 22px !important}
+html body .mt-root.mt-root .md-entry .md-entsrc {margin: 12px 18px 0 !important; font-size: 10px !important;
+  color: var(--ml-ink-3) !important; text-align: center !important}
+html body .mt-root.mt-root .md-erow .md-erow-tile.logo {background: #fff !important; overflow: hidden !important; padding: 0 !important}
+html body .mt-root.mt-root .md-erow .md-erow-tile.logo img {width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important}
