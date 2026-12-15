@@ -39,6 +39,11 @@ jobs:
 
       - run: flutter pub get
         working-directory: flutter
+      # The repo's rule: version.dart is generated from pubspec, and nothing else
+      # may type that number. tools/build_release.sh does the same before building.
+      - name: Version the build from pubspec
+        run: bash tools/version.sh
+        working-directory: flutter
 
       # Same config as the local build: release, arm64 only, version from
       # pubspec.yaml, signed with the debug key (this build is for sideloading).
