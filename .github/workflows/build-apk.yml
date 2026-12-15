@@ -1,0 +1,40 @@
+# Builds the release APK on a GitHub runner.
+#
+# Paths adjusted to this repository, which keeps the Flutter project under
+# flutter/ rather than at the root: every run step carries a working-directory,
+# the gradle.properties the sed rewrites is flutter/android/gradle.properties,
+# and the artifact is uploaded from flutter/build/.
+name: build-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [flutter]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: flutter
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Give Gradle the memory a runner has
+        run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' flutter/android/gradle.properties
+      - run: flutter pub get
+        working-directory: flutter
+      - run: flutter build apk --release --target-platform android-arm64
+        working-directory: flutter
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moneyday-apk
+          path: flutter/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
