@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -24,6 +25,14 @@ class Reminders {
 
   static bool _ready = false;
   static bool granted = false;
+
+  /// Whether Android will still show the permission prompt. Once he has refused
+  /// twice it stops asking, and a button that asks again does nothing at all;
+  /// this is what lets the page offer the system settings page instead.
+  static bool canAsk = true;
+
+  /// The phone side of the notification permission, answered by MainActivity.
+  static const MethodChannel _notify = MethodChannel('moneyday/notify');
   static DateTime? nextDue;
   static String lastError = '';
 
@@ -57,19 +66,47 @@ class Reminders {
   }
 
   static Future<void> refresh() async {
-    if (kIsWeb || !_ready) return;
+    if (kIsWeb) return;
+    // The phone's own answer first: it knows both whether notifications are
+    // allowed and whether it will still show the prompt.
     try {
-      granted = (await _android?.areNotificationsEnabled()) ?? false;
-    } catch (_) {
-      granted = false;
+      final Map<Object?, Object?>? state =
+          await _notify.invokeMapMethod<Object?, Object?>('state');
+      if (state != null) {
+        granted = state['granted'] == true;
+        canAsk = state['canAsk'] == true;
+      }
+    } catch (e) {
+      lastError = 'state: $e';
+      try {
+        granted = (await _android?.areNotificationsEnabled()) ?? false;
+      } catch (_) {
+        granted = false;
+      }
     }
     nextDue = nextFrom(DateTime.now());
+  }
+
+  /// The system page where he can allow notifications himself, used when
+  /// Android has stopped asking.
+  static Future<void> openSystemSettings() async {
+    if (kIsWeb) return;
+    try {
+      await _notify.invokeMethod<bool>('openSettings');
+    } catch (e) {
+      lastError = 'settings: $e';
+    }
   }
 
   /// The permission prompt, asked when he turns reminders on rather than at
   /// launch. Returns whether it is granted afterwards.
   static Future<bool> ask() async {
-    if (kIsWeb || !_ready) return false;
+    if (kIsWeb) return false;
+    // A failed initialisation used to end here with no prompt and no message,
+    // which is a button that does nothing. Try once more, then ask anyway: if
+    // the channel is broken the error is kept and shown on the page.
+    if (!_ready) await init();
+    lastError = '';
     try {
       await _android?.requestNotificationsPermission();
     } catch (e) {

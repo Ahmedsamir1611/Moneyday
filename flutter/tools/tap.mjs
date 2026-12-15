@@ -116,6 +116,13 @@ for (const a of actions) {
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 3 });
     await sleep(500);
   }
+  if (a.longpress) {
+    const [x, y] = a.longpress;
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+    await sleep(900);
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+    await sleep(900);
+  }
   if (a.scroll) {
     const [sx, sy, dy] = a.scroll;
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: sx, y: sy, deltaX: 0, deltaY: dy });

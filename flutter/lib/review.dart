@@ -37,6 +37,23 @@ bool reviewAutomation = false;
 /// captured. The queue itself is the device side's to supply.
 bool reviewQueue = false;
 
+/// Opens the import sheet on the Automation page at this step: '' for none,
+/// 'period' or 'senders'.
+String reviewImport = '';
+
+/// Pushes the sign-up verification step, so a capture can look at it.
+bool reviewVerifyOpen = false;
+
+/// Opens the sign-up verification step in its code state, drawn from a
+/// stand-in answer so a capture can look at it without sending mail.
+bool reviewVerifyCode = false;
+
+/// Runs a set of stand-in messages through the real automation pipeline at
+/// startup, so its page can be captured on a browser that has no SMS access.
+/// Nothing about it is a special path: it calls the same store call the phone
+/// does.
+bool reviewSmsSim = false;
+
 /// Opens the entry sheet with this type ('out', 'in', 'xfer'), or '' for none.
 String reviewEntrySheet = '';
 
@@ -54,3 +71,7 @@ bool reviewAddGoal = false;
 /// Fires one of Home's quick tiles through the tile's own callback, of
 /// 'out', 'in', 'xfer' or 'budget', so a capture can show where it leads.
 String reviewQuick = '';
+
+/// Review hook: `?multicur=1` adds one account held in dollars, so the
+/// per-currency split can be looked at without inventing data by hand.
+bool reviewMultiCurrency = false;

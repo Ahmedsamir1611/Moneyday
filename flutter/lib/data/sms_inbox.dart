@@ -23,6 +23,13 @@ class SmsMessage {
   bool get readable => amount != null && !isOtpOnly;
 }
 
+/// One sender the phone actually holds messages from, and how many.
+class SmsSenderCount {
+  const SmsSenderCount(this.address, this.count);
+  final String address;
+  final int count;
+}
+
 /// The phone side, spoken to over a channel the Android activity answers.
 /// On web and on a device that has not granted the permission, every call
 /// returns empty and [granted] stays false, so the page can say so plainly.
@@ -34,6 +41,14 @@ class SmsInbox {
   static bool granted = false;
   static DateTime? lastCheck;
   static int readCount = 0;
+
+  /// What the last scan actually saw, so a scan that found nothing can say why
+  /// instead of leaving him with a zero.
+  static int scannedCount = 0;
+  static int otpDropped = 0;
+  static int noAmountCount = 0;
+  static int skippedSender = 0;
+  static bool channelAnswered = false;
   static String lastError = '';
 
   static Future<void> refreshPermission() async {
@@ -65,12 +80,27 @@ class SmsInbox {
   }) async {
     if (kIsWeb || !granted) return const <SmsMessage>[];
     try {
-      final List<dynamic> raw = (await _channel.invokeMethod<List<dynamic>>('read', <String, dynamic>{
+      final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
         'senders': senders,
         'since': since?.millisecondsSinceEpoch ?? 0,
         'limit': limit,
-      })) ??
-          <dynamic>[];
+      });
+      List<dynamic> raw = <dynamic>[];
+      int scanned = 0;
+      skippedSender = 0;
+      if (answer is Map) {
+        raw = (answer['messages'] as List<dynamic>?) ?? <dynamic>[];
+        scanned = (answer['scanned'] as int?) ?? raw.length;
+        skippedSender = (answer['skippedSender'] as int?) ?? 0;
+        channelAnswered = (answer['permission'] as bool?) ?? true;
+      } else if (answer is List) {
+        // An older device side answered with the rows alone.
+        raw = answer;
+        scanned = answer.length;
+        channelAnswered = true;
+      }
+      otpDropped = 0;
+      noAmountCount = 0;
       final List<SmsMessage> out = <SmsMessage>[];
       for (final dynamic row in raw) {
         if (row is! Map) continue;
@@ -78,7 +108,10 @@ class SmsInbox {
         final String address = (row['address'] as String?) ?? '';
         final int ms = (row['date'] as int?) ?? 0;
         final bool otp = isOtpOnly(body);
-        if (otp) continue; // dropped here, before anything can store or show it
+        if (otp) {
+          otpDropped++;
+          continue; // dropped here, before anything can store or show it
+        }
         out.add(SmsMessage(
           address: address,
           body: body,
@@ -89,12 +122,48 @@ class SmsInbox {
       }
       lastCheck = DateTime.now();
       readCount = out.length;
+      scannedCount = scanned;
+      noAmountCount = out.where((SmsMessage m) => m.amount == null).length;
       lastError = '';
       return out;
     } catch (e) {
       lastError = 'read: $e';
       lastCheck = DateTime.now();
       return const <SmsMessage>[];
+    }
+  }
+
+  /// Who has actually written to this phone, and how many messages each one
+  /// left. Nothing is stored and nothing is written: this is the list he picks
+  /// his banks from, so it comes from the messages themselves rather than from
+  /// the accounts the app already knows.
+  static Future<List<SmsSenderCount>> scanSenders({int limit = 500}) async {
+    if (kIsWeb || !granted) return const <SmsSenderCount>[];
+    try {
+      final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
+        'senders': <String>[],
+        'since': 0,
+        'limit': limit,
+      });
+      List<dynamic> raw = <dynamic>[];
+      if (answer is Map) {
+        raw = (answer['messages'] as List<dynamic>?) ?? <dynamic>[];
+      } else if (answer is List) {
+        raw = answer;
+      }
+      final Map<String, int> counts = <String, int>{};
+      final List<String> order = <String>[];
+      for (final dynamic row in raw) {
+        if (row is! Map) continue;
+        final String address = (row['address'] as String?) ?? '';
+        if (address.trim().isEmpty) continue;
+        if (!counts.containsKey(address)) order.add(address);
+        counts[address] = (counts[address] ?? 0) + 1;
+      }
+      return <SmsSenderCount>[for (final String a in order) SmsSenderCount(a, counts[a] ?? 0)];
+    } catch (e) {
+      lastError = 'scan: $e';
+      return const <SmsSenderCount>[];
     }
   }
 

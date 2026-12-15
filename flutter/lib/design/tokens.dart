@@ -1,5 +1,6 @@
 import 'dart:ui' show Offset;
 import 'package:flutter/material.dart';
+import '../data/taxonomy.dart';
 
 /// Moneyday design tokens.
 ///
@@ -286,8 +287,18 @@ double bottomInset(BuildContext context) {
 /// One glyph per built-in category, chosen so it reads at a glance. A category
 /// he adds himself has no match, so it gets the neutral category mark rather
 /// than a guess at what it might mean.
-IconData categoryIcon(String id) {
+/// The icons the category tree uses, named the way the web app names them, so a
+/// category created here keeps the mark it has there. [kCategoryIcons] is the set
+/// the add-category sheet offers: every mark the tree itself draws with, rather
+/// than a handful, so a new category can be found and recognised.
+IconData categoryIcon(String id, {String categoryId = ''}) {
+  // Income reads as money arriving, not as a bag: the tree's own mark for these
+  // is a briefcase, which at row size looks like shopping.
+  if (categoryId == 'salary' || categoryId == 'side-hustle' || categoryId == 'income') {
+    return Icons.payments_rounded;
+  }
   switch (id) {
+    // The five flat categories the first build shipped.
     case 'c1':
       return Icons.shopping_basket_rounded;
     case 'c2':
@@ -306,12 +317,154 @@ IconData categoryIcon(String id) {
       return Icons.redeem_rounded;
     case 'c9':
       return Icons.card_giftcard_rounded;
+    case 'cart':
+      return Icons.shopping_cart_rounded;
+    case 'dining':
+      return Icons.restaurant_rounded;
+    case 'coffee':
+      return Icons.local_cafe_rounded;
+    case 'takeaway':
+      return Icons.delivery_dining_rounded;
+    case 'basket':
+      return Icons.shopping_basket_rounded;
+    case 'flame':
+      return Icons.local_fire_department_rounded;
+    case 'house':
+      return Icons.home_rounded;
+    case 'bolt':
+      return Icons.bolt_rounded;
+    case 'droplet':
+      return Icons.water_drop_rounded;
+    case 'globe':
+      return Icons.public_rounded;
+    case 'phone':
+      return Icons.smartphone_rounded;
+    case 'spray':
+      return Icons.cleaning_services_rounded;
+    case 'gear':
+      return Icons.settings_rounded;
+    case 'sofa':
+      return Icons.chair_rounded;
+    case 'receipt':
+      return Icons.receipt_long_rounded;
+    case 'fuel':
+      return Icons.local_gas_station_rounded;
+    case 'car':
+      return Icons.directions_car_rounded;
+    case 'bus':
+      return Icons.directions_bus_rounded;
+    case 'parking':
+      return Icons.local_parking_rounded;
+    case 'shield':
+      return Icons.shield_rounded;
+    case 'card':
+      return Icons.credit_card_rounded;
+    case 'pill':
+      return Icons.medication_rounded;
+    case 'heartpulse':
+      return Icons.monitor_heart_rounded;
+    case 'tooth':
+      return Icons.medical_services_rounded;
+    case 'dumbbell':
+      return Icons.fitness_center_rounded;
+    case 'heart':
+      return Icons.favorite_rounded;
+    case 'sparkle':
+      return Icons.auto_awesome_rounded;
+    case 'shirt':
+      return Icons.checkroom_rounded;
+    case 'shoe':
+      return Icons.directions_walk_rounded;
+    case 'scissors':
+      return Icons.content_cut_rounded;
+    case 'people':
+      return Icons.groups_rounded;
+    case 'gift':
+      return Icons.card_giftcard_rounded;
+    case 'ring':
+      return Icons.diamond_rounded;
+    case 'teddy':
+      return Icons.pets_rounded;
+    case 'book':
+      return Icons.menu_book_rounded;
+    case 'laptop':
+      return Icons.laptop_mac_rounded;
+    case 'box':
+      return Icons.inventory_2_rounded;
+    case 'cap':
+      return Icons.school_rounded;
+    case 'plane':
+      return Icons.flight_rounded;
+    case 'suitcase':
+      return Icons.luggage_rounded;
+    case 'briefcase':
+      return Icons.work_rounded;
+    case 'chart':
+      return Icons.insights_rounded;
+    case 'bank':
+      return Icons.account_balance_rounded;
+    case 'coins':
+      return Icons.paid_rounded;
+    case 'return':
+      return Icons.undo_rounded;
+    case 'repeat':
+      return Icons.repeat_rounded;
+    case 'film':
+      return Icons.movie_rounded;
+    case 'envelope':
+      return Icons.mail_rounded;
+    case 'plus':
+      return Icons.add_rounded;
     default:
       return Icons.category_rounded;
   }
 }
 
+/// Every mark the add-category sheet offers, in the tree's own order.
+const List<String> kCategoryIcons = <String>[
+  'cart', 'dining', 'coffee', 'takeaway', 'basket', 'flame', 'house', 'bolt', 'droplet', 'globe',
+  'phone', 'spray', 'gear', 'sofa', 'receipt', 'fuel', 'car', 'bus', 'parking', 'shield', 'card',
+  'pill', 'heartpulse', 'tooth', 'dumbbell', 'heart', 'sparkle', 'shirt', 'shoe', 'scissors',
+  'people', 'gift', 'ring', 'teddy', 'book', 'laptop', 'box', 'cap', 'plane', 'suitcase',
+  'briefcase', 'chart', 'bank', 'coins', 'return', 'repeat', 'film', 'envelope', 'plus',
+];
 
-/// The small icon set a new category can carry: eight marks with an obvious
-/// meaning each, rather than the whole icon font in a list he uses every day.
-const List<String> kCategoryEmoji = <String>['🍽️', '🛒', '🚗', '🏠', '❤️', '💼', '🎁', '✈️'];
+/// The colours a category can own. A category keeps the same one on every
+/// screen and in both themes: these are category colours, not the accent, so
+/// they never follow the accent he picks.
+const List<Color> kCategoryPalette = <Color>[
+  Color(0xFFE0A05F), // amber      food
+  Color(0xFF5B8DEF), // indigo     home
+  Color(0xFF4FA85C), // green      transport
+  Color(0xFFD2537A), // magenta    health
+  Color(0xFF3FA9C9), // cyan       personal
+  Color(0xFFA05CD0), // violet     family
+  Color(0xFF9DBE4E), // lime       shopping
+  Color(0xFFE0688A), // rose       study
+  Color(0xFF3FBFB0), // teal       trips
+  Color(0xFFC9A66B), // sand       work
+  Color(0xFF8A6BE0), // iris       money
+  Color(0xFF7FA650), // moss       installments
+  Color(0xFFC97A5B), // clay       pets
+  Color(0xFF6E8CA0), // steel      life
+  Color(0xFFB85CA8), // plum       income
+];
+
+/// A category's own colour, fixed by where it sits in the tree. A main
+/// category takes its place in the list; a sub-category takes a stable slot
+/// from its id, so the colour does not change when the ranking does.
+Color categoryColor(String id) {
+  if (id.isEmpty) return kCategoryPalette[0];
+  int mainIndex = 0;
+  for (final CatSeed c in kCategoryTree) {
+    if (c.isMain) {
+      if (c.id == id) return kCategoryPalette[mainIndex % kCategoryPalette.length];
+      mainIndex++;
+    }
+  }
+  int hash = 0;
+  for (final int unit in id.codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  return kCategoryPalette[hash % kCategoryPalette.length];
+}

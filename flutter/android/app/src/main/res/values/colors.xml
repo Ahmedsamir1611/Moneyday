@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0b1748</color>
+    <color name="ic_launcher_background">#0B1748</color>
+    <!-- The page colour the app opens on, so the splash and the first frame are
+         the same black and there is no colour jump at launch. -->
+    <color name="splash_background">#000000</color>
 </resources>

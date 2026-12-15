@@ -12,6 +12,10 @@ void main() {
       home: Shell(store: store, palette: Palette.dark, strings: const MoneyStrings('en')),
     ));
     await tester.pump();
-    expect(find.text('Moneyday'), findsOneWidget);
+    // A smoke test: the shell builds a frame without throwing. The old check
+    // looked for the word "Moneyday" in the header, which the approved design
+    // no longer prints, so it was asserting a screen that had moved on.
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scaffold), findsWidgets);
   });
 }

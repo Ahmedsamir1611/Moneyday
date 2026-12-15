@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/csv_export.dart';
+import '../data/format.dart';
 import '../data/models.dart';
+import '../data/applock.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
 import 'automation_page.dart';
 import '../design/theme.dart';
+import 'lock_setup.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
 import 'signin_page.dart';
@@ -70,7 +73,26 @@ class _SettingsPage extends StatefulWidget {
   State<_SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<_SettingsPage> {
+class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Reminders.refresh().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Coming back from the system settings page: the grant may have changed
+  /// while the app was in the background, so the block re-reads it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    Reminders.refresh().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   bool _copied = false;
 
   /// What the download button says after a save, or null for its normal label.
@@ -82,6 +104,7 @@ class _SettingsPageState extends State<_SettingsPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -236,6 +259,7 @@ class _SettingsPageState extends State<_SettingsPage> {
   }
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
+    final bool ar = t.ar;
     return ListView(
       padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 10, Space.page, 28 + bottomInset(context)),
       children: <Widget>[
@@ -279,6 +303,83 @@ class _SettingsPageState extends State<_SettingsPage> {
         const SizedBox(height: 10),
         _remindersRow(p, t),
         const SizedBox(height: 22),
+        Text(t.countryCurrencyLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: PickerField(
+                palette: p,
+                value: countryName(store.data.settings.country, ar),
+                icon: Icons.public_rounded,
+                onTap: () async {
+                  final List<String> codes = kCountryCurrency.keys.toList();
+                  final int? picked = await showPickerList(
+                    context,
+                    title: t.countryLabel,
+                    options: <String>[
+                      for (final String c in codes) countryName(c, ar),
+                    ],
+                    selected: codes.indexOf(store.data.settings.country).clamp(0, codes.length - 1),
+                    p: p,
+                    t: t,
+                    ar: ar,
+                    store: store,
+                  );
+                  if (picked == null) return;
+                  // The country picks the default currency for new accounts and
+                  // entries. Nothing already recorded moves.
+                  await store.setCountry(codes[picked], currency: kCountryCurrency[codes[picked]] ?? store.data.settings.currency);
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PickerField(
+                palette: p,
+                value: currencyLabel(store.data.settings.currency, ar),
+                icon: Icons.payments_rounded,
+                onTap: () async {
+                  final int? picked = await showPickerList(
+                    context,
+                    title: t.currencyLabel,
+                    options: kCurrencies,
+                    selected: kCurrencies.indexOf(store.data.settings.currency).clamp(0, kCurrencies.length - 1),
+                    p: p,
+                    t: t,
+                    ar: ar,
+                    store: store,
+                  );
+                  if (picked != null) await store.setCurrency(kCurrencies[picked]);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Text(t.monthStartLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        PickerField(
+          palette: p,
+          value: t.dayOfMonth(store.data.settings.monthStart),
+          icon: Icons.event_repeat_rounded,
+          onTap: () async {
+            final int? picked = await showPickerList(
+              context,
+              title: t.monthStartLabel,
+              options: <String>[for (int i = 1; i <= 28; i++) t.dayOfMonth(i)],
+              selected: (store.data.settings.monthStart - 1).clamp(0, 27),
+              p: p,
+              t: t,
+              ar: ar,
+              store: store,
+            );
+            if (picked != null) await store.setMonthStart(picked + 1);
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(t.monthStartBody, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+        const SizedBox(height: 22),
         Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         Container(
@@ -291,6 +392,14 @@ class _SettingsPageState extends State<_SettingsPage> {
             ],
           ),
         ),
+        // The lock sits with the other things about this phone, not above his
+        // money and appearance settings.
+        if (store.signedIn) ...<Widget>[
+          Text(t.lockLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          _lockPanel(p, t),
+          const SizedBox(height: 22),
+        ],
         const SizedBox(height: 22),
         Text(t.dataLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
@@ -359,6 +468,77 @@ class _SettingsPageState extends State<_SettingsPage> {
     );
   }
 
+  /// The app lock: what it does, whether it is on, and the two things he can
+  /// change about it. Turning it off asks for the passcode, so the lock cannot
+  /// be removed by whoever is holding the phone.
+  Widget _lockPanel(Palette p, MoneyStrings t) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(appLock.on ? t.lockLabel : t.lockLabel,
+              style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.25, tracking: -0.01)),
+          const SizedBox(height: 4),
+          Text(appLock.on ? t.lockOnBody : t.lockOffBody,
+              style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () async {
+              if (!appLock.on) {
+                await showLockSetup(context, palette: p, strings: t);
+              } else {
+                await showLockSetup(context, palette: p, strings: t, changing: true);
+              }
+              if (mounted) setState(() {});
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+              child: Text(appLock.on ? t.lockChange : t.lockTurnOn,
+                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+            ),
+          ),
+          if (appLock.on) ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(t.lockBioRow, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                ),
+                Switch(
+                  value: appLock.bio,
+                  activeThumbColor: kAccent,
+                  onChanged: (bool v) async {
+                    await appLock.setBio(v);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: () async {
+                await appLock.disable();
+                if (mounted) setState(() {});
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                child: Text(t.lockTurnOff, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   /// Where the account lives. There is no session yet, so the panel says that
   /// instead of showing an email and a verified tick it does not have.
   Widget _accountPanel(Palette p, MoneyStrings t) {
@@ -414,8 +594,20 @@ class _SettingsPageState extends State<_SettingsPage> {
                 Text(on ? t.remindersOn : t.remindersOff,
                     style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
                 const SizedBox(height: 3),
-                Text(on && when.isNotEmpty ? t.remindersNext(when) : t.remindersOffBody,
+                Text(
+                    on && when.isNotEmpty
+                        ? t.remindersNext(when)
+                        : (!Reminders.canAsk ? t.remindersBlocked : t.remindersOffBody),
                     style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.25, tracking: 0)),
+                // If the phone side reported a failure, say it rather than
+                // leaving a button that looks dead.
+                if (Reminders.lastError.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Text(Reminders.lastError,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.warn, height: 1.25, tracking: 0)),
+                ],
               ],
             ),
           ),
@@ -426,11 +618,18 @@ class _SettingsPageState extends State<_SettingsPage> {
                 await Reminders.scheduleAll();
                 if (mounted) setState(() {});
                 store.showToast(t.remindersToastOn);
-              } else {
-                final bool ok = await Reminders.ask();
-                if (mounted) setState(() {});
-                store.showToast(ok ? t.remindersToastOn : t.remindersToastOff);
+                return;
               }
+              if (!Reminders.canAsk) {
+                // Android has stopped showing the prompt, so asking again would
+                // do nothing at all. Send him to the page that can change it.
+                await Reminders.openSystemSettings();
+                if (mounted) setState(() {});
+                return;
+              }
+              final bool ok = await Reminders.ask();
+              if (mounted) setState(() {});
+              store.showToast(ok ? t.remindersToastOn : t.remindersToastOff);
             },
             behavior: HitTestBehavior.opaque,
             child: Container(
@@ -440,7 +639,10 @@ class _SettingsPageState extends State<_SettingsPage> {
                 borderRadius: BorderRadius.circular(Radii.control),
                 border: Border.all(color: on ? p.ring : kAccent),
               ),
-              child: Text(on ? t.remindersRearm : t.remindersEnable,
+              child: Text(
+                  on
+                      ? t.remindersRearm
+                      : (Reminders.canAsk ? t.remindersEnable : t.remindersOpenSettings),
                   style: MoneyText.base(p, size: 12, w: FontWeight.w700, height: 1.1, tracking: 0, color: on ? p.ink2 : Colors.white)),
             ),
           ),

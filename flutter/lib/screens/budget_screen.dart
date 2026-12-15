@@ -29,7 +29,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
   String _search = '';
   final Map<String, TextEditingController> _draft = <String, TextEditingController>{};
 
-  List<Category> get _cats => widget.store.data.categories.where((Category c) => c.group != 'income').toList();
+  /// The sub-categories that can carry a limit, in the tree's order. A main
+  /// category is a heading on this screen, not a row with a limit of its own.
+  List<Category> get _cats {
+    final MoneyData d = widget.store.data;
+    final List<Category> out = <Category>[];
+    for (final Category m in d.categories) {
+      if (!m.isMain || m.id == 'income') continue;
+      out.addAll(d.childrenOf(m.id));
+    }
+    return out;
+  }
 
   double _spentFor(String id) {
     double spent = 0;
@@ -86,6 +96,47 @@ class _BudgetScreenState extends State<BudgetScreen> {
     super.dispose();
   }
 
+  /// The limit and the spend of one main category over the rows on screen.
+  double _groupRatio(MoneyData d, String mainId) {
+    double limit = 0;
+    double spent = 0;
+    for (final Category c in _cats) {
+      if (c.group != mainId) continue;
+      final double l = d.budgets[c.id] ?? 0;
+      if (l <= 0) continue;
+      limit += l;
+      spent += _spentFor(c.id);
+    }
+    return limit <= 0 ? 0 : spent / limit;
+  }
+
+  /// One row per sub-category, under a heading naming the main category it
+  /// belongs to, so 90-odd possible rows read as fifteen groups.
+  List<Widget> _budgetRows(MoneyData d, Palette p, MoneyStrings t, bool ar, List<Category> list) {
+    final List<Widget> rows = <Widget>[];
+    String last = '';
+    for (final Category c in list) {
+      if (c.group != last) {
+        last = c.group;
+        final Category? main = d.categoryOf(c.group);
+        if (main != null) {
+          double limit = 0;
+          double spent = 0;
+          for (final Category k in list) {
+            if (k.group != c.group) continue;
+            limit += d.budgets[k.id] ?? 0;
+            spent += _spentFor(k.id);
+          }
+          rows.add(_GroupHead(main: main, spent: spent, limit: limit, p: p, t: t, ar: ar));
+        }
+      }
+      rows.add(_editing
+          ? _EditRow(category: c, controller: _draft[c.id]!, p: p, t: t, ar: ar)
+          : _BudgetRow(category: c, spent: _spentFor(c.id), limit: d.budgets[c.id] ?? 0, p: p, t: t, ar: ar));
+    }
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final MoneyScope scope = MoneyScope.of(context);
@@ -101,11 +152,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     // Out of edit mode the list is the categories that actually carry a limit,
     // closest to the limit first, the way the live app orders them.
+    double ratioOf(Category c) => _spentFor(c.id) / (d.budgets[c.id] ?? 1);
     final List<Category> budgeted = cats.where((Category c) => (d.budgets[c.id] ?? 0) > 0).toList()
       ..sort((Category a, Category b) {
-        final double ra = _spentFor(a.id) / (d.budgets[a.id] ?? 1);
-        final double rb = _spentFor(b.id) / (d.budgets[b.id] ?? 1);
-        final int byRatio = rb.compareTo(ra);
+        // Groups first, so each main category keeps its rows together: the
+        // group closest to its limit leads, then the rows inside it.
+        final double ga = _groupRatio(d, a.group);
+        final double gb = _groupRatio(d, b.group);
+        final int byGroup = gb.compareTo(ga);
+        if (byGroup != 0) return byGroup;
+        if (a.group != b.group) return a.group.compareTo(b.group);
+        final int byRatio = ratioOf(b).compareTo(ratioOf(a));
         return byRatio != 0 ? byRatio : _spentFor(b.id).compareTo(_spentFor(a.id));
       });
 
@@ -193,25 +250,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page),
           child: Column(
-            children: <Widget>[
-              for (final Category c in (_editing ? shown : budgeted))
-                _editing
-                    ? _EditRow(
-                        category: c,
-                        controller: _draft[c.id]!,
-                        p: p,
-                        t: t,
-                        ar: ar,
-                      )
-                    : _BudgetRow(
-                        category: c,
-                        spent: _spentFor(c.id),
-                        limit: d.budgets[c.id] ?? 0,
-                        p: p,
-                        t: t,
-                        ar: ar,
-                      ),
-            ],
+            children: _budgetRows(d, p, t, ar, _editing ? shown : budgeted),
           ),
         ),
       ],
@@ -337,6 +376,77 @@ class _BudgetHero extends StatelessWidget {
   }
 }
 
+/// A main category's heading over its sub-category rows: its own mark and name,
+/// and what its limits add up to.
+class _GroupHead extends StatelessWidget {
+  const _GroupHead({
+    required this.main,
+    required this.spent,
+    required this.limit,
+    required this.p,
+    required this.t,
+    required this.ar,
+  });
+
+  final Category main;
+  final double spent;
+  final double limit;
+  final Palette p;
+  final MoneyStrings t;
+  final bool ar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+        Row(
+        children: <Widget>[
+          Icon(categoryIcon(main.icon.isNotEmpty ? main.icon : main.id, categoryId: main.id), size: 15, color: categoryColor(main.id)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              main.name(ar),
+              style: MoneyText.base(p, size: 11, w: FontWeight.w700, color: p.ink3, height: 1.2, tracking: ar ? 0 : 0.06),
+            ),
+          ),
+          if (limit > 0)
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(formatMoney(spent), style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                  Text(' ${t.ofLabel} ', style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.2, tracking: 0)),
+                  Text(formatMoney(limit), style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                ],
+              ),
+            ),
+        ],
+      ),
+        // The group gets the same track, fill and foot line its children have,
+        // so the two levels of the tree read the same way.
+        if (limit > 0) ...<Widget>[
+          const SizedBox(height: 8),
+          Bar(value: limit <= 0 ? 0 : spent / limit, height: 6),
+          const SizedBox(height: 6),
+          Text(
+            (limit - spent) < 0
+                ? '${t.overBy} ${formatMoney((limit - spent).abs())}'
+                : (limit - spent) == 0
+                    ? t.atLimit
+                    : '${formatMoney(limit - spent)} ${t.leftInCat}',
+            style: MoneyText.base(p, size: 11, color: (limit - spent) < 0 ? p.neg : p.ink3, height: 1.2, tracking: 0),
+          ),
+        ],
+        ],
+      ),
+    );
+  }
+}
+
 class _BudgetRow extends StatelessWidget {
   const _BudgetRow({
     required this.category,
@@ -377,6 +487,8 @@ class _BudgetRow extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
+              Icon(categoryIcon(category.icon.isNotEmpty ? category.icon : category.id, categoryId: category.id), size: 14, color: categoryColor(category.id)),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   category.name(ar),

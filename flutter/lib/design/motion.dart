@@ -136,7 +136,15 @@ class _GrowInState extends State<GrowIn> with SingleTickerProviderStateMixin {
         if (widget.axis == Axis.horizontal) {
           return Align(
             alignment: AlignmentDirectional.centerStart,
-            child: FractionallySizedBox(widthFactor: t, heightFactor: 1, child: kid),
+            child: FractionallySizedBox(
+              widthFactor: t,
+              heightFactor: 1,
+              // Start-aligned, not centred: a bar grows from its origin. The
+              // default here is centre, which put the fill in the middle of
+              // its own track.
+              alignment: AlignmentDirectional.centerStart,
+              child: kid,
+            ),
           );
         }
         return Transform.scale(scale: 0.96 + 0.04 * t, child: Opacity(opacity: t, child: kid));

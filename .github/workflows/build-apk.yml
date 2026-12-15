@@ -1,11 +1,13 @@
-# Builds the release APK on a GitHub runner.
-#
-# Paths adjusted to this repository, which keeps the Flutter project under
-# flutter/ rather than at the root: every run step carries a working-directory,
-# the gradle.properties the sed rewrites is flutter/android/gradle.properties,
-# and the artifact is uploaded from flutter/build/.
 name: build-apk
 
+# Taken from the app owner's tree (2facaad), paths adjusted for this repository,
+# which keeps the Flutter project under flutter/ rather than at the root: the two
+# run steps carry a working-directory, the sed rewrites
+# flutter/android/gradle.properties, and the artifact comes from flutter/build/.
+
+# The release APK, built where there is memory for it. A standard runner has
+# 7 GB; the machine this app was developed on has 2, and the Flutter compiler
+# alone wants about one, so local release builds kept being killed mid-run.
 on:
   workflow_dispatch:
   push:
@@ -18,21 +20,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: flutter
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.3'
           channel: stable
           cache: true
+
+      # The checked-in gradle.properties carries a small heap because it is
+      # tuned for the 2 GB development box. A runner has room for the real one.
       - name: Give Gradle the memory a runner has
         run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' flutter/android/gradle.properties
+
       - run: flutter pub get
         working-directory: flutter
+
+      # Same config as the local build: release, arm64 only, version from
+      # pubspec.yaml, signed with the debug key (this build is for sideloading).
       - run: flutter build apk --release --target-platform android-arm64
         working-directory: flutter
+
       - uses: actions/upload-artifact@v4
         with:
           name: moneyday-apk

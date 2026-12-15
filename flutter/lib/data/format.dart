@@ -54,3 +54,81 @@ String shortDate(String ymd, {required bool ar}) {
   final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
   return ar ? '$d $name' : '$d ${name.substring(0, 3)}';
 }
+
+/// The currencies the app offers, with the Arabic name where one is needed.
+/// Not the whole ISO list: the ones he is likely to hold, and the major ones.
+const List<String> kCurrencies = <String>[
+  'EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR',
+  'JOD', 'MAD', 'TND', 'DZD', 'LYB', 'SDG', 'TRY', 'INR', 'CAD', 'AUD',
+  'JPY', 'CNY', 'CHF', 'SEK',
+];
+
+/// The currency's label next to an amount: the Arabic pound sign for EGP in
+/// Arabic, the code otherwise, because an unfamiliar symbol is worse than a
+/// code he can read.
+String currencyLabel(String code, bool ar) {
+  if (code == 'EGP') return ar ? 'ج.م' : 'EGP';
+  return code;
+}
+
+/// Countries the app offers, with the currency each one defaults to. A country
+/// pick only sets the default; the currency is its own setting.
+const Map<String, String> kCountryCurrency = <String, String>{
+  'EG': 'EGP',
+  'SA': 'SAR',
+  'AE': 'AED',
+  'KW': 'KWD',
+  'QA': 'QAR',
+  'BH': 'BHD',
+  'OM': 'OMR',
+  'JO': 'JOD',
+  'MA': 'MAD',
+  'TN': 'TND',
+  'DZ': 'DZD',
+  'LY': 'LYB',
+  'SD': 'SDG',
+  'TR': 'TRY',
+  'GB': 'GBP',
+  'US': 'USD',
+  'CA': 'CAD',
+  'AU': 'AUD',
+  'DE': 'EUR',
+  'FR': 'EUR',
+  'IN': 'INR',
+  'JP': 'JPY',
+  'CN': 'CNY',
+  'CH': 'CHF',
+};
+
+/// The country's name for a picker, in the app's language.
+String countryName(String code, bool ar) {
+  const Map<String, List<String>> names = <String, List<String>>{
+    'EG': <String>['Egypt', 'مصر'],
+    'SA': <String>['Saudi Arabia', 'السعودية'],
+    'AE': <String>['United Arab Emirates', 'الإمارات'],
+    'KW': <String>['Kuwait', 'الكويت'],
+    'QA': <String>['Qatar', 'قطر'],
+    'BH': <String>['Bahrain', 'البحرين'],
+    'OM': <String>['Oman', 'عمان'],
+    'JO': <String>['Jordan', 'الأردن'],
+    'MA': <String>['Morocco', 'المغرب'],
+    'TN': <String>['Tunisia', 'تونس'],
+    'DZ': <String>['Algeria', 'الجزائر'],
+    'LY': <String>['Libya', 'ليبيا'],
+    'SD': <String>['Sudan', 'السودان'],
+    'TR': <String>['Turkey', 'تركيا'],
+    'GB': <String>['United Kingdom', 'بريطانيا'],
+    'US': <String>['United States', 'أمريكا'],
+    'CA': <String>['Canada', 'كندا'],
+    'AU': <String>['Australia', 'أستراليا'],
+    'DE': <String>['Germany', 'ألمانيا'],
+    'FR': <String>['France', 'فرنسا'],
+    'IN': <String>['India', 'الهند'],
+    'JP': <String>['Japan', 'اليابان'],
+    'CN': <String>['China', 'الصين'],
+    'CH': <String>['Switzerland', 'سويسرا'],
+  };
+  final List<String>? pair = names[code];
+  if (pair == null) return code;
+  return ar ? pair[1] : pair[0];
+}

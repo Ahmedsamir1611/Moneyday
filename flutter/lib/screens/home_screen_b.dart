@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/format.dart';
 import '../data/models.dart';
+import '../data/period.dart';
 import '../data/store.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
@@ -10,11 +11,14 @@ import '../design/tokens.dart';
 import 'entry_page.dart';
 import 'automation_page.dart';
 import 'settings_page.dart';
+import 'verify_page.dart';
 import '../review.dart';
 
 bool _settingsFired = false;
 
 bool _automationFired = false;
+
+bool _verifyFired = false;
 
 bool _quickFired = false;
 
@@ -45,10 +49,12 @@ class HomeScreenB extends StatelessWidget {
     final bool ar = t.ar;
 
     final DateTime now = DateTime.now();
-    final int daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final int day = math.min(math.max(now.day, 1), daysInMonth);
+    // The day counts inside the period he is looking at, not inside the
+    // calendar month: a period that starts on the 25th is on its 20th day on
+    // the 13th, and a finished one has had all of its days.
+    final int day = math.max(d.daysElapsed, 1);
     final double perDay = d.spent / day;
-    final int daysLeft = math.max(daysInMonth - day, 0);
+    final int daysLeft = d.daysLeft;
 
     final List<MapEntry<String, double>> ring =
         d.ringRows(ar: ar, otherLabel: t.otherLabel, max: 5);
@@ -65,6 +71,12 @@ class HomeScreenB extends StatelessWidget {
       _automationFired = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         showAutomationPage(context, store: store);
+      });
+    }
+    if (reviewVerifyOpen && !_verifyFired) {
+      _verifyFired = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        showVerifyPage(context, store: store, gate: true);
       });
     }
     if (reviewSettings && !_settingsFired) {
@@ -100,11 +112,11 @@ class HomeScreenB extends StatelessWidget {
     // much of this month's income stayed. Both are facts this screen does not
     // already print: the biggest category is the first row of Where it went,
     // and the daily average is in the hero.
-    final String prevMonth = _prevMonthKey(d.month);
+    final String prevMonth = shiftPeriodKey(d.month, -1);
     double lastSame = 0;
     for (final Entry e in d.entries) {
       if (e.type != 'out' || e.month != prevMonth) continue;
-      if ((int.tryParse(e.date.split('-').last) ?? 0) > day) continue;
+      if (periodDayOf(e.date, prevMonth, d.monthStart) > day) continue;
       lastSame += e.amount;
     }
     final int? vsDelta = lastSame > 0 ? ((d.spent - lastSame) / lastSame * 100).round() : null;
@@ -123,7 +135,7 @@ class HomeScreenB extends StatelessWidget {
     final Set<String> dueDays = <String>{for (final Bill b in upcoming) b.nextDue(todayKey)};
 
     return ListView(
-      padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: 212 + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.home,
@@ -131,7 +143,11 @@ class HomeScreenB extends StatelessWidget {
           actions: <Widget>[AutomationButton(store: store), SettingsButton(store: store)],
         ),
         const SizedBox(height: 6),
-        MonthBar(label: monthLabel(d.month, ar: ar)),
+        MonthBar(
+          label: monthLabel(d.month, ar: ar),
+          onPrev: () => store.shiftMonth(-1),
+          onNext: () => store.shiftMonth(1),
+        ),
         const SizedBox(height: 14),
         HeroCard(
           label: d.balance < 0 ? t.leftOver : t.leftToSpend,
@@ -165,16 +181,25 @@ class HomeScreenB extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              CategoryBar(values: ring.map((MapEntry<String, double> e) => e.value).toList(), total: ringTotal),
+              if (ring.isEmpty)
+                Text(t.noSpendingYet, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.4, tracking: 0))
+              else ...<Widget>[
+              CategoryBar(
+                values: ring.map((MapEntry<String, double> e) => e.value).toList(),
+                total: ringTotal,
+                colors: <Color>[for (final MapEntry<String, double> e in ring) categoryColor(e.key)],
+              ),
               const SizedBox(height: 14),
               for (int i = 0; i < ring.length; i++)
                 CategoryShareRow(
-                  name: ring[i].key,
+                  name: d.categoryOf(ring[i].key)?.name(ar) ?? t.otherLabel,
                   value: ring[i].value,
                   share: ringTotal <= 0 ? 0 : ring[i].value / ringTotal,
-                  color: kCategoryHues[i % kCategoryHues.length],
+                  color: categoryColor(ring[i].key),
+                  icon: categoryIcon(d.categoryOf(ring[i].key)?.icon ?? ring[i].key, categoryId: ring[i].key),
                   showTop: i > 0,
                 ),
+              ],
             ],
           ),
         ),
@@ -191,7 +216,7 @@ class HomeScreenB extends StatelessWidget {
                   sub: lastSame > 0 ? '${t.lastMonthNote} ${formatMoney(lastSame)}' : null,
                 ),
               ),
-              Container(width: 1, height: 46, color: p.ring),
+              Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
               Expanded(
                 child: _Insight(
                   label: t.anSavings,
@@ -310,16 +335,6 @@ class HomeScreenB extends StatelessWidget {
 String _ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-String _prevMonthKey(String ym) {
-  final List<String> p = ym.split('-');
-  int y = int.tryParse(p.first) ?? 2000;
-  int m = (int.tryParse(p.length > 1 ? p[1] : '1') ?? 1) - 1;
-  if (m < 1) {
-    m = 12;
-    y -= 1;
-  }
-  return '$y-${m.toString().padLeft(2, '0')}';
-}
 
 /// One insight figure: small caps label, a big value, an optional figure under
 /// it. Same rhythm as the figures on Analysis.

@@ -31,6 +31,19 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // This build ships the arm64 engine only. Without this the jni plugin
+        // adds its helper libs for armeabi-v7a and x86_64 too, and the APK
+        // then claims ABIs it cannot actually run on.
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a"))
+        }
+    }
+
+    packaging {
+        jniLibs {
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**")
+        }
     }
 
     buildTypes {
@@ -38,6 +51,12 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // A Flutter release build is not minified by default, and AGP 9
+            // turns R8 on unless it is told not to. R8 alone needs longer than
+            // this box can give one command on a single core, so the build is
+            // left as the standard Flutter one: no shrinking, no obfuscation.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

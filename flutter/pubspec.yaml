@@ -1,17 +1,21 @@
 name: moneyday
 description: "Moneyday - income, expenses, budgets, bills and accounts."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ^3.14.3
 
 dependencies:
+  crypto: ^3.0.8
   flutter:
     sdk: flutter
   flutter_local_notifications: ^23.2.0
+  flutter_localizations:
+    sdk: flutter
   flutter_timezone: ^5.1.1
   http: ^1.2.0
+  local_auth: ^3.0.3
   open_filex: ^5.0.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1
@@ -24,6 +28,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/banks/
+    - assets/brand/
   fonts:
     - family: Plex
       fonts:

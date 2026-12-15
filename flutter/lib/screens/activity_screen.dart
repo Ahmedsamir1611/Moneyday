@@ -45,7 +45,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final bool ar = t.ar;
 
     final List<Entry> rows = d.entries.where((Entry e) {
-      if (e.month != d.month) return false;
+      if (!d.inPeriod(d.month, e)) return false;
       if (_types[_filter] != 'all' && e.type != _types[_filter]) return false;
       if (_account != 0) {
         final Account acc = d.accounts[_account - 1];
@@ -106,25 +106,71 @@ class _ActivityScreenState extends State<ActivityScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        // Two pickers on one line, equal width: the account and the type. Chips
+        // were already running off the screen at three accounts, and there will
+        // be many more once the real account is connected.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page),
-          child: SegmentedFilter(
-            options: <String>[t.all, t.expenses, t.incomes, t.transfers],
-            index: _filter,
-            onChanged: (int i) => setState(() => _filter = i),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: PickerField(
+                  palette: p,
+                  value: _accountLabel(d, t),
+                  muted: _account == 0,
+                  icon: Icons.account_balance_wallet_rounded,
+                  onTap: () async {
+                    final int? picked = await showPickerList(
+                      context,
+                      title: t.account,
+                      options: <String>[
+                        t.allAccounts,
+                        for (final Account a in d.accounts) a.name,
+                      ],
+                      selected: _account,
+                      p: p,
+                      t: t,
+                      ar: ar,
+                      store: widget.store,
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _account = picked);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PickerField(
+                  palette: p,
+                  value: _typeLabel(t),
+                  muted: _filter == 0,
+                  icon: Icons.swap_vert_rounded,
+                  onTap: () async {
+                    final int? picked = await showPickerList(
+                      context,
+                      title: t.typeLabel,
+                      options: <String>[
+                        t.all,
+                        t.expenses,
+                        t.incomes,
+                        t.transfers,
+                      ],
+                      selected: _filter,
+                      p: p,
+                      t: t,
+                      ar: ar,
+                      store: widget.store,
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _filter = picked);
+                    }
+                  },
+                ),
+              ),
+            ],
           ),
         ),
-        if (d.accounts.length > 1) ...<Widget>[
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.page),
-            child: ChipRow(
-              labels: <String>[t.allAccounts, for (final Account a in d.accounts) a.name],
-              index: _account,
-              onChanged: (int i) => setState(() => _account = i),
-            ),
-          ),
-        ],
         const SizedBox(height: 16),
         if (rows.isEmpty)
           Padding(
@@ -166,22 +212,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           style: MoneyText.label(p),
                         ),
                       ),
-                      if (_dayOutCount(byDay[day]!) >= 2)
-                        Text(
-                          '-${formatMoney(_daySpend(byDay[day]!))}',
-                          textDirection: TextDirection.ltr,
-                          style: MoneyText.base(p, size: 12, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0).copyWith(
-                            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-                          ),
-                        ),
                     ],
                   ),
                 ),
                 for (int i = 0; i < byDay[day]!.length; i++)
                   MoneyRow(
-                    title: byDay[day]![i].merchant.isEmpty
-                        ? (d.categoryOf(byDay[day]![i].categoryId)?.name(ar) ?? '')
-                        : byDay[day]![i].merchant,
+                    title: _rowTitle(d, byDay[day]![i], ar, t),
                     sub: <String>[
                       d.categoryOf(byDay[day]![i].categoryId)?.name(ar) ?? '',
                       _accountName(d, byDay[day]![i].accountId),
@@ -189,6 +225,22 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     ].where((String s) => s.isNotEmpty).join(' · '),
                     amount: formatMoney(byDay[day]![i].amount),
                     isIncome: byDay[day]![i].isIncome,
+                    // A charge on a credit card says when it falls due, the
+                    // same line the card's own row on Accounts shows.
+                    note: _cardDue(d, byDay[day]![i], t),
+                    // The category's own mark in its own colour where there is
+                    // a category; a transfer keeps the arrow.
+                    icon: d.categoryOf(byDay[day]![i].categoryId) == null
+                        ? null
+                        : categoryIcon(
+                            d.categoryOf(byDay[day]![i].categoryId)!.icon.isNotEmpty
+                                ? d.categoryOf(byDay[day]![i].categoryId)!.icon
+                                : byDay[day]![i].categoryId,
+                            categoryId: byDay[day]![i].categoryId,
+                          ),
+                    iconColor: d.categoryOf(byDay[day]![i].categoryId) == null
+                        ? null
+                        : categoryColor(byDay[day]![i].categoryId),
                     showTop: i > 0,
                     onTap: () async {
                       await showEntryPage(context, store: widget.store, entry: byDay[day]![i]);
@@ -202,6 +254,51 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
+  /// What the account picker shows: the chosen account, or all of them.
+  String _accountLabel(MoneyData d, MoneyStrings t) {
+    if (_account <= 0 || _account > d.accounts.length) return t.allAccounts;
+    return d.accounts[_account - 1].name;
+  }
+
+  /// What the type picker shows: All, Expenses, Incomes or Transfers.
+  String _typeLabel(MoneyStrings t) {
+    switch (_types[_filter]) {
+      case 'out':
+        return t.expenses;
+      case 'in':
+        return t.incomes;
+      case 'xfer':
+        return t.transfers;
+      default:
+        return t.all;
+    }
+  }
+
+  /// What a row is called. A repayment onto a card has no merchant and no
+  /// category, so it is named for what it is, in the title position where a
+  /// merchant name sits on every other row.
+  String _rowTitle(MoneyData d, Entry e, bool ar, MoneyStrings t) {
+    if (e.isTransfer) {
+      final Account? to = d.accountOf(e.toAccountId);
+      if (to != null && to.kind == 'card') return t.cardRepayment;
+    }
+    if (e.merchant.isNotEmpty) return e.merchant;
+    return d.categoryOf(e.categoryId)?.name(ar) ?? '';
+  }
+
+  /// The due line for a charge made on a credit card: its own date plus the
+  /// card's window. Empty for everything else, so only card charges carry it.
+  String _cardDue(MoneyData d, Entry e, MoneyStrings t) {
+    if (e.isIncome || e.isTransfer) return '';
+    final Account? card = d.accountOf(e.accountId);
+    if (card == null || card.kind != 'card') return '';
+    if (d.cardRemainingFor(card, e) <= 0) return t.cardSettled;
+    final DateTime due = d.dueDateFor(e, card);
+    final String ymd =
+        '${due.year.toString().padLeft(4, '0')}-${due.month.toString().padLeft(2, '0')}-${due.day.toString().padLeft(2, '0')}';
+    return t.cardDueOn(shortDate(ymd, ar: t.ar));
+  }
+
   String _accountName(MoneyData d, String id) {
     for (final Account a in d.accounts) {
       if (a.id == id) return a.name;
@@ -209,32 +306,22 @@ class _ActivityScreenState extends State<ActivityScreen> {
     return '';
   }
 
-  /// A day header carries what the day cost, but only once the day holds two
-  /// or more expenses: on a single-expense day the total would just repeat the
-  /// row's own amount, so the header stays clean. Deliberate departure from the
-  /// web app, which repeats it.
-  double _daySpend(List<Entry> list) {
-    double sum = 0;
-    for (final Entry e in list) {
-      if (e.type == 'out') sum += e.amount;
-    }
-    return sum;
-  }
+  /// True when a search or a filter is on, so the empty state can say which of
+  /// the two left nothing to show.
+  bool get _filtered => _query.trim().isNotEmpty || _filter > 0 || _account > 0;
 
-  int _dayOutCount(List<Entry> list) => list.where((Entry e) => e.type == 'out').length;
-
-  bool get _filtered => _query.trim().isNotEmpty || _filter != 0 || _account != 0;
-
-  String _dayLabel(String iso, MoneyStrings t) {
-    final DateTime? parsed = DateTime.tryParse(iso);
-    if (parsed == null) return iso;
+  /// A day header: "Yesterday" for the day before today, otherwise the day and
+  /// the month in the reader's own language.
+  String _dayLabel(String day, MoneyStrings t) {
     final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final DateTime day = DateTime(parsed.year, parsed.month, parsed.day);
-    final int diff = today.difference(day).inDays;
-    if (diff == 0) return t.today;
-    if (diff == 1) return t.yesterday;
-    final List<String> months = t.ar ? kMonthNamesAr : kMonthNames;
-    return '${day.day} ${months[day.month - 1]}';
+    final DateTime y = now.subtract(const Duration(days: 1));
+    final String yd = '${y.year}-${y.month.toString().padLeft(2, '0')}-${y.day.toString().padLeft(2, '0')}';
+    if (day == yd) return t.yesterday;
+    final List<String> parts = day.split('-');
+    if (parts.length < 3) return day;
+    final int m = int.parse(parts[1]);
+    final int d = int.parse(parts[2]);
+    final String name = (t.ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
+    return '$d $name';
   }
 }

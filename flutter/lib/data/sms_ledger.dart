@@ -1,0 +1,233 @@
+/// The automation's memory: which senders it has learned, which account each
+/// one writes into, and which messages it could not read.
+///
+/// The accounts list and this file are one model seen from two places. A
+/// sender the app has never seen makes an account here, named from the
+/// message; that account then shows up in Accounts like any other. When he
+/// renames it there, [SmsSource.named] turns on and no later message is
+/// allowed to rename it again.
+library;
+
+/// One sender the app writes from.
+class SmsSource {
+  SmsSource({
+    required this.sender,
+    required this.accountId,
+    required this.name,
+    this.named = false,
+    this.currency = '',
+    this.learnedOutgoing,
+    this.lastSeen,
+    this.written = 0,
+    this.created = false,
+  });
+
+  /// The sender as the phone names it, folded to lowercase letters and digits.
+  final String sender;
+
+  /// The account every message from this sender writes into.
+  String accountId;
+
+  /// The name shown for the account. Read from the message at first; after he
+  /// renames it, this is his name and it stays.
+  String name;
+
+  /// True once he has named this account himself. While it is false a later
+  /// message may improve the name; once it is true nothing does.
+  bool named;
+
+  /// The last currency this sender's messages carried.
+  String currency;
+
+  /// The direction he taught for a message that carried an amount but no word
+  /// saying which way the money went. Null until he teaches one.
+  bool? learnedOutgoing;
+
+  DateTime? lastSeen;
+
+  /// How many messages from this sender became entries.
+  int written;
+
+  /// True when the automation made this account because the sender was new.
+  /// An account he added himself and a sender started writing into keeps it
+  /// false, so the screen never says it made something it did not.
+  bool created;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'sender': sender,
+        'account': accountId,
+        'name': name,
+        'named': named,
+        if (currency.isNotEmpty) 'cur': currency,
+        if (learnedOutgoing != null) 'out': learnedOutgoing,
+        if (lastSeen != null) 'seen': lastSeen!.toIso8601String(),
+        'written': written,
+        if (created) 'created': true,
+      };
+
+  factory SmsSource.fromJson(Map<String, dynamic> j) => SmsSource(
+        sender: '${j['sender'] ?? ''}',
+        accountId: '${j['account'] ?? ''}',
+        name: '${j['name'] ?? ''}',
+        named: j['named'] == true,
+        currency: '${j['cur'] ?? ''}',
+        learnedOutgoing: j['out'] is bool ? j['out'] as bool : null,
+        lastSeen: DateTime.tryParse('${j['seen'] ?? ''}'),
+        written: (j['written'] is num) ? (j['written'] as num).toInt() : 0,
+        created: j['created'] == true,
+      );
+}
+
+/// A message the app could not read, waiting for him to teach it.
+class HeldSms {
+  HeldSms({
+    required this.id,
+    required this.sender,
+    required this.body,
+    required this.at,
+    required this.reason,
+    this.amount = 0,
+    this.currency = '',
+    this.merchant = '',
+  });
+
+  final String id;
+  final String sender;
+  final String body;
+  final DateTime at;
+
+  /// Why it could not be read, as the reader's own words: 'no amount' or
+  /// 'no direction'.
+  final String reason;
+
+  /// What the reader did manage, so the teach sheet can start from it rather
+  /// than from an empty form.
+  final double amount;
+  final String currency;
+  final String merchant;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'sender': sender,
+        'body': body,
+        'at': at.toIso8601String(),
+        'reason': reason,
+        if (amount > 0) 'a': amount,
+        if (currency.isNotEmpty) 'cur': currency,
+        if (merchant.isNotEmpty) 'm': merchant,
+      };
+
+  factory HeldSms.fromJson(Map<String, dynamic> j) => HeldSms(
+        id: '${j['id'] ?? ''}',
+        sender: '${j['sender'] ?? ''}',
+        body: '${j['body'] ?? ''}',
+        at: DateTime.tryParse('${j['at'] ?? ''}') ?? DateTime(1970),
+        reason: '${j['reason'] ?? ''}',
+        amount: (j['a'] is num) ? (j['a'] as num).toDouble() : 0,
+        currency: '${j['cur'] ?? ''}',
+        merchant: '${j['m'] ?? ''}',
+      );
+}
+
+/// The sender as a key: letters, digits and the marks an address carries, so
+/// "CIB" and "cib" are one sender and a phone number keeps its shape.
+String senderKey(String address) =>
+    address.toLowerCase().replaceAll(RegExp(r'[^a-z0-9+@._-]'), '');
+
+class SmsLedger {
+  final List<SmsSource> sources = <SmsSource>[];
+  final List<HeldSms> held = <HeldSms>[];
+
+  /// One message's reading, keyed by its dedupe key, to the entry it became.
+  /// A second message carrying the same transaction finds this and is
+  /// collapsed into the entry rather than written twice.
+  final Map<String, int> written = <String, int>{};
+
+  /// How many messages collapsed into each entry, so the page can say a
+  /// purchase arrived from two sources.
+  final Map<String, int> collapsed = <String, int>{};
+
+  SmsSource? forSender(String address) {
+    final String k = senderKey(address);
+    for (final SmsSource s in sources) {
+      if (s.sender == k) return s;
+    }
+    return null;
+  }
+
+  SmsSource? forAccount(String accountId) {
+    for (final SmsSource s in sources) {
+      if (s.accountId == accountId) return s;
+    }
+    return null;
+  }
+
+  bool writesInto(String accountId) => forAccount(accountId) != null;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'sources': <Map<String, dynamic>>[for (final SmsSource s in sources) s.toJson()],
+        'held': <Map<String, dynamic>>[for (final HeldSms h in held) h.toJson()],
+        'written': written,
+        'collapsed': collapsed,
+      };
+
+  void load(Map<String, dynamic> j) {
+    sources.clear();
+    held.clear();
+    written.clear();
+    collapsed.clear();
+    final dynamic s = j['sources'];
+    if (s is List) {
+      for (final dynamic row in s) {
+        if (row is Map<String, dynamic>) sources.add(SmsSource.fromJson(row));
+      }
+    }
+    final dynamic h = j['held'];
+    if (h is List) {
+      for (final dynamic row in h) {
+        if (row is Map<String, dynamic>) held.add(HeldSms.fromJson(row));
+      }
+    }
+    final dynamic w = j['written'];
+    if (w is Map) {
+      for (final MapEntry<dynamic, dynamic> e in w.entries) {
+        final int? id = int.tryParse('${e.value}');
+        if (id != null) written['${e.key}'] = id;
+      }
+    }
+    final dynamic c = j['collapsed'];
+    if (c is Map) {
+      for (final MapEntry<dynamic, dynamic> e in c.entries) {
+        collapsed['${e.key}'] = int.tryParse('${e.value}') ?? 1;
+      }
+    }
+  }
+}
+
+/// What one pass over the phone's messages did.
+class SmsIngestReport {
+  const SmsIngestReport({
+    this.written = 0,
+    this.collapsed = 0,
+    this.held = 0,
+    this.newAccounts = const <String>[],
+    this.renamed = const <String>[],
+  });
+
+  /// Messages that became entries.
+  final int written;
+
+  /// Messages that carried a transaction already in the ledger.
+  final int collapsed;
+
+  /// Messages that could not be read and now wait to be taught.
+  final int held;
+
+  /// Accounts made because a sender was new, by the name read from the message.
+  final List<String> newAccounts;
+
+  /// Accounts whose name a later message improved before he corrected it.
+  final List<String> renamed;
+
+  int get total => written + collapsed + held;
+}

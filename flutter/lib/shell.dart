@@ -72,7 +72,16 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           backgroundColor: Colors.transparent,
           body: CanvasBackground(
             spec: palette.canvasSpec,
-            child: Stack(
+            child: Column(
+              children: <Widget>[
+                // Quiet, always there: which mode he is in, above every screen
+                // rather than floating over one of its rows.
+                if (widget.store.guest || widget.store.pendingCount > 0) ...<Widget>[
+                  SizedBox(height: MediaQuery.paddingOf(context).top),
+                  _SessionMarker(store: widget.store, palette: palette, strings: t),
+                ],
+                Expanded(
+                  child: Stack(
               children: <Widget>[
                 Positioned.fill(
                   child: FadeTransition(
@@ -167,9 +176,47 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   ),
                 ),
               ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The mode marker: a small pill above the dock. It never moves, never needs a
+/// tap, and reads the same on every screen.
+class _SessionMarker extends StatelessWidget {
+  const _SessionMarker({required this.store, required this.palette, required this.strings});
+
+  final MoneyStore store;
+  final Palette palette;
+  final MoneyStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final String label = store.guest ? strings.guestBadge : strings.guestPending(store.pendingCount);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(Space.page, 6, Space.page, 7),
+      decoration: BoxDecoration(
+        color: palette.surface2,
+        border: Border(bottom: BorderSide(color: palette.ring)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: palette.ink3, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 7),
+          Text(label, style: MoneyText.base(palette, size: 10.5, w: FontWeight.w600, color: palette.ink3, height: 1.2, tracking: 0)),
+        ],
       ),
     );
   }

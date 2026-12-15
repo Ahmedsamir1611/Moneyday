@@ -4,6 +4,8 @@
 /// `to` destination, `n` note, `m` month, `tm` time, `tags`).
 library;
 
+import 'period.dart';
+
 num _num(dynamic v) {
   if (v is num) return v;
   if (v is String) return num.tryParse(v.replaceAll(',', '')) ?? 0;
@@ -52,6 +54,24 @@ class Entry {
   bool get isIncome => type == 'in';
   bool get isTransfer => type == 'xfer';
 
+  /// A copy with the category replaced, used once when old categories are
+  /// remapped onto the tree. Nothing else about the entry changes.
+  Entry withCategory(String id) => Entry(
+        id: this.id,
+        date: date,
+        amount: amount,
+        type: type,
+        categoryId: id,
+        accountId: accountId,
+        toAccountId: toAccountId,
+        merchant: merchant,
+        description: description,
+        month: month,
+        time: time,
+        tags: tags,
+        billId: billId,
+      );
+
   factory Entry.fromJson(Map<String, dynamic> j) {
     final String date = _str(j['d']);
     // The web app's own keys: 'm' is the merchant and 'n' the description. An
@@ -94,21 +114,82 @@ class Entry {
 }
 
 class Account {
-  Account({required this.id, required this.name, this.opening = 0, this.kind = 'cash', this.icon = ''});
+  Account({
+    required this.id,
+    required this.name,
+    this.opening = 0,
+    this.kind = 'cash',
+    this.icon = '',
+    this.currency = '',
+    this.limit = 0,
+    this.graceDays = 0,
+    this.keys = const <String>[],
+  });
   final String id;
   final String name;
   final double opening;
+
+  /// The credit limit on a card account. Zero on every other kind, and on a
+  /// card made before limits existed.
+  final double limit;
+
+  /// How many days this card gives him to pay, the day of the purchase counting
+  /// as day 1. Zero means the usual 55, which is what a card made before the
+  /// setting existed gets.
+  final int graceDays;
+
+  /// What a message can call this account: last four digits, a longer digit
+  /// run, a bank name, a label he uses. The automation tries every key of every
+  /// account and lands the message on the one it names. A list rather than one
+  /// field, because one bank can print a card number in one message and a
+  /// wallet name in the next.
+  final List<String> keys;
+
+  /// This account's own currency. Empty on an account made before currencies
+  /// existed, which means the default currency in Settings.
+  final String currency;
 
   /// cash | bank | wallet | card, the four kinds the live app offers.
   final String kind;
   final String icon;
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
+        currency: _str(j['cur']),
         id: _str(j['id']),
         name: _str(j['name'], _str(j['n'])),
         opening: _num(j['opening'] ?? j['ob'] ?? j['o']).toDouble(),
         kind: _str(j['kind'] ?? j['k'], 'cash'),
         icon: _str(j['icon']),
+        limit: _num(j['limit']).toDouble(),
+        graceDays: _num(j['days']).round(),
+        keys: j['keys'] is List
+            ? (j['keys'] as List).map((dynamic k) => '$k'.trim()).where((String k) => k.isNotEmpty).toList()
+            : <String>[if (_str(j['last4']).isNotEmpty) _str(j['last4'])],
+      );
+
+  /// The same account with one more way a message can name it.
+  Account withKey(String key) => Account(
+        id: id,
+        name: name,
+        opening: opening,
+        kind: kind,
+        icon: icon,
+        currency: currency,
+        limit: limit,
+        graceDays: graceDays,
+        keys: <String>[...keys, key],
+      );
+
+  Account withoutKey(String key) => Account(
+        id: id,
+        name: name,
+        opening: opening,
+        kind: kind,
+        icon: icon,
+        currency: currency,
+        limit: limit,
+        graceDays: graceDays,
+        keys: keys.where((String k) => k != key).toList(),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -116,17 +197,48 @@ class Account {
         'name': name,
         'opening': opening,
         'kind': kind,
+        if (limit != 0) 'limit': limit,
+        if (graceDays != 0) 'days': graceDays,
+        if (keys.isNotEmpty) 'keys': keys,
         if (icon.isNotEmpty) 'icon': icon,
       };
 }
 
+/// One charge on a credit card that has not been paid back yet.
+class CardCharge {
+  const CardCharge({required this.amount, required this.due});
+  final double amount;
+  final DateTime due;
+}
+
+/// Which account a message names, and whether it names two equally.
+class AccountMatch {
+  const AccountMatch(this.account, {this.ambiguous = false});
+  final Account? account;
+
+  /// True when two accounts matched just as well. The message is held rather
+  /// than guessed onto one of them.
+  final bool ambiguous;
+}
+
 class Category {
-  Category({required this.id, required this.en, required this.ar, this.group = '', this.emoji = ''});
+  Category({required this.id, required this.en, required this.ar, this.group = '', this.icon = '', this.emoji = ''});
   final String id;
   final String en;
   final String ar;
+
+  /// The main category this one sits under, or empty on a main category.
   final String group;
+
+  /// The web app's icon name (`cart`, `flame`, ...), so a category carries the
+  /// same mark here as it does there. Empty on anything made before the tree.
+  final String icon;
+
+  /// A single character the first build used in place of an icon. Kept so a
+  /// category he made then still draws something recognisable.
   final String emoji;
+
+  bool get isMain => group.isEmpty;
 
   String name(bool useAr) => useAr && ar.isNotEmpty ? ar : en;
 
@@ -135,6 +247,7 @@ class Category {
         en: _str(j['en'], _str(j['name'])),
         ar: _str(j['ar']),
         group: _str(j['g'] ?? j['group']),
+        icon: _str(j['ic'] ?? j['icon']),
         emoji: _str(j['emoji'] ?? j['e']),
       );
 
@@ -143,6 +256,7 @@ class Category {
         'en': en,
         'ar': ar,
         if (group.isNotEmpty) 'g': group,
+        if (icon.isNotEmpty) 'ic': icon,
         if (emoji.isNotEmpty) 'emoji': emoji,
       };
 }
@@ -264,6 +378,7 @@ class Bill {
 class Settings {
   Settings({
     this.lang = 'en',
+    this.country = 'EG',
     this.currency = 'EGP',
     this.theme = 'dark',
     this.accent = 'indigo',
@@ -271,11 +386,45 @@ class Settings {
     this.phone = '+20 100 000 0000',
     this.email = '',
     this.emailVerified = false,
+    this.monthStart = 1,
   });
   final String lang;
+
+  /// Where he is, as an ISO country code. It only picks the default currency;
+  /// the two are separate settings, so he can keep EGP while living elsewhere.
+  final String country;
+
+  /// The currency new accounts and new entries start in. It is a default, never
+  /// a relabel: changing it does not touch a single amount already recorded.
   final String currency;
   final String theme;
   final String accent;
+
+  /// The same settings with one field changed, so a setter cannot quietly drop
+  /// a field it did not know about.
+  Settings copyWith({
+    String? lang,
+    String? country,
+    String? currency,
+    String? theme,
+    String? accent,
+    String? name,
+    String? phone,
+    String? email,
+    bool? emailVerified,
+    int? monthStart,
+  }) => Settings(
+        lang: lang ?? this.lang,
+        country: country ?? this.country,
+        currency: currency ?? this.currency,
+        theme: theme ?? this.theme,
+        accent: accent ?? this.accent,
+        name: name ?? this.name,
+        phone: phone ?? this.phone,
+        email: email ?? this.email,
+        emailVerified: emailVerified ?? this.emailVerified,
+        monthStart: monthStart ?? this.monthStart,
+      );
 
   /// Who this device belongs to. Kept here rather than fetched, because there
   /// is no account to fetch it from.
@@ -286,8 +435,15 @@ class Settings {
   /// Only ever true after a code for [email] came back confirmed.
   final bool emailVerified;
 
+  /// The day of the month his month starts on. 1 is the calendar month; any
+  /// other day moves the boundary, so the period runs from this day in one
+  /// month to the day before it in the next. Kept to 1-28 so every month,
+  /// February included, has the day.
+  final int monthStart;
+
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         lang: _str(j['lang'], 'en'),
+        country: _str(j['country'], 'EG'),
         currency: _str(j['cur'], 'EGP'),
         theme: _str(j['theme'], 'dark'),
         accent: _str(j['accent'], 'indigo'),
@@ -295,13 +451,16 @@ class Settings {
         phone: _str(j['phone'], '+20 100 000 0000'),
         email: _str(j['email'], ''),
         emailVerified: j['verified'] == true,
+        monthStart: j['monthStart'] is num ? (j['monthStart'] as num).toInt().clamp(1, kMaxMonthStart) : 1,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'lang': lang,
+        'country': country,
         'cur': currency,
         'theme': theme,
         'accent': accent,
+        'monthStart': monthStart,
       };
 }
 
@@ -327,23 +486,265 @@ class MoneyData {
   List<Bill> bills;
   String month;
 
+  /// The currency this device reports in: the default in Settings. Every total
+  /// on the spending screens is in this currency only, so EGP is never added to
+  /// USD. Accounts in another currency are shown apart, never folded in.
+  String get defaultCurrency => settings.currency.isEmpty ? 'EGP' : settings.currency;
+
+  /// The currency an account is held in, falling back to the default for an
+  /// account made before accounts carried one.
+  String currencyOfAccount(String accountId) {
+    for (final Account a in accounts) {
+      if (a.id == accountId) return a.currency.isEmpty ? defaultCurrency : a.currency;
+    }
+    return defaultCurrency;
+  }
+
+  bool _inDefaultCurrency(Entry e) => currencyOfAccount(e.accountId) == defaultCurrency;
+
+  /// The other currencies his accounts hold, if any.
+  List<String> get otherCurrencies {
+    final Set<String> out = <String>{};
+    for (final Account a in accounts) {
+      final String cur = a.currency.isEmpty ? defaultCurrency : a.currency;
+      if (cur != defaultCurrency) out.add(cur);
+    }
+    return out.toList()..sort();
+  }
+
+  /// The day his month starts on, held to a day every month has.
+  int get monthStart => clampStartDay(settings.monthStart);
+
+  /// Whether [e] falls inside the period named [month], which is the month he
+  /// is looking at.
+  bool inPeriod(String month, Entry e) => periodKeyOfDate(e.date, monthStart) == month;
+
+  /// The entries of the period he is looking at: no transfers, and only the
+  /// currency every total on these screens is kept in.
   List<Entry> get monthEntries =>
-      entries.where((Entry e) => e.month == month && !e.isTransfer).toList();
+      entries.where((Entry e) => inPeriod(month, e) && !e.isTransfer && _inDefaultCurrency(e)).toList();
+
+  /// The first and last day of the period he is looking at.
+  DateTime get periodStart => periodStartOf(month, monthStart);
+  DateTime get periodEnd => periodEndOf(month, monthStart);
+
+  /// How many days that period holds, and where today sits inside it. A past
+  /// period is finished, so every day of it has happened; a future one has had
+  /// none. That is what keeps the daily average and the days left honest when
+  /// he pages away from this month.
+  int get daysInPeriod => periodLength(month, monthStart);
+
+  int get daysElapsed {
+    final DateTime now = DateTime.now();
+    final String current = periodKeyOf(now, monthStart);
+    if (month == current) {
+      final int d = now.difference(periodStart).inDays + 1;
+      return d.clamp(1, daysInPeriod);
+    }
+    return month.compareTo(current) < 0 ? daysInPeriod : 0;
+  }
+
+  int get daysLeft => daysInPeriod - daysElapsed;
 
   double get income => monthEntries.where((Entry e) => e.isIncome).fold<double>(0, (double a, Entry e) => a + e.amount);
   double get spent => monthEntries.where((Entry e) => !e.isIncome).fold<double>(0, (double a, Entry e) => a + e.amount);
   double get balance => income - spent;
 
-  double get totalBalance {
-    double total = 0;
+  /// The balance in the default currency. Money in another currency is not
+  /// added to it; [balanceByCurrency] carries each one on its own.
+  double get totalBalance => balanceByCurrency[defaultCurrency] ?? 0;
+
+  /// Every currency's balance, kept apart. A transfer between two accounts in
+  /// different currencies is left out rather than guessed at, because turning
+  /// one into the other needs a rate this app does not have.
+  Map<String, double> get balanceByCurrency {
+    final Map<String, double> out = <String, double>{};
     for (final Account a in accounts) {
-      total += a.opening;
+      if (isCardAccount(a.id)) continue; // a card is a debt, not a balance
+      final String cur = a.currency.isEmpty ? defaultCurrency : a.currency;
+      out[cur] = (out[cur] ?? 0) + a.opening;
     }
     for (final Entry e in entries) {
-      if (e.type == 'in') total += e.amount;
-      if (e.type == 'out') total -= e.amount;
+      if (isCardAccount(e.accountId) || isCardAccount(e.toAccountId)) continue;
+      final String cur = currencyOfAccount(e.accountId);
+      if (e.isTransfer) {
+        if (currencyOfAccount(e.toAccountId) == cur) continue;
+        continue;
+      }
+      if (e.type == 'in') out[cur] = (out[cur] ?? 0) + e.amount;
+      if (e.type == 'out') out[cur] = (out[cur] ?? 0) - e.amount;
     }
-    return total;
+    return out;
+  }
+
+  /// The account behind an id, or null when there is none.
+  Account? accountOf(String id) {
+    if (id.isEmpty) return null;
+    for (final Account a in accounts) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  bool isCardAccount(String id) => accountOf(id)?.kind == 'card';
+
+  /// Which account a message names.
+  ///
+  /// Every key of every account is tried against the message. A key has to
+  /// appear whole, as a digit run or as a word, so "482" never matches inside
+  /// "4821" and "CIB" never matches inside "CIBC". The most specific key wins:
+  /// digits beat words, and among equals the longer key wins. If two accounts
+  /// are still level, the message is not guessed onto either of them.
+  AccountMatch matchAccount(String text) {
+    final String hay = text.toLowerCase();
+    if (hay.trim().isEmpty) return const AccountMatch(null);
+    int best = 0;
+    Account? winner;
+    bool tie = false;
+    for (final Account a in accounts) {
+      for (final String key in a.keys) {
+        final int score = _keyScore(hay, key);
+        if (score == 0) continue;
+        if (score > best) {
+          best = score;
+          winner = a;
+          tie = false;
+        } else if (score == best && winner != null && winner.id != a.id) {
+          tie = true;
+        }
+      }
+    }
+    if (tie) return const AccountMatch(null, ambiguous: true);
+    return AccountMatch(winner);
+  }
+
+  /// How strongly one key names an account in [hay], or 0 when it does not
+  /// appear as a whole word or a whole digit run.
+  static int _keyScore(String hay, String key) {
+    final String k = key.trim().toLowerCase();
+    if (k.isEmpty) return 0;
+    final String escaped = RegExp.escape(k);
+    if (RegExp(r'^\d+$').hasMatch(k)) {
+      // Digits have to stand alone: a 3-digit key never matches inside a
+      // 4-digit run.
+      if (!RegExp('(?<!\\d)$escaped(?!\\d)').hasMatch(hay)) return 0;
+      return 1000 + k.length; // a digit run beats a word, longer beats shorter
+    }
+    // A word character on either side means the key sits inside a longer word.
+    final String wordish = r'[\w\u0600-\u06FF]';
+    if (!RegExp('(?<!$wordish)$escaped(?!$wordish)').hasMatch(hay)) return 0;
+    return k.length;
+  }
+
+  /// What a card owes right now: what it started owing, every spend on it, less
+  /// every repayment. A repayment is money moved onto the card, so it is never
+  /// income and never spending.
+  double cardOwed(Account card) {
+    double owed = card.opening;
+    for (final Entry e in entries) {
+      if (e.type == 'out' && e.accountId == card.id) owed += e.amount;
+      if (e.type == 'in' && e.accountId == card.id) owed -= e.amount; // a refund
+      if (e.type == 'xfer' && e.toAccountId == card.id) owed -= e.amount;
+    }
+    return owed;
+  }
+
+  /// What is left of the card's limit.
+  double cardAvailable(Account card) => card.limit - cardOwed(card);
+
+  /// The window a card gives unless he sets his own, counted the way the bank
+  /// counts it: the day he bought is day 1, so the last day is the purchase day
+  /// plus 54. Bought on 1 November, due 25 December.
+  static const int cardGraceDays = 55;
+
+  /// The window this card actually uses.
+  int graceDaysOf(Account card) => card.graceDays > 0 ? card.graceDays : cardGraceDays;
+
+  static DateTime _dateOf(String date) {
+    final List<String> p = date.split('-');
+    if (p.length != 3) return DateTime.now();
+    return DateTime(int.tryParse(p[0]) ?? 1970, int.tryParse(p[1]) ?? 1, int.tryParse(p[2]) ?? 1);
+  }
+
+  /// A date plus a window of [days], the first day counting as day 1.
+  static DateTime dueFrom(String date, int days) =>
+      _dateOf(date).add(Duration(days: (days < 1 ? cardGraceDays : days) - 1));
+
+  /// When a charge on this card falls due: its own date plus the card's window.
+  DateTime dueDateFor(Entry e, Account card) => dueFrom(e.date, graceDaysOf(card));
+
+  /// Every charge still owed on the card, oldest first, with its own due date.
+  /// A repayment pays the oldest charge first, which is how a card works, so
+  /// what is left over is what is really due and when.
+  List<CardCharge> cardCharges(Account card) {
+    final List<Entry> spends = entries
+        .where((Entry e) => e.type == 'out' && e.accountId == card.id)
+        .toList()
+      ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
+    double paid = 0;
+    for (final Entry e in entries) {
+      if (e.type == 'xfer' && e.toAccountId == card.id) paid += e.amount;
+      if (e.type == 'in' && e.accountId == card.id) paid += e.amount;
+    }
+    final List<CardCharge> out = <CardCharge>[];
+    for (final Entry e in spends) {
+      double left = e.amount;
+      if (paid > 0) {
+        final double take = paid >= left ? left : paid;
+        left -= take;
+        paid -= take;
+      }
+      if (left > 0.005) out.add(CardCharge(amount: left, due: dueFrom(e.date, graceDaysOf(card))));
+    }
+    return out;
+  }
+
+  /// What is due on the card, and the first date something falls due. A card
+  /// that still owes its opening balance has that debt due now, not on a date
+  /// it never had.
+  double cardDue(Account card) {
+    final double charges = cardCharges(card).fold<double>(0, (double a, CardCharge c) => a + c.amount);
+    final double rest = cardOwed(card) - charges;
+    return charges + (rest > 0.005 ? rest : 0);
+  }
+
+  /// How much of one charge on the card is still unpaid. Zero means a
+  /// repayment has cleared it, which is a state he can see rather than only an
+  /// arithmetic result: the charge keeps its own date and stays on the screen.
+  double cardRemainingFor(Account card, Entry charge) {
+    if (charge.type != 'out' || charge.accountId != card.id) return 0;
+    final List<Entry> spends = entries
+        .where((Entry e) => e.type == 'out' && e.accountId == card.id)
+        .toList()
+      ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
+    double paid = 0;
+    for (final Entry e in entries) {
+      if (e.type == 'xfer' && e.toAccountId == card.id) paid += e.amount;
+      if (e.type == 'in' && e.accountId == card.id) paid += e.amount;
+    }
+    for (final Entry e in spends) {
+      double left = e.amount;
+      if (paid > 0) {
+        final double take = paid >= left ? left : paid;
+        left -= take;
+        paid -= take;
+      }
+      if (e.id == charge.id) return left < 0.005 ? 0 : left;
+    }
+    return 0;
+  }
+
+  DateTime? cardNextDue(Account card) {
+    final List<CardCharge> charges = cardCharges(card);
+    if (charges.isEmpty) return null;
+    return charges.first.due;
+  }
+
+  /// True when part of what the card owes has no charge date behind it, so it
+  /// is owed now rather than on a later day.
+  bool cardDueNow(Account card) {
+    final double charges = cardCharges(card).fold<double>(0, (double a, CardCharge c) => a + c.amount);
+    return cardOwed(card) - charges > 0.005;
   }
 
   /// The account name behind a bill's account id, or null when none is set.
@@ -371,20 +772,28 @@ class MoneyData {
     required String otherLabel,
     int max = 4,
   }) {
+    // Rolled up to the main category: "Where it went" answers where the money
+    // went in his own words (Food, Home, Transport), not which of 106
+    // sub-categories it landed in.
     final Map<String, double> byCat = <String, double>{};
+    double other = 0;
     for (final Entry e in monthEntries) {
       if (e.isIncome) continue;
-      byCat[e.categoryId] = (byCat[e.categoryId] ?? 0) + e.amount;
+      final Category? main = mainOf(categoryOf(e.categoryId));
+      if (main == null) {
+        other += e.amount;
+        continue;
+      }
+      byCat[main.id] = (byCat[main.id] ?? 0) + e.amount;
     }
     final List<MapEntry<String, double>> rows = <MapEntry<String, double>>[];
-    double other = 0;
     byCat.forEach((String id, double v) {
       final Category? c = categoryOf(id);
       if (c == null) {
         other += v;
         return;
       }
-      rows.add(MapEntry<String, double>(c.name(ar), v));
+      rows.add(MapEntry<String, double>(id, v));
     });
     rows.sort((MapEntry<String, double> a, MapEntry<String, double> b) => b.value.compareTo(a.value));
     if (rows.length > max) {
@@ -394,6 +803,38 @@ class MoneyData {
       rows.removeRange(max - 1, rows.length);
     }
     if (other > 0) rows.add(MapEntry<String, double>(otherLabel, other));
+    return rows;
+  }
+
+  /// The main categories, in the tree's own order. The income tree is left out
+  /// because a spending screen never shows it.
+  List<Category> get mainCategories => categories.where((Category c) => c.isMain && c.id != 'income').toList();
+
+  /// The sub-categories of one main category, in the tree's own order.
+  List<Category> childrenOf(String mainId) => categories.where((Category c) => c.group == mainId).toList();
+
+  /// The main category a category sits under, or the category itself when it is
+  /// already a main one.
+  Category? mainOf(Category? c) {
+    if (c == null) return null;
+    return c.isMain ? c : categoryOf(c.group);
+  }
+
+  /// Spending this month grouped under its main category, largest first. The
+  /// sub-categories are what an entry points at; this is the roll-up the
+  /// spending screens read.
+  List<MapEntry<Category, double>> get spendByMain {
+    final Map<String, double> by = <String, double>{};
+    for (final Entry e in monthEntries) {
+      if (e.isIncome) continue;
+      final Category? main = mainOf(categoryOf(e.categoryId));
+      if (main == null) continue;
+      by[main.id] = (by[main.id] ?? 0) + e.amount;
+    }
+    final List<MapEntry<Category, double>> rows = by.entries
+        .map((MapEntry<String, double> e) => MapEntry<Category, double>(categoryOf(e.key)!, e.value))
+        .toList();
+    rows.sort((MapEntry<Category, double> a, MapEntry<Category, double> b) => b.value.compareTo(a.value));
     return rows;
   }
 

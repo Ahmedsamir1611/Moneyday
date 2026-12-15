@@ -23,6 +23,35 @@ class MoneyStrings {
   String get balance => ar ? 'الرصيد' : 'Balance';
   String get currency => ar ? 'ج.م' : 'EGP';
 
+  /// The label over the currency picker. 'العملة' is the ordinary word; the
+  /// web app has no such control, so there was no shipped string to take.
+  String get currencyLabel => ar ? 'العملة' : 'Currency';
+
+  /// The day his month starts on. 1 is the calendar month; any other day moves
+  /// the boundary, and every screen that speaks in months follows it.
+  String get monthStartLabel => ar ? 'بداية الشهر' : 'Month starts on';
+
+  String dayOfMonth(int day) => ar ? 'يوم $day' : 'Day $day';
+
+  String get monthStartBody => ar
+      ? 'الشهر عندك من اليوم ده للشهر اللي بعده. يوم 1 يعني الشهر الميلادي.'
+      : 'Your month runs from this day to the day before it in the next one. Day 1 is the calendar month.';
+
+  /// Over the totals of accounts held in another currency, under the main one.
+  String get alsoHeld => ar ? 'كمان معاك' : 'Also held';
+
+  /// The bank picker in the add-account sheet.
+  String get bankLabel => ar ? 'البنك' : 'Bank';
+  String get chooseBank => ar ? 'اختار بنك' : 'Choose a bank';
+  String get otherBank => ar ? 'بنك تاني' : 'Another bank';
+
+  /// The label over the country picker.
+  String get countryLabel => ar ? 'البلد' : 'Country';
+
+  /// The label over the country and currency pair, since one label sits over
+  /// both fields.
+  String get countryCurrencyLabel => ar ? 'البلد والعملة' : 'Country and currency';
+
   String get expense => ar ? 'مصروف' : 'Expense';
   String get incomeOne => ar ? 'دخل' : 'Income';
   String get transfer => ar ? 'تحويل' : 'Transfer';
@@ -71,6 +100,10 @@ class MoneyStrings {
   String get anOfSpend => ar ? 'من المصاريف' : 'of spend';
   String get anTrendsIncome => ar ? 'اتجاه الدخل' : 'Income trends';
   String get anBiggest => ar ? 'أكبر الحركات' : 'Biggest entries';
+  /// The way back out of a main category on Analysis. 'الكل' is the web app's
+  /// own word for the same control.
+  String get allLabel => ar ? 'الكل' : 'All';
+
   String get anEmpty => ar ? 'مفيش حركات في المدة دي. زوّد شوية والرسومات هتتعبى.' : 'No entries in this range yet. Add a few and the charts fill in.';
   String get monthWord => ar ? 'الشهر' : 'month';
   String get noChange => ar ? 'زي الشهر اللي فات' : 'Same as last month';
@@ -105,6 +138,7 @@ class MoneyStrings {
 
   String get overdue => ar ? 'متأخرة' : 'Overdue';
   String get budgetsHint => ar ? 'ميزانية كل تصنيف بتفضل شغالة في كل الشهور لحد ما تغيرها.' : 'A budget per category carries to every month until you change it.';
+  String get noSpendingYet => ar ? 'مفيش مصاريف في الشهر ده لسه.' : 'Nothing spent this month yet.';
   String get noBudget => ar ? 'مفيش ميزانية' : 'No budget';
   String get budgeted => ar ? 'الميزانية' : 'Budgeted';
   String get noLimit => ar ? 'مفيش حد متحدد' : 'No limit set';
@@ -173,7 +207,8 @@ class MoneyStrings {
   /// not do.
   String get accountReadOnly => ar ? 'متوصل. بيقرا من حسابك، ومش بيكتب فيه.' : 'Connected. Reading from your account, writing nothing.';
   String get accountUnverified => ar ? 'متوصل، بس الإيميل لسه مش متأكد.' : 'Connected, but the email is not verified yet.';
-  String get reloadLabel => ar ? 'اقرا تاني' : 'Read again';
+  /// Says what it does: reads his data from the account again.
+  String get reloadLabel => ar ? 'اقرا بياناتي من الحساب تاني' : 'Read my data from the account again';
 
   /// The dialog that follows a CSV save. It says saved only after the file is
   /// actually on the device; a browser hand-off says so instead.
@@ -194,6 +229,12 @@ class MoneyStrings {
   String get remindersOff => ar ? 'التنبيهات مقفولة' : 'Reminders are off';
   String get remindersOffBody => ar ? 'من غير إذن التنبيهات مش هقدر أفكّرك.' : 'Without permission I cannot remind you.';
   String get remindersEnable => ar ? 'شغّلها' : 'Turn on';
+
+  /// Shown once Android has stopped asking: the button opens the system page
+  /// instead, because asking again would do nothing.
+  String get remindersBlocked =>
+      ar ? 'الموبايل مش هيسأل تاني. افتح إعدادات التنبيهات وفكها من هناك.' : 'Android will not ask again. Allow notifications in the phone settings.';
+  String get remindersOpenSettings => ar ? 'افتح الإعدادات' : 'Open settings';
   String get remindersRearm => ar ? 'ظبّطها تاني' : 'Re-arm';
   String remindersNext(String when) => ar ? 'الجاي $when' : 'Next $when';
   String get remindersToastOn => ar ? 'التنبيهات اتظبطت' : 'Reminders are set';
@@ -208,6 +249,21 @@ class MoneyStrings {
   String get smsReading => ar ? 'بيقرا...' : 'Reading...';
   String get smsNever => ar ? 'لسه مقرتش' : 'Not checked yet';
   String smsLastCheck(String when) => ar ? 'آخر قراءة $when' : 'Last check $when';
+  /// What a scan looked at, and why it kept what it kept. A zero on its own
+  /// tells him nothing; these are the numbers he can read back to us.
+  String smsScanLine(int scanned, int read) => ar
+      ? 'بص على $scanned رسالة · $read فيها مبالغ'
+      : 'Looked at $scanned messages · $read had amounts';
+  String smsSkipped(int codes, int noAmount) => ar
+      ? 'اتخطى $codes كود، و$noAmount من غير مبلغ'
+      : 'Skipped $codes codes, $noAmount with no amount';
+  String get smsNoPermissionAtRead => ar
+      ? 'القراية نفسها بتقول إن مفيش صلاحية، مع إن الشاشة بتقول ممنوحة.'
+      : 'The read itself reports no permission, even though the screen shows it granted.';
+  String get smsNothingAtAll => ar
+      ? 'التليفون رجّع ولا رسالة. يا مفيش رسايل على الجهاز، يا القراية نفسها مش واصلة للرسايل.'
+      : 'The phone returned no messages at all. Either the device holds none, or the read never reached them.';
+
   String smsCount(int n) {
     if (ar) {
       if (n == 0) return 'مفيش رسايل جديدة';
@@ -221,15 +277,25 @@ class MoneyStrings {
 
   // ---- Automation ----
   String get autoTitle => ar ? 'التسجيل التلقائي' : 'Automation';
-  String get autoRunning => ar ? 'شغالة' : 'Running';
-  String get autoPaused => ar ? 'موقوفة' : 'Paused';
-  String get autoRunningSub => ar ? 'بتقرا رسايل البنك وبتسجل لوحدها' : 'Reading bank messages, writing entries';
-  String get autoPausedSub => ar ? 'مش بتقرا حاجة دلوقتي' : 'Not reading anything right now';
-  String get autoStop => ar ? 'وقّفها' : 'Stop';
-  String get autoStart => ar ? 'شغّلها' : 'Start';
+  // The subject of this card is the screen's own title, التسجيل التلقائي, which
+  // is masculine, so every line on the card agrees with it: شغال، بيقرا،
+  // بيسجل. Mixing genders inside one card is what he caught.
+  String get autoRunning => ar ? 'شغال' : 'Running';
+  String get autoPaused => ar ? 'موقوف' : 'Paused';
+  String get autoRunningSub => ar ? 'بيقرا رسايل البنك وبيسجل لوحدها' : 'Reading bank messages, writing entries';
+  String get autoPausedSub => ar ? 'مش بيقرا حاجة دلوقتي' : 'Not reading anything right now';
+  String get autoStop => ar ? 'وقّفه' : 'Stop';
+  String get autoStart => ar ? 'شغّله' : 'Start';
+  // Without the permission there is nothing to run, so the card says so
+  // instead of claiming it is running.
+  String get autoNeedsPermission => ar ? 'محتاج إذن' : 'Needs permission';
+  String get autoNeedsPermissionSub => ar
+      ? 'مش بيقرا رسايل البنك من غير إذنك.'
+      : 'It cannot read bank messages without your permission.';
   String get autoTeach => ar ? 'علّمها' : 'Teach';
   String get autoTeachToast => ar ? 'اتعلمت واتسجلت' : 'Taught, and written';
   String get autoQueueEmpty => ar ? 'مفيش رسايل مستنية' : 'Nothing waiting';
+  String get autoNothingYet => ar ? 'لسه مكتبتش حاجة' : 'Nothing written yet';
   String get autoWroteTitle => ar ? 'كتبتها لوحدها' : 'Written automatically';
   String get autoImportTitle => ar ? 'استيراد رسايل قديمة' : 'Import old messages';
   String get autoImportSub => ar ? 'من المرسلين اللي تختارهم' : 'From the senders you pick';
@@ -244,6 +310,76 @@ class MoneyStrings {
       return '$n رسالة محتاجة تتعلم';
     }
     return n == 1 ? '1 message to teach' : '$n messages to teach';
+  }
+
+  // ---- Importing old messages ----
+  String get importTitle => ar ? 'استيراد رسايل قديمة' : 'Import old messages';
+  String get importPeriod => ar ? 'من إمتى؟' : 'From when?';
+  String get importSenders => ar ? 'مين المرسلين؟' : 'Which senders?';
+  String get importRangeAll => ar ? 'من الأول خالص' : 'From the beginning';
+  String get importRangeWeek => ar ? 'آخر أسبوع' : 'Last week';
+  String get importRangeMonth => ar ? 'آخر شهر' : 'Last month';
+  String get importRangeQuarter => ar ? 'آخر 3 شهور' : 'Last 3 months';
+  String get importRangeYear => ar ? 'آخر سنة' : 'Last year';
+  String get importAllSenders => ar ? 'كل المرسلين' : 'All senders';
+  String get importNext => ar ? 'التالي' : 'Next';
+  String get importRun => ar ? 'استورد' : 'Import';
+  String get importNothingRead => ar
+      ? 'مفيش رسايل اتقرت. الاستيراد محتاج إذن قراءة الرسايل الأول.'
+      : 'Nothing was read. Import needs permission to read messages first.';
+  String importSummary(String range, int n) {
+    if (ar) {
+      final String c = n == 1
+          ? 'مرسل واحد'
+          : n == 2
+              ? 'مرسلين'
+              : (n >= 3 && n <= 10)
+                  ? '$n مرسلين'
+                  : '$n مرسل';
+      return 'من $range · $c';
+    }
+    return 'From $range · ${n == 1 ? '1 sender' : '$n senders'}';
+  }
+  String get importNoneChosen => ar ? 'اختار مرسل واحد على الأقل' : 'Choose at least one sender';
+
+  // ---- The accounts the automation reads from ----
+  String get autoAccounts => ar ? 'الحسابات' : 'Accounts';
+  String get autoAccountsEmpty => ar ? 'لسه مفيش حسابات متوصلة' : 'No accounts linked yet';
+  String autoFedBy(String senders) => ar ? 'بيقرا من $senders' : 'Reads from $senders';
+
+  /// The Accounts list says which accounts the messages feed, so the two
+  /// places are visibly one model.
+  String get fromMessages => ar ? 'من الرسايل' : 'From messages';
+
+  // ---- Teaching a message the reader could not finish ----
+  String get teachTitle => ar ? 'علّمها الرسالة دي' : 'Teach this message';
+  String get teachWhyNoAmount => ar ? 'الرسالة مفيهاش مبلغ واضح' : 'The message has no clear amount';
+  String get teachWhyNoDirection => ar ? 'الرسالة مش بتقول الفلوس خرجت ولا دخلت' : 'The message does not say which way the money went';
+  String teachWhy(String reason) {
+    if (reason == 'no amount') return teachWhyNoAmount;
+    if (reason == 'no direction') return teachWhyNoDirection;
+    return ar ? 'الرسالة مش واضحة' : 'The message could not be read';
+  }
+  String get teachAmount => ar ? 'المبلغ' : 'Amount';
+  String get teachDirection => ar ? 'الاتجاه' : 'Which way';
+  String get teachOut => ar ? 'خرج' : 'Out';
+  String get teachIn => ar ? 'دخل' : 'In';
+  String get teachAccount => ar ? 'الحساب' : 'Account';
+  String get teachMerchant => ar ? 'المحل أو الطرف التاني' : 'Merchant or counterparty';
+  String get teachSave => ar ? 'احفظها' : 'Save it';
+  String get teachSkip => ar ? 'مش حركة فلوس' : 'Not a money message';
+  String get teachAmountNeeded => ar ? 'اكتب المبلغ' : 'Enter an amount';
+  String get teachLearned => ar ? 'اتعلمت الاتجاه للمرسل ده' : 'Learned the direction for this sender';
+  String get teachSkipped => ar ? 'اتشالت من القايمة' : 'Taken off the list';
+  String smsReport(int written, int held) {
+    if (ar) {
+      final String w = written == 0 ? 'مفيش حركة جديدة' : (written == 1 ? 'اتسجلت حركة واحدة' : 'اتسجلت $written حركات');
+      if (held == 0) return w;
+      return '$w · $held مستنية تتعلم';
+    }
+    final String w = written == 1 ? 'wrote 1 entry' : 'wrote $written entries';
+    if (held == 0) return w;
+    return '$w · $held waiting';
   }
 
   String autoSources(int n) {
@@ -305,6 +441,11 @@ class MoneyStrings {
   String get newCategory => ar ? 'تصنيف جديد' : 'New category';
   String get newCategoryHint => ar ? 'اسم التصنيف' : 'Category name';
   String get pickIcon => ar ? 'اختار أيقونة' : 'Pick an icon';
+
+  /// The main category a new category sits under. The web app has no such
+  /// control, so this wording is new; it is the one label here not taken from
+  /// the shipped Arabic.
+  String get parentLabel => ar ? 'تحت تصنيف' : 'Under';
   String get categoryAdded => ar ? 'التصنيف اتضاف' : 'Category added';
   String get categoryExisted => ar ? 'التصنيف ده موجود بالفعل' : 'That category already exists';
   String get suggestedLabel => ar ? 'مقترح من حركاتك' : 'Suggested from your entries';
@@ -323,6 +464,215 @@ class MoneyStrings {
       ? 'مش قادر يوصل للسيرفر. اتأكد من النت وجرب تاني.'
       : 'Cannot reach the server. Check the connection and try again.';
   String get signedInToast => ar ? 'دخلت' : 'Signed in';
+
+  // ---- Account: the web build's own words ----
+  String get authNewHere => ar ? 'جديد؟ اعمل حساب' : 'New here? Create an account';
+  String get authHave => ar ? 'عندك حساب؟ سجّل الدخول' : 'Already have an account? Sign in';
+  String get authSignupTitle => ar ? 'إنشاء حساب' : 'Create account';
+  String get authSignupSub => ar ? 'بياناتك هتتحفظ في حسابك وتظهر على أي جهاز' : 'Your data is saved to your account and shows on any device';
+  String get authCreate => ar ? 'إنشاء حساب' : 'Create account';
+  String get authConfirm => ar ? 'تأكيد الباسورد' : 'Confirm password';
+  String get authPwShort => ar ? 'الباسورد لازم ٨ حروف على الأقل' : 'Password must be at least 8 characters';
+  String get authPwDiff => ar ? 'الباسوردين مش متطابقين' : 'The passwords do not match';
+  String get authNameTaken => ar ? 'الاسم ده محجوز، جرّب غيره' : 'That username is taken, try another';
+  String get authEmailBad => ar ? 'اكتب إيميل صحيح' : 'Enter a valid email';
+  String get authUserLabel => ar ? 'اسم المستخدم' : 'Username';
+  String get authUserBad => ar ? 'اسم المستخدم ٣ لـ ٢٠ حرف إنجليزي أو أرقام أو . _' : 'Username is 3 to 20 letters, numbers, or . _';
+  String get authWait => ar ? 'لحظة…' : 'One moment…';
+  String get authBad => ar ? 'الإيميل أو الباسورد غلط' : 'Wrong email or password';
+  String get authLim => ar ? 'محاولات كتير، جرّب بعد ربع ساعة' : 'Too many attempts, try again in 15 minutes';
+  String get authNet => ar ? 'مفيش اتصال بالإنترنت. لازم نت لأول تسجيل دخول' : 'No connection. You need internet for the first sign-in';
+  String get authForgot => ar ? 'نسيت الباسورد؟' : 'Forgot password?';
+  String get authForgotTitle => ar ? 'إعادة تعيين الباسورد' : 'Reset password';
+  String get authForgotSub => ar ? 'اكتب إيميلك وهنبعتلك لينك لإعادة التعيين' : 'Enter your email and we will send a reset link';
+  String get authSend => ar ? 'ابعت اللينك' : 'Send reset link';
+  String get authSent => ar
+      ? 'لو الإيميل ده عليه حساب، هيوصلك لينك. شوف الإنبوكس والسبام.'
+      : 'If that email has an account, a reset link is on its way. Check your inbox and spam.';
+  String get authMailFail => ar ? 'تعذر إرسال الإيميل، جرّب تاني بعد شوية' : 'Could not send the email, try again in a bit';
+  String get authSignInTitle => ar ? 'دخول' : 'Sign in';
+  String get authSignInSub => ar ? 'بياناتك بتتحفظ في حسابك وبتظهر على أي جهاز' : 'Your data is saved to your account and shows on any device';
+
+  // ---- App lock ----
+  String get lockTitle => ar ? 'اكتب الرقم السري' : 'Enter your passcode';
+  String get lockBody => ar ? 'التطبيق مقفول على التليفون ده.' : 'The app is locked on this phone.';
+  String get lockWrong => ar ? 'الرقم السري غلط. جرب تاني.' : 'Wrong passcode. Try again.';
+  String get lockUseBio => ar ? 'استخدم البصمة' : 'Use fingerprint';
+  String get lockBioReason => ar ? 'افتح مونيدي' : 'Unlock Moneyday';
+  String get lockBioFailed => ar ? 'مش نفع. استخدم الرقم السري.' : 'That did not work. Use your passcode.';
+  String get lockBioUnavailable => ar
+      ? 'التليفون ده مفيهوش بصمة متسجلة. استخدم الرقم السري.'
+      : 'This phone has no fingerprint set up. Use your passcode.';
+  String get lockForgot => ar ? 'نسيت الرقم؟' : 'Forgot passcode?';
+  String get lockForgotTitle => ar ? 'لو نسيت الرقم' : 'If you forget it';
+  String get lockForgotBody => ar
+      ? 'ادخل على حسابك واتأكد إنك إنت، وبعدها تحط رقم جديد. مفيش حاجة بتضيع.'
+      : 'Sign in to your account to prove it is you, then set a new passcode. Nothing is lost.';
+  String get lockResetSignIn => ar ? 'ادخل واعمل رقم جديد' : 'Sign in and set a new passcode';
+  // ---- Passcode reset by emailed code ----
+  String get resetPwTitle => ar ? 'باسورد جديد' : 'New password';
+  String get resetPwIntro => ar
+      ? 'بنفس الطريقة: كود على إيميل حسابك، وبعدها باسورد جديد. الكود بيروح على الإيميل اللي على حسابك.'
+      : 'The same way: a code to your account email, then a new password. The code goes to the address on your account.';
+  String get resetPwLabel => ar ? 'الباسورد الجديد' : 'New password';
+  String get resetPwConfirm => ar ? 'الباسورد تاني' : 'New password again';
+  String get resetPwSave => ar ? 'احفظ الباسورد' : 'Save password';
+  String get resetPwFailed => ar ? 'مش قادر يغيّر الباسورد. الكود ممكن يكون انتهى، اطلب واحد تاني.' : 'Could not change the password. The code may have expired, ask for another one.';
+  String get resetPwDoneTitle => ar ? 'اتغيّر' : 'Changed';
+  String get resetPwDone => ar ? 'الباسورد اتغيّر.' : 'Your password is changed.';
+  String get resetPwDoneBody => ar ? 'ادخل بالباسورد الجديد من شاشة الدخول.' : 'Sign in with the new password from the sign-in screen.';
+  String get resetPasscodeStart => ar ? 'نسيت الباسكود' : 'Reset your passcode';
+  String get resetPwStart => ar ? 'نسيت الباسورد' : 'Reset your password';
+  String get resetCodeTitle => ar ? 'اكتب الكود' : 'Enter the code';
+  /// A condition, not a claim: the server never tells the app whether it sent
+  /// anything, so this says where to look if the address is the right one.
+  String resetSentTo(String masked) {
+    // First-strong isolation around the address: it is Latin inside an Arabic
+    // sentence, and without this the bullets and the domain can reorder
+    // against the words around them.
+    final String a = '\u2068$masked\u2069';
+    return ar
+        ? 'لو $a هو الإيميل اللي على حسابك، ده الإنبوكس اللي فيه الكود.'
+        : 'If $a is the address on your account, that is the inbox the code went to.';
+  }
+
+  /// Arabic counts a thing by how many there are: one, a pair, a few, then the
+  /// singular again from eleven up. A bare numeral next to the Latin "s" is
+  /// the one thing Arabic copy must never do.
+  String _arCount(int n, String one, String two, String few, String many) {
+    if (n == 1) return one;
+    if (n == 2) return two;
+    if (n >= 3 && n <= 10) return '$n $few';
+    return '$n $many';
+  }
+
+  String _arSeconds(int n) => _arCount(n, 'ثانية واحدة', 'ثانيتين', 'ثواني', 'ثانية');
+  String _arMinutes(int n) => _arCount(n, 'دقيقة واحدة', 'دقيقتين', 'دقايق', 'دقيقة');
+  String get resetBack => ar ? 'رجوع للكيبورد' : 'Back to the keypad';
+  String get resetTitle => ar ? 'اعمل رقم سري جديد' : 'Set a new passcode';
+  String get resetIntro => ar
+      ? 'اكتب إيميل حسابك، وهنبعت كود ٦ أرقام على نفس الإيميل اللي على الحساب.'
+      : 'Enter the email on your account and we will send a six digit code to the address that account holds.';
+  String get resetEmailLabel => ar ? 'إيميل الحساب' : 'Account email';
+  String get resetSend => ar ? 'ابعت الكود' : 'Send the code';
+  String get resetSentWhere => ar
+      ? 'الكود بيروح على الإيميل اللي على حسابك، مش على أي إيميل بيتكتب هنا. بص في الإنبوكس والسبام.'
+      : 'The code goes to the address on your account, not to one typed here. Check that inbox and spam.';
+  String get resetCodeLabel => ar ? 'الكود (٦ أرقام)' : 'The 6-digit code';
+  String get resetCheck => ar ? 'تأكد من الكود' : 'Check the code';
+  /// The code's own life. Arabic says the minutes in words rather than as a
+  /// clock, because "8:00" with no word after it does not read as a duration
+  /// there; the last minute counts in seconds.
+  String resetCodeLeft(int seconds) {
+    final int m = seconds ~/ 60;
+    if (ar) {
+      return m > 0 ? 'فاضل للكود ${_arMinutes(m)}' : 'فاضل للكود ${_arSeconds(seconds)}';
+    }
+    return m > 0
+        ? 'The code has $m:${(seconds % 60).toString().padLeft(2, '0')} left'
+        : 'The code has ${seconds}s left';
+  }
+
+  String get resetResend => ar ? 'اطلب كود تاني' : 'Ask for another code';
+  String resetResendIn(int seconds) =>
+      ar ? 'كود تاني بعد ${_arSeconds(seconds)}' : 'Another code in ${seconds}s';
+  String get resetNothingYet => ar
+      ? 'لو مفيش حاجة وصلت في دقيقتين، اطلب كود تاني.'
+      : 'If nothing has come in a couple of minutes, ask for another one.';
+  String resetWrong(int left) => ar
+      ? 'الكود غلط. فاضل ${left < 0 ? 0 : left} محاولات.'
+      : 'Wrong code. ${left < 0 ? 0 : left} tries left.';
+  String get resetExpired => ar ? 'الكود ده انتهى. اطلب واحد تاني.' : 'That code has expired. Ask for another one.';
+  String resetThrottled(int s) =>
+      ar ? 'طلبات كتير. جرب تاني بعد ${_arSeconds(s)}.' : 'Too many requests. Try again in ${s}s.';
+  String resetLocked(int s) => ar
+      ? 'أكواد غلط كتير. مقفول لمدة ${_arSeconds(s)}.'
+      : 'Too many wrong codes. Locked for ${s}s.';
+  String get resetBadFormat => ar ? 'الكود ٦ أرقام.' : 'The code is six digits.';
+  String get resetNet => ar ? 'مش قادر يوصل للسيرفر. اتأكد من النت وجرب تاني.' : 'Could not reach the server. Check the connection and try again.';
+  String get resetMailFail => ar ? 'تعذر إرسال الإيميل، جرّب تاني بعد شوية.' : 'Could not send the email, try again in a bit.';
+  String get pickAccount => ar ? 'اختار الحساب' : 'Choose the account';
+  String get lockLabel => ar ? 'قفل التطبيق' : 'App lock';
+  String get lockOnBody => ar
+      ? 'ستة أرقام، والبصمة لو التليفون فيها. بيسأل على طول أول ما التطبيق يخرج من قدام.'
+      : 'Six digits, plus the phone fingerprint where it has one. It asks the moment the app leaves the foreground.';
+  String get lockOffBody => ar
+      ? 'التطبيق مفتوح لأي حد شايل التليفون. اقفله برقم سري من هنا.'
+      : 'Anyone holding this phone can open the app. Lock it with a passcode here.';
+  String get lockTurnOn => ar ? 'شغّل قفل التطبيق' : 'Turn on app lock';
+  String get lockTurnOff => ar ? 'اقفل التطبيق (شيل القفل)' : 'Turn app lock off';
+  String get lockChange => ar ? 'غيّر الرقم السري' : 'Change passcode';
+  String get lockBioRow => ar ? 'البصمة أو الوش' : 'Fingerprint or face';
+  String get lockSetTitle => ar ? 'اختار رقم سري' : 'Choose a passcode';
+  String get lockSetBody => ar
+      ? 'ستة أرقام. ده الطريق الوحيد للتطبيق على التليفون ده، ومحدش يقدر يرجعه لك لو نسيته.'
+      : 'Six digits. It is the only way into the app on this phone, and nobody can restore it if you forget it.';
+  String get lockCurrent => ar ? 'الرقم الحالي' : 'Current passcode';
+  String get lockNew => ar ? 'الرقم الجديد' : 'New passcode';
+  String get lockAgain => ar ? 'الرقم تاني' : 'New passcode again';
+  String get lockSave => ar ? 'حفظ' : 'Save';
+  String get lockNeedsSix => ar ? 'الرقم لازم ٦ أرقام.' : 'The passcode is six digits.';
+  String get lockMismatch => ar ? 'الرقمين مش زي بعض.' : 'The two passcodes do not match.';
+
+  // ---- Guest mode ----
+  String get accountLoadFailed => ar
+      ? 'الحساب مردّش ببياناتك، فالتطبيق مش هيفتح على أرقام مش بتاعتك.'
+      : 'Your account did not answer with your data, so the app will not open on numbers that are not yours.';
+  String get tryAgain => ar ? 'جرب تاني' : 'Try again';
+  String get guestStaysOnPhone => ar
+      ? 'اللي دخلته في وضع الضيف بيفضل على التليفون ده، ومش هيظهر في الحساب.'
+      : 'What you entered as a guest stays on this phone and will not appear in the account.';
+  String get dailySpend => ar ? 'المصروف اليومي' : 'Daily spend';
+  String get dailyIncome => ar ? 'الدخل اليومي' : 'Daily income';
+  String overDays(int n) {
+    if (ar) {
+      if (n == 1) return 'على يوم واحد';
+      if (n == 2) return 'على يومين';
+      if (n >= 3 && n <= 10) return 'على $n أيام';
+      return 'على $n يوم';
+    }
+    return n == 1 ? 'over 1 day' : 'over $n days';
+  }
+
+  String get orLabel => ar ? 'أو' : 'or';
+  String get guestEnter => ar ? 'كمل كضيف' : 'Continue as guest';
+  String get guestEnterBody => ar
+      ? 'من غير حساب. مفيش حاجة بتتبعت للسيرفر، وكل اللي بتدخله بيفضل على التليفون ده.'
+      : 'No account. Nothing is sent to the server, and everything you enter stays on this phone.';
+  String get guestBadge => ar ? 'ضيف · الجهاز ده بس' : 'Guest · this phone only';
+  String get guestChoiceTitle => ar ? 'عندك حركات من وضع الضيف' : 'You have entries from guest mode';
+  String guestChoiceBody(int n) {
+    final String made;
+    if (ar) {
+      if (n == 1) {
+        made = 'حركة واحدة';
+      } else if (n == 2) {
+        made = 'حركتين';
+      } else if (n >= 3 && n <= 10) {
+        made = '$n حركات';
+      } else {
+        made = '$n حركة';
+      }
+      return 'عملت $made وإنت مش داخل بحساب. تحب تحتفظ بيهم وتنقلهم على حسابك، ولا تبدأ نضيف بحسابك بس؟';
+    }
+    made = n == 1 ? '1 entry' : '$n entries';
+    return 'You made $made without signing in. Keep them and move them to your account, or start clean with your account only?';
+  }
+
+  String get guestKeep => ar ? 'احتفظ بيهم وانقلهم على حسابي' : 'Keep them and move them to my account';
+  String get guestClean => ar ? 'ابدأ نضيف' : 'Start clean';
+  String get guestCleanNote => ar
+      ? 'لو بدأت نضيف، اللي دخلته في وضع الضيف بيتشال من التليفون.'
+      : 'Starting clean removes what you entered in guest mode from this phone.';
+  String guestPending(int n) {
+    if (ar) {
+      if (n == 1) return 'حركة واحدة من وضع الضيف لسه على الجهاز';
+      if (n == 2) return 'حركتين من وضع الضيف لسه على الجهاز';
+      if (n >= 3 && n <= 10) return '$n حركات من وضع الضيف لسه على الجهاز';
+      return '$n حركة من وضع الضيف لسه على الجهاز';
+    }
+    return n == 1 ? '1 guest entry is still on this phone' : '$n guest entries are still on this phone';
+  }
   String get verifiedLabel => ar ? 'موثّق' : 'Verified';
   String get notVerifiedLabel => ar ? 'مش موثّق' : 'Not verified';
   String get emailLabel => ar ? 'البريد الإلكتروني' : 'Email';
@@ -332,6 +682,15 @@ class MoneyStrings {
   String get codeLabel => ar ? 'الرمز' : 'Code';
   String get codeSentTo => ar ? 'الرمز اتبعت لـ' : 'Code sent to';
   String get cannotReach => ar ? 'مش قادر يوصل للسيرفر لسه. مفيش حاجة اتبعتت.' : 'Cannot reach the server yet. Nothing was sent.';
+
+  // ---- Verifying the email on a new account ----
+  String get verifyTitle => ar ? 'أكد إيميلك' : 'Verify your email';
+  String get verifySub => ar
+      ? 'عشان تقدر ترجع حسابك لو نسيت الباسورد، وتاخد علامة التوثيق. ده الإيميل اللي على الحساب.'
+      : 'So you can get back into the account if you forget the password, and for the verified badge. This is the address on the account.';
+  String get verifyLater => ar ? 'هعمله بعدين' : 'Do it later';
+  String get verifyResend => ar ? 'ابعت رمز تاني' : 'Send another code';
+  String get verifyRefusedTitle => ar ? 'السيرفر رفض' : 'The server refused';
   String get factsLabel => ar ? 'على الجهاز ده' : 'On this device';
   String get sinceLabel => ar ? 'من' : 'Since';
   String get entriesLabel => ar ? 'الحركات' : 'Entries';
@@ -382,6 +741,51 @@ class MoneyStrings {
   String get kindBank => ar ? 'حساب بنكي' : 'Bank account';
   String get kindWallet => ar ? 'محفظة إلكترونية' : 'Mobile wallet';
   String get kindCard => ar ? 'بطاقة ائتمان' : 'Credit card';
+
+  /// A credit card is a debt, not a balance. These are the numbers it carries
+  /// instead: what is left of the limit, what is owed, and when it is due.
+  String get cardLimitLabel => ar ? 'حد الكارت' : 'Credit limit';
+
+  /// How long the card gives him to pay. The day he buys counts as day 1, which
+  /// is what the hint says, so 55 means 55 days including the day of purchase.
+  String get cardDaysLabel => ar ? 'مدة السداد (يوم)' : 'Days to pay';
+
+  /// The last four digits of the account number, which is what the automation
+  /// matches an incoming message against. Every kind of account can carry them.
+  String get matchKeysLabel => ar ? 'أسماء تتعرف بيها الرسايل' : 'How messages name it';
+  String get matchKeysHint => ar
+      ? 'آخر 4 أرقام، أو رقم أطول، أو اسم البنك. ضيف اللي بييجي في رسايلك.'
+      : 'The last four digits, a longer number, or the bank name. Add whatever your messages print.';
+  String get matchKeyAdd => ar ? 'ضيف' : 'Add';
+
+  /// The account end of the same join: an account he added by hand takes a
+  /// sender, instead of the sender having to come first.
+  /// The name of a repayment on a card. It sits in the title position, where a
+  /// merchant name sits on every other row.
+  String get cardRepayment => ar ? 'سداد بطاقة' : 'Card repayment';
+
+  String get linkSenderLabel => ar ? 'رسايل من' : 'Messages from';
+  String get linkSenderNone => ar ? 'مش مربوط بأي مرسل' : 'No sender linked yet';
+  String get linkSenderAction => ar ? 'اربط مرسل' : 'Link a sender';
+  String get linkSenderNoMessages => ar ? 'مفيش رسايل على الجهاز تربطها' : 'No messages on the phone to link';
+  String get matchKeyPlaceholder => ar ? 'مثال 4821 أو CIB' : 'e.g. 4821 or CIB';
+  String get cardDaysHint => ar ? 'يوم الشراء هو اليوم الأول.' : 'The day you buy counts as day 1.';
+  String get cardAvailable => ar ? 'المتاح' : 'Available';
+  String get cardDue => ar ? 'المستحق' : 'Due';
+  String get cardDueNow => ar ? 'مستحق الآن' : 'Due now';
+
+  /// A charge a repayment has cleared. It stays on the screen with this word on
+  /// it rather than disappearing, so he can see where the money went.
+  String get cardSettled => ar ? 'مسدد' : 'Settled';
+
+  /// What is still owed on a charge a repayment only part-paid, so a row never
+  /// implies more is due than the header says.
+  String cardLeftOn(String amount) => ar ? 'فاضل $amount' : '$amount left';
+  String get cardChargesLabel => ar ? 'المشتريات' : 'Charges';
+  String get cardRepaymentsLabel => ar ? 'السداد' : 'Repayments';
+  String get recentTransactions => ar ? 'آخر الحركات' : 'Recent transactions';
+  String cardDueOn(String date) => ar ? 'مستحق $date' : 'due $date';
+  String cardAvailableOf(String left, String limit) => ar ? '$left من $limit' : '$left of $limit';
 
   String get noResults => ar ? 'مفيش حاجة مطابقة للفلتر ده.' : 'Nothing matches this filter.';
   String get noEntries => ar ? 'مفيش حركات في الشهر ده.' : 'No entries in this month.';

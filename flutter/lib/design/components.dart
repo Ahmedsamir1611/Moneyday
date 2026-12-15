@@ -15,30 +15,23 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
+    // The app's own icon, the one on the launcher, rather than a redrawn M in
+    // the accent colour. At header size the navy tile still reads on black
+    // because the mark itself is white; on the light canvas the tile is what
+    // carries it.
     return Container(
       width: size,
       height: size,
+      // The glow lives inside the tile's own bounds as a ring rather than as an
+      // outer shadow: an outer shadow is clipped on some screens and not on
+      // others, which made one element look like two.
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[Color.lerp(kAccent, Colors.white, 0.10)!, kAccent],
-        ),
-        borderRadius: BorderRadius.circular(size * 0.35),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: p.accentBloom, blurRadius: 18, offset: const Offset(0, 6)),
-        ],
+        borderRadius: BorderRadius.circular(size * 0.24),
+        border: Border.all(color: p.accentBloom, width: 1),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        'M',
-        style: TextStyle(
-          fontFamily: kFont,
-          fontSize: size * 0.52,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-          height: 1,
-        ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.24),
+        child: Image.asset('assets/brand/app_icon.png', width: size, height: size, fit: BoxFit.cover),
       ),
     );
   }
@@ -46,10 +39,14 @@ class BrandMark extends StatelessWidget {
 
 /// .mt-topbar: brand on the leading edge, round 42px actions on the trailing.
 class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[]});
+  const TopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[], this.leading});
   final String title;
   final String? subtitle;
   final List<Widget> actions;
+
+  /// The mark on the left. Defaults to the app's own; an account screen passes
+  /// the bank's, so the header matches the row he tapped.
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +62,7 @@ class TopBar extends StatelessWidget {
               if (s != null) showProfilePage(context, store: s);
             },
             behavior: HitTestBehavior.opaque,
-            child: const BrandMark(),
+            child: leading ?? const BrandMark(),
           ),
           const SizedBox(width: 10),
           Column(
@@ -418,6 +415,179 @@ class GoalTile extends StatelessWidget {
   }
 }
 
+
+/// A one-line picker: it shows the current choice and opens a list. Used where
+/// the options can grow (accounts, categories), so the row keeps its width and
+/// a long name is cut rather than pushing everything else aside.
+class PickerField extends StatelessWidget {
+  const PickerField({
+    super.key,
+    required this.value,
+    required this.onTap,
+    required this.palette,
+    this.icon,
+    this.muted = false,
+  });
+
+  final String value;
+  final VoidCallback onTap;
+
+  /// Passed in rather than read from the scope: this field is used inside
+  /// bottom sheets, which are built above the scope and would throw.
+  final Palette palette;
+  final IconData? icon;
+
+  /// Drawn quieter when it is showing "all" rather than a specific choice.
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = palette;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: p.surface2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: p.ring),
+        ),
+        child: Row(
+          children: <Widget>[
+            if (icon != null) ...<Widget>[
+              Icon(icon, size: 16, color: muted ? p.ink3 : p.ink2),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: muted ? FontWeight.w500 : FontWeight.w600,
+                  color: muted ? p.ink3 : p.ink,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.expand_more_rounded, size: 18, color: p.ink3),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The list behind a [PickerField]. Returns the chosen index, or null when he
+/// backs out without choosing.
+Future<int?> showPickerList(
+  BuildContext context, {
+  required String title,
+  required List<String> options,
+  required int selected,
+  required Palette p,
+  required MoneyStrings t,
+  required bool ar,
+  required MoneyStore store,
+}) {
+  return showModalBottomSheet<int>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    sheetAnimationStyle: kSheetStyle,
+    builder: (BuildContext ctx) => MoneyScope(
+      palette: p,
+      strings: t,
+      rtl: ar,
+      store: store,
+      child: Directionality(
+        textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            14,
+            Space.page,
+            14 + bottomInset(context),
+          ),
+          decoration: BoxDecoration(
+            color: p.sheet,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(Radii.panel),
+            ),
+            border: Border.all(color: p.ring),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                title,
+                style: MoneyText.base(
+                  p,
+                  size: 15,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: <Widget>[
+                    for (int i = 0; i < options.length; i++)
+                      GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop(i),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  options[i],
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 13.5,
+                                    w: i == selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: i == selected ? p.accentText : p.ink,
+                                    height: 1.2,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                              if (i == selected)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: p.accentText,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// A 6px progress bar.
 class Bar extends StatelessWidget {
   const Bar({super.key, required this.value, this.height = 6, this.track, this.fill});
@@ -444,6 +614,11 @@ class Bar extends StatelessWidget {
                 child: FractionallySizedBox(
                   widthFactor: value.clamp(0.0, 1.0),
                   heightFactor: 1,
+                  // GrowIn hands its child a tight width so the bar can grow,
+                  // which leaves this box filling the whole track; without this
+                  // the fill itself sat centred inside it. Directional, so it
+                  // starts from the right in Arabic.
+                  alignment: AlignmentDirectional.centerStart,
                   child: ColoredBox(color: fill ?? kAccent),
                 ),
               ),
@@ -505,14 +680,21 @@ class SectionHead extends StatelessWidget {
 
 /// One transaction row: plain glyph, title, sub, amount.
 class MoneyRow extends StatelessWidget {
-  const MoneyRow({super.key, required this.title, required this.sub, required this.amount, required this.isIncome, this.icon, this.showTop = true, this.onTap});
+  const MoneyRow({super.key, required this.title, required this.sub, required this.amount, required this.isIncome, this.icon, this.iconColor, this.showTop = true, this.onTap, this.note = ''});
   final String title;
   final String sub;
   final String amount;
   final bool isIncome;
   final IconData? icon;
+
+  /// A category's own colour, when the icon is a category's mark.
+  final Color? iconColor;
   final bool showTop;
   final VoidCallback? onTap;
+
+  /// A second, smaller line under the amount. A charge on a credit card puts
+  /// its due date here, in the same place and words the Accounts row uses.
+  final String note;
 
   @override
   Widget build(BuildContext context) {
@@ -525,15 +707,18 @@ class MoneyRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: <Widget>[
-          Container(
+          // A bare mark on every row. The tile behind income rows made one row
+          // on a list of six look like a different kind of row.
+          SizedBox(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(
-              color: isIncome ? p.pos.withValues(alpha: 0.14) : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
+            child: Center(
+              child: Icon(
+                icon ?? (isIncome ? Icons.south_west_rounded : Icons.north_east_rounded),
+                size: 16,
+                color: iconColor ?? (isIncome ? p.pos : p.ink3),
+              ),
             ),
-            alignment: Alignment.center,
-            child: Icon(icon ?? (isIncome ? Icons.south_west_rounded : Icons.north_east_rounded), size: 16, color: isIncome ? p.pos : p.ink3),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -550,9 +735,19 @@ class MoneyRow extends StatelessWidget {
           const SizedBox(width: 10),
           Directionality(
             textDirection: TextDirection.ltr,
-            child: Text(
-              '${isIncome ? '+' : '-'}$amount',
-              style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: isIncome ? p.pos : p.ink, height: 1.2, tracking: 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  '${isIncome ? '+' : '-'}$amount',
+                  style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: isIncome ? p.pos : p.ink, height: 1.2, tracking: 0),
+                ),
+                if (note.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(note, style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                ],
+              ],
             ),
           ),
         ],
@@ -986,6 +1181,7 @@ class CanvasSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Container(height: 1, color: p.ring),
+          if (label.isNotEmpty || value != null || trailing != null) ...<Widget>[
           const SizedBox(height: 16),
           Row(
             children: <Widget>[
@@ -1018,6 +1214,7 @@ class CanvasSection extends StatelessWidget {
               ],
             ],
           ),
+          ],
           const SizedBox(height: 12),
           child,
         ],
@@ -1028,10 +1225,13 @@ class CanvasSection extends StatelessWidget {
 
 /// One horizontal bar, split by category: readable at a glance.
 class CategoryBar extends StatelessWidget {
-  const CategoryBar({super.key, required this.values, required this.total, this.height = 12});
+  const CategoryBar({super.key, required this.values, required this.total, this.height = 12, this.colors});
   final List<double> values;
   final double total;
   final double height;
+
+  /// The same colours, in the same order, as the rows under the bar.
+  final List<Color>? colors;
 
   @override
   Widget build(BuildContext context) {
@@ -1050,7 +1250,9 @@ class CategoryBar extends StatelessWidget {
               if (i > 0) const SizedBox(width: 2),
               Expanded(
                 flex: (values[i] / total * 1000).round().clamp(1, 1000),
-                child: ColoredBox(color: kCategoryHues[i % kCategoryHues.length]),
+                child: ColoredBox(
+                  color: (colors != null && i < colors!.length) ? colors![i] : kCategoryHues[i % kCategoryHues.length],
+                ),
               ),
             ],
           ],
@@ -1070,6 +1272,7 @@ class CategoryShareRow extends StatelessWidget {
     required this.color,
     this.showTop = true,
     this.trailing,
+    this.icon,
   });
 
   final String name;
@@ -1078,6 +1281,10 @@ class CategoryShareRow extends StatelessWidget {
   final Color color;
   final bool showTop;
   final String? trailing;
+
+  /// The category's own mark, drawn in its colour. Rows that are not
+  /// categories (an account, say) keep the plain dot.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1088,7 +1295,10 @@ class CategoryShareRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: <Widget>[
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          if (icon != null)
+            SizedBox(width: 18, child: Icon(icon, size: 15, color: color))
+          else
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 9),
           Expanded(
             child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13, w: FontWeight.w500, height: 1.2, tracking: 0)),
@@ -1246,6 +1456,202 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) => old.points != points || old.single != single;
+}
+
+/// One series drawn as a line: a dot on every point, the fill under it faint,
+/// and the line drawn on from the left when it first appears. Straight segments
+/// rather than a smoothed curve, so the shape is the data and not an
+/// interpretation of it.
+class LineChart extends StatelessWidget {
+  const LineChart({
+    super.key,
+    required this.points,
+    required this.color,
+    this.height = 148,
+    this.scaleLabel = '',
+  });
+
+  final List<ChartPoint> points;
+  final Color color;
+  final double height;
+
+  /// The top of the scale, written at the head of the chart so a spike has a
+  /// value attached to it.
+  final String scaleLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: 1),
+        duration: kGrow,
+        curve: Curves.easeOutCubic,
+        builder: (BuildContext c, double t, Widget? _) => CustomPaint(
+          painter: _LinePainter(
+            points: points,
+            color: color,
+            baseline: p.ring,
+            tickColor: p.ink3,
+            progress: t,
+            rtl: scope.rtl,
+            scaleLabel: scaleLabel,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter({
+    required this.points,
+    required this.color,
+    required this.baseline,
+    required this.tickColor,
+    required this.progress,
+    required this.rtl,
+    required this.scaleLabel,
+  });
+
+  final List<ChartPoint> points;
+  final Color color;
+  final Color baseline;
+  final Color tickColor;
+  final double progress;
+
+  /// Time runs the way the page reads: in Arabic the first point sits on the
+  /// right, so the chart mirrors with the rest of the screen.
+  final bool rtl;
+  final String scaleLabel;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    const double tickBand = 16;
+    const double top = 8;
+    const double side = 6;
+    final double chartH = size.height - tickBand;
+    double maxV = 0;
+    for (final ChartPoint pt in points) {
+      if (pt.b > maxV) maxV = pt.b;
+    }
+    if (maxV <= 0) maxV = 1;
+
+    canvas.drawLine(
+      Offset(0, chartH),
+      Offset(size.width, chartH),
+      Paint()
+        ..color = baseline
+        ..strokeWidth = 1,
+    );
+
+    final int n = points.length;
+    final double usable = size.width - side * 2;
+    final double step = n == 1 ? 0 : usable / (n - 1);
+    final List<Offset> pts = <Offset>[
+      for (int i = 0; i < n; i++)
+        Offset(
+          n == 1
+              ? size.width / 2
+              : (rtl ? size.width - (side + step * i) : side + step * i),
+          chartH - (points[i].b / maxV) * (chartH - top),
+        ),
+    ];
+
+    // The whole path, then only the drawn part of it, so the line arrives
+    // rather than appearing.
+    final Path full = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (int i = 1; i < pts.length; i++) {
+      full.lineTo(pts[i].dx, pts[i].dy);
+    }
+    final Path drawn = _partial(full, progress);
+
+    if (progress > 0) {
+      // Faint fill under the line, so three points still read as a series.
+      final Path area = Path.from(drawn)
+        ..lineTo(drawn.getBounds().right, chartH)
+        ..lineTo(drawn.getBounds().left, chartH)
+        ..close();
+      canvas.drawPath(
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[color.withValues(alpha: 0.18), color.withValues(alpha: 0)],
+          ).createShader(Rect.fromLTWH(0, 0, size.width, chartH)),
+      );
+      canvas.drawPath(
+        drawn,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    // A dot per point, appearing as the line reaches it. Distance is measured
+    // along the segments themselves, so the dots land with the line and not
+    // ahead of it.
+    final double r = n > 16 ? 2.2 : 3.4;
+    final List<double> cum = <double>[0];
+    double total = 0;
+    for (int i = 1; i < pts.length; i++) {
+      total += (pts[i] - pts[i - 1]).distance;
+      cum.add(total);
+    }
+    for (int i = 0; i < pts.length; i++) {
+      final double at = total == 0 ? 0 : cum[i] / total;
+      if (progress <= 0 || at > progress + 0.001) continue;
+      canvas.drawCircle(pts[i], r, Paint()..color = color);
+      if (i == 0 || i == pts.length - 1) {
+        canvas.drawCircle(pts[i], r + 2.6, Paint()..color = color.withValues(alpha: 0.22));
+      }
+    }
+
+    for (int i = 0; i < pts.length; i++) {
+      final String tick = points[i].tick;
+      if (tick.isEmpty) continue;
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: tick,
+          style: TextStyle(fontFamily: kFont, fontFamilyFallback: kFontFallback, fontSize: 9.5, color: tickColor),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final double x = (pts[i].dx - tp.width / 2).clamp(0.0, size.width - tp.width);
+      tp.paint(canvas, Offset(x, chartH + 3));
+    }
+
+    if (scaleLabel.isNotEmpty) {
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: scaleLabel,
+          style: TextStyle(fontFamily: kFont, fontFamilyFallback: kFontFallback, fontSize: 9.5, color: tickColor),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(rtl ? size.width - tp.width : 0, 0));
+    }
+  }
+
+  Path _partial(Path full, double t) {
+    if (t >= 1) return full;
+    final Path out = Path();
+    for (final dynamic m in full.computeMetrics()) {
+      out.addPath(m.extractPath(0, (m.length as double) * t), Offset.zero);
+    }
+    return out;
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) => old.progress != progress || old.points != points || old.color != color;
 }
 
 /// Fourteen days from today, with a dot under the days something falls due.

@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import '../design/motion.dart';
 
 import '../data/api.dart';
+import '../data/models.dart';
 import '../data/store.dart';
+import '../design/components.dart';
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
+import 'lock_reset.dart';
+import 'verify_page.dart';
 
-/// The gate. Nothing opens until the server answers with a token, and there is
-/// no path where a failed sign-in still gets in.
+/// Opens the account screen over whatever is on screen. Used from Settings once
+/// the app is open; the app's opening screen uses [SignInPage] with `gate: true`.
 Future<void> showSignInPage(BuildContext context, {required MoneyStore store}) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
@@ -18,63 +22,204 @@ Future<void> showSignInPage(BuildContext context, {required MoneyStore store}) {
         strings: scope.strings,
         rtl: scope.rtl,
         store: store,
-        child: _SignInPage(store: store),
+        child: SignInPage(store: store, gate: false),
       ),
     ),
   );
 }
 
-class _SignInPage extends StatefulWidget {
-  const _SignInPage({required this.store});
+/// The gate. Nothing opens until the server answers with a token, and there is
+/// no path where a failed sign-in still gets in. Guest is the one way past it
+/// without an account, and it is a choice he makes here, once.
+///
+/// Three things happen on this one screen, because they are the same form with
+/// different fields: signing in, creating an account, and asking for a reset
+/// link. The words are the web build's own, not a second phrasing of them.
+class SignInPage extends StatefulWidget {
+  const SignInPage({super.key, required this.store, this.gate = false});
+
   final MoneyStore store;
 
+  /// True when this is the app's opening screen: there is nothing behind it, so
+  /// it never pops, and it offers guest mode.
+  final bool gate;
+
   @override
-  State<_SignInPage> createState() => _SignInPageState();
+  State<SignInPage> createState() => _SignInPageState();
 }
 
-class _SignInPageState extends State<_SignInPage> {
+class _SignInPageState extends State<SignInPage> {
   static const MoneyApiClient _api = MoneyApiClient();
 
   final TextEditingController _identity = TextEditingController();
   final TextEditingController _password = TextEditingController();
+  final TextEditingController _username = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+
+  String _mode = 'in'; // in, up
   bool _busy = false;
-  String? _error;
+  String _error = '';
+  String _info = '';
+
+  /// Review hook: ?auth=up or ?auth=forgot opens that mode directly, so its
+  /// layout can be looked at without driving a tap through the harness.
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.gate) return;
+    if ((Uri.base.queryParameters['auth'] ?? '') == 'up') _mode = 'up';
+  }
 
   @override
   void dispose() {
     _identity.dispose();
     _password.dispose();
+    _username.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
+  MoneyStrings get _t => MoneyStrings(widget.store.uiLang);
+
+  void _switch(String mode) {
+    setState(() {
+      _mode = mode;
+      _error = '';
+      _info = '';
+    });
+  }
+
+  bool _emailOk(String v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v);
+
   Future<void> _submit() async {
+    final MoneyStrings t = _t;
+    final String email = _identity.text.trim();
     setState(() {
       _busy = true;
-      _error = null;
+      _error = '';
+      _info = '';
     });
-    final SignInResult r = await _api.login(_identity.text.trim(), _password.text);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (r.ok) {
-        _error = null;
-      } else if (r.unreachable) {
-        _error = MoneyStrings(widget.store.uiLang).cannotReachServer;
-      } else {
-        _error = r.message;
+
+    if (_mode == 'up') {
+      final String username = _username.text.trim();
+      final String password = _password.text;
+      if (!_emailOk(email)) {
+        setState(() {
+          _busy = false;
+          _error = t.authEmailBad;
+        });
+        return;
       }
-    });
-    if (!r.ok) return;
-    final MoneyStrings t = MoneyStrings(widget.store.uiLang);
+      if (!RegExp(r'^[A-Za-z0-9._]{3,20}$').hasMatch(username)) {
+        setState(() {
+          _busy = false;
+          _error = t.authUserBad;
+        });
+        return;
+      }
+      if (password.length < 8) {
+        setState(() {
+          _busy = false;
+          _error = t.authPwShort;
+        });
+        return;
+      }
+      if (password != _confirm.text) {
+        setState(() {
+          _busy = false;
+          _error = t.authPwDiff;
+        });
+        return;
+      }
+      final SignInResult created = await _api.signUp(email, username, password);
+      if (!mounted) return;
+      if (!created.ok) {
+        setState(() {
+          _busy = false;
+          // The server's own words, except where it names the username, which
+          // is the case he can actually fix.
+          final String m = (created.message ?? '').toLowerCase();
+          _error = created.unreachable
+              ? t.authNet
+              : (m.contains('user') || m.contains('taken') || m.contains('exists'))
+                  ? t.authNameTaken
+                  : (created.message ?? t.authBad);
+        });
+        return;
+      }
+      await _afterToken(created);
+      // A new account starts unverified. The step that earns the badge comes
+      // right after it, and it can be put off.
+      if (!created.verified && mounted) {
+        await showVerifyPage(context, store: widget.store, gate: true);
+      }
+      return;
+    }
+
+    final SignInResult r = await _api.login(email, _password.text);
+    if (!mounted) return;
+    if (!r.ok) {
+      final String m = (r.message ?? '').toLowerCase();
+      setState(() {
+        _busy = false;
+        _error = r.unreachable
+            ? t.authNet
+            : m.contains('too many') || m.contains('429')
+                ? t.authLim
+                : t.authBad;
+      });
+      return;
+    }
+    await _afterToken(r);
+  }
+
+  /// What happens once the server has given a token, whichever form produced
+  /// it. The account is read before the app opens, so the seed is never on
+  /// screen beside his numbers.
+  Future<void> _afterToken(SignInResult r) async {
+    final bool wasGuest = widget.store.guest;
+    final List<Entry> guestEntries = wasGuest ? List<Entry>.of(widget.store.data.entries) : <Entry>[];
     widget.store.accountToken = r.token!;
     widget.store.accountEmail = r.email ?? _identity.text.trim();
     widget.store.accountVerified = r.verified;
-    // One read-only load straight after sign-in, so the app shows the
-    // account's numbers rather than the demo ones the moment the sheet closes.
+    await _openAccount(wasGuest: wasGuest, guestEntries: guestEntries);
+  }
+
+  Future<void> _openAccount({required bool wasGuest, required List<Entry> guestEntries}) async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    final MoneyStrings t = _t;
+    // Held before the read, because the read replaces what is in memory.
+    if (wasGuest) await widget.store.holdGuestEntries(guestEntries);
     final String? loadError = await widget.store.loadFromAccount();
     if (!mounted) return;
-    widget.store.showToast(loadError ?? t.signedInToast);
-    if (loadError == null) Navigator.of(context).pop();
+    if (loadError != null) {
+      setState(() {
+        _busy = false;
+        _error = '${t.accountLoadFailed}\n$loadError';
+      });
+      return;
+    }
+    await widget.store.rememberSession();
+    await widget.store.enterAccount();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    widget.store.showToast(wasGuest && guestEntries.isNotEmpty ? t.guestStaysOnPhone : t.signedInToast);
+    if (!widget.gate) Navigator.of(context).pop();
+  }
+
+  /// The token is already in memory after a failed load, so a retry does not ask
+  /// for the password again.
+  Future<void> _retryLoad() => _openAccount(wasGuest: widget.store.guest, guestEntries: widget.store.pendingEntries);
+
+  Future<void> _continueAsGuest() async {
+    setState(() => _busy = true);
+    await widget.store.enterGuest();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!widget.gate) Navigator.of(context).pop();
   }
 
   @override
@@ -82,6 +227,10 @@ class _SignInPageState extends State<_SignInPage> {
     final MoneyScope scope = MoneyScope.of(context);
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
+
+    final String title = _mode == 'up' ? t.authSignupTitle : t.authSignInTitle;
+    final String sub = _mode == 'up' ? t.authSignupSub : t.authSignInSub;
+    final String primary = _mode == 'up' ? t.authCreate : t.signInSubmit;
 
     return Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -92,24 +241,46 @@ class _SignInPageState extends State<_SignInPage> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 40, Space.page, 28 + bottomInset(context)),
             children: <Widget>[
-              Container(
-                width: 54,
-                height: 54,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(colors: <Color>[kAccent, kAccentSecond])),
-                child: Text('M', style: MoneyText.base(p, size: 24, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: BrandMark(size: 54),
               ),
               const SizedBox(height: 22),
-              Text(t.signInTitle, style: MoneyText.base(p, size: 26, w: FontWeight.w700, height: 1.15, tracking: -0.02)),
+              Text(title, style: MoneyText.base(p, size: 26, w: FontWeight.w700, height: 1.15, tracking: -0.02)),
               const SizedBox(height: 6),
-              Text(t.signInBody, style: MoneyText.base(p, size: 13, color: p.ink3, height: 1.45, tracking: 0)),
+              Text(sub, style: MoneyText.base(p, size: 13, color: p.ink3, height: 1.45, tracking: 0)),
               const SizedBox(height: 24),
               _field(p, t.emailLabel, _identity, false),
+              if (_mode == 'up') ...<Widget>[
+                const SizedBox(height: 12),
+                _field(p, t.authUserLabel, _username, false),
+              ],
               const SizedBox(height: 12),
               _field(p, t.passwordLabel, _password, true),
-              if (_error != null) ...<Widget>[
+              if (_mode == 'up') ...<Widget>[
                 const SizedBox(height: 12),
-                Text(_error!, style: MoneyText.base(p, size: 12, color: p.neg, height: 1.4, tracking: 0)),
+                _field(p, t.authConfirm, _confirm, true),
+              ],
+              if (_error.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(_error, style: MoneyText.base(p, size: 12, color: p.neg, height: 1.4, tracking: 0)),
+                if (widget.store.accountToken.isNotEmpty && _mode == 'in') ...<Widget>[
+                  const SizedBox(height: 10),
+                  GestureDetector(
+                    onTap: _busy ? null : _retryLoad,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                      child: Text(t.tryAgain, style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                    ),
+                  ),
+                ],
+              ],
+              if (_info.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(_info, style: MoneyText.base(p, size: 12, color: p.pos, height: 1.4, tracking: 0)),
               ],
               const SizedBox(height: 18),
               GestureDetector(
@@ -119,14 +290,66 @@ class _SignInPageState extends State<_SignInPage> {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
-                  child: Text(_busy ? t.signInBusy : t.signInSubmit, style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                  child: Text(_busy ? t.authWait : primary, style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(t.signInNote, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+              const SizedBox(height: 14),
+              if (_mode == 'in') ...<Widget>[
+                Text(t.signInNote, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    _link(t.authNewHere, () => _switch('up'), p),
+                    _link(t.authForgot, () async {
+                      final MoneyScope scope = MoneyScope.of(context);
+                      await showPasswordReset(context, palette: scope.palette, strings: scope.strings, mode: ResetMode.password);
+                    }, p),
+                  ],
+                ),
+              ] else
+                _link(t.authHave, () => _switch('in'), p),
+              if (widget.gate && _mode == 'in') ...<Widget>[
+                const SizedBox(height: 26),
+                Row(
+                  children: <Widget>[
+                    Expanded(child: Divider(color: p.ring, height: 1)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(t.orLabel, style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.2, tracking: 0.04)),
+                    ),
+                    Expanded(child: Divider(color: p.ring, height: 1)),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                GestureDetector(
+                  onTap: _busy ? null : _continueAsGuest,
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
+                    child: Text(t.guestEnter, style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: p.ink, height: 1.2, tracking: 0)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(t.guestEnterBody, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _link(String label, VoidCallback onTap, Palette p) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(label, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.accentText, height: 1.3, tracking: 0)),
       ),
     );
   }
