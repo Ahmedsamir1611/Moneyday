@@ -362,6 +362,27 @@ class MoneyStrings {
     return 'From $range · ${n == 1 ? '1 sender' : '$n senders'}';
   }
   String get importNoneChosen => ar ? 'اختار مرسل واحد على الأقل' : 'Choose at least one sender';
+  String get importAlready => ar ? 'متضاف' : 'Already added';
+  String get importNoAccount => ar ? 'مفيش حساب' : 'No account';
+  String get importNothingPicked => ar ? 'مفيش حاجة مختارة' : 'Nothing selected';
+  String importFound(int n) {
+    if (ar) {
+      if (n == 0) return 'مفيش رسايل تتضاف';
+      if (n == 1) return 'رسالة واحدة جاهزة';
+      if (n == 2) return 'رسالتين جاهزين';
+      return '$n رسايل جاهزة';
+    }
+    return n == 0 ? 'Nothing to add' : (n == 1 ? '1 message ready' : '$n messages ready');
+  }
+  String importCommit(int n) {
+    if (ar) {
+      if (n == 0) return 'ضيف';
+      if (n == 1) return 'ضيف رسالة';
+      if (n == 2) return 'ضيف رسالتين';
+      return 'ضيف $n رسايل';
+    }
+    return n == 0 ? 'Add' : (n == 1 ? 'Add 1 message' : 'Add $n messages');
+  }
 
   // ---- The accounts the automation reads from ----
   String get autoAccounts => ar ? 'الحسابات' : 'Accounts';
@@ -379,6 +400,12 @@ class MoneyStrings {
   String teachWhy(String reason) {
     if (reason == 'no amount') return teachWhyNoAmount;
     if (reason == 'no direction') return teachWhyNoDirection;
+    // The web page's own reason, and the one he will see most: a sender no
+    // bank on the list accepts.
+    if (reason == 'sender not allowed') {
+      return ar ? 'المرسل مش في قايمة أي بنك' : 'The sender is not on any bank\'s list';
+    }
+    if (reason == 'no account') return ar ? 'مفيش حساب للبنك ده' : 'No account for that bank yet';
     return ar ? 'الرسالة مش واضحة' : 'The message could not be read';
   }
   String get teachAmount => ar ? 'المبلغ' : 'Amount';
@@ -392,6 +419,34 @@ class MoneyStrings {
   String get teachAmountNeeded => ar ? 'اكتب المبلغ' : 'Enter an amount';
   String get teachLearned => ar ? 'اتعلمت الاتجاه للمرسل ده' : 'Learned the direction for this sender';
   String get teachSkipped => ar ? 'اتشالت من القايمة' : 'Taken off the list';
+
+  /// "Link and add": the web page's one-tap answer to a sender it has never
+  /// been told to accept.
+  String get autoBanksLabel => ar ? 'البنوك' : 'Banks';
+  String get autoInto => ar ? 'بيتسجل في' : 'Into';
+  String get autoNoAccountForBank => ar ? 'مفيش حساب للبنك ده لسه' : 'No account for this bank yet';
+  String get autoAccountGone => ar ? 'الحساب اللي اخترته مش موجود' : 'The account you chose is gone';
+  String get autoReadsSms => ar ? 'يقرأ رسايل البنك' : 'Reads the bank text messages';
+  String get autoReadsApp => ar ? 'يقرأ اللي تطبيق البنك بيظهره' : 'Reads what the bank app shows';
+  String get autoNoBankApp => ar ? 'مفيش تطبيق بنك على الموبايل' : 'No bank app found on this phone';
+  String get autoNoSenders => ar ? 'مفيش أرقام مقبولة لسه' : 'No senders accepted yet';
+  /// Above the account chips, so they cannot be mistaken for senders.
+  String get autoGoesInto => ar ? 'بيتسجل في' : 'Goes into';
+  /// The rules he taught, listed on the bank they belong to.
+  String get autoRulesTaught => ar ? 'قواعد علّمتها' : 'Rules you taught';
+  /// A bank that reads but has nowhere to write must say so where the switch is.
+  String get autoNoAccountWarn => ar
+      ? 'الرسايل هتستنى: مفيش حاجة بتتسجل لحد ما تختار حساب تحت.'
+      : 'Messages will wait: nothing is written until you pick an account below.';
+  String get autoRemoveBank => ar ? 'شيل البنك ده' : 'Remove this bank';
+  String get autoAddBank => ar ? 'ضيف بنك' : 'Add a bank';
+  String get autoNoBanks => ar
+      ? 'لسه مفيش بنوك. ضيف بنك تحت، أو ضيف حساب من شاشة الحسابات وهو بيظهر هنا لوحده.'
+      : 'No banks yet. Add one below, or add an account from the Accounts screen and it appears here by itself.';
+  String get autoLinkAndAdd => ar ? 'اربط وضيف' : 'Link and add';
+  String get autoLinkTitle => ar ? 'يتسجل في أنهي حساب؟' : 'Which account does it go into?';
+  String get autoLinkNoAccount => ar ? 'ضيف حساب الأول من شاشة الحسابات.' : 'Add an account first, from the Accounts screen.';
+  String get autoLinkToast => ar ? 'المرسل اتاربط، والرسالة اتسجلت.' : 'The sender is linked and the message is in.';
   String smsReport(int written, int held) {
     if (ar) {
       final String w = written == 0 ? 'مفيش حركة جديدة' : (written == 1 ? 'اتسجلت حركة واحدة' : 'اتسجلت $written حركات');
