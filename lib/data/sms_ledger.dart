@@ -8,6 +8,8 @@
 /// allowed to rename it again.
 library;
 
+import 'sms_inbox.dart';
+
 /// One sender the app writes from.
 class SmsSource {
   SmsSource({
@@ -205,6 +207,39 @@ class SmsLedger {
 }
 
 /// What one pass over the phone's messages did.
+/// One old message the import understood, waiting for him to tick it.
+class ImportCandidate {
+  ImportCandidate({
+    required this.message,
+    required this.amount,
+    required this.outgoing,
+    required this.when,
+    required this.date,
+    required this.accountId,
+    required this.merchant,
+    required this.bankName,
+    required this.dedupeKey,
+    required this.dup,
+    required this.noAccount,
+  });
+
+  final SmsMessage message;
+  final double amount;
+  final bool outgoing;
+  final DateTime when;
+  final String date;
+  final String accountId;
+  final String merchant;
+  final String bankName;
+  final String dedupeKey;
+
+  /// Already in the ledger, so it is shown dimmed and cannot be ticked.
+  final bool dup;
+
+  /// No account to put it in: shown with that reason, not tickable.
+  final bool noAccount;
+}
+
 class SmsIngestReport {
   const SmsIngestReport({
     this.written = 0,

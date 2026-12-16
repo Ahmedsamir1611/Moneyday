@@ -181,4 +181,14 @@ class AutoBook {
   }
 }
 
+/// The shape of a message: its words kept, its numbers folded away, so a rule
+/// taught on "purchase of EGP 240.00 at SHOP" also answers the same bank's
+/// "purchase of EGP 75.00 at UBER".
+String ruleShape(String body) {
+  final String flat = body.toLowerCase().replaceAll(RegExp(r'[\r\n\t]+'), ' ');
+  final String noDigits = flat.replaceAll(RegExp(r'\d+'), '#');
+  final String tight = noDigits.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return tight.length > 90 ? tight.substring(0, 90) : tight;
+}
+
 String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');

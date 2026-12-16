@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/automation.dart';
+import '../data/banks.dart';
 import '../data/models.dart';
 import '../data/sms_inbox.dart';
 import '../data/sms_ledger.dart';
@@ -47,11 +49,6 @@ class _AutomationPageState extends State<_AutomationPage> {
 
   bool _reading = false;
 
-  /// What the messages on this phone say about the accounts he already has:
-  /// the sender each account's own keys point at, and how many messages that
-  /// account's keys caught. Accounts seed the discovery; he never types a
-  /// sender name before the app has looked.
-  Map<String, _AccountDiscovery> _discovered = <String, _AccountDiscovery>{};
 
   Future<void> _discover() async {
     if (widget.store.data.accounts.isEmpty) return;
@@ -79,8 +76,20 @@ class _AutomationPageState extends State<_AutomationPage> {
       }
       if (bestSender.isNotEmpty) found[e.key] = _AccountDiscovery(bestSender, bestCount);
     }
+    // What the inbox says about his accounts is also what the bank cards show:
+    // the sender an account's own keys point at becomes a sender its bank
+    // accepts, so the next message from it is read without a question.
+    bool changed = false;
+    for (final MapEntry<String, _AccountDiscovery> e in found.entries) {
+      final AutoBank? b = widget.store.auto.byId(widget.store.bankIdOfAccount(e.key));
+      if (b != null && !b.accepts(e.value.sender)) {
+        b.senders.add(e.value.sender);
+        changed = true;
+      }
+    }
+    if (changed) await widget.store.saveAuto();
     if (!mounted) return;
-    setState(() => _discovered = found);
+    setState(() {});
   }
 
   @override
@@ -92,7 +101,8 @@ class _AutomationPageState extends State<_AutomationPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final Palette p = widget.store.lightTheme ? Palette.light : Palette.dark;
-        _openImport(p, MoneyStrings(widget.store.uiLang), step: reviewImport == 'senders' ? 1 : 0);
+        _openImport(p, MoneyStrings(widget.store.uiLang),
+            step: reviewImport == 'senders' ? 1 : 0, demo: reviewImport == 'candidates');
       });
     }
   }
@@ -187,9 +197,11 @@ class _AutomationPageState extends State<_AutomationPage> {
         // The linkage: which accounts it reads from, and which sender feeds
         // each one. This is the same model the Accounts list draws, seen from
         // the reading side. It is not a log of what was written.
-        Text(t.autoAccounts.toUpperCase(), style: MoneyText.label(p)),
+        Text(t.autoBanksLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
-        _accounts(p, t),
+        _banks(p, t),
+        const SizedBox(height: 14),
+        _addBank(p, t),
         const SizedBox(height: 20),
         if (held.isNotEmpty) ...<Widget>[
           _queue(p, t, held, context),
@@ -267,149 +279,258 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// One row per account the automation writes into, with the senders behind
   /// it. An account it made from a message carries the same "from messages"
   /// mark the Accounts list gives it.
-  Widget _accounts(Palette p, MoneyStrings t) {
-    final List<SmsSource> sources = widget.store.sms.sources;
-    if (sources.isEmpty) {
+  /// One card per bank, the shape the web automation page uses: what it reads,
+  /// where its money goes, the senders it accepts, and the way to take it off.
+  Widget _banks(Palette p, MoneyStrings t) {
+    final List<AutoBank> banks = widget.store.auto.banks;
+    if (banks.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(Radii.panel),
-          border: Border.all(color: p.ring),
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(Icons.account_balance_rounded, size: 17, color: p.ink3),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(t.autoAccountsEmpty,
-                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
-            ),
-          ],
-        ),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+        child: Text(t.autoNoBanks,
+            style: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink3, height: 1.35, tracking: 0)),
       );
     }
-
-    // One account can be fed by more than one sender, so the senders are
-    // gathered per account rather than one row per sender.
-    // Every account he has, not only the ones a sender already writes into:
-    // an account he just added is exactly the one he expects to see here.
-    final Map<String, List<SmsSource>> byAccount = <String, List<SmsSource>>{};
-    for (final Account a in widget.store.data.accounts) {
-      byAccount[a.id] = <SmsSource>[];
-    }
-    for (final SmsSource src in sources) {
-      byAccount.putIfAbsent(src.accountId, () => <SmsSource>[]).add(src);
-    }
-
-    final List<Widget> rows = <Widget>[];
-    for (final MapEntry<String, List<SmsSource>> e in byAccount.entries) {
-      final int i = widget.store.data.accounts.indexWhere((Account a) => a.id == e.key);
-      if (i < 0) continue;
-      final Account a = widget.store.data.accounts[i];
-      final _AccountDiscovery? seen = _discovered[a.id];
-      // The sender is only worth printing where it says something the account's
-      // own name does not: printing "CIB" under "CIB" is the same name twice.
-      // The sender id as it arrives, shown only where it says something the
-      // account's own name does not: printing "CIB" under "CIB" is one name
-      // twice. Where he renamed the account, the sender is the new fact.
-      final List<String> senders = e.value
-          .map((SmsSource s) => s.sender.toUpperCase())
-          .where((String n) => n.toLowerCase() != a.name.toLowerCase())
-          .toSet()
-          .toList();
-      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: p.ring));
-      rows.add(Padding(
+    final List<Widget> cards = <Widget>[];
+    for (final AutoBank b in banks) {
+      final int at = widget.store.data.accounts.indexWhere((Account a) => a.id == b.accountId);
+      final Account? linked = at >= 0 ? widget.store.data.accounts[at] : null;
+      final String meta = linked != null
+          ? '${t.autoInto} ${linked.name}'
+          : (b.accountId.isEmpty ? t.autoNoAccountForBank : t.autoAccountGone);
+      cards.add(Container(
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Row(
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.ring)),
-              child: a.icon.startsWith('assets/')
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
-                      child: Image.asset(a.icon, width: 22, height: 22, fit: BoxFit.contain),
-                    )
-                  : Icon(a.kind == 'wallet' ? Icons.account_balance_wallet_rounded : Icons.account_balance_rounded,
-                      size: 17, color: p.ink2),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.ring)),
+                  child: Text(b.name(t.ar).substring(0, 1).toUpperCase(),
+                      style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0)),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Flexible(
-                        child: Text(a.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
-                      ),
-                      if (e.value.any((SmsSource s) => s.created)) ...<Widget>[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: p.accentWash, borderRadius: BorderRadius.circular(6)),
-                          child: Text(t.fromMessages,
-                              style: MoneyText.base(p, size: 9.5, w: FontWeight.w700, color: p.accentText, height: 1.1, tracking: 0)),
-                        ),
-                      ],
+                      Text(b.name(t.ar),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
+                      const SizedBox(height: 2),
+                      Text(meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MoneyText.base(p, size: 10.5, w: FontWeight.w500,
+                              color: linked != null ? p.ink3 : p.warn, height: 1.15, tracking: 0)),
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    seen != null
-                        ? '${seen.sender} · ${t.smsCount(seen.count)}'
-                        : (senders.isNotEmpty ? '${senders.join(', ')} · ${_kindLabel(t, a.kind)}' : t.autoNoSenderYet),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.ink3, height: 1.15, tracking: 0),
-                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // One switch per source, each beside the sentence that says what it
+            // reads. A source with nothing to read says so instead of offering
+            // a switch that would do nothing.
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(t.autoReadsSms,
+                      style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink2, height: 1.2, tracking: 0)),
+                ),
+                _switch(p, b.sms, () => widget.store.setAutoSource(b.id, sms: !b.sms)),
+              ],
+            ),
+            // One source, and only the one that works: bank app notifications
+            // are not read in this build, so there is no second switch and no
+            // line about a bank app being missing. A control that cannot do
+            // anything is worse than no control.
+            const SizedBox(height: 10),
+            if (b.senders.isEmpty)
+              Text(t.autoNoSenders,
+                  style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0))
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  for (final String sender in b.senders)
+                    GestureDetector(
+                      onTap: () async {
+                        await widget.store.removeAutoSender(b.id, sender);
+                        if (mounted) setState(() {});
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.ring)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(sender, textDirection: TextDirection.ltr,
+                                style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
+                            const SizedBox(width: 5),
+                            Icon(Icons.close_rounded, size: 11, color: p.ink3),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
-            if (seen != null && !senders.contains(seen.sender.toUpperCase())) ...<Widget>[
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () async {
-                  await widget.store.linkSender(seen.sender, a.id);
-                  if (mounted) setState(() {});
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: p.accentWash, borderRadius: BorderRadius.circular(9)),
-                  child: Text(t.autoLinkSender,
-                      style: MoneyText.base(p, size: 10.5, w: FontWeight.w700, color: p.accentText, height: 1.1, tracking: 0)),
-                ),
+            if (b.rules.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(t.autoRulesTaught, style: MoneyText.label(p)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  for (final AutoRule r in b.rules)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.ring)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(r.dir < 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, size: 11, color: p.ink3),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 190),
+                            child: Text(r.label(t.ar),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
-            ] else if (senders.isNotEmpty) ...<Widget>[
-              const SizedBox(width: 8),
-              Text(senders.join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.ltr,
-                  style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: p.ink3, height: 1.15, tracking: 0)),
             ],
+            if (linked == null && b.sms) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(widget.store.data.accounts.isEmpty ? t.autoLinkNoAccount : t.autoNoAccountWarn,
+                  style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: p.warn, height: 1.25, tracking: 0)),
+            ],
+            if (widget.store.data.accounts.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 10),
+              // Where its money goes, changed in place. The label is what keeps
+              // these chips from reading as senders.
+              Text(t.autoGoesInto, style: MoneyText.label(p)),
+              const SizedBox(height: 6),
+              Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final Account a in widget.store.data.accounts)
+                  GestureDetector(
+                    onTap: () async {
+                      await widget.store.setAutoAccount(b.id, a.id);
+                      if (mounted) setState(() {});
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: a.id == b.accountId ? p.accentWash : p.surface2,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: a.id == b.accountId ? kAccent : p.ring),
+                      ),
+                      child: Text(a.name,
+                          style: MoneyText.base(p, size: 10.5, w: FontWeight.w700,
+                              color: a.id == b.accountId ? p.accentText : p.ink2, height: 1.1, tracking: 0)),
+                    ),
+                  ),
+              ],
+              ),
+            ],
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: () async {
+                await widget.store.removeAutoBank(b.id);
+                if (mounted) setState(() {});
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: p.ring)),
+                child: Text(t.autoRemoveBank,
+                    style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+              ),
+            ),
           ],
         ),
       ));
     }
+    return Column(children: cards);
+  }
+
+  /// Add a bank from the catalog, or one he types himself with its sender.
+  Widget _addBank(Palette p, MoneyStrings t) {
+    final Set<String> have = <String>{for (final AutoBank b in widget.store.auto.banks) b.id};
+    final List<Bank> rest = kBanks.where((Bank b) => !have.contains(b.id)).toList();
     return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(Radii.panel),
-        border: Border.all(color: p.ring),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(t.autoAddBank, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink, height: 1.2, tracking: 0)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final Bank b in rest.take(8))
+                GestureDetector(
+                  onTap: () async {
+                    await widget.store.addAutoBank(id: b.id, en: b.en, ar: b.ar);
+                    if (mounted) setState(() {});
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(9), border: Border.all(color: p.ring)),
+                    child: Text('+ ${b.name(t.ar)}',
+                        style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
-      child: Column(children: rows),
     );
   }
 
-  Future<void> _openImport(Palette p, MoneyStrings t, {int step = 0}) async {
+  Widget _switch(Palette p, bool on, VoidCallback tap) {
+    return GestureDetector(
+      onTap: tap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 44,
+        height: 26,
+        padding: const EdgeInsets.all(3),
+        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: on ? kAccent : p.surface2,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: on ? kAccent : p.ring),
+        ),
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(color: on ? Colors.white : p.ink3, shape: BoxShape.circle),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openImport(Palette p, MoneyStrings t, {int step = 0, bool demo = false}) async {
     final bool? ran = await showModalBottomSheet<bool>(
       useSafeArea: true,
       context: context,
@@ -417,23 +538,10 @@ class _AutomationPageState extends State<_AutomationPage> {
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => Directionality(
         textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-        child: _ImportSheet(store: widget.store, p: p, t: t, step: step),
+        child: _ImportSheet(store: widget.store, p: p, t: t, step: step, demo: demo),
       ),
     );
     if (ran == true) widget.store.showToast(t.autoImportToast);
-  }
-
-  static String _kindLabel(MoneyStrings t, String kind) {
-    switch (kind) {
-      case 'bank':
-        return t.kindBank;
-      case 'wallet':
-        return t.kindWallet;
-      case 'card':
-        return t.kindCard;
-      default:
-        return t.kindCash;
-    }
   }
 
   /// The one card for a device that has not allowed reading yet: the state, one
@@ -561,12 +669,12 @@ class _AutomationPageState extends State<_AutomationPage> {
                       ),
                       const SizedBox(width: 10),
                       GestureDetector(
-                        onTap: () => _teach(p, t, h),
+                        onTap: () => h.reason == 'sender not allowed' ? _linkAndAdd(p, t, h) : _teach(p, t, h),
                         behavior: HitTestBehavior.opaque,
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
-                          child: Text(t.autoTeach,
+                          child: Text(h.reason == 'sender not allowed' ? t.autoLinkAndAdd : t.autoTeach,
                               style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
                         ),
                       ),
@@ -583,6 +691,70 @@ class _AutomationPageState extends State<_AutomationPage> {
         ],
       ),
     );
+  }
+
+  /// The web page's "Link and add": one tap records the sender on the bank and
+  /// writes this message into the account he picks, so the next message from
+  /// the same sender is read without asking.
+  Future<void> _linkAndAdd(Palette p, MoneyStrings t, HeldSms h) async {
+    final List<Account> accounts = widget.store.data.accounts;
+    if (accounts.isEmpty) {
+      widget.store.showToast(t.autoLinkNoAccount);
+      return;
+    }
+    final String? picked = accounts.length == 1
+        ? accounts.single.id
+        : await showModalBottomSheet<String>(
+            useSafeArea: true,
+            context: context,
+            backgroundColor: Colors.transparent,
+            builder: (BuildContext ctx) => Directionality(
+              textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(ctx)),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(t.autoLinkTitle,
+                        style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                    const SizedBox(height: 12),
+                    for (final Account a in accounts)
+                      GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop(a.id),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(Icons.account_balance_rounded, size: 17, color: p.ink2),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(a.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.ink, height: 1.2, tracking: 0)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+    if (picked == null) return;
+    await widget.store.teachHeld(h.id, amount: h.amount, outgoing: true, accountId: picked);
+    if (mounted) setState(() {});
+    widget.store.showToast(t.autoLinkToast);
   }
 
   Future<void> _teach(Palette p, MoneyStrings t, HeldSms h) async {
@@ -676,11 +848,15 @@ class _AutomationPageState extends State<_AutomationPage> {
 /// choice he made. The summary line carries both choices back to him before he
 /// commits.
 class _ImportSheet extends StatefulWidget {
-  const _ImportSheet({required this.store, required this.p, required this.t, this.step = 0});
+  const _ImportSheet({required this.store, required this.p, required this.t, this.step = 0, this.demo = false});
   final MoneyStore store;
   final Palette p;
   final MoneyStrings t;
   final int step;
+
+  /// Review hook only: this box has no phone to read, so the sheet is fed the
+  /// seeded banks' own senders to show the candidate list it would show.
+  final bool demo;
 
   @override
   State<_ImportSheet> createState() => _ImportSheetState();
@@ -697,6 +873,11 @@ class _ImportSheetState extends State<_ImportSheet> {
   bool _busy = false;
   String _note = '';
 
+  /// What the read found, once it has run. Nothing is written until he ticks
+  /// and adds: the scan is the same look the web page takes.
+  List<ImportCandidate> _cands = const <ImportCandidate>[];
+  final Set<String> _picked = <String>{};
+
   /// The senders the phone actually holds messages from. This is the list he
   /// picks from, so it comes from the inbox, not from the accounts the app
   /// already knows.
@@ -710,6 +891,33 @@ class _ImportSheetState extends State<_ImportSheet> {
   void initState() {
     super.initState();
     _scan();
+    if (widget.demo) _demoCandidates();
+  }
+
+  /// Review hook: the same scan, over messages the seeded banks' senders would
+  /// have left. Nothing here runs on the device.
+  Future<void> _demoCandidates() async {
+    final List<SmsMessage> demo = <SmsMessage>[];
+    final DateTime now = DateTime.now();
+    for (final AutoBank b in widget.store.auto.banks) {
+      if (b.senders.isEmpty) continue;
+      final String s = b.senders.first;
+      demo.add(SmsMessage(address: s, body: '${b.name(false)}: Purchase of EGP 250.00 at SPINNEYS on 14/12/2026.', date: now.subtract(const Duration(days: 2)), isOtpOnly: false));
+      demo.add(SmsMessage(address: s, body: '${b.name(false)}: Purchase of EGP 90.00 at UBER on 15/12/2026.', date: now.subtract(const Duration(days: 1)), isOtpOnly: false));
+      demo.add(SmsMessage(address: s, body: '${b.name(false)}: Transfer of EGP 1200.00 to AHMED received on 10/12/2026.', date: now.subtract(const Duration(days: 6)), isOtpOnly: false));
+    }
+    final List<ImportCandidate> found = widget.store.scanImport(demo);
+    if (!mounted) return;
+    setState(() {
+      _cands = found;
+      _picked
+        ..clear()
+        ..addAll(<String>[
+          for (final ImportCandidate c in found)
+            if (!c.dup && !c.noAccount) c.dedupeKey,
+        ]);
+      _step = 2;
+    });
   }
 
   Future<void> _scan() async {
@@ -789,9 +997,39 @@ class _ImportSheetState extends State<_ImportSheet> {
       senders: _chosen.toList(),
       since: _since,
     );
-    final SmsIngestReport rep = await widget.store.ingestSms(got);
+    final List<ImportCandidate> found = widget.store.scanImport(got);
     if (!mounted) return;
-    widget.store.showToast(widget.t.smsReport(rep.written, rep.held));
+    setState(() {
+      _busy = false;
+      _cands = found;
+      // What can be added starts ticked; what is already in the ledger, or has
+      // no account to go into, cannot be ticked at all.
+      _picked
+        ..clear()
+        ..addAll(<String>[
+          for (final ImportCandidate c in found)
+            if (!c.dup && !c.noAccount) c.dedupeKey,
+        ]);
+      _step = 2;
+    });
+  }
+
+  Future<void> _commit() async {
+    final List<ImportCandidate> picked = <ImportCandidate>[
+      for (final ImportCandidate c in _cands)
+        if (_picked.contains(c.dedupeKey)) c,
+    ];
+    if (picked.isEmpty) {
+      setState(() => _note = widget.t.importNothingPicked);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _note = '';
+    });
+    final int wrote = await widget.store.commitImport(picked);
+    if (!mounted) return;
+    widget.store.showToast(widget.t.importFound(wrote));
     Navigator.of(context).pop(true);
   }
 
@@ -837,6 +1075,56 @@ class _ImportSheetState extends State<_ImportSheet> {
               ),
               const SizedBox(height: 18),
               _primary(p, t.importNext, () => setState(() => _step = 1)),
+            ] else if (_step == 2) ...<Widget>[
+              // A heading and a line that say the same words is the screen
+              // talking to itself: the count heads the list, and when there is
+              // no list the one line is the whole message.
+              if (_cands.isEmpty)
+                Text(t.importFound(0), style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0))
+              else ...<Widget>[
+                Text(t.importFound(_cands.length).toUpperCase(), style: MoneyText.label(p)),
+                const SizedBox(height: 8),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 300),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _cands.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: p.ring),
+                    itemBuilder: (BuildContext ctx, int i) => _candRow(p, t, _cands[i]),
+                  ),
+                ),
+              ],
+              if (_note.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(_note, style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.neg, height: 1.3, tracking: 0)),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _busy ? null : () => setState(() => _step = 1),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(Radii.control),
+                          border: Border.all(color: p.ring),
+                        ),
+                        child: Text(t.importSenders,
+                            style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: _primary(p, t.importCommit(_picked.length), _busy ? () {} : _commit),
+                  ),
+                ],
+              ),
             ] else ...<Widget>[
               Text(t.importSenders.toUpperCase(), style: MoneyText.label(p)),
               const SizedBox(height: 10),
@@ -903,6 +1191,58 @@ class _ImportSheetState extends State<_ImportSheet> {
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One old message as he will judge it: what it is, when, which account, and
+  /// the reason it cannot be ticked when it cannot.
+  Widget _candRow(Palette p, MoneyStrings t, ImportCandidate c) {
+    final bool on = _picked.contains(c.dedupeKey);
+    final bool dead = c.dup || c.noAccount;
+    final String who = widget.store.data.accountOf(c.accountId)?.name ?? c.bankName;
+    final String when = '${c.when.day}/${c.when.month}';
+    return GestureDetector(
+      onTap: dead ? null : () => setState(() { if (!_picked.remove(c.dedupeKey)) _picked.add(c.dedupeKey); }),
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: on ? kAccent : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: on ? kAccent : p.ring, width: 1.5),
+              ),
+              child: on
+                  ? Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('${c.merchant} · ${when}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(p, size: 12.5, w: FontWeight.w600,
+                          color: dead ? p.ink3 : p.ink, height: 1.2, tracking: -0.01)),
+                  const SizedBox(height: 2),
+                  Text(dead ? (c.dup ? t.importAlready : t.importNoAccount) : who,
+                      style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text('${c.outgoing ? '-' : '+'}${c.amount.toStringAsFixed(c.amount == c.amount.roundToDouble() ? 0 : 2)}',
+                style: MoneyText.base(p, size: 12.5, w: FontWeight.w700,
+                    color: dead ? p.ink3 : (c.outgoing ? p.ink : p.pos), height: 1.2, tracking: 0)),
           ],
         ),
       ),

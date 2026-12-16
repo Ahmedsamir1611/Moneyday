@@ -247,6 +247,13 @@ class MoneyStore extends ChangeNotifier {
   /// reader has seen. Idempotent: it only ever adds what is missing and never
   /// moves a bank off the account he chose.
   void seedAutoBanks() {
+    // A bank pointed at an account that is gone is a bank that writes nowhere:
+    // it keeps its place on the page and says so, the way the web page does.
+    for (final AutoBank b in auto.banks) {
+      if (b.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == b.accountId)) {
+        b.accountId = '';
+      }
+    }
     for (final Account a in data.accounts) {
       final String bankId = _bankIdOf(a);
       if (bankId.isEmpty) continue;
@@ -288,6 +295,9 @@ class MoneyStore extends ChangeNotifier {
     return '';
   }
 
+  /// The bank id an account belongs to, for the page to find its card.
+  String bankIdOfAccount(String accountId) => _bankIdOfAccount(accountId);
+
   String _bankIdOfAccount(String accountId) {
     for (final Account a in data.accounts) {
       if (a.id == accountId) return _bankIdOf(a);
@@ -298,6 +308,43 @@ class MoneyStore extends ChangeNotifier {
   /// Which bank a message belongs to, by sender first and then by a name the
   /// message carries. Null when no bank claims it.
   AutoBank? autoBankFor(String sender, String body) => auto.forMessage(sender, body);
+
+  /// The bank card's own controls, each one a write-through so the page never
+  /// shows a switch that has not taken.
+  Future<void> setAutoAccount(String bankId, String accountId) async {
+    final AutoBank? b = auto.byId(bankId);
+    if (b == null) return;
+    b.accountId = accountId;
+    await saveAuto();
+  }
+
+  Future<void> setAutoSource(String bankId, {bool? sms, bool? notif}) async {
+    final AutoBank? b = auto.byId(bankId);
+    if (b == null) return;
+    if (sms != null) b.sms = sms;
+    if (notif != null) b.notif = notif;
+    await saveAuto();
+  }
+
+  Future<void> removeAutoSender(String bankId, String sender) async {
+    final AutoBank? b = auto.byId(bankId);
+    if (b == null) return;
+    b.senders.removeWhere((String v) => v.toLowerCase() == sender.toLowerCase());
+    await saveAuto();
+  }
+
+  Future<void> removeAutoBank(String bankId) async {
+    auto.remove(bankId);
+    await saveAuto();
+  }
+
+  /// Adds a bank from the catalog, or one he typed himself.
+  Future<AutoBank> addAutoBank({String id = '', String en = '', String ar = '', String sender = ''}) async {
+    final AutoBank b = auto.ensure(id.isEmpty ? 'custom:${en.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}' : id, en: en, ar: ar);
+    if (sender.isNotEmpty && !b.accepts(sender)) b.senders.add(sender);
+    await saveAuto();
+    return b;
+  }
 
   Future<void> saveAuto() async {
     notifyListeners();
@@ -935,6 +982,85 @@ class MoneyStore extends ChangeNotifier {
     return 'a${max + 1}';
   }
 
+  /// What the old messages say, without writing anything.
+  ///
+  /// This is the web page's import: it shows what it understood, marks what is
+  /// already in the ledger, and waits for him to tick. A message whose sender is
+  /// not on a bank's list, or that it cannot read, is not offered at all.
+  List<ImportCandidate> scanImport(List<SmsMessage> messages) {
+    final List<ImportCandidate> out = <ImportCandidate>[];
+    for (final SmsMessage m in messages) {
+      final SmsReading r = parseSms(m.address, m.body, now: m.date);
+      if (r.isOtp || !r.ok) continue;
+      final String key = senderKey(m.address);
+      final SmsSource? src = sms.forSender(key);
+      final AccountMatch match = data.matchAccount(m.body);
+      if (match.ambiguous) continue;
+      final AutoBank? bank = auto.forMessage(m.address, m.body);
+      final bool allowed = src != null || match.account != null || (bank != null && bank.accepts(m.address));
+      if (!allowed) continue;
+      final String accountId = match.account?.id ?? src?.accountId ?? (bank?.accountId ?? '');
+      final DateTime when = r.when == null
+          ? m.date
+          : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
+      final String date = '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
+      final String dk = '${r.dedupeKey}|$key';
+      // Already added: either this app wrote it, or an entry of the same day,
+      // amount, direction and account is already in the ledger - which is how a
+      // message imported before, or typed by hand, is recognised.
+      final bool dup = sms.written.containsKey(dk) ||
+          data.entries.any((Entry e) =>
+              e.date == date &&
+              (e.amount - r.amount).abs() < 0.005 &&
+              e.type == (r.outgoing ? 'out' : 'in') &&
+              (accountId.isEmpty || e.accountId == accountId));
+      out.add(ImportCandidate(
+        message: m,
+        amount: r.amount,
+        outgoing: r.outgoing,
+        when: when,
+        date: date,
+        accountId: accountId,
+        merchant: r.merchant.isNotEmpty ? r.merchant : r.bankName,
+        bankName: bank?.name(false) ?? r.bankName,
+        dedupeKey: dk,
+        dup: dup,
+        noAccount: accountId.isEmpty,
+      ));
+    }
+    return out;
+  }
+
+  /// Writes the ones he ticked, through the same bookkeeping the live reader
+  /// uses, so a later message from the same sender collapses instead of doubling.
+  Future<int> commitImport(List<ImportCandidate> picked) async {
+    int written = 0;
+    for (final ImportCandidate c in picked) {
+      if (c.dup || c.noAccount || c.accountId.isEmpty) continue;
+      final bool already = data.entries.any((Entry e) =>
+          e.date == c.date && (e.amount - c.amount).abs() < 0.005 && e.type == (c.outgoing ? 'out' : 'in') && e.accountId == c.accountId);
+      if (already) continue;
+      final Entry entry = Entry(
+        id: nextEntryId(),
+        date: c.date,
+        amount: c.amount,
+        type: c.outgoing ? 'out' : 'in',
+        accountId: c.accountId,
+        merchant: c.merchant,
+        description: '',
+        month: c.date.substring(0, 7),
+        time: '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
+      );
+      data.entries.add(entry);
+      sms.written[c.dedupeKey] = entry.id;
+      sms.collapsed[c.dedupeKey] = sms.collapsed[c.dedupeKey] ?? 1;
+      written++;
+    }
+    notifyListeners();
+    if (written > 0) await persist();
+    return written;
+  }
+
   /// Reads the phone's messages into the ledger.
   ///
   /// A message the reader understands is written with no question asked. A
@@ -948,7 +1074,12 @@ class MoneyStore extends ChangeNotifier {
     // A message he never taught does not wait forever: after 30 days it drops
     // off the list, so the queue stays a thing he can clear.
     final DateTime cutoff = DateTime.now().subtract(const Duration(days: 30));
-    sms.held.removeWhere((HeldSms h) => h.at.isBefore(cutoff));
+    // A message whose sender is on no bank's list is not stale news: it is one
+    // he has not linked yet, so it stays until he links or discards it.
+    sms.held.removeWhere((HeldSms h) => h.at.isBefore(cutoff) && h.reason != 'sender not allowed');
+    // The bank list has to know about an account he just added before the
+    // first message that names it arrives.
+    seedAutoBanks();
     final List<String> newAccounts = <String>[];
     final List<String> renamed = <String>[];
 
@@ -968,6 +1099,22 @@ class MoneyStore extends ChangeNotifier {
         ok = true;
         outgoing = src!.learnedOutgoing!;
         amount = r.amount;
+      }
+      // A rule he taught on a message of this shape answers the same question
+      // for the next one, whichever sender it came from.
+      if (!ok && r.reason == 'no direction' && r.amount > 0) {
+        final String shape = ruleShape(m.body);
+        for (final AutoBank b in auto.banks) {
+          for (final AutoRule rule in b.rules) {
+            if (rule.dir != 0 && ruleShape(rule.text) == shape) {
+              ok = true;
+              outgoing = rule.dir < 0;
+              amount = r.amount;
+              break;
+            }
+          }
+          if (ok) break;
+        }
       }
 
       if (!ok) {
@@ -1010,9 +1157,39 @@ class MoneyStore extends ChangeNotifier {
         continue;
       }
 
-      // Where it goes: the account the message names, else the sender's own
-      // account, made now if this sender is new.
+      // Which bank claims this message. The sender it was told to accept, or a
+      // name the message carries. A bank is what decides whether the message is
+      // read at all, the way the web page's bank list does.
+      final AutoBank? bank = auto.forMessage(m.address, m.body);
+
+      // Where it goes: the account the message names, else the sender he
+      // linked, else the account the bank is pointed at.
       String accountId = match.account?.id ?? src?.accountId ?? '';
+      if (accountId.isEmpty && bank != null) accountId = bank.accountId;
+
+      // Who may be read: a sender he linked, a sender on a bank's list, or an
+      // account whose own keys the message names. A bank that merely appears in
+      // the text is not permission - it is what the page offers to link.
+      final bool allowed = src != null ||
+          match.account != null ||
+          (bank != null && bank.accepts(m.address));
+      if (!allowed) {
+        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        if (!already) {
+          sms.held.add(HeldSms(
+            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+            sender: m.address,
+            body: m.body,
+            at: m.date,
+            reason: 'sender not allowed',
+            amount: r.amount,
+            currency: r.currency,
+            merchant: r.merchant,
+          ));
+          held++;
+        }
+        continue;
+      }
       // An account that did not have this key yet learns it from the message
       // that named it, so the next one matches by itself.
       if (match.account == null && r.last4.isNotEmpty) {
@@ -1023,26 +1200,24 @@ class MoneyStore extends ChangeNotifier {
       }
       final int at = data.accounts.indexWhere((Account a) => a.id == accountId);
       if (at < 0) {
-        final String name = r.bankName.isNotEmpty ? r.bankName : (RegExp(r'[a-zA-Z]{2,}').hasMatch(m.address) ? m.address : 'Account');
-        final Account created = Account(
-          id: nextAccountId(),
-          name: name,
-          kind: _smsKind(name),
-          currency: r.currency.isNotEmpty ? r.currency : data.settings.currency,
-          // The message named the number, so the account it makes carries it
-          // from the start and every later message matches by itself.
-          keys: <String>[if (r.last4.isNotEmpty) r.last4],
-        );
-        data.accounts.add(created);
-        accountId = created.id;
-        if (src == null) {
-          src = SmsSource(sender: key, accountId: accountId, name: name, currency: created.currency, created: true);
-          sms.sources.add(src);
-        } else {
-          src.accountId = accountId;
-          src.name = name;
+        // The web's rule, and his: a sender that is on no bank's list does not
+        // make an account behind his back. The message waits, with its reason,
+        // and the page offers Link and add or Teach this message.
+        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        if (!already) {
+          sms.held.add(HeldSms(
+            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+            sender: m.address,
+            body: m.body,
+            at: m.date,
+            reason: bank == null ? 'sender not allowed' : 'no account',
+            amount: r.amount,
+            currency: r.currency,
+            merchant: r.merchant,
+          ));
+          held++;
         }
-        newAccounts.add(name);
+        continue;
       } else if (src != null && !src.named && r.bankName.isNotEmpty && data.accounts[at].name != r.bankName) {
         // A later message from the same sender names the bank more fully.
         // Only until he names it himself: after that his name stands.
@@ -1138,15 +1313,32 @@ class MoneyStore extends ChangeNotifier {
     );
     data.entries.add(entry);
     sms.written['taught:${h.id}'] = entry.id;
-    if (h.reason == 'no direction') {
-      final String key = senderKey(h.sender);
-      SmsSource? src = sms.forSender(key);
-      if (src == null) {
-        src = SmsSource(sender: key, accountId: accountId, name: h.sender);
-        sms.sources.add(src);
-      }
-      src.learnedOutgoing = outgoing;
-      src.accountId = accountId;
+    // Teaching a message also links its sender to the account he chose: that is
+    // the "Link and add" the page offers, and it is why the next message from
+    // the same sender is read without asking again.
+    final String key = senderKey(h.sender);
+    SmsSource? src = sms.forSender(key);
+    if (src == null) {
+      src = SmsSource(sender: key, accountId: accountId, name: h.sender);
+      sms.sources.add(src);
+    }
+    src.accountId = accountId;
+    if (h.reason == 'no direction') src.learnedOutgoing = outgoing;
+    // The bank that claims it learns the sender too, so the page shows it on
+    // the bank card rather than only in the sender list.
+    final AutoBank? bank = auto.forMessage(h.sender, h.body);
+    if (bank != null) {
+      if (!bank.accepts(h.sender)) bank.senders.add(h.sender);
+      if (bank.accountId.isEmpty) bank.accountId = accountId;
+      // The rule is the part that generalises: the words with the numbers
+      // folded out, and the direction he chose.
+      final String label = h.body.length > 40 ? '${h.body.substring(0, 40)}…' : h.body;
+      auto.learn(bank.id, AutoRule(
+        text: ruleShape(h.body),
+        dir: outgoing ? -1 : 1,
+        en: label,
+        ar: label,
+      ));
     }
     await persist();
   }
@@ -1159,11 +1351,6 @@ class MoneyStore extends ChangeNotifier {
   }
 
 
-  static String _smsKind(String name) {
-    final String n = name.toLowerCase();
-    if (RegExp(r'cash|wallet|instapay|telda|paymob|valu|mogo').hasMatch(n)) return 'wallet';
-    return 'bank';
-  }
 
   Future<void> deleteBill(String id) async {
     data.bills.removeWhere((Bill b) => b.id == id);
