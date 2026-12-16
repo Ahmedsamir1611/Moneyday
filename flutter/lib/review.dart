@@ -54,6 +54,9 @@ bool reviewQueue = false;
 /// 'period' or 'senders'.
 String reviewImport = '';
 
+/// Review hook: show the first-launch notification ask without a first launch.
+bool reviewRemindAsk = false;
+
 /// Pushes the sign-up verification step, so a capture can look at it.
 bool reviewVerifyOpen = false;
 

@@ -17,6 +17,7 @@ import 'i18n/strings.dart';
 import 'review.dart';
 import 'screens/lock_page.dart';
 import 'screens/onboarding_page.dart';
+import 'screens/reminder_ask.dart';
 import 'screens/signin_page.dart';
 import 'shell.dart';
 
@@ -79,6 +80,7 @@ Future<void> main() async {
   reviewOnboard = q['onboard'] == '1';
   reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
   reviewImport = q['import'] ?? '';
+  reviewRemindAsk = q['remindask'] == '1';
   reviewAddEntry = q['addentry'] ?? '';
   reviewGoalSheet = q['goalsheet'] ?? '';
   reviewAddGoal = q['addgoal'] == '1';
@@ -151,6 +153,12 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
   bool _onboarded = true;
   static const String _kOnboarded = 'money-tracker.onboarded.v1';
 
+  /// The app's navigator, so a sheet that has to open from above the pages -
+  /// the first-launch notification ask - has somewhere to open from. This
+  /// state's own context sits above the MaterialApp, where there is no
+  /// navigator at all.
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
+
   @override
   void initState() {
     super.initState();
@@ -185,6 +193,14 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
           if (!askedTheme) _store.lightTheme = _store.data.settings.theme == 'light';
       // Review entry points for the two new states.
       final Map<String, String> rq = Uri.base.queryParameters;
+      if (reviewRemindAsk) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final BuildContext? askCtx = _navKey.currentContext;
+          if (askCtx == null) return;
+          showReminderAsk(askCtx,
+              p: _store.lightTheme ? Palette.light : Palette.dark, t: MoneyStrings(_store.uiLang));
+        });
+      }
       if (rq['gate'] == '1') _store.session = '';
       if (rq['guest'] == '1') _store.enterGuest();
       // Design review of the screens behind the gate, on the seed.
@@ -344,6 +360,7 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[_store, appLock]),
       builder: (BuildContext context, Widget? _) => MaterialApp(
+      navigatorKey: _navKey,
       title: 'Moneyday',
       debugShowCheckedModeBanner: false,
       // Material's own dialogs - the date and time pickers - take their words
@@ -399,6 +416,15 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
                   // The tour ends at the gate, not inside the app: there is no
                   // ledger yet, and nothing to log an entry against.
                   setState(() => _onboarded = true);
+                  // The one self-started permission ask in the app: reminders
+                  // need notifications, and a man who never makes a bill would
+                  // otherwise never be asked. It says nothing after this.
+                  if (!mounted) return;
+                  final BuildContext? askCtx = _navKey.currentContext;
+                  if (askCtx == null) return;
+                  final Palette askP = _store.lightTheme ? Palette.light : Palette.dark;
+                  final MoneyStrings askT = MoneyStrings(_store.uiLang);
+                  await showReminderAsk(askCtx, p: askP, t: askT);
                 },
               ),
             );

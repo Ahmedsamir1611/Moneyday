@@ -331,6 +331,14 @@ class MoneyStrings {
     return n == 1 ? '1 message to teach' : '$n messages to teach';
   }
 
+  // ---- The one time the app asks for notifications itself ----
+  String get remindAskTitle => ar ? 'خلّي موني داي يذكّرك' : 'Let Moneyday remind you';
+  String get remindAskBody => ar
+      ? 'الإشعارات مقفولة. من غيرها مفيش تذكير بالصرف كل شوية، ومفيش تنبيه بفاتورة يوم ما تحل.'
+      : 'Notifications are off. Without them there is no nudge to log spending, and no bill notice on the day it is due.';
+  String get remindAllow => ar ? 'اسمح بالإشعارات' : 'Allow notifications';
+  String get remindNotNow => ar ? 'مش دلوقتي' : 'Not now';
+
   // ---- Importing old messages ----
   String get importTitle => ar ? 'استيراد رسايل قديمة' : 'Import old messages';
   String get importPeriod => ar ? 'من إمتى؟' : 'From when?';
