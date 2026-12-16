@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../design/tokens.dart';
 import '../review.dart';
 import 'api.dart';
+import 'csv.dart';
 import 'models.dart';
 import 'period.dart';
 import 'reminders.dart';
@@ -980,6 +981,85 @@ class MoneyStore extends ChangeNotifier {
       if (n > max) max = n;
     }
     return 'a${max + 1}';
+  }
+
+  /// The ledger as the web app's CSV, ready to keep or hand to the web app.
+  String exportCsv() => csvFor(data);
+
+  /// Writes the rows he confirmed from an imported file. Already-here rows are
+  /// skipped by the scan and skipped again here, so importing twice is safe.
+  Future<int> commitCsv(CsvScan scan) async {
+    int written = 0;
+    final Set<String> seen = <String>{};
+    for (final CsvRow r in scan.rows) {
+      if (!r.ok) continue;
+      String accountId = accountIdFor(r.accountName, data) ?? '';
+      if (accountId.isEmpty && r.accountName.isNotEmpty) {
+        final Account made = Account(
+          id: nextAccountId(),
+          name: r.accountName,
+          kind: 'bank',
+          opening: 0,
+          currency: data.defaultCurrency,
+        );
+        data.accounts.add(made);
+        accountId = made.id;
+      }
+      if (accountId.isEmpty) continue;
+      String toId = '';
+      if (r.type == 'xfer') {
+        toId = accountIdFor(r.toName, data) ?? '';
+        if (toId.isEmpty && r.toName.isNotEmpty) {
+          final Account made = Account(
+            id: nextAccountId(),
+            name: r.toName,
+            kind: 'bank',
+            opening: 0,
+            currency: data.defaultCurrency,
+          );
+          data.accounts.add(made);
+          toId = made.id;
+        }
+        if (toId.isEmpty) continue;
+      }
+      final String categoryId = r.type == 'xfer' ? '' : (categoryIdFor(r.categoryName, data) ?? 'other');
+      final String key = <String>[
+        r.date,
+        r.type,
+        (r.amount * 100).round().toString(),
+        categoryId.isEmpty ? 'other' : categoryId,
+        accountId,
+        r.type == 'xfer' ? toId : '0',
+        r.note.toLowerCase(),
+      ].join('|');
+      if (seen.contains(key)) continue;
+      final bool there = data.entries.any((Entry e) =>
+          e.date == r.date &&
+          e.type == r.type &&
+          (e.amount - r.amount).abs() < 0.005 &&
+          e.accountId == accountId &&
+          e.description.toLowerCase() == r.note.toLowerCase());
+      if (there) continue;
+      seen.add(key);
+      data.entries.add(Entry(
+        id: nextEntryId(),
+        date: r.date,
+        amount: r.amount,
+        type: r.type,
+        categoryId: categoryId,
+        accountId: accountId,
+        toAccountId: toId,
+        merchant: r.merchant,
+        description: r.note,
+        month: r.date.substring(0, 7),
+        time: r.time.isEmpty ? '00:00' : r.time,
+        tags: r.tags,
+      ));
+      written++;
+    }
+    notifyListeners();
+    if (written > 0) await persist();
+    return written;
   }
 
   /// What the old messages say, without writing anything.

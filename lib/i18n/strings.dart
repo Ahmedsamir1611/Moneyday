@@ -338,6 +338,29 @@ class MoneyStrings {
   String get smsOpenSettings => ar ? 'افتح إعدادات التطبيق' : 'Open app settings';
 
   /// Adding a bank that is not on the short list: a name he types himself.
+  // ---- Bringing a CSV back in ----
+  String get csvImportTitle => ar ? 'استيراد CSV' : 'Import a CSV';
+  String get csvImportHint => ar
+      ? 'الصق نفس الـ CSV اللي التطبيق بيطلعه، أو اللي من الويب. الصفوف اللي موجودة بتتخطى، فالاستيراد مرتين مش بيضاعف حاجة.'
+      : 'Paste the same CSV the app exports, or the one from the web app. Rows already here are skipped, so importing twice is safe.';
+  String get csvImportRead => ar ? 'اقرا الملف' : 'Read the file';
+  String csvImportFound(int ok, int dup, int err) {
+    if (ar) {
+      return 'يتضاف $ok · موجود قبل كده $dup · مش مفهوم $err';
+    }
+    return '$ok to add · $dup already here · $err not understood';
+  }
+  String csvImportAdd(int n) {
+    if (ar) {
+      if (n == 1) return 'ضيف حركة';
+      if (n == 2) return 'ضيف حركتين';
+      return 'ضيف $n حركات';
+    }
+    return n == 1 ? 'Add 1 entry' : 'Add $n entries';
+  }
+  String get csvImportNothing => ar ? 'مفيش حاجة تتضاف' : 'Nothing to add';
+  String csvImportDone(int n) => ar ? 'اتضاف $n' : '$n added';
+
   String get walletsLabel => ar ? 'محافظ' : 'Wallets';
   String get banksLabel => ar ? 'بنوك' : 'Banks';
   String get bankAnyName => ar ? 'اسم أي بنك' : 'Any bank by name';
