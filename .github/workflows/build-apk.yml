@@ -52,7 +52,13 @@ jobs:
 
       # Same config as the local build: release, arm64 only, version from
       # pubspec.yaml, signed with the debug key (this build is for sideloading).
-      - run: flutter build apk --release --target-platform android-arm64
+      #
+      # --split-debug-info moves the Dart symbol data out of the APK into
+      # build/symbols. Two reasons: the APK has to fit in a 25 MiB KV value for
+      # the download link (0.1.4 was 47 KB over without this), and a crash
+      # report is unreadable without the symbols, so they are uploaded with the
+      # run rather than thrown away.
+      - run: flutter build apk --release --target-platform android-arm64 --split-debug-info=build/symbols
         working-directory: flutter
 
       - uses: actions/upload-artifact@v4
@@ -60,3 +66,13 @@ jobs:
           name: moneyday-apk
           path: flutter/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+      # Kept with the run, so a crash report from the phone can be symbolised
+      # against the exact build it came from.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moneyday-symbols
+          path: flutter/build/symbols/**
+          if-no-files-found: error
+          retention-days: 90

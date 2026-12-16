@@ -86,7 +86,7 @@ jobs:
       # repository secrets, which is a separate decision.
       - name: Build
         working-directory: flutter
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --target-platform android-arm64 --split-debug-info=build/symbols
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
@@ -95,3 +95,12 @@ jobs:
           path: flutter/build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moneyday-symbols
+          path: flutter/build/symbols/**
+          if-no-files-found: error
+          retention-days: 90
