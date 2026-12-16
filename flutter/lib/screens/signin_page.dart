@@ -191,8 +191,10 @@ class _SignInPageState extends State<SignInPage> {
       _error = '';
     });
     final MoneyStrings t = _t;
-    // Held before the read, because the read replaces what is in memory.
-    if (wasGuest) await widget.store.holdGuestEntries(guestEntries);
+    // Guest mode is a trial: what he typed is offered once, in memory, and the
+    // read below replaces the store. Nothing is copied anywhere unless he says
+    // yes to that one question afterwards.
+    final List<Entry> offer = wasGuest ? List<Entry>.of(guestEntries) : <Entry>[];
     final String? loadError = await widget.store.loadFromAccount();
     if (!mounted) return;
     if (loadError != null) {
@@ -206,13 +208,14 @@ class _SignInPageState extends State<SignInPage> {
     await widget.store.enterAccount();
     if (!mounted) return;
     setState(() => _busy = false);
-    widget.store.showToast(wasGuest && guestEntries.isNotEmpty ? t.guestStaysOnPhone : t.signedInToast);
+    if (offer.isNotEmpty) widget.store.offerGuestEntries(offer);
+    widget.store.showToast(t.signedInToast);
     if (!widget.gate) Navigator.of(context).pop();
   }
 
   /// The token is already in memory after a failed load, so a retry does not ask
   /// for the password again.
-  Future<void> _retryLoad() => _openAccount(wasGuest: widget.store.guest, guestEntries: widget.store.pendingEntries);
+  Future<void> _retryLoad() => _openAccount(wasGuest: widget.store.guest, guestEntries: widget.store.guestOffer);
 
   Future<void> _continueAsGuest() async {
     setState(() => _busy = true);

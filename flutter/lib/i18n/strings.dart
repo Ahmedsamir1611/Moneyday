@@ -210,6 +210,13 @@ class MoneyStrings {
   /// Says what it does: reads his data from the account again.
   String get reloadLabel => ar ? 'اقرا بياناتي من الحساب تاني' : 'Read my data from the account again';
 
+  /// The session outlived its token: the person is still on this phone, and one
+  /// sign-in puts the account back in sync.
+  String get signInAgain => ar ? 'سجّل دخول تاني' : 'Sign in again';
+  String get signInAgainBody => ar
+      ? 'جلستك لسه على التليفون، بس محتاجة تسجيل دخول تاني عشان تتزامن مع الحساب.'
+      : 'Your session is still on this phone, but it needs one sign-in to sync with the account.';
+
   /// The dialog that follows a CSV save. It says saved only after the file is
   /// actually on the device; a browser hand-off says so instead.
   String get csvSavedTitle => ar ? 'الملف اتحفظ' : 'File saved';

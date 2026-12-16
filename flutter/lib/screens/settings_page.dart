@@ -281,27 +281,19 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
           ],
         ),
         const SizedBox(height: 20),
-        Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        _accountPanel(p, t),
         // What a dismissed banner leaves behind: the same count, the same two
         // actions, so nothing sits on the phone without a way to move it.
-        if (store.pendingCount > 0) ...<Widget>[
+        if (store.guestOfferOpen) ...<Widget>[
           const SizedBox(height: 22),
-          Text(t.guestPending(store.pendingCount), style: MoneyText.label(p)),
+          Text(t.guestPending(store.guestOffer.length), style: MoneyText.label(p)),
           const SizedBox(height: 8),
           Text(t.importExplain, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
-          if (store.unattributedPending.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(t.unattributedCount(store.unattributedPending.length),
-                style: MoneyText.base(p, size: 11.5, color: p.neg, height: 1.4, tracking: 0)),
-          ],
           const SizedBox(height: 10),
           Row(
             children: <Widget>[
               GestureDetector(
                 onTap: () async {
-                  final int moved = await store.importPending();
+                  final int moved = await store.takeGuestOffer();
                   store.showToast(t.importedCount(moved));
                 },
                 child: Container(
@@ -312,7 +304,7 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
               ),
               const SizedBox(width: 8),
               GestureDetector(
-                onTap: () => store.dismissPending(),
+                onTap: () => store.dropGuestOffer(),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: BoxDecoration(
@@ -511,6 +503,12 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             ],
           ),
         ),
+        // The account belongs at the foot of the screen: it is where he ends
+        // up, not the first thing he is told about this phone.
+        const SizedBox(height: 22),
+        Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        _accountPanel(p, t),
         const SizedBox(height: 22),
         Divider(color: p.ring, height: 1),
         const SizedBox(height: 12),
@@ -599,11 +597,15 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(store.signedIn ? store.accountEmail : t.accountNone,
+          Text(store.signedIn || store.accountNeedsReauth ? store.accountEmail : t.accountNone,
               style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.25, tracking: -0.01)),
           const SizedBox(height: 4),
           Text(
-            store.signedIn ? (store.accountVerified ? t.accountReadOnly : t.accountUnverified) : t.accountNoneBody,
+            store.accountNeedsReauth
+                ? t.signInAgainBody
+                : store.signedIn
+                    ? (store.accountVerified ? t.accountReadOnly : t.accountUnverified)
+                    : t.accountNoneBody,
             style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0),
           ),
           const SizedBox(height: 12),
@@ -614,7 +616,11 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-              child: Text(store.signedIn ? t.reloadLabel : t.signInLabel,
+              child: Text(store.accountNeedsReauth
+                  ? t.signInAgain
+                  : store.signedIn
+                      ? t.reloadLabel
+                      : t.signInLabel,
                   style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
             ),
           ),

@@ -17,7 +17,6 @@ import 'review.dart';
 import 'screens/lock_page.dart';
 import 'screens/onboarding_page.dart';
 import 'screens/signin_page.dart';
-import 'screens/entry_page.dart';
 import 'shell.dart';
 
 Future<void> main() async {
@@ -266,7 +265,7 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
             time: '09:1$i',
           ));
         }
-        await _store.holdGuestEntries(held);
+        _store.offerGuestEntries(held);
         _store.session = 'account';
       }
       if (reviewMonthStart > 0) {
@@ -351,17 +350,8 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
               child: LockPage(lock: appLock, palette: _store.lightTheme ? Palette.light : Palette.dark, strings: t),
             );
           }
-          // The gate: until he signs in or chooses guest, the app does not open.
-          if (!_store.loaded || _store.atGate) {
-            final MoneyStrings t = MoneyStrings(_store.uiLang);
-            return MoneyScope(
-              palette: _store.lightTheme ? Palette.light : Palette.dark,
-              strings: t,
-              rtl: t.ar,
-              store: _store,
-              child: SignInPage(store: _store, gate: true),
-            );
-          }
+          // The tour comes before the gate: a first run explains the app, then
+          // asks him to sign in or try it as a guest. Never the other way round.
           if (!_onboarded) {
             final MoneyStrings t = MoneyStrings(_store.uiLang);
             return MoneyScope(
@@ -375,14 +365,33 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
                   final SharedPreferences prefs = await SharedPreferences.getInstance();
                   await prefs.setBool(_kOnboarded, true);
                   if (!mounted) return;
+                  // The tour ends at the gate, not inside the app: there is no
+                  // ledger yet, and nothing to log an entry against.
                   setState(() => _onboarded = true);
-                  if (finished) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) showEntryPage(context, store: _store, type: 'out');
-                    });
-                  }
                 },
               ),
+            );
+          }
+          // The gate: until he signs in or chooses guest, the app does not open.
+          if (!_store.loaded || _store.atGate) {
+            final MoneyStrings t = MoneyStrings(_store.uiLang);
+            return MoneyScope(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              strings: t,
+              rtl: t.ar,
+              store: _store,
+              child: SignInPage(store: _store, gate: true),
+            );
+          }
+          // The gate: until he signs in or chooses guest, the app does not open.
+          if (!_store.loaded || _store.atGate) {
+            final MoneyStrings t = MoneyStrings(_store.uiLang);
+            return MoneyScope(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              strings: t,
+              rtl: t.ar,
+              store: _store,
+              child: SignInPage(store: _store, gate: true),
             );
           }
           Widget shell = Shell(

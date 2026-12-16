@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../screens/profile_page.dart';
+import '../screens/settings_page.dart';
 import '../data/format.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -75,7 +76,13 @@ class TopBar extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          for (final Widget a in actions) ...<Widget>[a, const SizedBox(width: 8)],
+          // One actions row on every screen, in the same order: automation,
+          // settings, profile. Screens used to pass their own set, so Home had
+          // the automation button and every other header did not.
+          AutomationButton(store: MoneyStore.active ?? MoneyScope.of(context).store),
+          const SizedBox(width: 8),
+          SettingsButton(store: MoneyStore.active ?? MoneyScope.of(context).store),
+          const SizedBox(width: 8),
           const ProfileButton(),
         ],
       ),
