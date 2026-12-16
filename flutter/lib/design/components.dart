@@ -497,6 +497,7 @@ Future<int?> showPickerList(
   required MoneyStore store,
 }) {
   return showModalBottomSheet<int>(
+    useSafeArea: true,
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,

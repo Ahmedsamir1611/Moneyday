@@ -10,6 +10,7 @@ import '../i18n/strings.dart';
 /// phone that is already open cannot be re-locked by someone else.
 Future<void> showLockSetup(BuildContext context, {required Palette palette, required MoneyStrings strings, bool changing = false}) {
   return showModalBottomSheet<void>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

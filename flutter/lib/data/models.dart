@@ -200,6 +200,7 @@ class Account {
         if (limit != 0) 'limit': limit,
         if (graceDays != 0) 'days': graceDays,
         if (keys.isNotEmpty) 'keys': keys,
+        if (currency.isNotEmpty) 'cur': currency,
         if (icon.isNotEmpty) 'icon': icon,
       };
 }

@@ -21,6 +21,7 @@ Future<TimeOfDay?> showScrollTimePicker(
   required TimeOfDay initial,
 }) {
   return showModalBottomSheet<TimeOfDay>(
+    useSafeArea: true,
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,

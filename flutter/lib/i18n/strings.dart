@@ -778,6 +778,36 @@ class MoneyStrings {
   /// it rather than disappearing, so he can see where the money went.
   String get cardSettled => ar ? 'مسدد' : 'Settled';
 
+  /// The four first-run pages. Each names something the app really does, and
+  /// the art beside it is built from the app's own pieces.
+  String get onbSkip => ar ? 'تخطي' : 'Skip';
+  String get onbNext => ar ? 'التالي' : 'Next';
+  String get onbStart => ar ? 'سجّل أول حركة' : 'Add your first entry';
+  String get onbTitle1 => ar ? 'كل جنيه له مكان' : 'Every pound has a place';
+  String get onbBody1 => ar
+      ? 'المتبقي لك هذا الشهر، ومتوسط اليوم، والأيام الباقية — كلها محسوبة من حركاتك.'
+      : 'What is left to spend this month, the daily average and the days left, all worked out from what you logged.';
+  String get onbTitle2 => ar ? 'شهرك يبدأ في اليوم اللي تختاره' : 'Your month starts when you say';
+  String get onbBody2 => ar
+      ? 'لو مرتبك بييجي يوم 25، خلّي الشهر يبدأ يوم 25. الأسهم تنقلك بين الشهور وكل رقم يتبع الشهر اللي إنت فيه.'
+      : 'If your salary lands on the 25th, start the month on the 25th. The arrows move between months and every figure follows the one you are looking at.';
+  String get onbTitle3 => ar ? 'رسايل بنكك بتتسجل لوحدها' : 'Your bank messages write themselves in';
+  String get onbBody3 => ar
+      ? 'كل رسالة فيها مبلغ تتحول لحركة على الحساب الصح، ورسالة مش مفهومة تستنى لحد ما تعلّمها مرة واحدة.'
+      : 'A message with an amount becomes an entry on the right account. One it cannot read waits for you to teach it once.';
+  String get onbTitle4 => ar ? 'الكارت دين، مش رصيد' : 'A card is a debt, not a balance';
+  String get onbBody4 => ar
+      ? 'الكارت بيوريك المستحق وتاريخه والمتاح من الحد، وكل عملية لها تاريخ استحقاقها، والسداد بيتخصم من الأقدم.'
+      : 'The card shows what is due and when, and what is left of the limit. Every charge carries its own due date, and a repayment clears the oldest first.';
+  String get onbLeftToSpend => ar ? 'المتبقي للصرف' : 'Left to spend';
+  String get onbHeroFoot => ar ? 'متوسط يومي 198 ج.م · باقي 15 يوم' : 'Daily average 198 EGP · 15 days left';
+  String get onbMonthRange => ar ? 'من 25 ديسمبر إلى 24 يناير' : '25 December to 24 January';
+  String get onbSms => ar
+      ? 'CIB: تم خصم مبلغ 486.50 ج.م من كارت ينتهي بـ 4821 في CARREFOUR'
+      : 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821';
+  String get onbEntryTitle => ar ? 'كارفور' : 'Carrefour';
+  String get onbEntrySub => ar ? 'بقالة · CIB · 19:40' : 'Groceries · CIB · 19:40';
+
   /// What is still owed on a charge a repayment only part-paid, so a row never
   /// implies more is due than the header says.
   String cardLeftOn(String amount) => ar ? 'فاضل $amount' : '$amount left';

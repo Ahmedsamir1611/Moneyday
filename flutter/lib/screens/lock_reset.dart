@@ -26,6 +26,7 @@ Future<void> showPasswordReset(
   bool alreadySent = false,
 }) {
   return showModalBottomSheet<void>(
+    useSafeArea: true,
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,

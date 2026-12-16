@@ -15,7 +15,9 @@ import 'design/tokens.dart';
 import 'i18n/strings.dart';
 import 'review.dart';
 import 'screens/lock_page.dart';
+import 'screens/onboarding_page.dart';
 import 'screens/signin_page.dart';
+import 'screens/entry_page.dart';
 import 'shell.dart';
 
 Future<void> main() async {
@@ -56,6 +58,7 @@ Future<void> main() async {
   reviewQueue = q['queue'] == '1';
   reviewSmsSim = q['smssim'] == '1';
   reviewVerifyCode = q['verify'] == 'code';
+  reviewOnboard = q['onboard'] == '1';
   reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
   reviewImport = q['import'] ?? '';
   reviewAddEntry = q['addentry'] ?? '';
@@ -125,6 +128,11 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
   /// dock, the Add button and the scroll padding can be seen clear of it.
   double _inset = 0;
 
+  /// Whether he has seen the first-run tour on this install. Read before the
+  /// first frame so the app never paints the shell and then covers it.
+  bool _onboarded = true;
+  static const String _kOnboarded = 'money-tracker.onboarded.v1';
+
   @override
   void initState() {
     super.initState();
@@ -141,6 +149,11 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
     final bool askedLang = q.containsKey('lang');
     final bool askedTheme = q.containsKey('theme');
     Reminders.init();
+    SharedPreferences.getInstance().then((SharedPreferences prefs) {
+      final bool seen = prefs.getBool(_kOnboarded) ?? false;
+      if (!mounted) return;
+      setState(() => _onboarded = seen && !reviewOnboard);
+    });
     _store.load().then((_) async {
           if (!askedLang) _store.uiLang = _store.data.settings.lang;
           if (!askedTheme) _store.lightTheme = _store.data.settings.theme == 'light';
@@ -305,6 +318,29 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
               rtl: t.ar,
               store: _store,
               child: SignInPage(store: _store, gate: true),
+            );
+          }
+          if (!_onboarded) {
+            final MoneyStrings t = MoneyStrings(_store.uiLang);
+            return MoneyScope(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              strings: t,
+              rtl: t.ar,
+              store: _store,
+              child: OnboardingPage(
+                store: _store,
+                onDone: (bool finished) async {
+                  final SharedPreferences prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool(_kOnboarded, true);
+                  if (!mounted) return;
+                  setState(() => _onboarded = true);
+                  if (finished) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) showEntryPage(context, store: _store, type: 'out');
+                    });
+                  }
+                },
+              ),
             );
           }
           Widget shell = Shell(

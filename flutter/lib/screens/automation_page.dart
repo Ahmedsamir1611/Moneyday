@@ -340,6 +340,7 @@ class _AutomationPageState extends State<_AutomationPage> {
 
   Future<void> _openImport(Palette p, MoneyStrings t, {int step = 0}) async {
     final bool? ran = await showModalBottomSheet<bool>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -515,6 +516,7 @@ class _AutomationPageState extends State<_AutomationPage> {
 
   Future<void> _teach(Palette p, MoneyStrings t, HeldSms h) async {
     final bool? saved = await showModalBottomSheet<bool>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

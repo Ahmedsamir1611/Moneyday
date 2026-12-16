@@ -67,6 +67,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Future<void> _openAccount(Account? account) async {
     final MoneyScope scope = MoneyScope.of(context);
     await showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       sheetAnimationStyle: kSheetStyle,
@@ -84,6 +85,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Future<void> _openGoal(Goal? goal) async {
     final MoneyScope scope = MoneyScope.of(context);
     await showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       sheetAnimationStyle: kSheetStyle,
@@ -541,8 +543,11 @@ class _AccountSheetState extends State<_AccountSheet> {
   late final TextEditingController _name = TextEditingController(text: widget.account?.name ?? '');
   late final TextEditingController _keyInput = TextEditingController();
   late List<String> _keys = List<String>.from(widget.account?.keys ?? const <String>[]);
+  // A new account has no grace period yet, and reading one off it here threw
+  // before the sheet could save: the card fields are only touched when Save
+  // runs, so the throw landed after the name check and the button did nothing.
   late final TextEditingController _days = TextEditingController(
-      text: '${widget.account?.graceDays == 0 ? MoneyData.cardGraceDays : widget.account!.graceDays}');
+      text: '${(widget.account?.graceDays ?? 0) == 0 ? MoneyData.cardGraceDays : widget.account!.graceDays}');
   late final TextEditingController _limit = TextEditingController(
       text: (widget.account?.limit ?? 0) == 0 ? '' : formatMoney(widget.account!.limit).replaceAll(',', ''));
   late final TextEditingController _opening = TextEditingController(
@@ -576,6 +581,7 @@ class _AccountSheetState extends State<_AccountSheet> {
   /// not in the list is never a dead end.
   Future<Bank?> _showBankPicker(Palette p, MoneyStrings t, bool ar) {
     return showModalBottomSheet<Bank>(
+      useSafeArea: true,
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -594,6 +600,7 @@ class _AccountSheetState extends State<_AccountSheet> {
               borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
               border: Border.all(color: p.ring),
             ),
+            child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -652,11 +659,19 @@ class _AccountSheetState extends State<_AccountSheet> {
                   ),
                 ),
               ],
-            ),
+            )),
           ),
         ),
       ),
     );
+  }
+
+  /// The complaint goes away as soon as he changes what it was about. It was
+  /// still sitting there after he had typed a name, which read as the sheet
+  /// ignoring the field he was typing in.
+  void _clearError() {
+    if (_error.isEmpty) return;
+    setState(() => _error = '');
   }
 
   Future<void> _save() async {
@@ -676,17 +691,24 @@ class _AccountSheetState extends State<_AccountSheet> {
     final String rawLimit = _limit.text.trim().replaceAll(',', '');
     final double limit = rawLimit.isEmpty ? 0 : (double.tryParse(rawLimit) ?? 0);
     final int days = int.tryParse(_days.text.trim()) ?? MoneyData.cardGraceDays;
-    await widget.store.saveAccount(Account(
-      id: widget.account?.id ?? widget.store.nextAccountId(),
-      name: name,
-      kind: _kind,
-      opening: opening,
-      limit: _kind == 'card' ? limit : 0,
-      keys: _keys,
-      graceDays: _kind == 'card' ? (days < 1 ? MoneyData.cardGraceDays : days) : 0,
-      currency: _currency,
-      icon: _bankAsset,
-    ), namedByUser: widget.account != null);
+    // A save that fails must say so in the sheet. Silence here read as the
+    // button doing nothing at all, which is the worst way to lose an account.
+    try {
+      await widget.store.saveAccount(Account(
+        id: widget.account?.id ?? widget.store.nextAccountId(),
+        name: name,
+        kind: _kind,
+        opening: opening,
+        limit: _kind == 'card' ? limit : 0,
+        keys: _keys,
+        graceDays: _kind == 'card' ? (days < 1 ? MoneyData.cardGraceDays : days) : 0,
+        currency: _currency,
+        icon: _bankAsset,
+      ), namedByUser: widget.account != null);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -707,8 +729,17 @@ class _AccountSheetState extends State<_AccountSheet> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
             border: Border.all(color: p.ring),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.88,
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            16 + MediaQuery.of(context).padding.bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -749,11 +780,15 @@ class _AccountSheetState extends State<_AccountSheet> {
                     _bankAsset = b.asset;
                     _name.text = b.en;
                     _kind = 'bank';
+                    // The name is filled now, so an earlier complaint about a
+                    // missing name is no longer true.
+                    _error = '';
                   });
                 },
               ),
               const SizedBox(height: 14),
-              _field(p, t.accountName, _name, TextInputType.text, t.accountNamePlaceholder),
+              _field(p, t.accountName, _name, TextInputType.text, t.accountNamePlaceholder,
+                  onChanged: (_) => _clearError()),
               const SizedBox(height: 14),
               Text(t.accountKind.toUpperCase(), style: MoneyText.label(p)),
               const SizedBox(height: 8),
@@ -817,7 +852,8 @@ class _AccountSheetState extends State<_AccountSheet> {
                 },
               ),
               const SizedBox(height: 14),
-              _field(p, t.openingBalance, _opening, const TextInputType.numberWithOptions(decimal: true), '0'),
+              _field(p, t.openingBalance, _opening, const TextInputType.numberWithOptions(decimal: true), '0',
+                  onChanged: (_) => _clearError()),
               if (_kind == 'card') ...<Widget>[
                 const SizedBox(height: 14),
                 _field(p, t.cardLimitLabel, _limit, const TextInputType.numberWithOptions(decimal: true), '0'),
@@ -865,6 +901,7 @@ class _AccountSheetState extends State<_AccountSheet> {
               ),
             ],
           ),
+            ),
         ),
       ),
     );
@@ -980,7 +1017,8 @@ class _AccountSheetState extends State<_AccountSheet> {
     );
   }
 
-  Widget _field(Palette p, String label, TextEditingController c, TextInputType type, String hint) {
+  Widget _field(Palette p, String label, TextEditingController c, TextInputType type, String hint,
+      {ValueChanged<String>? onChanged}) {
     final bool numeric = type == TextInputType.number || type == const TextInputType.numberWithOptions(decimal: true);
     final bool ar = widget.t.ar;
     return Column(
@@ -994,6 +1032,7 @@ class _AccountSheetState extends State<_AccountSheet> {
             children: <Widget>[
               TextField(
                 controller: c,
+                onChanged: onChanged,
                 keyboardType: type,
                 textDirection: numeric ? TextDirection.ltr : (ar ? TextDirection.rtl : TextDirection.ltr),
                 textAlign: numeric || ar ? TextAlign.right : TextAlign.left,

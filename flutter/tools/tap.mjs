@@ -54,7 +54,7 @@ ws.addEventListener('message', (ev) => {
   const msg = JSON.parse(ev.data);
   if (msg.method === 'Runtime.exceptionThrown') {
     const d = msg.params.exceptionDetails;
-    console.log('EXCEPTION:', d.text, (d.exception && d.exception.description || '').slice(0, 400));
+    console.log('EXCEPTION:', d.text, (d.exception && d.exception.description || '').slice(0, 3000));
   }
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
     console.log('CONSOLE ERROR:', msg.params.args.map((a) => a.value || a.description || '').join(' ').slice(0, 400));

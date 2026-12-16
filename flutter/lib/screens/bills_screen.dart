@@ -54,6 +54,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
   Future<void> _openSheet(Palette p, MoneyStrings t, {Bill? bill}) async {
     await showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       sheetAnimationStyle: kSheetStyle,
@@ -71,6 +72,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
   Future<void> _openPaySheet(Palette p, MoneyStrings t, Bill bill) async {
     await showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       isScrollControlled: true,
       sheetAnimationStyle: kSheetStyle,

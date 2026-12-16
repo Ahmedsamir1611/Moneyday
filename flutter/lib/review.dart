@@ -72,6 +72,10 @@ bool reviewAddGoal = false;
 /// 'out', 'in', 'xfer' or 'budget', so a capture can show where it leads.
 String reviewQuick = '';
 
+/// Review hook: `?onboard=1` shows the first-run tour even on an install that
+/// has already seen it, so both locales can be captured.
+bool reviewOnboard = false;
+
 /// Review hook: `?multicur=1` adds one account held in dollars, so the
 /// per-currency split can be looked at without inventing data by hand.
 bool reviewMultiCurrency = false;

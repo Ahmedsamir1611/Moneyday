@@ -1340,6 +1340,7 @@ class _EntryPageState extends State<EntryPage> {
     final TextEditingController search = TextEditingController();
     _catQuery.value = '';
     return showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -1669,6 +1670,7 @@ class _EntryPageState extends State<EntryPage> {
               ? ''
               : widget.store.data.mainCategories.first.id);
     await showModalBottomSheet<void>(
+      useSafeArea: true,
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -2037,6 +2039,7 @@ class _EntryPageState extends State<EntryPage> {
   Future<String?> _pickAccount(Palette p, String exclude, String current) {
     final MoneyStrings t = widget.t;
     return showModalBottomSheet<String>(
+      useSafeArea: true,
       context: context,
       backgroundColor: Colors.transparent,
       builder: (BuildContext c) => Directionality(
