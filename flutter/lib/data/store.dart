@@ -14,6 +14,7 @@ import 'automation.dart';
 import 'backup.dart';
 import 'banks.dart';
 import 'sms_ledger.dart';
+import 'sync.dart';
 import 'sms_parse.dart';
 import 'taxonomy.dart';
 
@@ -148,16 +149,12 @@ class MoneyStore extends ChangeNotifier {
     }
     final bool wasVerified = data.settings.emailVerified;
     final String wasEmail = data.settings.email;
-    final MoneyData incoming = fromPayload(decoded);
-    // An account with nothing in it does not overwrite what is on the phone.
-    // Until the account actually holds his numbers, the local ledger stands.
-    final bool accountEmpty = incoming.entries.isEmpty && incoming.accounts.isEmpty;
-    if (accountEmpty && !usingDemoData && (data.entries.isNotEmpty || data.accounts.isNotEmpty)) {
-      data.settings = incoming.settings;
-      data.month = incoming.month;
-    } else {
-      data = incoming;
-    }
+    // The account's copy is merged with this device's, never laid over it.
+    // What he typed here and the account does not have yet is kept, and then
+    // pushed below, so a sign-in can no longer lose a row he can see.
+    final Map<String, dynamic> merged = mergePayload(_localPayload(), decoded);
+    data = fromPayload(merged);
+    serverRev = r.rev;
     // The badge is a proof that already happened on this phone. An account
     // payload that simply does not carry the field must not undo it.
     if (wasVerified && !data.settings.emailVerified) {
@@ -180,8 +177,67 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     await persist();
     await persistIdentity();
+    // Anything the device had that the account did not now goes up.
+    final String? pushError = await pushToAccount(decoded);
     // Guest entries are never added to the account's numbers. They stay on the
     // phone, and the marker counts them so they are not silently forgotten.
+    return pushError;
+  }
+
+  /// The ledger in the shape the account stores it, so it can be merged and
+  /// sent.
+  Map<String, dynamic> _localPayload() => <String, dynamic>{
+        'settings': data.settings.toJson(),
+        'entries': <Map<String, dynamic>>[for (final Entry e in data.entries) e.toJson()],
+        'accounts': <Map<String, dynamic>>[for (final Account a in data.accounts) a.toJson()],
+        'categories': <Map<String, dynamic>>[for (final Category c in data.categories) c.toJson()],
+        'budgets': data.budgets,
+        'goals': <Map<String, dynamic>>[for (final Goal g in data.goals) g.toJson()],
+        'bills': <Map<String, dynamic>>[for (final Bill b in data.bills) b.toJson()],
+      };
+
+  /// The revision this device last read or wrote. A write names the revision it
+  /// was based on; the account answers 409 when someone else wrote first.
+  int serverRev = -1;
+  static const String kRev = 'money-tracker.server-rev.v1';
+
+  /// Sends what this device holds, merged with the account's copy. Nothing is
+  /// dropped on either side: a 409 comes back with the account's newer copy, and
+  /// the merge is redone against it and sent again.
+  Future<String?> pushToAccount([Map<String, dynamic>? alreadyRead]) async {
+    if (accountToken.isEmpty) return null;
+    if (usingDemoData) return null; // sample rows are never sent to an account
+    Map<String, dynamic> remote = alreadyRead ?? <String, dynamic>{};
+    int base = serverRev;
+    if (alreadyRead == null) {
+      final DataResult read = await const MoneyApiClient().fetchData(accountToken);
+      if (!read.ok) return read.unreachable ? 'Could not reach the account.' : (read.message ?? 'Could not read the account.');
+      remote = decodePayload((read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{});
+      base = read.rev;
+      serverRev = read.rev;
+    }
+    Map<String, dynamic> merged = mergePayload(_localPayload(), remote);
+    if (!payloadDiffers(merged, remote)) return null;
+    Map<String, dynamic> encoded = encodePayload(merged);
+    // The account refuses anything over four million characters; saying so here
+    // is better than a 413 the screen would show as a mystery.
+    if (payloadChars(encoded) > kMaxPayloadChars) {
+      return 'This ledger is too large for the account (over 4 million characters).';
+    }
+    DataResult wrote = await const MoneyApiClient().putData(accountToken, base: base, data: encoded);
+    if (wrote.conflict) {
+      final Map<String, dynamic> theirs = decodePayload(wrote.conflictData ?? <String, dynamic>{});
+      merged = mergePayload(_localPayload(), theirs);
+      encoded = encodePayload(merged);
+      if (payloadChars(encoded) > kMaxPayloadChars) {
+        return 'This ledger is too large for the account (over 4 million characters).';
+      }
+      wrote = await const MoneyApiClient().putData(accountToken, base: wrote.conflictRev, data: encoded);
+    }
+    if (!wrote.ok) return wrote.unreachable ? 'Could not reach the account.' : (wrote.message ?? 'The account did not accept the save.');
+    serverRev = wrote.rev;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(kRev, serverRev);
     return null;
   }
 
@@ -229,6 +285,9 @@ class MoneyStore extends ChangeNotifier {
       demoPendingClear = false;
       accent = data.settings.accent;
       applyAccent(accentById(accent));
+      // A restore brings accounts with it, and a bank the page can show is
+      // made from each one, the same as on any other path that adopts data.
+      seedAutoBanks();
       notifyListeners();
       await persist();
       return null;
@@ -571,6 +630,7 @@ class MoneyStore extends ChangeNotifier {
     accountToken = prefs.getString(kToken) ?? '';
     accountEmail = prefs.getString(kEmail) ?? '';
     accountVerified = prefs.getBool(kVerified) ?? false;
+    serverRev = prefs.getInt(kRev) ?? -1;
     // A missing token is not a decision to sign out. The session and the
     // identity stay, and the account panel asks for one sign-in instead of
     // presenting him as a stranger.
@@ -833,6 +893,23 @@ class MoneyStore extends ChangeNotifier {
       saveFailed = true;
     }
     notifyListeners();
+    _schedulePush();
+  }
+
+  /// A save on a signed-in phone goes to the account too, shortly after the
+  /// typing stops, so what he enters is on the server without him asking. It is
+  /// fire-and-forget on purpose: a slow network must never hold up the screen,
+  /// and a failed push is retried by the next save or the next sign-in.
+  Timer? _pushTimer;
+  String lastSyncError = '';
+
+  void _schedulePush() {
+    if (!signedIn || usingDemoData) return;
+    _pushTimer?.cancel();
+    _pushTimer = Timer(const Duration(seconds: 2), () async {
+      lastSyncError = await pushToAccount() ?? '';
+      notifyListeners();
+    });
   }
 
   Future<void> _persist() async {
@@ -1073,6 +1150,11 @@ class MoneyStore extends ChangeNotifier {
       final SmsReading r = parseSms(m.address, m.body, now: m.date);
       if (r.isOtp || !r.ok) continue;
       final String key = senderKey(m.address);
+      // A sender he told us to ignore is not read, not held and not counted:
+      // adverts and prize texts should not keep asking to be taught.
+      if (sms.forSender(key)?.ignored == true) {
+        continue;
+      }
       final SmsSource? src = sms.forSender(key);
       final AccountMatch match = data.matchAccount(m.body);
       if (match.ambiguous) continue;
@@ -1168,6 +1250,8 @@ class MoneyStore extends ChangeNotifier {
       // A code is not a transaction and is not kept anywhere.
       if (r.isOtp) continue;
       final String key = senderKey(m.address);
+      // A sender he told us to ignore is not read, not held and not counted.
+      if (sms.forSender(key)?.ignored == true) continue;
       SmsSource? src = sms.forSender(key);
 
       // A message the reader could not finish, but whose missing piece he has
@@ -1368,6 +1452,81 @@ class MoneyStore extends ChangeNotifier {
   /// Writes a held message from what he filled in, and remembers the direction
   /// for this sender if that is what was missing, so the same shape next time
   /// does not come back to him.
+  /// Stops the app reading one sender, and clears what it was holding for it.
+  Future<int> ignoreSender(String sender) async {
+    final String key = senderKey(sender);
+    final int dropped = sms.held.where((HeldSms h) => senderKey(h.sender) == key).length;
+    sms.held.removeWhere((HeldSms h) => senderKey(h.sender) == key);
+    SmsSource? src = sms.forSender(key);
+    if (src == null) {
+      src = SmsSource(sender: key, accountId: '', name: sender);
+      sms.sources.add(src);
+    }
+    src.ignored = true;
+    await persist();
+    notifyListeners();
+    return dropped;
+  }
+
+  /// The bank by id, if it is still there.
+  AutoBank? bankFor(String id) {
+    for (final AutoBank b in auto.banks) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// Accepting a stranger's sender in one step: the entry, the sender link, the
+  /// bank's sender list and the taught rule, all from the one sheet.
+  /// Accepting a stranger's sender in one step: every held message from that
+  /// sender is written, the sender is linked to the account he chose, the bank
+  /// learns the sender, and the direction he chose is remembered for the next
+  /// one. The message he tapped is only the way in - the point is that the rest
+  /// of that sender's messages stop waiting.
+  Future<int> linkHeld(
+    String heldId, {
+    required bool outgoing,
+    required String accountId,
+    required String bankId,
+  }) async {
+    final int i = sms.held.indexWhere((HeldSms h) => h.id == heldId);
+    if (i < 0) return 0;
+    final HeldSms first = sms.held[i];
+    final String key = senderKey(first.sender);
+    final List<HeldSms> same = sms.held.where((HeldSms h) => senderKey(h.sender) == key).toList();
+    await teachHeld(first.id, amount: first.amount, outgoing: outgoing, accountId: accountId);
+    final SmsSource? src = sms.forSender(key);
+    src?.learnedOutgoing = outgoing;
+    int written = 0;
+    for (final HeldSms h in same) {
+      if (h.id == first.id) continue;
+      if (h.amount <= 0) continue;
+      final DateTime at = h.at;
+      data.entries.add(Entry(
+        id: nextEntryId(),
+        date: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+        amount: h.amount,
+        type: outgoing ? 'out' : 'in',
+        accountId: accountId,
+        merchant: h.merchant.isNotEmpty ? h.merchant : h.sender,
+        description: '',
+        month: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+        time: '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+      ));
+      sms.held.removeWhere((HeldSms x) => x.id == h.id);
+      written++;
+    }
+    final AutoBank? bank = bankFor(bankId);
+    if (bank != null) {
+      if (bank.accountId.isEmpty) bank.accountId = accountId;
+      if (!bank.accepts(first.sender)) bank.senders.add(first.sender);
+    }
+    await persist();
+    notifyListeners();
+    return written + 1;
+  }
+
+
   Future<void> teachHeld(
     String id, {
     required double amount,

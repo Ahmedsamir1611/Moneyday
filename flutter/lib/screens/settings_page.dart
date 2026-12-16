@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/backup.dart';
 import '../data/csv.dart';
+import '../data/file_pick.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
@@ -217,6 +218,24 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                 const SizedBox(height: 6),
                 Text(t.csvImportHint, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.4, tracking: 0)),
                 const SizedBox(height: 10),
+                if (canPickCsv)
+                  _action(p, t.csvPickFile, () async {
+                    final PickedCsv got = await pickCsv();
+                    if (!ctx.mounted) return;
+                    if (got.cancelled) return;
+                    if (!got.ok) {
+                      setSheet(() => note = t.csvPickFailed(got.error));
+                      return;
+                    }
+                    final CsvScan read = scanCsv(got.text, store.data);
+                    setSheet(() {
+                      scan = read;
+                      note = '${got.name} · ${read.fatal.isNotEmpty ? read.fatal : t.csvImportFound(read.ok, read.dup, read.errors)}';
+                    });
+                  }, solid: true),
+                if (canPickCsv) const SizedBox(height: 8),
+                Text(t.csvOrPaste, style: MoneyText.base(p, size: 10.5, color: p.ink3, height: 1.3, tracking: 0)),
+                const SizedBox(height: 6),
                 Container(
                   height: 96,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

@@ -166,12 +166,28 @@ const Map<String, String> _kAliases = <String, String>{
   'store': 'merchant',
   'time': 'time',
   'tags': 'tags',
+  // The Arabic column names the web app also accepts, so a file he made in
+  // Arabic Excel reads the same as one the app wrote.
+  'التاريخ': 'date',
+  'النوع': 'type',
+  'الفئة': 'category',
+  'التصنيف': 'category',
+  'الحساب': 'account',
+  'المبلغ': 'amount',
+  'ملاحظة': 'note',
+  'ملاحظات': 'note',
+  'التاجر': 'merchant',
+  'الوقت': 'time',
+  'الوسوم': 'tags',
 };
 
 /// Reads a file the web app wrote, without writing anything: what it found, and
 /// which rows are already here.
 CsvScan scanCsv(String text, MoneyData d) {
-  final List<String> lines = text.replaceAll('\r\n', '\n').split('\n').where((String l) => l.trim().isNotEmpty).toList();
+  // A file saved by a spreadsheet may start with a byte-order mark; left in, it
+  // becomes part of the first column's name and the header stops matching.
+  final String clean = text.startsWith('\uFEFF') ? text.substring(1) : text;
+  final List<String> lines = clean.replaceAll('\r\n', '\n').split('\n').where((String l) => l.trim().isNotEmpty).toList();
   if (lines.isEmpty) return CsvScan(rows: const <CsvRow>[], newAccounts: const <String>[], unknownCategories: const <String>[], fatal: 'empty');
 
   final List<String> head = splitCsvLine(lines.first);
@@ -307,10 +323,13 @@ String _typeOf(String v) {
     case 'in':
     case 'credit':
     case 'deposit':
+    case 'دخل':
+    case 'إيداع':
       return 'in';
     case 'transfer':
     case 'xfer':
     case 'move':
+    case 'تحويل':
       return 'xfer';
     default:
       return 'out';
