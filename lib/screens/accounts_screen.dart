@@ -600,8 +600,12 @@ class _AccountSheetState extends State<_AccountSheet> {
               borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
               border: Border.all(color: p.ring),
             ),
-            child: SingleChildScrollView(
-            child: Column(
+            // One scrollable, with a ceiling: the old sheet put a shrink-wrapped
+            // list inside a scroll view, so the end of the list sat past the
+            // bottom of the sheet and the last banks could not be reached.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.74),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -609,9 +613,23 @@ class _AccountSheetState extends State<_AccountSheet> {
                 const SizedBox(height: 10),
                 Flexible(
                   child: ListView(
-                    shrinkWrap: true,
                     children: <Widget>[
-                      for (final Bank b in kBanks)
+                      // Two sections, because a wallet is not a bank and Telda
+                      // is what he looks for first.
+                      if (kBanks.any((Bank b) => b.wallet)) ...<Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(t.walletsLabel.toUpperCase(), style: MoneyText.label(p)),
+                        ),
+                        for (final Bank b in kBanks.where((Bank b) => b.wallet))
+                          _bankRow(ctx, b, p, ar),
+                        const SizedBox(height: 10),
+                      ],
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(t.banksLabel.toUpperCase(), style: MoneyText.label(p)),
+                      ),
+                      for (final Bank b in kBanks.where((Bank b) => !b.wallet))
                         GestureDetector(
                           onTap: () => Navigator.of(ctx).pop(b),
                           behavior: HitTestBehavior.opaque,
@@ -634,6 +652,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                             ),
                           ),
                         ),
+                      const SizedBox(height: 6),
                       GestureDetector(
                         onTap: () => Navigator.of(ctx).pop(const Bank('other', '', '')),
                         behavior: HitTestBehavior.opaque,
@@ -661,6 +680,33 @@ class _AccountSheetState extends State<_AccountSheet> {
               ],
             )),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// One bank as a row in the picker: its own mark where it has one, its
+  /// initial where it does not.
+  Widget _bankRow(BuildContext ctx, Bank b, Palette p, bool ar) {
+    return GestureDetector(
+      onTap: () => Navigator.of(ctx).pop(b),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: <Widget>[
+            _BankTile(bank: b, p: p),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                b.name(ar),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+              ),
+            ),
+          ],
         ),
       ),
     );

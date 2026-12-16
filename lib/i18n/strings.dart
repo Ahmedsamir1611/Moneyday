@@ -301,7 +301,9 @@ class MoneyStrings {
   // بيسجل. Mixing genders inside one card is what he caught.
   String get autoRunning => ar ? 'شغال' : 'Running';
   String get autoPaused => ar ? 'موقوف' : 'Paused';
-  String get autoRunningSub => ar ? 'بيقرا رسايل البنك وبيسجل لوحدها' : 'Reading bank messages, writing entries';
+  // Says what it is doing, not what it would do if it could: it reads. Whether
+  // anything is written is answered by the line under it.
+  String get autoRunningSub => ar ? 'بيقرا رسايل البنك' : 'Reading bank messages';
   String get autoPausedSub => ar ? 'مش بيقرا حاجة دلوقتي' : 'Not reading anything right now';
   String get autoStop => ar ? 'وقّفه' : 'Stop';
   String get autoStart => ar ? 'شغّله' : 'Start';
@@ -330,6 +332,18 @@ class MoneyStrings {
     }
     return n == 1 ? '1 message to teach' : '$n messages to teach';
   }
+
+  /// The read failed, and this is what the phone said. No guessing at a cause.
+  String smsReadFailed(String why) => ar ? 'آخر قراءة فشلت: $why' : 'The last read failed: $why';
+  String get smsOpenSettings => ar ? 'افتح إعدادات التطبيق' : 'Open app settings';
+
+  /// Adding a bank that is not on the short list: a name he types himself.
+  String get walletsLabel => ar ? 'محافظ' : 'Wallets';
+  String get banksLabel => ar ? 'بنوك' : 'Banks';
+  String get bankAnyName => ar ? 'اسم أي بنك' : 'Any bank by name';
+  String get bankAdd => ar ? 'ضيف' : 'Add';
+  String bankAdded(String name) => ar ? 'اتضاف $name' : '$name added';
+  String get bankAlreadyThere => ar ? 'البنك ده موجود بالفعل' : 'That bank is already there';
 
   // ---- The one time the app asks for notifications itself ----
   String get remindAskTitle => ar ? 'خلّي موني داي يذكّرك' : 'Let Moneyday remind you';

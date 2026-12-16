@@ -64,18 +64,30 @@ class TopBar extends StatelessWidget {
           // for. The profile control sits in the actions row instead.
           leading ?? const BrandMark(),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(title, style: MoneyText.base(p, size: 16, w: FontWeight.w600, tracking: -0.02, height: 1.15)),
-              if (subtitle != null) ...<Widget>[
-                const SizedBox(height: 2),
-                Text(subtitle!, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.1)),
+          // The title block takes the room that is left rather than the room it
+          // wants. A long subtitle used to widen the row past the screen and
+          // push the three actions off the right edge, which is what made Bills
+          // and Budget look different from the pages with short subtitles.
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MoneyText.base(p, size: 16, w: FontWeight.w600, tracking: -0.02, height: 1.15)),
+                if (subtitle != null) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.1)),
+                ],
               ],
-            ],
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           // One actions row on every screen, in the same order: automation,
           // settings, profile. Screens used to pass their own set, so Home had
           // the automation button and every other header did not.
