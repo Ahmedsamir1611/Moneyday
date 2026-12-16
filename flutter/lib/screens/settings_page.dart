@@ -10,6 +10,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/backup.dart';
+import '../data/csv.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
@@ -185,6 +186,93 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     final String? bad = text.isEmpty ? 'unreadable' : await store.restoreBackupPayload(text);
     if (!mounted) return;
     store.showToast(bad == null ? t.restoreDone : bad);
+  }
+
+  /// Reading a CSV he brings from the web app: it says what it found and what
+  /// is already here, and writes nothing until he adds.
+  Future<void> _importCsv(Palette p, MoneyStrings t) async {
+    final TextEditingController paste = TextEditingController();
+    CsvScan? scan;
+    String note = '';
+    await showModalBottomSheet<void>(
+      useSafeArea: true,
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+        child: StatefulBuilder(
+          builder: (BuildContext ctx, void Function(void Function()) setSheet) => Container(
+            padding: EdgeInsets.fromLTRB(Space.page, 16, Space.page, 18 + MediaQuery.viewInsetsOf(ctx).bottom),
+            decoration: BoxDecoration(
+              color: p.sheet,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(t.csvImportTitle, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
+                const SizedBox(height: 6),
+                Text(t.csvImportHint, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.4, tracking: 0)),
+                const SizedBox(height: 10),
+                Container(
+                  height: 96,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                  child: TextField(
+                    controller: paste,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink, height: 1.3, tracking: 0),
+                    decoration: InputDecoration(border: InputBorder.none, hintText: 'date,type,category,account,...', hintStyle: MoneyText.base(p, size: 11, color: p.ink3, height: 1.3, tracking: 0)),
+                  ),
+                ),
+                if (scan != null && scan!.rows.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(t.csvImportFound(scan!.ok, scan!.dup, scan!.errors),
+                      style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink2, height: 1.3, tracking: 0)),
+                ],
+                if (note.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(note, style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0)),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _action(p, t.csvImportRead, () {
+                        final CsvScan got = scanCsv(paste.text, store.data);
+                        setSheet(() {
+                          scan = got;
+                          note = got.fatal.isNotEmpty ? got.fatal : '';
+                        });
+                      }),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _action(p, t.csvImportAdd(scan?.ok ?? 0), () async {
+                        final CsvScan? got = scan;
+                        if (got == null || got.ok == 0) {
+                          setSheet(() => note = t.csvImportNothing);
+                          return;
+                        }
+                        final int wrote = await store.commitCsv(got);
+                        if (!ctx.mounted) return;
+                        Navigator.of(ctx).pop();
+                        store.showToast(t.csvImportDone(wrote));
+                      }, solid: true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _copy() async {
@@ -544,6 +632,10 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                   Expanded(child: _action(p, _shareState ?? t.downloadCsv, _download, solid: true)),
                 ],
               ),
+              const SizedBox(height: 10),
+              // The way in: the file the web app wrote, read before anything is
+              // written, with what is already here marked.
+              _action(p, t.csvImportTitle, () => _importCsv(p, t)),
               const SizedBox(height: 10),
               // The rescue copies the app writes before it clears anything are
               // only worth having if he can put one back.
