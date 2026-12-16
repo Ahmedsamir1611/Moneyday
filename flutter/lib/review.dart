@@ -17,6 +17,19 @@ bool reviewBudgetEdit = false;
 /// Opens the add-account sheet on the Accounts screen.
 bool reviewAccountSheet = false;
 
+/// Seeds this many held guest entries and puts the app in account mode, so
+/// the banner's two actions can be captured doing what they do.
+int reviewPending = 0;
+
+/// Sets the month start day before the first frame, so the header can be
+/// captured showing a period rather than a calendar month.
+int reviewMonthStart = 0;
+
+/// Makes a bill called Rent with no category of its own, then pays it through
+/// the same store call the Pay button makes. A capture of the Rent row in
+/// Activity then proves which category a bill payment carries.
+bool reviewPayRent = false;
+
 /// Which category control the entry page draws: 0 is the current chip wrap,
 /// 1 a tile grid, 2 a scrolling pill row, 3 a single field with a picker.
 int reviewCats = 0;

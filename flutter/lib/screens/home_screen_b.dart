@@ -144,7 +144,7 @@ class HomeScreenB extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         MonthBar(
-          label: monthLabel(d.month, ar: ar),
+          label: periodLabel(d.month, d.settings.monthStart, ar: ar),
           onPrev: () => store.shiftMonth(-1),
           onNext: () => store.shiftMonth(1),
         ),

@@ -297,6 +297,7 @@ class Bill {
     this.skippedMonth = '',
     this.paused = false,
     this.accountId = '',
+    this.categoryId = '',
   });
   final String id;
   final String name;
@@ -312,9 +313,14 @@ class Bill {
   final bool paused;
   final String accountId;
 
+  /// What this bill is for, so the payment it makes lands in that category and
+  /// not in whatever the entry form happens to start with. Empty on a bill
+  /// made before bills carried one.
+  final String categoryId;
+
   bool isPaidFor(String month) => paidMonths.contains(month);
 
-  Bill copyWith({List<String>? paidMonths, bool? paused, String? skippedMonth, double? amount}) => Bill(
+  Bill copyWith({List<String>? paidMonths, bool? paused, String? skippedMonth, double? amount, String? categoryId}) => Bill(
         id: id,
         name: name,
         amount: amount ?? this.amount,
@@ -324,6 +330,7 @@ class Bill {
         skippedMonth: skippedMonth ?? this.skippedMonth,
         paused: paused ?? this.paused,
         accountId: accountId,
+        categoryId: categoryId ?? this.categoryId,
       );
 
   /// The due date inside [month], never past the end of a short month.
@@ -361,6 +368,7 @@ class Bill {
         skippedMonth: _str(j['sk']),
         paused: _bool(j['pz']),
         accountId: _str(j['ac']),
+        categoryId: _str(j['cat']),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -373,6 +381,7 @@ class Bill {
         if (skippedMonth.isNotEmpty) 'sk': skippedMonth,
         if (paused) 'pz': true,
         if (accountId.isNotEmpty) 'ac': accountId,
+        if (categoryId.isNotEmpty) 'cat': categoryId,
       };
 }
 
@@ -388,6 +397,7 @@ class Settings {
     this.email = '',
     this.emailVerified = false,
     this.monthStart = 1,
+    this.avatar = '',
   });
   final String lang;
 
@@ -414,6 +424,7 @@ class Settings {
     String? email,
     bool? emailVerified,
     int? monthStart,
+    String? avatar,
   }) => Settings(
         lang: lang ?? this.lang,
         country: country ?? this.country,
@@ -425,6 +436,7 @@ class Settings {
         email: email ?? this.email,
         emailVerified: emailVerified ?? this.emailVerified,
         monthStart: monthStart ?? this.monthStart,
+        avatar: avatar ?? this.avatar,
       );
 
   /// Who this device belongs to. Kept here rather than fetched, because there
@@ -442,6 +454,10 @@ class Settings {
   /// February included, has the day.
   final int monthStart;
 
+  /// His picture, as base64 JPEG, kept with the profile so the header avatar
+  /// survives a restart. Empty means no picture: the avatar shows his initial.
+  final String avatar;
+
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         lang: _str(j['lang'], 'en'),
         country: _str(j['country'], 'EG'),
@@ -453,6 +469,7 @@ class Settings {
         email: _str(j['email'], ''),
         emailVerified: j['verified'] == true,
         monthStart: j['monthStart'] is num ? (j['monthStart'] as num).toInt().clamp(1, kMaxMonthStart) : 1,
+        avatar: _str(j['avatar']),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -462,6 +479,7 @@ class Settings {
         'theme': theme,
         'accent': accent,
         'monthStart': monthStart,
+        if (avatar.isNotEmpty) 'avatar': avatar,
       };
 }
 

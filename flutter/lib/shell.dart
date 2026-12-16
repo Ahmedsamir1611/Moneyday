@@ -199,24 +199,73 @@ class _SessionMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String label = store.guest ? strings.guestBadge : strings.guestPending(store.pendingCount);
+    final bool held = !store.guest && store.pendingCount > 0 && !store.pendingDismissed;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(Space.page, 6, Space.page, 7),
+      padding: EdgeInsets.fromLTRB(Space.page, 6, Space.page, held ? 8 : 7),
       decoration: BoxDecoration(
         color: palette.surface2,
         border: Border(bottom: BorderSide(color: palette.ring)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
         children: <Widget>[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: palette.ink3, shape: BoxShape.circle),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: palette.ink3, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MoneyText.base(palette, size: 10.5, w: FontWeight.w600, color: palette.ink3, height: 1.2, tracking: 0)),
+              ),
+            ],
           ),
-          const SizedBox(width: 7),
-          Text(label, style: MoneyText.base(palette, size: 10.5, w: FontWeight.w600, color: palette.ink3, height: 1.2, tracking: 0)),
+          // The banner is the thing that resolves it: one action moves the
+          // entries into the ledger, the other puts the banner away and leaves
+          // them on the phone, still reachable from Settings.
+          if (held) ...<Widget>[
+            const SizedBox(height: 7),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                _bannerAction(context, strings.importLabel, true),
+                const SizedBox(width: 8),
+                _bannerAction(context, strings.dismissLabel, false),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _bannerAction(BuildContext context, String label, bool primary) {
+    return GestureDetector(
+      onTap: () async {
+        if (!primary) {
+          store.dismissPending();
+          return;
+        }
+        final int moved = await store.importPending();
+        if (context.mounted) store.showToast(strings.importedCount(moved));
+      },
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: primary ? kAccent : palette.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: primary ? kAccent : palette.ring),
+        ),
+        child: Text(label,
+            style: MoneyText.base(palette,
+                size: 10.5, w: FontWeight.w700, color: primary ? Colors.white : palette.ink2, height: 1.1, tracking: 0)),
       ),
     );
   }

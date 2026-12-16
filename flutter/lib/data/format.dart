@@ -1,3 +1,5 @@
+import 'period.dart';
+
 /// Number formatting for money, matching the web app's plain thousands
 /// grouping with tabular figures (no currency symbol: the app prints the
 /// currency code separately, in a smaller span).
@@ -38,6 +40,19 @@ String monthLabel(String ym, {required bool ar}) {
   final int y = int.tryParse(parts[0]) ?? 2026;
   final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
   return '$name $y';
+}
+
+/// The stretch of days the header names. Day 1 is the calendar month, so the
+/// label stays the month's name; any other start day shows the period itself,
+/// "25 Nov - 24 Jan", which is also what the month-start row shows, so the two
+/// read as one thing.
+String periodLabel(String month, int startDay, {required bool ar}) {
+  if (clampStartDay(startDay) == 1) return monthLabel(month, ar: ar);
+  String ymd(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  final String from = shortDate(ymd(periodStartOf(month, startDay)), ar: ar);
+  final String to = shortDate(ymd(periodEndOf(month, startDay)), ar: ar);
+  return '$from - $to';
 }
 
 /// Weekday names, short, exactly as the served bundle carries them

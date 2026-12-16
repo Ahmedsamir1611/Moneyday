@@ -96,7 +96,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       children: <Widget>[
         TopBar(title: t.activity, subtitle: t.entriesCount(rows.length), actions: <Widget>[SettingsButton(store: widget.store)]),
         const SizedBox(height: 4),
-        MonthBar(label: monthLabel(d.month, ar: ar)),
+        MonthBar(label: periodLabel(d.month, d.settings.monthStart, ar: ar)),
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page),

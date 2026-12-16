@@ -194,6 +194,13 @@ class MoneyStore extends ChangeNotifier {
   /// The day his month starts on. The month he is looking at is re-read against
   /// the new boundary, so the screen he is on follows the setting instead of
   /// staying on a period that no longer exists under that name.
+  /// His picture, or an empty string to go back to his initial.
+  Future<void> setAvatar(String base64Jpeg) async {
+    data.settings = data.settings.copyWith(avatar: base64Jpeg);
+    notifyListeners();
+    await persist();
+  }
+
   Future<void> setMonthStart(int day) async {
     final int clamped = day < 1 ? 1 : (day > 28 ? 28 : day);
     data.settings = data.settings.copyWith(monthStart: clamped);
@@ -372,6 +379,65 @@ class MoneyStore extends ChangeNotifier {
     pendingEntries = List<Entry>.of(entries);
     await prefs.setString(kPending, jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()));
     notifyListeners();
+  }
+
+  /// True once he has dismissed the guest-entries banner. The entries stay on
+  /// the phone and Settings still offers the same action, so dismissing is not
+  /// a dead end.
+  bool pendingDismissed = false;
+
+  void dismissPending() {
+    pendingDismissed = true;
+    notifyListeners();
+  }
+
+  /// The held entries that name an account this ledger does not have. They are
+  /// listed rather than guessed at, and stay held until he says where they go.
+  List<Entry> get unattributedPending => pendingEntries
+      .where((Entry e) => e.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == e.accountId))
+      .toList();
+
+  /// Moves the guest entries into the ledger on this phone. An entry already
+  /// here (same day, amount, direction and merchant) is not written twice, and
+  /// an entry whose account is missing is left held. Returns how many landed.
+  Future<int> importPending() async {
+    final List<Entry> keep = <Entry>[];
+    int moved = 0;
+    for (final Entry e in pendingEntries) {
+      if (e.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == e.accountId)) {
+        keep.add(e);
+        continue;
+      }
+      final bool there = data.entries.any((Entry x) =>
+          x.date == e.date &&
+          x.type == e.type &&
+          (x.amount - e.amount).abs() < 0.005 &&
+          x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase());
+      if (there) continue;
+      final Entry copy = Entry(
+        id: nextEntryId(),
+        date: e.date,
+        amount: e.amount,
+        type: e.type,
+        categoryId: e.categoryId,
+        accountId: e.accountId,
+        toAccountId: e.toAccountId,
+        merchant: e.merchant,
+        description: e.description,
+        month: e.month,
+        time: e.time,
+        billId: e.billId,
+      );
+      data.entries.add(copy);
+      moved++;
+    }
+    pendingEntries = keep;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kPending, jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()));
+    if (pendingEntries.isEmpty) pendingDismissed = false;
+    notifyListeners();
+    await persist();
+    return moved;
   }
 
   /// Signing in when the app was not in guest mode.
@@ -815,27 +881,43 @@ class MoneyStore extends ChangeNotifier {
         return !data.bills.any((Bill b) => b.id == e.billId);
       }).toList();
 
+  /// The expense category a name points at, so a bill called Rent or Internet
+  /// finds its own row without anyone choosing. Empty when nothing matches: an
+  /// entry with no category is honest, a wrong one is not.
+  String categoryForName(String name) {
+    final String n = name.trim().toLowerCase();
+    if (n.isEmpty) return '';
+    bool expense(Category c) => c.id != 'income' && c.group != 'income';
+    for (final Category c in data.categories) {
+      if (!expense(c)) continue;
+      if (c.id.toLowerCase() == n || c.en.toLowerCase() == n || c.ar.trim() == name.trim()) return c.id;
+    }
+    for (final Category c in data.categories) {
+      if (!expense(c) || c.en.length < 4) continue;
+      if (n.contains(c.en.toLowerCase())) return c.id;
+    }
+    return '';
+  }
+
   /// Records the payment for [bill] as one ordinary entry, written the way the
   /// entry page writes one. The bill's paid state follows from this entry.
   Future<Entry> payBill(Bill bill, {required String accountId, required double amount, required String date}) async {
     final String merchant = bill.name.trim();
-    // The category his own payments for this merchant used, else the first
-    // expense category, so the payment lands in a real budget row.
-    String cat = '';
-    for (final Entry e in data.entries) {
-      if (e.type == 'out' && e.merchant.trim().toLowerCase() == merchant.toLowerCase() && e.categoryId.isNotEmpty) {
-        cat = e.categoryId;
-        break;
-      }
-    }
+    // The bill's own category, which is the whole point: a bill knows what it
+    // is for. A bill made before bills carried one falls back to the category
+    // his own payments for this merchant used, then to a category named after
+    // the bill. It never falls back to "the first category in the list": that
+    // is how a rent payment was filed under Food with the restaurant icon.
+    String cat = bill.categoryId;
     if (cat.isEmpty) {
-      for (final Category c in data.categories) {
-        if (c.group != 'income') {
-          cat = c.id;
+      for (final Entry e in data.entries) {
+        if (e.type == 'out' && e.merchant.trim().toLowerCase() == merchant.toLowerCase() && e.categoryId.isNotEmpty) {
+          cat = e.categoryId;
           break;
         }
       }
     }
+    if (cat.isEmpty) cat = categoryForName(merchant);
     final DateTime n = DateTime.now();
     final Entry entry = Entry(
       id: nextEntryId(),

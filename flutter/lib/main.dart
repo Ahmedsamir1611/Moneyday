@@ -49,6 +49,9 @@ Future<void> main() async {
   reviewAddBillDay = int.tryParse(q['addbill'] ?? '') ?? 0;
   reviewBudgetEdit = q['budgetedit'] == '1';
   reviewAccountSheet = q['accountsheet'] == '1';
+  reviewPayRent = q['payrent'] == '1';
+  reviewMonthStart = int.tryParse(q['monthstart'] ?? '') ?? 0;
+  reviewPending = int.tryParse(q['pending'] ?? '') ?? 0;
   reviewEntrySheet = q['entrysheet'] ?? '';
   reviewCats = int.tryParse(q['cats'] ?? '') ?? 0;
   reviewSignIn = q['signin'] == '1';
@@ -247,6 +250,45 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
           SmsMessage(address: 'HSBC', body: 'HSBC: you received EGP 200.00 from SALMA on 14/12/2026', date: now.subtract(const Duration(hours: 34)), isOtpOnly: false),
           SmsMessage(address: 'BDC', body: 'BDC: transaction of EGP 240.00 ref 8891', date: now.subtract(const Duration(hours: 12)), isOtpOnly: false),
         ]);
+      }
+      if (reviewPending > 0) {
+        final List<Entry> held = <Entry>[];
+        for (int i = 0; i < reviewPending; i++) {
+          held.add(Entry(
+            id: 900 + i,
+            date: '2026-12-1${i + 1}',
+            amount: 40.0 + i * 10,
+            type: 'out',
+            categoryId: 'coffee',
+            accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
+            merchant: 'Guest coffee $i',
+            month: '2026-12',
+            time: '09:1$i',
+          ));
+        }
+        await _store.holdGuestEntries(held);
+        _store.session = 'account';
+      }
+      if (reviewMonthStart > 0) {
+        await _store.setMonthStart(reviewMonthStart);
+      }
+      if (reviewPayRent) {
+        final String account = _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id;
+        final DateTime now = DateTime.now();
+        final String date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        final Bill rent = Bill(
+          id: _store.nextBillId(),
+          name: 'Rent',
+          amount: 3000,
+          sub: false,
+          day: now.day,
+          paidMonths: const <String>[],
+          skippedMonth: '',
+          paused: false,
+          accountId: account,
+        );
+        await _store.upsertBill(rent);
+        await _store.payBill(rent, accountId: account, amount: 3000, date: date);
       }
       if (reviewAddBillDay <= 0) return;
       // Same store call the sheet's Save button makes, so a capture proves the

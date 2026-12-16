@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../design/motion.dart';
 
 import '../data/models.dart';
@@ -35,6 +39,97 @@ class _ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<_ProfilePage> {
+  /// What to say when the camera or the gallery would not open. Cleared as
+  /// soon as a picture lands, so it never sits there stale.
+  String _photoNote = '';
+
+  /// The picture comes from the camera or the gallery, is shrunk before it is
+  /// kept, and lives with the profile on this phone. Declining is not a dead
+  /// end: his initial stays.
+  Future<void> _pickPicture() async {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final MoneyStrings t = scope.strings;
+    final int? which = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: kSheetStyle,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 16 + bottomInset(ctx)),
+          decoration: BoxDecoration(
+            color: p.sheet,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
+            border: Border.all(color: p.ring),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(t.photoAdd, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
+              const SizedBox(height: 12),
+              _pickRow(ctx, p, Icons.photo_camera_rounded, t.photoCamera, 0),
+              const SizedBox(height: 8),
+              _pickRow(ctx, p, Icons.photo_library_rounded, t.photoGallery, 1),
+              if (widget.store.data.settings.avatar.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                _pickRow(ctx, p, Icons.delete_outline_rounded, t.photoRemove, 2),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (which == null) return;
+    if (which == 2) {
+      await widget.store.setAvatar('');
+      if (mounted) setState(() => _photoNote = '');
+      return;
+    }
+    try {
+      final XFile? file = await ImagePicker().pickImage(
+        source: which == 0 ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 82,
+      );
+      if (file == null) return; // he closed the picker himself
+      final Uint8List bytes = await file.readAsBytes();
+      await widget.store.setAvatar(base64Encode(bytes));
+      if (mounted) setState(() => _photoNote = '');
+    } on PlatformException {
+      if (mounted) setState(() => _photoNote = t.photoDenied);
+    } catch (_) {
+      if (mounted) setState(() => _photoNote = t.photoDenied);
+    }
+  }
+
+  Widget _pickRow(BuildContext ctx, Palette p, IconData icon, String label, int value) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(ctx).pop(value),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: p.surface2,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: p.ring),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 18, color: p.ink2),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0))),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final MoneyScope scope = MoneyScope.of(context);
@@ -70,6 +165,10 @@ class _ProfilePageState extends State<_ProfilePage> {
             ),
             const SizedBox(height: 22),
             _identityCard(p, t, s),
+            if (_photoNote.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(_photoNote, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.4, tracking: 0)),
+            ],
             const SizedBox(height: 14),
             _usageCard(p, t),
             const SizedBox(height: 16),
@@ -97,16 +196,37 @@ class _ProfilePageState extends State<_ProfilePage> {
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 62,
-            height: 62,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          // His picture, and the way to set or change it. Without one the
+          // circle carries his initial, which is a finished state, not a
+          // placeholder waiting to be filled.
+          Semantics(
+            button: true,
+            label: t.photoAdd,
+            child: GestureDetector(
+              onTap: _pickPicture,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: 62,
+                height: 62,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                ),
+                child: s.avatar.isEmpty
+                    ? Text(initials, style: MoneyText.base(p, size: 20, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0))
+                    : ClipOval(
+                        child: Image.memory(
+                          base64Decode(s.avatar),
+                          width: 62,
+                          height: 62,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+              ),
             ),
-            child: Text(initials, style: MoneyText.base(p, size: 20, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
           ),
           const SizedBox(width: 14),
           Expanded(

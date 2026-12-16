@@ -25,7 +25,7 @@ const chrome = spawn('google-chrome', [
   '--hide-scrollbars',
   `--remote-debugging-port=${PORT}`,
   `--user-data-dir=${prof}`,
-  '--window-size=390,844',
+  `--window-size=${process.env.TAP_SIZE || '390,844'}`,
   '--force-device-scale-factor=2',
   'about:blank',
 ], { stdio: 'ignore' });
@@ -75,7 +75,8 @@ function send(method, params = {}) {
 
 await send('Page.enable');
 await send('Runtime.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
+const [VW, VH] = (process.env.TAP_SIZE || '390,844').split(',').map(Number);
+await send('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: 2, mobile: false });
 await send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: process.env.DL_DIR || '/downloads/dl' }).catch((e) => console.log('download behavior:', e.message));
 
 // Chrome's hit space is a little larger than the painted 390x844, so a click

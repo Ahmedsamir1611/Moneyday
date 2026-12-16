@@ -284,6 +284,48 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         _accountPanel(p, t),
+        // What a dismissed banner leaves behind: the same count, the same two
+        // actions, so nothing sits on the phone without a way to move it.
+        if (store.pendingCount > 0) ...<Widget>[
+          const SizedBox(height: 22),
+          Text(t.guestPending(store.pendingCount), style: MoneyText.label(p)),
+          const SizedBox(height: 8),
+          Text(t.importExplain, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+          if (store.unattributedPending.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(t.unattributedCount(store.unattributedPending.length),
+                style: MoneyText.base(p, size: 11.5, color: p.neg, height: 1.4, tracking: 0)),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              GestureDetector(
+                onTap: () async {
+                  final int moved = await store.importPending();
+                  store.showToast(t.importedCount(moved));
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(12)),
+                  child: Text(t.importLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => store.dismissPending(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Text(t.dismissLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 22),
         Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
@@ -377,6 +419,15 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             if (picked != null) await store.setMonthStart(picked + 1);
           },
         ),
+        if (store.data.settings.monthStart != 1) ...<Widget>[
+          const SizedBox(height: 8),
+          // The same range the header shows, from the same function, so the
+          // setting and the screen it drives read as one thing.
+          Text(
+            periodLabel(store.data.month, store.data.settings.monthStart, ar: ar),
+            style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: p.accentText, height: 1.3, tracking: 0),
+          ),
+        ],
         const SizedBox(height: 8),
         Text(t.monthStartBody, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
         const SizedBox(height: 22),

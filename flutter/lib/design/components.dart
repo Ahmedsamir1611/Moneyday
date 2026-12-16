@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../data/models.dart';
 import '../data/store.dart';
 import '../screens/profile_page.dart';
 import '../data/format.dart';
@@ -55,15 +58,10 @@ class TopBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 14, Space.page, 8),
       child: Row(
         children: <Widget>[
-          // The avatar is the way into his own file.
-          GestureDetector(
-            onTap: () {
-              final MoneyStore? s = MoneyStore.active;
-              if (s != null) showProfilePage(context, store: s);
-            },
-            behavior: HitTestBehavior.opaque,
-            child: leading ?? const BrandMark(),
-          ),
+          // The header mark is a mark, not a button: tapping the logo did
+          // nothing anyone could see except open a page they had not asked
+          // for. The profile control sits in the actions row instead.
+          leading ?? const BrandMark(),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +76,60 @@ class TopBar extends StatelessWidget {
           ),
           const Spacer(),
           for (final Widget a in actions) ...<Widget>[a, const SizedBox(width: 8)],
+          const ProfileButton(),
         ],
+      ),
+    );
+  }
+}
+
+/// The way into his own file: his picture when he has set one, his initial
+/// when he has not. Shaped as an avatar rather than another round action, so
+/// it does not read as a second settings button.
+class ProfileButton extends StatelessWidget {
+  const ProfileButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final MoneyStrings t = scope.strings;
+    final MoneyStore? store = MoneyStore.active;
+    final Settings? s = store?.data.settings;
+    final String avatar = s?.avatar ?? '';
+    final String name = (s?.name ?? '').trim();
+    final String initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final Widget face = avatar.isEmpty
+        ? Text(initial, style: MoneyText.base(p, size: 15, w: FontWeight.w700, color: p.accentText, height: 1.1, tracking: 0))
+        : ClipOval(
+            child: Image.memory(
+              base64Decode(avatar),
+              width: 42,
+              height: 42,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            ),
+          );
+    return Semantics(
+      button: true,
+      label: t.profileTitle,
+      child: Tooltip(
+        message: t.profileTitle,
+        child: GestureDetector(
+          onTap: store == null ? null : () => showProfilePage(context, store: store),
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: p.accentText.withValues(alpha: 0.55), width: 1.5),
+            ),
+            child: face,
+          ),
+        ),
       ),
     );
   }
@@ -129,10 +180,14 @@ class MonthBar extends StatelessWidget {
         children: <Widget>[
           _nav(context, Icons.chevron_left_rounded, onPrev, p),
           Expanded(
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: MoneyText.base(p, size: 14.5, w: FontWeight.w500, height: 1.2, tracking: 0),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: MoneyText.base(p, size: 14.5, w: FontWeight.w500, height: 1.2, tracking: 0),
+              ),
             ),
           ),
           _nav(context, Icons.chevron_right_rounded, onNext, p),

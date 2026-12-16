@@ -144,7 +144,7 @@ class _BillsScreenState extends State<BillsScreen> {
         TopBar(title: t.bills, subtitle: t.subBills, actions: <Widget>[SettingsButton(store: widget.store)]),
         const SizedBox(height: 4),
         MonthBar(
-          label: monthLabel(_month, ar: ar),
+          label: periodLabel(_month, widget.store.data.settings.monthStart, ar: ar),
           onPrev: () => setState(() => _month = _shift(_month, -1)),
           onNext: () => setState(() => _month = _shift(_month, 1)),
         ),
@@ -488,6 +488,7 @@ class _BillSheetState extends State<_BillSheet> {
   late bool _sub = widget.bill?.sub ?? false;
   late bool _paused = widget.bill?.paused ?? false;
   late String _accountId = widget.bill?.accountId ?? (widget.store.data.accounts.isEmpty ? '' : widget.store.data.accounts.first.id);
+  late String _categoryId = widget.bill?.categoryId ?? '';
   String _error = '';
 
   @override
@@ -537,6 +538,9 @@ class _BillSheetState extends State<_BillSheet> {
       skippedMonth: widget.bill?.skippedMonth ?? '',
       paused: _paused,
       accountId: _accountId,
+      // A bill he never gave a category gets the one its own name points at,
+      // so the payment it makes lands where the bill belongs.
+      categoryId: _categoryId.isEmpty ? widget.store.categoryForName(name) : _categoryId,
     );
     await widget.store.upsertBill(bill);
     if (mounted) Navigator.of(context).pop();
@@ -647,6 +651,37 @@ class _BillSheetState extends State<_BillSheet> {
                 ],
               ),
               const SizedBox(height: 14),
+              Text(t.category.toUpperCase(), style: MoneyText.label(p)),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: _pickCategory,
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _categoryName(),
+                          style: MoneyText.base(p,
+                              size: 13.5,
+                              w: FontWeight.w600,
+                              color: _categoryId.isEmpty ? p.ink3 : p.ink,
+                              height: 1.2,
+                              tracking: 0),
+                        ),
+                      ),
+                      Icon(Icons.expand_more_rounded, size: 20, color: p.ink3),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               Row(
                 children: <Widget>[
                   Expanded(
@@ -704,6 +739,83 @@ class _BillSheetState extends State<_BillSheet> {
         ),
       ),
     );
+  }
+
+  String _categoryName() {
+    if (_categoryId.isEmpty) return widget.t.chooseCategory;
+    final Category? c = widget.store.data.categoryOf(_categoryId);
+    return c == null ? _categoryId : c.name(widget.ar);
+  }
+
+  /// The bill's category, chosen once here so every payment it makes carries
+  /// it. Sub-categories are listed under their main one, since that is the
+  /// level a bill like Rent or Internet actually lives at.
+  Future<void> _pickCategory() async {
+    final Palette p = widget.p;
+    final bool ar = widget.ar;
+    final MoneyStrings t = widget.t;
+    final List<Category> cats = widget.store.data.categories
+        .where((Category c) => c.id != 'income' && c.group != 'income')
+        .toList();
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: kSheetStyle,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 16 + bottomInset(ctx)),
+          decoration: BoxDecoration(
+            color: p.sheet,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
+            border: Border.all(color: p.ring),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(t.category, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: <Widget>[
+                    for (final Category c in cats)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.of(ctx).pop(c.id),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(c.isMain ? 0 : 18, 11, 0, 11),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  c.name(ar),
+                                  style: MoneyText.base(p,
+                                      size: c.isMain ? 13.5 : 13,
+                                      w: c.isMain ? FontWeight.w700 : FontWeight.w500,
+                                      color: c.isMain ? p.ink : p.ink2,
+                                      height: 1.2,
+                                      tracking: 0),
+                                ),
+                              ),
+                              if (c.id == _categoryId) Icon(Icons.check_rounded, size: 18, color: p.accentText),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _categoryId = picked);
   }
 
   Widget _field(Palette p, String label, TextEditingController c, TextInputType type, String hint) {

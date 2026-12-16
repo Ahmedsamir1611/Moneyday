@@ -438,6 +438,12 @@ class MoneyStrings {
   String get copyFailed => ar ? 'مقدرتش ينسخ' : 'Could not copy';
 
   String get profileTitle => ar ? 'الملف' : 'Profile';
+  String get photoAdd => ar ? 'صورة' : 'Photo';
+  String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
+  String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';
+  String get photoRemove => ar ? 'امسح الصورة' : 'Remove the picture';
+  String get photoDenied =>
+      ar ? 'مش قادر أوصل للكاميرا أو المعرض. الصورة مش ضرورية، وحرفك الأول شغال.' : 'I could not reach the camera or the gallery. The picture is optional, and your initial still works.';
   String get newCategory => ar ? 'تصنيف جديد' : 'New category';
   String get newCategoryHint => ar ? 'اسم التصنيف' : 'Category name';
   String get pickIcon => ar ? 'اختار أيقونة' : 'Pick an icon';
@@ -673,6 +679,17 @@ class MoneyStrings {
     }
     return n == 1 ? '1 guest entry is still on this phone' : '$n guest entries are still on this phone';
   }
+  String get importLabel => ar ? 'انقلهم' : 'Import';
+  String get dismissLabel => ar ? 'شيل الإشعار' : 'Dismiss';
+  String get importExplain => ar
+      ? 'هينقلهم للحساب اللي انت داخل بيه على الجهاز ده، ومن غير ما يكرر حاجة موجودة.'
+      : 'Moves them into the account you are signed into on this phone, without repeating anything already there.';
+  String importedCount(int n) => ar
+      ? (n == 0 ? 'مفيش جديد اتنقل' : (n == 1 ? 'اتنقلت حركة واحدة' : 'اتنقلوا $n حركات'))
+      : (n == 0 ? 'Nothing new to move' : (n == 1 ? 'Moved 1 entry' : 'Moved $n entries'));
+  String unattributedCount(int n) => ar
+      ? '$n حركة محتاجة حساب مش موجود هنا'
+      : (n == 1 ? '1 entry needs an account that is not here' : '$n entries need an account that is not here');
   String get verifiedLabel => ar ? 'موثّق' : 'Verified';
   String get notVerifiedLabel => ar ? 'مش موثّق' : 'Not verified';
   String get emailLabel => ar ? 'البريد الإلكتروني' : 'Email';
