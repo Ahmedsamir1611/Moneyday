@@ -104,6 +104,11 @@ class _AutomationPageState extends State<_AutomationPage> {
   @override
   void initState() {
     super.initState();
+    // Every way data can arrive - a restore, a payload, an older build's blob -
+    // has to end with the banks his accounts imply. Seeding is idempotent, so
+    // running it here costs nothing and covers any path that forgot.
+    widget.store.seedAutoBanks();
+    widget.store.saveAuto();
     _read();
     _discover();
     if (reviewImport.isNotEmpty) {
@@ -577,6 +582,39 @@ class _AutomationPageState extends State<_AutomationPage> {
     setState(() {});
   }
 
+  /// A choice in the link sheet: on or off, and it says which.
+  Widget _pickChip(Palette p, String label, bool on, VoidCallback tap) {
+    return GestureDetector(
+      onTap: tap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: on ? p.accentWash : p.surface2,
+          borderRadius: BorderRadius.circular(Radii.control),
+          border: Border.all(color: on ? kAccent : p.ring, width: on ? 1.4 : 1),
+        ),
+        child: Text(label,
+            style: MoneyText.base(p, size: 12, w: FontWeight.w600,
+                color: on ? p.accentText : p.ink2, height: 1.1, tracking: 0)),
+      ),
+    );
+  }
+
+  Widget _bigButton(Palette p, String label, VoidCallback tap) {
+    return GestureDetector(
+      onTap: tap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 48,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
+        child: Text(label,
+            style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+      ),
+    );
+  }
+
   Widget _switch(Palette p, bool on, VoidCallback tap) {
     return GestureDetector(
       onTap: tap,
@@ -729,6 +767,19 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// When the queue has something in it, this is the only part of the page
   /// that wants an action, so it is the loudest thing on the page.
   Widget _queue(Palette p, MoneyStrings t, List<HeldSms> held, BuildContext context) {
+    // One row per sender, not one per message. Nine messages from one bank is
+    // one decision to make, not nine, and the row says how many are waiting.
+    final List<HeldSms> rows = <HeldSms>[];
+    final Map<String, int> counts = <String, int>{};
+    for (final HeldSms h in held) {
+      final String key = '${senderKey(h.sender)}|${h.reason}';
+      if (counts.containsKey(key)) {
+        counts[key] = (counts[key] ?? 1) + 1;
+        continue;
+      }
+      counts[key] = 1;
+      rows.add(h);
+    }
     return Container(
       decoration: BoxDecoration(
         color: p.accentWash,
@@ -748,7 +799,7 @@ class _AutomationPageState extends State<_AutomationPage> {
               ],
             ),
           ),
-          for (final HeldSms h in held) ...<Widget>[
+          for (final HeldSms h in rows) ...<Widget>[
             Divider(height: 1, color: p.accentLine),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
@@ -773,10 +824,28 @@ class _AutomationPageState extends State<_AutomationPage> {
                               style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      // Not everything is a transaction. An advert or a prize
+                      // text should leave the list without being taught a rule.
+                      GestureDetector(
+                        onTap: () async {
+                          final int dropped = await widget.store.ignoreSender(h.sender);
+                          if (!mounted) return;
+                          setState(() {});
+                          widget.store.showToast(t.autoIgnored(dropped));
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          child: Text(t.autoIgnore,
+                              style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: p.ink3, height: 1.1, tracking: 0)),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 5),
-                  Text('${h.sender} · ${_hm(h.at)} · ${t.teachWhy(h.reason)}',
+                  Text('${h.sender} · ${_hm(h.at)} · ${t.teachWhy(h.reason)}'
+                      '${(counts['${senderKey(h.sender)}|${h.reason}'] ?? 1) > 1 ? ' · ${t.autoMoreWaiting((counts['${senderKey(h.sender)}|${h.reason}'] ?? 1) - 1)}' : ''}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.ink3, height: 1.1, tracking: 0)),
                 ],
@@ -791,66 +860,119 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// The web page's "Link and add": one tap records the sender on the bank and
   /// writes this message into the account he picks, so the next message from
   /// the same sender is read without asking.
+  /// Accepting a sender that is not on any bank's list: one sheet that shows
+  /// the sender and the message, takes the bank and the account, and saves the
+  /// link and the rule together.
+  ///
+  /// The old one asked for an account alone, in a sheet that could fail without
+  /// saying anything - the button looked dead. Every failure now ends in a line
+  /// on the screen.
   Future<void> _linkAndAdd(Palette p, MoneyStrings t, HeldSms h) async {
     final List<Account> accounts = widget.store.data.accounts;
     if (accounts.isEmpty) {
       widget.store.showToast(t.autoLinkNoAccount);
       return;
     }
-    final String? picked = accounts.length == 1
-        ? accounts.single.id
-        : await showModalBottomSheet<String>(
-            useSafeArea: true,
-            context: context,
-            backgroundColor: Colors.transparent,
-            builder: (BuildContext ctx) => Directionality(
-              textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-              child: Container(
-                padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(ctx)),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-                  border: Border.all(color: p.ring),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(t.autoLinkTitle,
-                        style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
-                    const SizedBox(height: 12),
-                    for (final Account a in accounts)
-                      GestureDetector(
-                        onTap: () => Navigator.of(ctx).pop(a.id),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                          child: Row(
-                            children: <Widget>[
-                              Icon(Icons.account_balance_rounded, size: 17, color: p.ink2),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(a.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.ink, height: 1.2, tracking: 0)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+    try {
+      final AutoBank? claimed = widget.store.auto.forMessage(h.sender, h.body);
+      final List<AutoBank> banks = widget.store.auto.banks;
+      String bankId = claimed?.id ?? (banks.isEmpty ? '' : banks.first.id);
+      String accountId = (bankId.isEmpty ? null : widget.store.bankFor(bankId)?.accountId) ?? accounts.first.id;
+      bool outgoing = true;
+      bool saved = false;
+
+      await showModalBottomSheet<void>(
+        useSafeArea: true,
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (BuildContext ctx) => Directionality(
+          textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+          child: StatefulBuilder(
+            builder: (BuildContext ctx, void Function(void Function()) setSheet) => Container(
+              padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(ctx)),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                border: Border.all(color: p.ring),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(t.autoLinkAndAdd,
+                      style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                  const SizedBox(height: 4),
+                  Text('${h.sender} · ${h.amount > 0 ? formatMoney(h.amount) : t.autoNoAmountShort}',
+                      style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.25, tracking: 0)),
+                  const SizedBox(height: 14),
+                  if (banks.isNotEmpty) ...<Widget>[
+                    Text(t.autoWhichBank.toUpperCase(), style: MoneyText.label(p)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: <Widget>[
+                        for (final AutoBank b in banks)
+                          _pickChip(p, b.name(t.ar), b.id == bankId, () {
+                            setSheet(() {
+                              bankId = b.id;
+                              final String? linked = b.accountId.isEmpty ? null : b.accountId;
+                              if (linked != null) accountId = linked;
+                            });
+                          }),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
                   ],
-                ),
+                  Text(t.autoWhichAccount.toUpperCase(), style: MoneyText.label(p)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final Account a in accounts)
+                        _pickChip(p, a.name, a.id == accountId, () => setSheet(() => accountId = a.id)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _pickChip(p, t.autoMoneyOut, outgoing, () => setSheet(() => outgoing = true)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _pickChip(p, t.autoMoneyIn, !outgoing, () => setSheet(() => outgoing = false)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _bigButton(p, t.autoLinkAndAdd, () async {
+                    try {
+                      await widget.store.linkHeld(h.id,
+                          outgoing: outgoing, accountId: accountId, bankId: bankId);
+                      saved = true;
+                    } catch (e) {
+                      widget.store.showToast('$e');
+                    }
+                    if (!ctx.mounted) return;
+                    Navigator.of(ctx).pop();
+                  }),
+                ],
               ),
             ),
-          );
-    if (picked == null) return;
-    await widget.store.teachHeld(h.id, amount: h.amount, outgoing: true, accountId: picked);
-    if (mounted) setState(() {});
-    widget.store.showToast(t.autoLinkToast);
+          ),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {});
+      if (saved) widget.store.showToast(t.autoLinkToast);
+    } catch (e) {
+      widget.store.showToast('$e');
+    }
   }
+
 
   Future<void> _teach(Palette p, MoneyStrings t, HeldSms h) async {
     final bool? saved = await showModalBottomSheet<bool>(
@@ -1124,9 +1246,31 @@ class _ImportSheetState extends State<_ImportSheet> {
       _busy = true;
       _note = '';
     });
+    final int already = _cands.where((ImportCandidate c) => c.dup).length;
+    final int bad = _cands.where((ImportCandidate c) => !c.dup && c.noAccount).length;
     final int wrote = await widget.store.commitImport(picked);
     if (!mounted) return;
-    widget.store.showToast(widget.t.importFound(wrote));
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: widget.t.ar ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          backgroundColor: widget.p.sheet,
+          title: Text(widget.t.importDone(wrote),
+              style: MoneyText.base(widget.p, size: 16, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+          content: Text(widget.t.importResult(wrote, already, bad),
+              style: MoneyText.base(widget.p, size: 12.5, color: widget.p.ink2, height: 1.45, tracking: 0)),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(widget.t.importClose,
+                  style: MoneyText.base(widget.p, size: 13, w: FontWeight.w700, color: widget.p.accentText, height: 1.2, tracking: 0)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
@@ -1176,6 +1320,23 @@ class _ImportSheetState extends State<_ImportSheet> {
               // A heading and a line that say the same words is the screen
               // talking to itself: the count heads the list, and when there is
               // no list the one line is the whole message.
+              if (_cands.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(t.importFound(_cands.length).toUpperCase(), style: MoneyText.label(p)),
+                      ),
+                      GestureDetector(
+                        onTap: () => setState(() => _picked.clear()),
+                        behavior: HitTestBehavior.opaque,
+                        child: Text(t.importClearTicks,
+                            style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: p.accentText, height: 1.2, tracking: 0)),
+                      ),
+                    ],
+                  ),
+                ),
               if (_cands.isEmpty)
                 Text(t.importFound(0), style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0))
               else ...<Widget>[

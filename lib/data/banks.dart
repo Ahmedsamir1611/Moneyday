@@ -42,10 +42,10 @@ const List<Bank> kBanks = <Bank>[
   Bank('hsbc', 'HSBC', 'HSBC', asset: 'assets/banks/hsbc.png'),
   Bank('barclays', 'Barclays', 'باركليز', asset: 'assets/banks/barclays.png'),
   Bank('bofa', 'Bank of America', 'بنك أوف أمريكا', asset: 'assets/banks/bofa.png'),
-  Bank('citi', 'Citi', 'سيتي بنك'),
+  Bank('citi', 'Citi', 'سيتي بنك', asset: 'assets/banks/citi.png'),
   Bank('sc', 'Standard Chartered', 'ستاندرد تشارترد'),
   Bank('deutsche', 'Deutsche Bank', 'دويتشه بنك', asset: 'assets/banks/deutsche.png'),
   Bank('chase', 'Chase', 'تشيس', asset: 'assets/banks/chase.png'),
   Bank('revolut', 'Revolut', 'ريفولت'),
-  Bank('wise', 'Wise', 'وايز'),
+  Bank('wise', 'Wise', 'وايز', asset: 'assets/banks/wise.png'),
 ];

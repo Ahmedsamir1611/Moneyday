@@ -580,6 +580,15 @@ class _AccountSheetState extends State<_AccountSheet> {
   /// initial where it does not, and "Another bank" at the end so a bank that is
   /// not in the list is never a dead end.
   Future<Bank?> _showBankPicker(Palette p, MoneyStrings t, bool ar) {
+    final ScrollController list = ScrollController();
+    final GlobalKey walletsKey = GlobalKey();
+    final GlobalKey banksKey = GlobalKey();
+    void jump(GlobalKey key) {
+      final BuildContext? c = key.currentContext;
+      if (c == null) return;
+      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 260), alignment: 0.02);
+    }
+
     return showModalBottomSheet<Bank>(
       useSafeArea: true,
       context: context,
@@ -611,13 +620,28 @@ class _AccountSheetState extends State<_AccountSheet> {
               children: <Widget>[
                 Text(t.bankLabel, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
                 const SizedBox(height: 10),
+                // Tabs, because a list of twenty is a hunt: each one takes him
+                // straight to its section instead of scrolling to find it.
+                Row(
+                  children: <Widget>[
+                    if (kBanks.any((Bank b) => b.wallet))
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _tab(p, t.walletsLabel, () => jump(walletsKey)),
+                      ),
+                    _tab(p, t.banksLabel, () => jump(banksKey)),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 Flexible(
                   child: ListView(
+                    controller: list,
                     children: <Widget>[
                       // Two sections, because a wallet is not a bank and Telda
                       // is what he looks for first.
                       if (kBanks.any((Bank b) => b.wallet)) ...<Widget>[
                         Padding(
+                          key: walletsKey,
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Text(t.walletsLabel.toUpperCase(), style: MoneyText.label(p)),
                         ),
@@ -626,6 +650,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                         const SizedBox(height: 10),
                       ],
                       Padding(
+                        key: banksKey,
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(t.banksLabel.toUpperCase(), style: MoneyText.label(p)),
                       ),
@@ -681,6 +706,24 @@ class _AccountSheetState extends State<_AccountSheet> {
             )),
           ),
         ),
+      ),
+    );
+  }
+
+  /// One tab in the picker: a section he can jump to.
+  Widget _tab(Palette p, String label, VoidCallback tap) {
+    return GestureDetector(
+      onTap: tap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: p.surface2,
+          borderRadius: BorderRadius.circular(Radii.control),
+          border: Border.all(color: p.ring),
+        ),
+        child: Text(label,
+            style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
       ),
     );
   }

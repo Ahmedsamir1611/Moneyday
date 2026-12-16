@@ -69,4 +69,29 @@ void main() {
     store.seedAutoBanks();
     expect(store.auto.byId('hsbc')!.accountId, 'a2');
   });
+  _existingAccountsTests();
+}
+
+// ---- The banks a phone already has, on any path that adopts data ----
+
+void _existingAccountsTests() {
+  test('restoring a backup makes the banks its accounts imply', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore s = MoneyStore();
+    await s.load();
+    s.data.accounts.clear();
+    s.data.entries.clear();
+    s.auto.banks.clear();
+    final String backup = jsonEncode(<String, dynamic>{
+      'accounts': <dynamic>[
+        <String, dynamic>{'id': 'a1', 'name': 'HSBC', 'kind': 'bank', 'currency': 'EGP'},
+        <String, dynamic>{'id': 'a2', 'name': 'Telda', 'kind': 'wallet', 'currency': 'EGP'},
+        <String, dynamic>{'id': 'a3', 'name': 'Vodafone Cash', 'kind': 'wallet', 'currency': 'EGP'},
+      ],
+      'entries': <dynamic>[],
+    });
+    expect(await s.restoreBackupPayload(backup), isNull);
+    expect(s.auto.banks.map((AutoBank b) => b.id), containsAll(<String>['hsbc', 'telda', 'vodafonecash']),
+        reason: 'an install that arrived with accounts still shows their banks');
+  });
 }

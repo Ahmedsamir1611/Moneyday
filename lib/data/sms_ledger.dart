@@ -22,6 +22,7 @@ class SmsSource {
     this.lastSeen,
     this.written = 0,
     this.created = false,
+    this.ignored = false,
   });
 
   /// The sender as the phone names it, folded to lowercase letters and digits.
@@ -55,6 +56,11 @@ class SmsSource {
   /// false, so the screen never says it made something it did not.
   bool created;
 
+  /// He told the app to stop reading this sender. Its waiting messages are
+  /// dropped and later ones are skipped without being held or written: an
+  /// advert or a prize text is not something to teach a rule to.
+  bool ignored;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'sender': sender,
         'account': accountId,
@@ -65,6 +71,7 @@ class SmsSource {
         if (lastSeen != null) 'seen': lastSeen!.toIso8601String(),
         'written': written,
         if (created) 'created': true,
+        if (ignored) 'ignored': true,
       };
 
   factory SmsSource.fromJson(Map<String, dynamic> j) => SmsSource(
@@ -77,6 +84,7 @@ class SmsSource {
         lastSeen: DateTime.tryParse('${j['seen'] ?? ''}'),
         written: (j['written'] is num) ? (j['written'] as num).toInt() : 0,
         created: j['created'] == true,
+        ignored: j['ignored'] == true,
       );
 }
 

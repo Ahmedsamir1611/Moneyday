@@ -22,8 +22,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val channelName = "moneyday/sms"
     private val notifyChannel = "moneyday/notify"
+    private val filesChannel = "moneyday/files"
     private val requestCode = 7301
+    private val pickCode = 7302
     private var pendingResult: MethodChannel.Result? = null
+    private var pendingPick: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -68,6 +71,14 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Choosing a file: the phone's own document chooser, so a CSV he saved
+        // anywhere - Downloads, Drive, a share - can be read without pasting.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, filesChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "pickCsv" -> pickCsv(result)
+                else -> result.notImplemented()
+            }
+        }
         // Notifications: what the app is allowed to do, whether Android will
         // still show the prompt, and the way to the system page when it will
         // not. The reminder button needs all three to never be a dead control.
@@ -104,6 +115,81 @@ class MainActivity : FlutterFragmentActivity() {
         }
         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
+    }
+
+    /// Opens the system document chooser. CSV first, then any text, and no
+    /// restriction at all as a last resort: some file managers report a generic
+    /// type for a .csv, and refusing those would be the app's fault, not his.
+    private fun pickCsv(result: MethodChannel.Result) {
+        if (pendingPick != null) {
+            result.error("busy", "A file chooser is already open.", null)
+            return
+        }
+        pendingPick = result
+        val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                android.content.Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "text/csv",
+                    "text/comma-separated-values",
+                    "text/plain",
+                    "application/csv",
+                    "application/vnd.ms-excel",
+                ),
+            )
+        }
+        try {
+            startActivityForResult(intent, pickCode)
+        } catch (e: Throwable) {
+            pendingPick = null
+            result.success(mapOf("error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickCode) return
+        val pending = pendingPick
+        pendingPick = null
+        if (pending == null) return
+        if (resultCode != android.app.Activity.RESULT_OK) {
+            pending.success(mapOf("cancelled" to true))
+            return
+        }
+        val uri: Uri? = data?.data
+        if (uri == null) {
+            pending.success(mapOf("error" to "The chooser returned no file."))
+            return
+        }
+        try {
+            val name = queryName(uri)
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("The file could not be opened.")
+            // A file saved by a spreadsheet often starts with a byte-order mark;
+            // left in place it becomes part of the first column's name and the
+            // header stops matching.
+            var text = String(bytes, Charsets.UTF_8)
+            if (text.startsWith("\uFEFF")) text = text.substring(1)
+            pending.success(mapOf("name" to name, "text" to text))
+        } catch (e: Throwable) {
+            pending.success(mapOf("error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))
+        }
+    }
+
+    private fun queryName(uri: Uri): String {
+        try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (i >= 0) return c.getString(i) ?: "file.csv"
+                }
+            }
+        } catch (_: Throwable) {
+            // A provider that will not answer still gives us the file itself.
+        }
+        return uri.lastPathSegment ?: "file.csv"
     }
 
     private fun hasPermission(): Boolean =

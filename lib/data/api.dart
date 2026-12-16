@@ -9,6 +9,12 @@ import 'verify.dart';
 /// returns one.
 const String kApiOrigin = 'https://moneyloops.pages.dev';
 
+/// Where the data routes point. Only a test sets this, so the merge and the
+/// 409 retry can be exercised against a server that answers the same contract
+/// without touching the real account.
+String apiOriginOverride = '';
+String get apiOrigin => apiOriginOverride.isEmpty ? kApiOrigin : apiOriginOverride;
+
 class SignInResult {
   const SignInResult({this.token, this.email, this.username, this.verified = false, this.message, this.unreachable = false});
   final String? token;
@@ -29,11 +35,21 @@ class SignInResult {
 /// store uses, each as a JSON string, plus the base the server had when it
 /// answered.
 class DataResult {
-  const DataResult({this.payload, this.message, this.unreachable = false, this.deadToken = false});
+  const DataResult({this.payload, this.message, this.unreachable = false, this.deadToken = false, this.rev = -1, this.conflict = false, this.conflictData, this.conflictRev = -1});
   final Map<String, dynamic>? payload;
   final String? message;
   final bool unreachable;
   final bool deadToken;
+
+  /// The revision this payload was read at, or the one written. -1 when the
+  /// server did not say.
+  final int rev;
+
+  /// A write that lost a race: someone else wrote first. The server's copy and
+  /// its revision come back with it so the caller can merge and try again.
+  final bool conflict;
+  final Map<String, dynamic>? conflictData;
+  final int conflictRev;
 
   bool get ok => payload != null;
 }
@@ -222,18 +238,55 @@ class MoneyApiClient {
   Future<DataResult> fetchData(String token) async {
     try {
       final http.Response r = await http.get(
-        Uri.parse('$kApiOrigin/api/data'),
+        Uri.parse('$apiOrigin/api/data'),
         headers: <String, String>{'authorization': 'Bearer $token', 'accept': 'application/json'},
       ).timeout(const Duration(seconds: 20));
       if (r.statusCode == 200) {
         final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
         if (body is Map<String, dynamic> && body['data'] is Map<String, dynamic>) {
-          return DataResult(payload: body);
+          final int rev = (body['rev'] as num?)?.toInt() ?? -1;
+          return DataResult(payload: body, rev: rev);
         }
         return const DataResult(message: 'The account answered with something this build does not read.');
       }
       if (r.statusCode == 401) return const DataResult(deadToken: true, message: 'That session is no longer valid.');
       return DataResult(message: 'The account did not answer with data (${r.statusCode}).');
+    } catch (_) {
+      return const DataResult(unreachable: true);
+    }
+  }
+
+  /// Writes the merged ledger back with the revision it was read at. A 409 is
+  /// not a failure: it means another device wrote first, and the server's copy
+  /// comes back so the caller can merge and put again.
+  Future<DataResult> putData(String token, {required int base, required Map<String, dynamic> data}) async {
+    try {
+      final http.Response r = await http
+          .put(
+            Uri.parse('$apiOrigin/api/data'),
+            headers: <String, String>{
+              'authorization': 'Bearer $token',
+              'content-type': 'application/json',
+              'accept': 'application/json',
+            },
+            body: jsonEncode(<String, dynamic>{'base': base, 'data': data}),
+          )
+          .timeout(const Duration(seconds: 25));
+      if (r.statusCode == 200 || r.statusCode == 201) {
+        final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
+        final int rev = body is Map<String, dynamic> ? ((body['rev'] as num?)?.toInt() ?? -1) : -1;
+        return DataResult(payload: body is Map<String, dynamic> ? body : <String, dynamic>{}, rev: rev);
+      }
+      if (r.statusCode == 409) {
+        final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
+        final Map<String, dynamic> serverData = body is Map<String, dynamic> && body['data'] is Map<String, dynamic>
+            ? body['data'] as Map<String, dynamic>
+            : <String, dynamic>{};
+        final int rev = body is Map<String, dynamic> ? ((body['rev'] as num?)?.toInt() ?? -1) : -1;
+        return DataResult(conflict: true, conflictData: serverData, conflictRev: rev, message: 'Another device wrote first.');
+      }
+      if (r.statusCode == 401) return const DataResult(deadToken: true, message: 'That session is no longer valid.');
+      return DataResult(message: 'The account did not accept the save (${r.statusCode}).');
     } catch (_) {
       return const DataResult(unreachable: true);
     }

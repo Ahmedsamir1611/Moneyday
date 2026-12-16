@@ -92,4 +92,36 @@ void main() {
     expect(scan.rows[0].message, 'date');
     expect(scan.rows[1].message, 'amount');
   });
+  _fileTests();
+}
+
+void _fileTests() {
+  MoneyData blank() => MoneyData(
+        settings: Settings(),
+        entries: <Entry>[],
+        accounts: <Account>[Account(id: 'a1', name: 'HSBC', kind: 'bank', currency: 'EGP')],
+        categories: <Category>[Category(id: 'groceries', en: 'Groceries', ar: 'بقالة')],
+        budgets: <String, double>{},
+        goals: <Goal>[],
+        bills: <Bill>[],
+      );
+
+  test('a file saved with a byte-order mark still reads', () {
+    const String file = '\uFEFFdate,type,category,account,to_account,amount_egp,note,merchant,time,tags\n'
+        '2026-12-14,expense,Groceries,HSBC,,250.50,,SPINNEYS,19:40,\n';
+    final CsvScan scan = scanCsv(file, blank());
+    expect(scan.fatal, isEmpty, reason: 'the header still matches with a mark in front of it');
+    expect(scan.ok, 1);
+  });
+
+  test('a file with Arabic column names and Arabic type words reads', () {
+    const String file = 'التاريخ,النوع,الفئة,الحساب,المبلغ\n'
+        '2026-12-14,مصروف,بقالة,HSBC,250.50\n'
+        '2026-12-15,دخل,بقالة,HSBC,5000\n';
+    final CsvScan scan = scanCsv(file, blank());
+    expect(scan.fatal, isEmpty);
+    expect(scan.ok, 2);
+    expect(scan.rows[0].type, 'out');
+    expect(scan.rows[1].type, 'in');
+  });
 }

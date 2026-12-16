@@ -343,6 +343,9 @@ class MoneyStrings {
   String get csvImportHint => ar
       ? 'الصق نفس الـ CSV اللي التطبيق بيطلعه، أو اللي من الويب. الصفوف اللي موجودة بتتخطى، فالاستيراد مرتين مش بيضاعف حاجة.'
       : 'Paste the same CSV the app exports, or the one from the web app. Rows already here are skipped, so importing twice is safe.';
+  String get csvPickFile => ar ? 'اختار ملف CSV' : 'Choose a CSV file';
+  String get csvOrPaste => ar ? 'أو الصق محتوى الملف هنا' : "Or paste the file's contents here";
+  String csvPickFailed(String why) => ar ? 'الملف ماتقراش: $why' : 'That file could not be read: $why';
   String get csvImportRead => ar ? 'اقرا الملف' : 'Read the file';
   String csvImportFound(int ok, int dup, int err) {
     if (ar) {
@@ -360,6 +363,21 @@ class MoneyStrings {
   }
   String get csvImportNothing => ar ? 'مفيش حاجة تتضاف' : 'Nothing to add';
   String csvImportDone(int n) => ar ? 'اتضاف $n' : '$n added';
+
+  /// How many more messages from the same sender are waiting behind the one
+  /// shown, so a long list reads as a few decisions.
+  String autoMoreWaiting(int n) => ar ? 'و$n كمان' : (n == 1 ? 'and 1 more' : 'and $n more');
+
+  String get autoIgnore => ar ? 'تجاهل' : 'Ignore';
+  String autoIgnored(int n) => ar
+      ? 'اتشال $n رسالة من المرسل ده، ومش هيقرا منه تاني'
+      : (n == 1 ? 'Ignored that sender and dropped 1 message' : 'Ignored that sender and dropped $n messages');
+
+  String get autoWhichBank => ar ? 'البنك' : 'Which bank';
+  String get autoWhichAccount => ar ? 'الحساب' : 'Which account';
+  String get autoMoneyOut => ar ? 'مصروف' : 'Money out';
+  String get autoMoneyIn => ar ? 'دخل' : 'Money in';
+  String get autoNoAmountShort => ar ? 'من غير مبلغ' : 'no amount';
 
   String get walletsLabel => ar ? 'محافظ' : 'Wallets';
   String get banksLabel => ar ? 'بنوك' : 'Banks';
@@ -409,6 +427,12 @@ class MoneyStrings {
   String get importNoneChosen => ar ? 'اختار مرسل واحد على الأقل' : 'Choose at least one sender';
   String get importAlready => ar ? 'متضاف' : 'Already added';
   String get importNoAccount => ar ? 'مفيش حساب' : 'No account';
+  String get importClearTicks => ar ? 'شيل العلامات' : 'Untick all';
+  String get importClose => ar ? 'تمام' : 'Done';
+  String importDone(int n) => ar ? 'اتضاف $n' : (n == 1 ? 'Added 1 entry' : 'Added $n entries');
+  String importResult(int added, int already, int bad) => ar
+      ? 'اتضاف $added · كان موجود $already · مش عارفينه $bad'
+      : 'Added $added · already here $already · could not place $bad';
   String get importNothingPicked => ar ? 'مفيش حاجة مختارة' : 'Nothing selected';
   String importFound(int n) {
     if (ar) {
