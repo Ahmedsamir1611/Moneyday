@@ -76,7 +76,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
               children: <Widget>[
                 // Quiet, always there: which mode he is in, above every screen
                 // rather than floating over one of its rows.
-                if (widget.store.guest || widget.store.pendingCount > 0) ...<Widget>[
+                if (widget.store.guest || widget.store.guestOfferOpen) ...<Widget>[
                   SizedBox(height: MediaQuery.paddingOf(context).top),
                   _SessionMarker(store: widget.store, palette: palette, strings: t),
                 ],
@@ -198,8 +198,8 @@ class _SessionMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String label = store.guest ? strings.guestBadge : strings.guestPending(store.pendingCount);
-    final bool held = !store.guest && store.pendingCount > 0 && !store.pendingDismissed;
+    final String label = store.guest ? strings.guestBadge : strings.guestPending(store.guestOffer.length);
+    final bool held = !store.guest && store.guestOfferOpen;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(Space.page, 6, Space.page, held ? 8 : 7),
@@ -249,10 +249,10 @@ class _SessionMarker extends StatelessWidget {
     return GestureDetector(
       onTap: () async {
         if (!primary) {
-          store.dismissPending();
+          await store.dropGuestOffer();
           return;
         }
-        final int moved = await store.importPending();
+        final int moved = await store.takeGuestOffer();
         if (context.mounted) store.showToast(strings.importedCount(moved));
       },
       behavior: HitTestBehavior.opaque,

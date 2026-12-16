@@ -42,6 +42,11 @@ class MoneyStore extends ChangeNotifier {
   /// without asking him to type the password on every launch.
   static const String kToken = 'money-tracker.session-token.v1';
 
+  /// Who the session belongs to, and what that address proved. Kept beside the
+  /// token so a restart opens as the same person, badge included.
+  static const String kEmail = 'money-tracker.account-email.v1';
+  static const String kVerified = 'money-tracker.account-verified.v1';
+
   static const List<String> allKeys = <String>[
     kSettings, kEntries, kAccounts, kCategories, kBudgets, kGoals, kBills,
   ];
@@ -105,9 +110,13 @@ class MoneyStore extends ChangeNotifier {
     final DataResult r = await const MoneyApiClient().fetchData(accountToken);
     if (!r.ok) {
       if (r.deadToken) {
+        // The token died, the account did not. The email and the badge stay on
+        // the device and Settings asks for one sign-in instead of pretending
+        // he never signed in.
         accountToken = '';
-        accountEmail = '';
-        accountVerified = false;
+        accountNeedsReauth = true;
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.remove(kToken);
       }
       notifyListeners();
       if (r.unreachable) return 'Could not reach the account.';
@@ -128,6 +137,8 @@ class MoneyStore extends ChangeNotifier {
         }
       });
     }
+    final bool wasVerified = data.settings.emailVerified;
+    final String wasEmail = data.settings.email;
     final MoneyData incoming = fromPayload(decoded);
     // An account with nothing in it does not overwrite what is on the phone.
     // Until the account actually holds his numbers, the local ledger stands.
@@ -138,16 +149,35 @@ class MoneyStore extends ChangeNotifier {
     } else {
       data = incoming;
     }
+    // The badge is a proof that already happened on this phone. An account
+    // payload that simply does not carry the field must not undo it.
+    if (wasVerified && !data.settings.emailVerified) {
+      data.settings = data.settings.copyWith(
+        emailVerified: true,
+        email: data.settings.email.isEmpty ? wasEmail : data.settings.email,
+      );
+    }
+    // The badge and the address travel with the session, not with the payload.
+    if (data.settings.emailVerified) accountVerified = true;
+    if (accountEmail.isEmpty && data.settings.email.isNotEmpty) {
+      accountEmail = data.settings.email;
+    }
     usingDemoData = false;
     accent = data.settings.accent;
     applyAccent(accentById(accent));
     loaded = true;
+    accountNeedsReauth = false;
     notifyListeners();
     await persist();
+    await persistIdentity();
     // Guest entries are never added to the account's numbers. They stay on the
     // phone, and the marker counts them so they are not silently forgotten.
     return null;
   }
+
+  /// True when the session survived a restart but its token did not. The
+  /// account panel offers one sign-in rather than looking signed out.
+  bool accountNeedsReauth = false;
 
   /// True when the last write to storage failed, which is the one case the
   /// sheet shows the red not-saved alert.
@@ -322,7 +352,12 @@ class MoneyStore extends ChangeNotifier {
     }
     session = prefs.getString(kSession) ?? '';
     accountToken = prefs.getString(kToken) ?? '';
-    if (session == 'account' && accountToken.isEmpty) session = '';
+    accountEmail = prefs.getString(kEmail) ?? '';
+    accountVerified = prefs.getBool(kVerified) ?? false;
+    // A missing token is not a decision to sign out. The session and the
+    // identity stay, and the account panel asks for one sign-in instead of
+    // presenting him as a stranger.
+    accountNeedsReauth = session == 'account' && accountToken.isEmpty;
     pendingEntries = <Entry>[];
     final String? pend = prefs.getString(kPending);
     if (pend != null && pend.isNotEmpty) {
@@ -399,6 +434,7 @@ class MoneyStore extends ChangeNotifier {
     accountToken = '';
     accountEmail = '';
     accountVerified = false;
+    accountNeedsReauth = false;
     pendingEntries = <Entry>[];
     session = 'guest';
     await prefs.setString(kSession, session);
@@ -407,13 +443,65 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
-  /// Holds what he typed as a guest on this phone, so signing in does not lose
-  /// it and does not move it. Nothing here is sent: the account has no write
-  /// path, so these entries stay local and the marker counts them.
-  Future<void> holdGuestEntries(List<Entry> entries) async {
+  /// The entries he made while trying the app as a guest, held in memory only
+  /// while the one question about them is open. Guest mode is a trial, not a
+  /// second store: nothing is copied anywhere until he says yes.
+  List<Entry> guestOffer = <Entry>[];
+
+  /// Puts the one question: do you want the entries you made as a guest? It is
+  /// asked once, and answered either way it never comes back.
+  void offerGuestEntries(List<Entry> entries) {
+    guestOffer = List<Entry>.of(entries);
+    pendingEntries = <Entry>[];
+    notifyListeners();
+  }
+
+  bool get guestOfferOpen => guestOffer.isNotEmpty;
+
+  /// Yes: the guest entries are written into the account on this phone, once,
+  /// without repeating anything already there. Returns how many landed.
+  Future<int> takeGuestOffer() async {
+    final List<Entry> take = List<Entry>.of(guestOffer);
+    guestOffer = <Entry>[];
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    pendingEntries = List<Entry>.of(entries);
-    await prefs.setString(kPending, jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()));
+    await prefs.remove(kPending);
+    pendingEntries = <Entry>[];
+    int moved = 0;
+    for (final Entry e in take) {
+      final bool there = data.entries.any((Entry x) =>
+          x.date == e.date &&
+          x.type == e.type &&
+          (x.amount - e.amount).abs() < 0.005 &&
+          x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase());
+      if (there) continue;
+      data.entries.add(Entry(
+        id: nextEntryId(),
+        date: e.date,
+        amount: e.amount,
+        type: e.type,
+        categoryId: e.categoryId,
+        accountId: e.accountId,
+        toAccountId: e.toAccountId,
+        merchant: e.merchant,
+        description: e.description,
+        month: e.month,
+        time: e.time,
+        billId: e.billId,
+      ));
+      moved++;
+    }
+    notifyListeners();
+    await persist();
+    return moved;
+  }
+
+  /// No, or a dismissal: the offer is dropped and the question is closed. What
+  /// was typed as a guest is a trial and goes with it.
+  Future<void> dropGuestOffer() async {
+    guestOffer = <Entry>[];
+    pendingEntries = <Entry>[];
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kPending);
     notifyListeners();
   }
 
@@ -488,6 +576,20 @@ class MoneyStore extends ChangeNotifier {
   Future<void> rememberSession() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(kToken, accountToken);
+    await persistIdentity();
+  }
+
+  /// Writes who this session belongs to, so a launch reads the same person
+  /// back. Safe to call at any time: it only ever writes what is in memory.
+  Future<void> persistIdentity() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (accountEmail.isEmpty) {
+      await prefs.remove(kEmail);
+    } else {
+      await prefs.setString(kEmail, accountEmail);
+    }
+    await prefs.setBool(kVerified, accountVerified);
+    accountNeedsReauth = session == 'account' && accountToken.isEmpty;
   }
 
   /// Forgets the session and returns to the gate.
@@ -495,10 +597,13 @@ class MoneyStore extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(kToken);
     await prefs.remove(kSession);
+    await prefs.remove(kEmail);
+    await prefs.remove(kVerified);
     session = '';
     accountToken = '';
     accountEmail = '';
     accountVerified = false;
+    accountNeedsReauth = false;
     notifyListeners();
   }
 
@@ -532,8 +637,11 @@ class MoneyStore extends ChangeNotifier {
   /// earned. Only called after the server confirmed a code.
   Future<void> setEmailVerified(String address) async {
     data.settings = data.settings.copyWith(email: address, emailVerified: true);
+    if (accountEmail.isEmpty) accountEmail = address;
+    accountVerified = true;
     notifyListeners();
     await persist();
+    await persistIdentity();
   }
 
   Future<void> saveBudgets(Map<String, double> next) async {
