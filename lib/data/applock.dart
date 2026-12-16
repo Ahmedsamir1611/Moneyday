@@ -24,6 +24,12 @@ class AppLock extends ChangeNotifier {
   String _salt = '';
   String _hash = '';
 
+  /// Wrong tries, and the moment the next one is allowed again. Both are kept
+  /// on the phone: a wait that starts again every time the app is reopened is
+  /// not a wait at all.
+  int fails = 0;
+  int _waitUntil = 0;
+
   Future<void> load() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -35,6 +41,8 @@ class AppLock extends ChangeNotifier {
           bio = m['bio'] == true;
           _salt = (m['salt'] as String?) ?? '';
           _hash = (m['hash'] as String?) ?? '';
+          fails = (m['fails'] as num?)?.toInt() ?? 0;
+          _waitUntil = (m['waitUntil'] as num?)?.toInt() ?? 0;
           if (on && _hash.isEmpty) on = false;
         }
       }
@@ -75,6 +83,8 @@ class AppLock extends ChangeNotifier {
   Future<void> disable() async {
     on = false;
     bio = false;
+    fails = 0;
+    _waitUntil = 0;
     _hash = '';
     _salt = '';
     unlocked = true;
@@ -83,8 +93,44 @@ class AppLock extends ChangeNotifier {
 
   Future<void> _save() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kKey, jsonEncode(<String, dynamic>{'on': on, 'bio': bio, 'salt': _salt, 'hash': _hash}));
+    await prefs.setString(kKey, jsonEncode(<String, dynamic>{
+      'on': on,
+      'bio': bio,
+      'salt': _salt,
+      'hash': _hash,
+      'fails': fails,
+      'waitUntil': _waitUntil,
+    }));
     notifyListeners();
+  }
+
+  /// Seconds still to wait, 0 when the pad is live. It runs off the clock, so
+  /// closing and reopening the app does not shorten it.
+  int get waitSeconds {
+    final int left = _waitUntil - DateTime.now().millisecondsSinceEpoch;
+    return left > 0 ? (left / 1000).ceil() : 0;
+  }
+
+  bool get cooling => waitSeconds > 0;
+
+  /// Records one wrong try. Five of them buy [seconds] of waiting, and the
+  /// count starts again from zero after that.
+  Future<int> wrongTry({int after = 5, int seconds = 30}) async {
+    fails++;
+    if (fails >= after) {
+      fails = 0;
+      _waitUntil = DateTime.now().millisecondsSinceEpoch + seconds * 1000;
+    }
+    await _save();
+    return waitSeconds;
+  }
+
+  /// A right passcode clears the count and the wait with it.
+  Future<void> rightTry() async {
+    if (fails == 0 && _waitUntil == 0) return;
+    fails = 0;
+    _waitUntil = 0;
+    await _save();
   }
 
   void markUnlocked() {

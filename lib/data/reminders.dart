@@ -5,6 +5,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'models.dart';
+
 /// The daily logging nudge. Three fires inside his waking window, eleven in the
 /// morning, three in the afternoon and seven in the evening: four hours apart,
 /// and the last one leaves two hours before nine.
@@ -14,10 +16,27 @@ import 'package:timezone/timezone.dart' as tz;
 /// reminder that may land a few minutes late is worth more than one that needs
 /// another grant to exist at all. The system keeps these across a reboot once
 /// RECEIVE_BOOT_COMPLETED is in the manifest, which it is.
+/// One scheduled bill notice: what it says, and the moment it says it.
+class BillNotice {
+  const BillNotice({required this.id, required this.when, required this.title, required this.body});
+  final int id;
+  final DateTime when;
+  final String title;
+  final String body;
+}
+
 class Reminders {
   Reminders._();
 
+  /// The every-four-hours nudge to log spending, inside his own window: 11:00
+  /// to 21:00, so 11, 15 and 19 and nothing overnight.
   static const List<int> hours = <int>[11, 15, 19];
+
+  /// The hour a bill speaks up on its due date, and again the next morning if
+  /// it is still unpaid.
+  static const int billHour = 9;
+  static const int _billBase = 4300;
+  static const int _billSlots = 100;
   static const int _baseId = 4100;
   static const String _channelId = 'daily-log';
 
@@ -145,6 +164,93 @@ class Reminders {
       }
     }
     nextDue = nextFrom(DateTime.now());
+  }
+
+  /// One notice per bill: on its due date at [billHour], or - if that moment
+  /// has already gone by and it is still unpaid - once the next morning. Never
+  /// a stream: an unpaid bill that has had its morning nudge says nothing more
+  /// until it falls due again next month.
+  static List<BillNotice> billNotices(List<Bill> bills, DateTime now, {String lang = 'en'}) {
+    final bool ar = lang == 'ar';
+    final String today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final String month = today.substring(0, 7);
+    final List<BillNotice> out = <BillNotice>[];
+    int slot = 0;
+    for (final Bill b in bills) {
+      if (b.paused || b.skippedMonth == month || b.isPaidFor(month)) continue;
+      final String due = b.dueIn(month);
+      final DateTime dueDay = DateTime(int.parse(due.substring(0, 4)), int.parse(due.substring(5, 7)), int.parse(due.substring(8, 10)));
+      final DateTime dueAt = DateTime(dueDay.year, dueDay.month, dueDay.day, billHour);
+      DateTime when;
+      String title;
+      String body;
+      final String amount = money(b.amount);
+      if (dueAt.isAfter(now)) {
+        when = dueAt;
+        title = ar ? 'فاتورة مستحقة النهاردة' : 'Bill due today';
+        body = ar ? '${b.name} · $amount مستحقة النهاردة.' : '${b.name} · $amount is due today.';
+      } else {
+        // Its hour has gone. One nudge the next morning, and then quiet.
+        final DateTime morning = DateTime(dueDay.year, dueDay.month, dueDay.day + 1, billHour);
+        if (!morning.isAfter(now)) continue;
+        when = morning;
+        title = ar ? 'فاتورة لسه متدفعتش' : 'A bill is still unpaid';
+        body = ar ? '${b.name} · $amount كانت مستحقة امبارح.' : '${b.name} · $amount was due yesterday.';
+      }
+      out.add(BillNotice(id: _billBase + slot, when: when, title: title, body: body));
+      slot++;
+      if (slot >= _billSlots) break;
+    }
+    return out;
+  }
+
+  /// Schedules what [billNotices] says, replacing whatever was there. Safe to
+  /// call on every bill change: the old slots are cancelled first.
+  static Future<void> syncBills(List<Bill> bills, {String lang = 'en'}) async {
+    if (kIsWeb) return;
+    for (int i = 0; i < _billSlots; i++) {
+      try {
+        await _plugin.cancel(id: _billBase + i);
+      } catch (_) {}
+    }
+    if (!_ready) return;
+    for (final BillNotice n in billNotices(bills, DateTime.now(), lang: lang)) {
+      final tz.TZDateTime when = tz.TZDateTime(tz.local, n.when.year, n.when.month, n.when.day, n.when.hour);
+      try {
+        await _plugin.zonedSchedule(
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          scheduledDate: when,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'bills',
+              'Bills',
+              channelDescription: 'A bill on the day it is due.',
+              importance: Importance.high,
+              priority: Priority.high,
+              icon: 'ic_stat_moneyday',
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      } catch (e) {
+        lastError = 'bill schedule: $e';
+      }
+    }
+  }
+
+  /// 1234.5 -> "1,234.50", and 900 -> "900". The notice reads like the screen.
+  static String money(double v) {
+    final String fixed = v.toStringAsFixed(2);
+    final List<String> parts = fixed.split('.');
+    final String whole = parts.first;
+    final StringBuffer out = StringBuffer();
+    for (int i = 0; i < whole.length; i++) {
+      if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
+      out.write(whole[i]);
+    }
+    return '${out.toString()}.${parts.last}';
   }
 
   static Future<void> cancelAll() async {

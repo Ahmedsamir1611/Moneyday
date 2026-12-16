@@ -20,7 +20,9 @@ const url = process.argv[3] || 'http://localhost:8099/';
 const prof = process.env.TAP_PROFILE || mkdtempSync(join(tmpdir(), 'tap-'));
 const chrome = spawn('google-chrome', [
   '--headless=new',
-  '--disable-gpu',
+  '--enable-unsafe-swiftshader',
+  '--use-gl=angle',
+  '--use-angle=swiftshader',
   '--no-sandbox',
   '--hide-scrollbars',
   `--remote-debugging-port=${PORT}`,
@@ -54,10 +56,14 @@ ws.addEventListener('message', (ev) => {
   const msg = JSON.parse(ev.data);
   if (msg.method === 'Runtime.exceptionThrown') {
     const d = msg.params.exceptionDetails;
-    console.log('EXCEPTION:', d.text, (d.exception && d.exception.description || '').slice(0, 3000));
+    const frames = (d.stackTrace && d.stackTrace.callFrames || [])
+      .slice(0, 6)
+      .map((f) => `${f.functionName || '(anon)'} @ ${f.url || ''}:${f.lineNumber}:${f.columnNumber}`)
+      .join(' | ');
+    console.log('EXCEPTION:', d.text, '| value:', d.exception && (d.exception.description || d.exception.value) || '', '| at', `${d.url || ''}:${d.lineNumber}:${d.columnNumber}`, '| frames:', frames);
   }
-  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-    console.log('CONSOLE ERROR:', msg.params.args.map((a) => a.value || a.description || '').join(' ').slice(0, 400));
+  if (msg.method === 'Runtime.consoleAPICalled') {
+    console.log('CONSOLE ' + msg.params.type + ':', msg.params.args.map((a) => a.value || a.description || '').join(' ').slice(0, 1200));
   }
   if (msg.id && pending.has(msg.id)) {
     pending.get(msg.id)(msg);

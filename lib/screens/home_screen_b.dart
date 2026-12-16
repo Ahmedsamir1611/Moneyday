@@ -139,10 +139,46 @@ class HomeScreenB extends StatelessWidget {
       children: <Widget>[
         TopBar(
           title: t.home,
-          subtitle: store.usingDemoData ? t.demoNote : t.balance,
+          // A signed-in account never carries the demo note: there are no
+          // demo numbers behind it.
+          subtitle: store.usingDemoData && store.session != 'account' ? t.demoNote : t.balance,
           actions: <Widget>[AutomationButton(store: store), SettingsButton(store: store)],
         ),
         const SizedBox(height: 6),
+        // The one path where nothing was cleared behind his back: the seeded
+        // rows are still here, said out loud, with the button that removes them.
+        if (store.demoPendingClear) ...<Widget>[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.panel),
+              border: Border.all(color: p.warn.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.info_outline_rounded, size: 17, color: p.warn),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(t.sampleNote,
+                      style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink2, height: 1.35, tracking: 0)),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => store.clearSeededNow(),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(9), border: Border.all(color: p.ring)),
+                    child: Text(t.sampleClear,
+                        style: MoneyText.base(p, size: 10.5, w: FontWeight.w700, color: p.ink, height: 1.1, tracking: 0)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         MonthBar(
           label: periodLabel(d.month, d.settings.monthStart, ar: ar),
           onPrev: () => store.shiftMonth(-1),
