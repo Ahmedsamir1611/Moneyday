@@ -1,0 +1,196 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+
+/// One message the phone handed us, with the two things this app decides about
+/// it: whether it is only a one-time code, and what it looks like as a payment.
+class SmsMessage {
+  const SmsMessage({
+    required this.address,
+    required this.body,
+    required this.date,
+    required this.isOtpOnly,
+    this.amount,
+  });
+  final String address;
+  final String body;
+  final DateTime date;
+
+  /// A message that carries a code and no money. It is dropped before anything
+  /// else happens to it: never queued, never stored, never shown.
+  final bool isOtpOnly;
+  final double? amount;
+
+  bool get readable => amount != null && !isOtpOnly;
+}
+
+/// One sender the phone actually holds messages from, and how many.
+class SmsSenderCount {
+  const SmsSenderCount(this.address, this.count);
+  final String address;
+  final int count;
+}
+
+/// The phone side, spoken to over a channel the Android activity answers.
+/// On web and on a device that has not granted the permission, every call
+/// returns empty and [granted] stays false, so the page can say so plainly.
+class SmsInbox {
+  SmsInbox._();
+
+  static const MethodChannel _channel = MethodChannel('moneyday/sms');
+
+  static bool granted = false;
+  static DateTime? lastCheck;
+  static int readCount = 0;
+
+  /// What the last scan actually saw, so a scan that found nothing can say why
+  /// instead of leaving him with a zero.
+  static int scannedCount = 0;
+  static int otpDropped = 0;
+  static int noAmountCount = 0;
+  static int skippedSender = 0;
+  static bool channelAnswered = false;
+  static String lastError = '';
+
+  static Future<void> refreshPermission() async {
+    if (kIsWeb) return;
+    try {
+      granted = (await _channel.invokeMethod<bool>('permission')) ?? false;
+    } catch (e) {
+      lastError = 'permission: $e';
+      granted = false;
+    }
+  }
+
+  static Future<bool> ask() async {
+    if (kIsWeb) return false;
+    try {
+      granted = (await _channel.invokeMethod<bool>('request')) ?? false;
+    } catch (e) {
+      lastError = 'request: $e';
+    }
+    return granted;
+  }
+
+  /// Reads messages from [senders] since [since] and returns them with the OTP
+  /// rule already applied, so no caller can accidentally show one.
+  static Future<List<SmsMessage>> readNow({
+    List<String> senders = const <String>[],
+    DateTime? since,
+    int limit = 200,
+  }) async {
+    if (kIsWeb || !granted) return const <SmsMessage>[];
+    try {
+      final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
+        'senders': senders,
+        'since': since?.millisecondsSinceEpoch ?? 0,
+        'limit': limit,
+      });
+      List<dynamic> raw = <dynamic>[];
+      int scanned = 0;
+      skippedSender = 0;
+      if (answer is Map) {
+        raw = (answer['messages'] as List<dynamic>?) ?? <dynamic>[];
+        scanned = (answer['scanned'] as int?) ?? raw.length;
+        skippedSender = (answer['skippedSender'] as int?) ?? 0;
+        channelAnswered = (answer['permission'] as bool?) ?? true;
+        final String why = (answer['error'] as String?) ?? '';
+        if (why.isNotEmpty) lastError = 'read: $why';
+      } else if (answer is List) {
+        // An older device side answered with the rows alone.
+        raw = answer;
+        scanned = answer.length;
+        channelAnswered = true;
+      }
+      otpDropped = 0;
+      noAmountCount = 0;
+      final List<SmsMessage> out = <SmsMessage>[];
+      for (final dynamic row in raw) {
+        if (row is! Map) continue;
+        final String body = (row['body'] as String?) ?? '';
+        final String address = (row['address'] as String?) ?? '';
+        final int ms = (row['date'] as int?) ?? 0;
+        final bool otp = isOtpOnly(body);
+        if (otp) {
+          otpDropped++;
+          continue; // dropped here, before anything can store or show it
+        }
+        out.add(SmsMessage(
+          address: address,
+          body: body,
+          date: DateTime.fromMillisecondsSinceEpoch(ms),
+          isOtpOnly: false,
+          amount: parseAmount(body),
+        ));
+      }
+      lastCheck = DateTime.now();
+      readCount = out.length;
+      scannedCount = scanned;
+      noAmountCount = out.where((SmsMessage m) => m.amount == null).length;
+      lastError = '';
+      return out;
+    } catch (e) {
+      lastError = 'read: $e';
+      lastCheck = DateTime.now();
+      return const <SmsMessage>[];
+    }
+  }
+
+  /// Who has actually written to this phone, and how many messages each one
+  /// left. Nothing is stored and nothing is written: this is the list he picks
+  /// his banks from, so it comes from the messages themselves rather than from
+  /// the accounts the app already knows.
+  static Future<List<SmsSenderCount>> scanSenders({int limit = 500}) async {
+    if (kIsWeb || !granted) return const <SmsSenderCount>[];
+    try {
+      final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
+        'senders': <String>[],
+        'since': 0,
+        'limit': limit,
+      });
+      List<dynamic> raw = <dynamic>[];
+      if (answer is Map) {
+        raw = (answer['messages'] as List<dynamic>?) ?? <dynamic>[];
+      } else if (answer is List) {
+        raw = answer;
+      }
+      final Map<String, int> counts = <String, int>{};
+      final List<String> order = <String>[];
+      for (final dynamic row in raw) {
+        if (row is! Map) continue;
+        final String address = (row['address'] as String?) ?? '';
+        if (address.trim().isEmpty) continue;
+        if (!counts.containsKey(address)) order.add(address);
+        counts[address] = (counts[address] ?? 0) + 1;
+      }
+      return <SmsSenderCount>[for (final String a in order) SmsSenderCount(a, counts[a] ?? 0)];
+    } catch (e) {
+      lastError = 'scan: $e';
+      return const <SmsSenderCount>[];
+    }
+  }
+
+  /// A code with no money in it. Both signals are needed: a payment message can
+  /// mention a reference number, and a code message never carries an amount.
+  static bool isOtpOnly(String body) {
+    final String b = body.toLowerCase();
+    final bool hasCode = RegExp(r'(?<!\d)\d{4,8}(?!\d)').hasMatch(body);
+    final bool otpWord = RegExp(r'otp|one[-\s]?time|verification|passcode|كود|رمز|التحقق|مرة واحدة', caseSensitive: false).hasMatch(b);
+    final bool hasAmount = parseAmount(body) != null;
+    return hasCode && otpWord && !hasAmount;
+  }
+
+  /// The first money figure in the message, or null when there is none. Handles
+  /// the shapes Egyptian bank messages use: "EGP 1,299.00", "1,299.00 EGP",
+  /// "مبلغ 240.00 ج.م".
+  static double? parseAmount(String body) {
+    final RegExp money = RegExp(
+      r'(\d[\d,]*(?:\.\d{1,2})?)\s*(?:egp|ج\.?\s?م|جنيه|usd|eur|\$)'
+      r'|(?:egp|usd|eur|\$)\s*(\d[\d,]*(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    );
+    final RegExpMatch? m = money.firstMatch(body);
+    if (m == null) return null;
+    final String digits = (m.group(1) ?? m.group(2) ?? '').replaceAll(',', '');
+    return double.tryParse(digits);
+  }
+}

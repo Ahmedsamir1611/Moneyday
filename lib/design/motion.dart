@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+
+/// Motion for the whole app, in one place: short, fast, and never in the way.
+/// Nothing here gates a tap or a save; every animation is decoration over a
+/// state that has already changed.
+const Duration kPageIn = Duration(milliseconds: 240);
+const Duration kPageOut = Duration(milliseconds: 180);
+const Duration kSheetIn = Duration(milliseconds: 260);
+const Duration kSheetOut = Duration(milliseconds: 200);
+const Duration kCount = Duration(milliseconds: 520);
+const Duration kGrow = Duration(milliseconds: 460);
+
+/// The bottom sheet timing, handed to showModalBottomSheet so every sheet in
+/// the app rises with the same weight and leaves faster than it arrived.
+const AnimationStyle kSheetStyle = AnimationStyle(
+  duration: kSheetIn,
+  reverseDuration: kSheetOut,
+  curve: Curves.easeOutCubic,
+  reverseCurve: Curves.easeInCubic,
+);
+
+/// A pushed page slides in a short distance and fades, so the eye follows the
+/// new screen instead of cutting to it. The distance is small on purpose: a
+/// long slide reads as slow even when the timing is short.
+Route<T> appPageRoute<T>(Widget child) {
+  return PageRouteBuilder<T>(
+    opaque: false,
+    transitionDuration: kPageIn,
+    reverseTransitionDuration: kPageOut,
+    pageBuilder: (BuildContext context, Animation<double> a, Animation<double> b) => child,
+    transitionsBuilder: (BuildContext context, Animation<double> a, Animation<double> b, Widget kid) {
+      final Animation<double> eased = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return FadeTransition(
+        opacity: eased,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.035), end: Offset.zero).animate(eased),
+          child: kid,
+        ),
+      );
+    },
+  );
+}
+
+/// Counts a money figure from its previous value to the new one. It draws the
+/// number it is given on the first build, so a screen that has just opened does
+/// not count up from zero for no reason; only a change animates.
+class AnimatedAmount extends StatefulWidget {
+  const AnimatedAmount({
+    super.key,
+    required this.value,
+    required this.builder,
+    this.style,
+  });
+
+  final double value;
+  final Widget Function(BuildContext context, double value) builder;
+  final TextStyle? style;
+
+  @override
+  State<AnimatedAmount> createState() => _AnimatedAmountState();
+}
+
+class _AnimatedAmountState extends State<AnimatedAmount> {
+  late double _from = widget.value;
+  late double _to = widget.value;
+
+  @override
+  void didUpdateWidget(AnimatedAmount old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) {
+      _from = _to;
+      _to = widget.value;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_from == _to) return widget.builder(context, _to);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: _from, end: _to),
+      duration: kCount,
+      curve: Curves.easeOutCubic,
+      builder: (BuildContext context, double v, Widget? _) => widget.builder(context, v),
+    );
+  }
+}
+
+/// Grows a widget from nothing to full size once, when it first appears. Used
+/// for bars and charts so a screen fills in rather than snapping to its final
+/// state. [delay] staggers rows without changing how long any one takes.
+class GrowIn extends StatefulWidget {
+  const GrowIn({
+    super.key,
+    required this.child,
+    this.delay = Duration.zero,
+    this.axis = Axis.horizontal,
+  });
+
+  final Widget child;
+  final Duration delay;
+
+  /// Bars grow along their length; charts scale about their centre.
+  final Axis axis;
+
+  @override
+  State<GrowIn> createState() => _GrowInState();
+}
+
+class _GrowInState extends State<GrowIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: kGrow);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Future<void>.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (BuildContext context, Widget? kid) {
+        final double t = Curves.easeOutCubic.transform(_c.value);
+        if (widget.axis == Axis.horizontal) {
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FractionallySizedBox(
+              widthFactor: t,
+              heightFactor: 1,
+              // Start-aligned, not centred: a bar grows from its origin. The
+              // default here is centre, which put the fill in the middle of
+              // its own track.
+              alignment: AlignmentDirectional.centerStart,
+              child: kid,
+            ),
+          );
+        }
+        return Transform.scale(scale: 0.96 + 0.04 * t, child: Opacity(opacity: t, child: kid));
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// A slow pulse, for the one dot on the Automation page that means "this is
+/// running right now". Two seconds a breath: alive, not blinking.
+class PulseDot extends StatefulWidget {
+  const PulseDot({super.key, required this.color, this.size = 9});
+  final Color color;
+  final double size;
+
+  @override
+  State<PulseDot> createState() => _PulseDotState();
+}
+
+class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (BuildContext context, Widget? _) {
+        final double t = _c.value;
+        // A ring that expands and fades, over a steady core.
+        return SizedBox(
+          width: widget.size * 2.4,
+          height: widget.size * 2.4,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              Container(
+                width: widget.size * (1 + 1.1 * t),
+                height: widget.size * (1 + 1.1 * t),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color.withValues(alpha: 0.30 * (1 - t)),
+                ),
+              ),
+              Container(
+                width: widget.size,
+                height: widget.size,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A row arriving: a short fade with a small rise, staggered by its position so
+/// a list fills in rather than switching on. The stagger is capped at eight
+/// rows and 26ms apart, so a long list is fully in within a fifth of a second
+/// and never still filling while he scrolls.
+class StaggerIn extends StatefulWidget {
+  const StaggerIn({super.key, required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  State<StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+
+  @override
+  void initState() {
+    super.initState();
+    final int i = widget.index.clamp(0, 8);
+    Future<void>.delayed(Duration(milliseconds: 26 * i), () {
+      if (mounted) _c.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (BuildContext context, Widget? kid) {
+        final double t = Curves.easeOutCubic.transform(_c.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: kid),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}

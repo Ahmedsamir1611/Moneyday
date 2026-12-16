@@ -1,0 +1,418 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'i18n/latin_digits.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'data/applock.dart';
+import 'data/models.dart';
+import 'data/reminders.dart';
+import 'data/sms_inbox.dart';
+import 'data/store.dart';
+import 'design/theme.dart';
+import 'design/tokens.dart';
+import 'i18n/strings.dart';
+import 'review.dart';
+import 'screens/lock_page.dart';
+import 'screens/onboarding_page.dart';
+import 'screens/signin_page.dart';
+import 'screens/entry_page.dart';
+import 'shell.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Demo entry points so the build can be reviewed in both modes and both
+  // languages: ?theme=light&lang=ar&screen=activity
+  final Map<String, String> q = Uri.base.queryParameters;
+  // The saved mode, language and accent are read before the first frame, so
+  // the app never paints in one colour and then swaps to the one he chose.
+  String savedTheme = 'dark';
+  String savedLang = 'en';
+  String savedAccent = 'indigo';
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? raw = prefs.getString(MoneyStore.kSettings);
+    if (raw != null) {
+      final dynamic m = jsonDecode(raw);
+      if (m is Map<String, dynamic>) {
+        if (m['theme'] is String) savedTheme = m['theme'] as String;
+        if (m['lang'] is String) savedLang = m['lang'] as String;
+        if (m['accent'] is String) savedAccent = m['accent'] as String;
+      }
+    }
+  } catch (_) {
+    // A damaged settings blob is not worth a crash: the defaults above stand.
+  }
+  applyAccent(accentById(savedAccent));
+  reviewSheet = q['sheet'] ?? '';
+  reviewAddBillDay = int.tryParse(q['addbill'] ?? '') ?? 0;
+  reviewBudgetEdit = q['budgetedit'] == '1';
+  reviewAccountSheet = q['accountsheet'] == '1';
+  reviewPayRent = q['payrent'] == '1';
+  reviewMonthStart = int.tryParse(q['monthstart'] ?? '') ?? 0;
+  reviewPending = int.tryParse(q['pending'] ?? '') ?? 0;
+  reviewEntrySheet = q['entrysheet'] ?? '';
+  reviewCats = int.tryParse(q['cats'] ?? '') ?? 0;
+  reviewSignIn = q['signin'] == '1';
+  reviewSettings = q['settings'] == '1';
+  reviewAccent = q['accent'] ?? '';
+  reviewAutomation = q['automation'] == '1';
+  reviewQueue = q['queue'] == '1';
+  reviewSmsSim = q['smssim'] == '1';
+  reviewVerifyCode = q['verify'] == 'code';
+  reviewOnboard = q['onboard'] == '1';
+  reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
+  reviewImport = q['import'] ?? '';
+  reviewAddEntry = q['addentry'] ?? '';
+  reviewGoalSheet = q['goalsheet'] ?? '';
+  reviewAddGoal = q['addgoal'] == '1';
+  reviewQuick = q['quick'] ?? '';
+  reviewMultiCurrency = q['multicur'] == '1';
+  runApp(MoneydayApp(
+    palette: (q['theme'] ?? savedTheme) == 'light' ? Palette.light : Palette.dark,
+    accentId: savedAccent,
+    lang: (q['lang'] ?? savedLang) == 'ar' ? 'ar' : 'en',
+    initialTab: q['screen'] == 'activity'
+        ? 1
+        : (q['screen'] == 'analysis'
+            ? 2
+            : (q['screen'] == 'bills'
+                ? 3
+                : (q['screen'] == 'budgets' ? 4 : (q['screen'] == 'accounts' ? 5 : 0)))),
+  ));
+}
+
+class MoneydayApp extends StatefulWidget {
+  const MoneydayApp({super.key, required this.palette, required this.accentId, required this.lang, this.initialTab = 0});
+  final Palette palette;
+  final String accentId;
+  final String lang;
+  final int initialTab;
+
+  @override
+  State<MoneydayApp> createState() => _MoneydayAppState();
+}
+
+class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  final MoneyStore _store = MoneyStore();
+
+  /// A soft dip whenever the accent changes. The whole app repaints at once on
+  /// a new accent, and a hard cut reads as a flicker; this fades down and back
+  /// over 280ms, so the colour arrives rather than snapping.
+  late final AnimationController _accentFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: 1,
+  );
+  String _lastAccent = '';
+
+  void _watchAccent() {
+    if (_store.accent == _lastAccent) return;
+    _lastAccent = _store.accent;
+    _accentFade.forward(from: 0);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The lock follows the app out of the screen: away for longer than the
+    // grace period and it asks again, a glance at another app and it does not.
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) appLock.onPaused();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _store.removeListener(_watchAccent);
+    _accentFade.dispose();
+    super.dispose();
+  }
+  /// Review hook: ?inset=34 pretends the phone reports a gesture band, so the
+  /// dock, the Add button and the scroll padding can be seen clear of it.
+  double _inset = 0;
+
+  /// Whether he has seen the first-run tour on this install. Read before the
+  /// first frame so the app never paints the shell and then covers it.
+  bool _onboarded = true;
+  static const String _kOnboarded = 'money-tracker.onboarded.v1';
+
+  @override
+  void initState() {
+    super.initState();
+    _inset = double.tryParse(Uri.base.queryParameters['inset'] ?? '') ?? 0;
+    WidgetsBinding.instance.addObserver(this);
+    appLock.load();
+    _store.uiLang = widget.lang;
+    _store.lightTheme = widget.palette.bright;
+    _store.accent = widget.accentId;
+    _lastAccent = _store.accent;
+    _store.addListener(_watchAccent);
+    // A saved choice is what he sees, unless this URL asked for a mode.
+    final Map<String, String> q = Uri.base.queryParameters;
+    final bool askedLang = q.containsKey('lang');
+    final bool askedTheme = q.containsKey('theme');
+    Reminders.init();
+    SharedPreferences.getInstance().then((SharedPreferences prefs) {
+      final bool seen = prefs.getBool(_kOnboarded) ?? false;
+      if (!mounted) return;
+      setState(() => _onboarded = seen && !reviewOnboard);
+    });
+    _store.load().then((_) async {
+          if (!askedLang) _store.uiLang = _store.data.settings.lang;
+          if (!askedTheme) _store.lightTheme = _store.data.settings.theme == 'light';
+      // Review entry points for the two new states.
+      final Map<String, String> rq = Uri.base.queryParameters;
+      if (rq['gate'] == '1') _store.session = '';
+      if (rq['guest'] == '1') _store.enterGuest();
+      // Design review of the screens behind the gate, on the seed.
+      if (rq['demo'] == '1') _store.session = 'account';
+      // Review hook: ?lock=1 sets a passcode and locks, so the lock screen can
+      // be looked at without one being on the phone.
+      // Review hook: pretend the account is connected, so the signed-in-only
+      // parts of Settings can be looked at. It never calls the account.
+      if (rq['signedin'] == '1') {
+        _store.accountToken = 'review';
+        _store.accountEmail = 'ahmed@example.com';
+      }
+      if (rq['lock'] == '1') {
+        appLock.setPasscode('123456').then((_) => appLock.lockNow());
+      }
+      // A device that is already signed in reads the account before anything is
+      // shown, so a second launch opens on his numbers rather than on what the
+      // last launch cached.
+      if (_store.session == 'account' && _store.accountToken.isNotEmpty && _store.accountToken != 'review') {
+        _store.loadFromAccount();
+      }
+      if (reviewAddGoal) {
+        _store.saveGoal(Goal(
+          id: _store.nextGoalId(),
+          name: 'Trip to Alexandria',
+          saved: 3000,
+          target: 9000,
+        ));
+      }
+      if (reviewMultiCurrency) {
+        _store.data.accounts.add(Account(
+          id: _store.nextAccountId(),
+          name: 'HSBC London',
+          kind: 'bank',
+          opening: 1200,
+          currency: 'USD',
+        ));
+        _store.data.entries.add(Entry(
+          id: _store.nextEntryId(),
+          date: '${_store.data.month}-05',
+          amount: 300,
+          type: 'out',
+          categoryId: 'flights',
+          accountId: 'a4',
+          merchant: 'British Airways',
+          month: _store.data.month,
+          time: '10:00',
+        ));
+      }
+      if (reviewAddEntry.isNotEmpty) {
+        // The same store call the sheet's Save makes.
+        final DateTime n = DateTime.now();
+        final String day = '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+        _store.upsertEntry(Entry(
+          id: _store.nextEntryId(),
+          date: day,
+          amount: 480,
+          type: reviewAddEntry,
+          categoryId: reviewAddEntry == 'out' ? 'c1' : (reviewAddEntry == 'in' ? 'c6' : ''),
+          accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
+          toAccountId: reviewAddEntry == 'xfer' && _store.data.accounts.length > 1 ? _store.data.accounts[1].id : '',
+          merchant: reviewAddEntry == 'xfer' ? '' : 'Groceries run',
+          month: day.substring(0, 7),
+          time: '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
+        ));
+      }
+      if (reviewVerifyOpen) {
+        // The real flow always arrives with the address the account was made
+        // with; the demo store has none, so the capture shows that address.
+        _store.data.settings = _store.data.settings.copyWith(email: 'ahmed@example.com');
+      }
+      if (reviewSmsSim) {
+        // Stand-in messages, written the way banks and wallets write them, run
+        // through the same ingest the phone feeds. Two of them are shapes the
+        // reader cannot finish, so the held list is real too.
+        final DateTime now = DateTime.now();
+        await _store.ingestSms(<SmsMessage>[
+          SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10', date: now.subtract(const Duration(minutes: 42)), isOtpOnly: false),
+          SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10', date: now.subtract(const Duration(minutes: 42)), isOtpOnly: false),
+          SmsMessage(address: 'NBE', body: 'National Bank of Egypt: you transferred EGP 1,200.00 to VODAFONE on 15/12/2026', date: now.subtract(const Duration(hours: 3)), isOtpOnly: false),
+          SmsMessage(address: 'Banque Misr', body: 'بنك مصر: تم خصم مبلغ 250.00 ج.م من حسابك المنتهي 4417 لدى طلبات', date: now.subtract(const Duration(hours: 5)), isOtpOnly: false),
+          SmsMessage(address: 'QNB', body: 'QNB Alahli: salary EGP 12,500.00 credited to your account ending 9021', date: now.subtract(const Duration(hours: 8)), isOtpOnly: false),
+          SmsMessage(address: 'Telda', body: 'Telda: EGP 75.50 at UBER', date: now.subtract(const Duration(hours: 26)), isOtpOnly: false),
+          SmsMessage(address: 'BDC', body: 'تم خصم مبلغ 240.00 ج.م من حسابك المنتهي 4417', date: now.subtract(const Duration(hours: 9)), isOtpOnly: false),
+          SmsMessage(address: 'AAIB', body: 'AAIB: your account 3312 was debited 5,000.00 EGP', date: now.subtract(const Duration(hours: 30)), isOtpOnly: false),
+          SmsMessage(address: 'HSBC', body: 'HSBC: you received EGP 200.00 from SALMA on 14/12/2026', date: now.subtract(const Duration(hours: 34)), isOtpOnly: false),
+          SmsMessage(address: 'BDC', body: 'BDC: transaction of EGP 240.00 ref 8891', date: now.subtract(const Duration(hours: 12)), isOtpOnly: false),
+        ]);
+      }
+      if (reviewPending > 0) {
+        final List<Entry> held = <Entry>[];
+        for (int i = 0; i < reviewPending; i++) {
+          held.add(Entry(
+            id: 900 + i,
+            date: '2026-12-1${i + 1}',
+            amount: 40.0 + i * 10,
+            type: 'out',
+            categoryId: 'coffee',
+            accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
+            merchant: 'Guest coffee $i',
+            month: '2026-12',
+            time: '09:1$i',
+          ));
+        }
+        await _store.holdGuestEntries(held);
+        _store.session = 'account';
+      }
+      if (reviewMonthStart > 0) {
+        await _store.setMonthStart(reviewMonthStart);
+      }
+      if (reviewPayRent) {
+        final String account = _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id;
+        final DateTime now = DateTime.now();
+        final String date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        final Bill rent = Bill(
+          id: _store.nextBillId(),
+          name: 'Rent',
+          amount: 3000,
+          sub: false,
+          day: now.day,
+          paidMonths: const <String>[],
+          skippedMonth: '',
+          paused: false,
+          accountId: account,
+        );
+        await _store.upsertBill(rent);
+        await _store.payBill(rent, accountId: account, amount: 3000, date: date);
+      }
+      if (reviewAddBillDay <= 0) return;
+      // Same store call the sheet's Save button makes, so a capture proves the
+      // day order and the hero total rather than a separate drawing path.
+      _store.upsertBill(Bill(
+        id: _store.nextBillId(),
+        name: 'Electricity',
+        amount: 320,
+        sub: false,
+        day: reviewAddBillDay,
+        paidMonths: const <String>[],
+        skippedMonth: '',
+        paused: false,
+        accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
+      ));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The whole app listens to the store, so a theme or language change
+    // repaints every route, including the page behind an open sheet.
+    return AnimatedBuilder(
+      animation: Listenable.merge(<Listenable>[_store, appLock]),
+      builder: (BuildContext context, Widget? _) => MaterialApp(
+      title: 'Moneyday',
+      debugShowCheckedModeBanner: false,
+      // Material's own dialogs - the date and time pickers - take their words
+      // from here. Without this the app spoke Arabic and its pickers did not.
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        // Material's words in the app's language, its numbers in the app's
+        // digits: one numeral convention across the whole product.
+        LatinDigitsLocalizationsDelegate(),
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+      locale: _store.uiLang == 'ar' ? const Locale('ar') : const Locale('en'),
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: kFont,
+        scaffoldBackgroundColor: Colors.transparent,
+        colorScheme: ColorScheme.fromSeed(seedColor: kAccent, brightness: _store.lightTheme ? Brightness.light : Brightness.dark),
+      ),
+      home: AnimatedBuilder(
+        animation: _store,
+        builder: (BuildContext context, Widget? _) {
+          // The lock comes before everything, including the gate: a locked app
+          // shows nothing about what is inside.
+          // Only an account holder has a passcode: guest mode has nothing
+          // behind a lock, so a guest who backgrounds the app comes back to it
+          // open rather than to a passcode screen he never set.
+          if (appLock.loaded && appLock.on && !appLock.unlocked && _store.session == 'account') {
+            final MoneyStrings t = MoneyStrings(_store.uiLang);
+            return MoneyScope(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              strings: t,
+              rtl: t.ar,
+              store: _store,
+              child: LockPage(lock: appLock, palette: _store.lightTheme ? Palette.light : Palette.dark, strings: t),
+            );
+          }
+          // The gate: until he signs in or chooses guest, the app does not open.
+          if (!_store.loaded || _store.atGate) {
+            final MoneyStrings t = MoneyStrings(_store.uiLang);
+            return MoneyScope(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              strings: t,
+              rtl: t.ar,
+              store: _store,
+              child: SignInPage(store: _store, gate: true),
+            );
+          }
+          if (!_onboarded) {
+            final MoneyStrings t = MoneyStrings(_store.uiLang);
+            return MoneyScope(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              strings: t,
+              rtl: t.ar,
+              store: _store,
+              child: OnboardingPage(
+                store: _store,
+                onDone: (bool finished) async {
+                  final SharedPreferences prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool(_kOnboarded, true);
+                  if (!mounted) return;
+                  setState(() => _onboarded = true);
+                  if (finished) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) showEntryPage(context, store: _store, type: 'out');
+                    });
+                  }
+                },
+              ),
+            );
+          }
+          Widget shell = Shell(
+            store: _store,
+            palette: _store.lightTheme ? Palette.light : Palette.dark,
+            strings: MoneyStrings(_store.uiLang),
+            initialTab: widget.initialTab,
+          );
+          shell = AnimatedBuilder(
+            animation: _accentFade,
+            builder: (BuildContext context, Widget? kid) {
+              final double v = Curves.easeInOut.transform(_accentFade.value);
+              return Opacity(opacity: 0.72 + 0.28 * v, child: kid);
+            },
+            child: shell,
+          );
+          if (_inset > 0) {
+            final MediaQueryData m = MediaQuery.of(context);
+            shell = MediaQuery(
+              data: m.copyWith(
+                padding: m.padding.copyWith(bottom: _inset),
+                viewPadding: m.viewPadding.copyWith(bottom: _inset),
+              ),
+              child: shell,
+            );
+          }
+          return shell;
+        },
+      ),
+      ),
+    );
+  }
+}

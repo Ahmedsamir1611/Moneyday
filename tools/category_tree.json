@@ -1,0 +1,944 @@
+{
+ "parents": [
+  {
+   "id": "food",
+   "en": "Food",
+   "ar": "الأكل",
+   "ic": "dining"
+  },
+  {
+   "id": "home",
+   "en": "Home",
+   "ar": "البيت",
+   "ic": "house"
+  },
+  {
+   "id": "transport",
+   "en": "Transport",
+   "ar": "المواصلات",
+   "ic": "car"
+  },
+  {
+   "id": "health",
+   "en": "Health",
+   "ar": "الصحة",
+   "ic": "pill"
+  },
+  {
+   "id": "personal",
+   "en": "Personal",
+   "ar": "شخصي",
+   "ic": "shirt"
+  },
+  {
+   "id": "family",
+   "en": "Family and social",
+   "ar": "العيلة والمناسبات",
+   "ic": "people"
+  },
+  {
+   "id": "shopping",
+   "en": "Shopping",
+   "ar": "تسوق",
+   "ic": "cart"
+  },
+  {
+   "id": "study",
+   "en": "Education",
+   "ar": "تعليم",
+   "ic": "book"
+  },
+  {
+   "id": "trips",
+   "en": "Travel",
+   "ar": "سفر",
+   "ic": "suitcase"
+  },
+  {
+   "id": "work",
+   "en": "Work",
+   "ar": "الشغل",
+   "ic": "gear"
+  },
+  {
+   "id": "money",
+   "en": "Money and banks",
+   "ar": "فلوس وبنوك",
+   "ic": "bank"
+  },
+  {
+   "id": "installments",
+   "en": "Installments",
+   "ar": "أقساط",
+   "ic": "card"
+  },
+  {
+   "id": "pets",
+   "en": "Pets",
+   "ar": "حيوانات",
+   "ic": "teddy"
+  },
+  {
+   "id": "life",
+   "en": "Life",
+   "ar": "الحياة",
+   "ic": "receipt"
+  },
+  {
+   "id": "income",
+   "en": "Income",
+   "ar": "الدخل",
+   "ic": "briefcase"
+  }
+ ],
+ "children": [
+  {
+   "id": "groceries",
+   "g": "food",
+   "en": "Groceries",
+   "ar": "بقالة",
+   "ic": "cart",
+   "al": "سوبر ماركت سوق خضار فاكهة بقالة grocery supermarket market"
+  },
+  {
+   "id": "restaurants",
+   "g": "food",
+   "en": "Restaurants",
+   "ar": "مطاعم",
+   "ic": "dining",
+   "al": "مطعم اكل بره restaurant eating out"
+  },
+  {
+   "id": "coffee",
+   "g": "food",
+   "en": "Coffee",
+   "ar": "قهوة",
+   "ic": "coffee",
+   "al": "كافيه قهوة كافيهات cafe"
+  },
+  {
+   "id": "delivery",
+   "g": "food",
+   "en": "Delivery",
+   "ar": "دليفري",
+   "ic": "takeaway",
+   "al": "توصيل اوردر دليفري delivery takeaway"
+  },
+  {
+   "id": "bakery",
+   "g": "food",
+   "en": "Bakery",
+   "ar": "فرن وعيش",
+   "ic": "basket",
+   "al": "عيش فرن فطير خبز bakery bread"
+  },
+  {
+   "id": "butcher",
+   "g": "food",
+   "en": "Butcher",
+   "ar": "لحمة وجزارة",
+   "ic": "flame",
+   "al": "لحمة فراخ جزار سمك butcher meat chicken"
+  },
+  {
+   "id": "produce",
+   "g": "food",
+   "en": "Fruit and veg",
+   "ar": "خضار وفاكهة",
+   "ic": "basket",
+   "al": "خضار فاكهة سوق fruit veg vegetables"
+  },
+  {
+   "id": "snacks",
+   "g": "food",
+   "en": "Snacks and sweets",
+   "ar": "سناكس وحلويات",
+   "ic": "cart",
+   "al": "سناكس شيبسي حلويات حلواني snacks sweets"
+  },
+  {
+   "id": "rent",
+   "g": "home",
+   "en": "Rent",
+   "ar": "إيجار",
+   "ic": "house",
+   "al": "ايجار شقة سكن rent"
+  },
+  {
+   "id": "electricity",
+   "g": "home",
+   "en": "Electricity",
+   "ar": "كهربا",
+   "ic": "bolt",
+   "al": "كهربا نور فاتورة كهرباء electricity"
+  },
+  {
+   "id": "water",
+   "g": "home",
+   "en": "Water",
+   "ar": "مياه",
+   "ic": "droplet",
+   "al": "مياه مية فاتورة مياه water"
+  },
+  {
+   "id": "gas",
+   "g": "home",
+   "en": "Gas",
+   "ar": "غاز",
+   "ic": "flame",
+   "al": "غاز انبوبة بوتاجاز gas"
+  },
+  {
+   "id": "internet",
+   "g": "home",
+   "en": "Internet",
+   "ar": "إنترنت",
+   "ic": "globe",
+   "al": "نت انترنت راوتر وي فايبر internet wifi"
+  },
+  {
+   "id": "mobile",
+   "g": "home",
+   "en": "Mobile",
+   "ar": "موبايل",
+   "ic": "phone",
+   "al": "موبايل خط شحن رصيد فودافون اتصالات اورنج وي mobile phone"
+  },
+  {
+   "id": "supplies",
+   "g": "home",
+   "en": "Home supplies",
+   "ar": "مستلزمات البيت",
+   "ic": "spray",
+   "al": "منظفات مستلزمات ادوات البيت cleaning supplies"
+  },
+  {
+   "id": "repairs",
+   "g": "home",
+   "en": "Repairs",
+   "ar": "صيانة",
+   "ic": "gear",
+   "al": "صيانة تصليح سباك كهربائي نجار repairs"
+  },
+  {
+   "id": "furniture",
+   "g": "home",
+   "en": "Furniture",
+   "ar": "أثاث",
+   "ic": "sofa",
+   "al": "اثاث كنبة سرير ترابيزة furniture"
+  },
+  {
+   "id": "home-cleaning",
+   "g": "home",
+   "en": "Cleaning help",
+   "ar": "تنظيف",
+   "ic": "spray",
+   "al": "تنظيف شغالة خدامة cleaning maid"
+  },
+  {
+   "id": "building",
+   "g": "home",
+   "en": "Building fees",
+   "ar": "مصاريف عمارة",
+   "ic": "receipt",
+   "al": "اتحاد شاغلين مصاريف عمارة building fees"
+  },
+  {
+   "id": "fuel",
+   "g": "transport",
+   "en": "Fuel",
+   "ar": "بنزين",
+   "ic": "fuel",
+   "al": "بنزين سولار تعبئة محطة fuel petrol"
+  },
+  {
+   "id": "taxi",
+   "g": "transport",
+   "en": "Taxi and ride-hailing",
+   "ar": "تاكسي وأوبر",
+   "ic": "car",
+   "al": "اوبر كريم تاكسي سواق مشوار uber careem taxi"
+  },
+  {
+   "id": "transit",
+   "g": "transport",
+   "en": "Metro and bus",
+   "ar": "مترو وأتوبيس",
+   "ic": "bus",
+   "al": "مترو اتوبيس ميكروباص تذكرة metro bus"
+  },
+  {
+   "id": "car",
+   "g": "transport",
+   "en": "Car maintenance",
+   "ar": "صيانة العربية",
+   "ic": "car",
+   "al": "صيانة عربية ميكانيكي زيت كاوتش car service"
+  },
+  {
+   "id": "parking",
+   "g": "transport",
+   "en": "Parking",
+   "ar": "انتظار",
+   "ic": "parking",
+   "al": "انتظار باركينج جراج parking"
+  },
+  {
+   "id": "car-insurance",
+   "g": "transport",
+   "en": "Car insurance",
+   "ar": "تأمين العربية",
+   "ic": "shield",
+   "al": "تامين عربية car insurance"
+  },
+  {
+   "id": "car-license",
+   "g": "transport",
+   "en": "Car licence",
+   "ar": "رخصة وترخيص",
+   "ic": "card",
+   "al": "رخصة ترخيص فحص عربية licence"
+  },
+  {
+   "id": "tolls",
+   "g": "transport",
+   "en": "Tolls",
+   "ar": "كوبري ومحاور",
+   "ic": "receipt",
+   "al": "كوبري محور طريق رسوم toll"
+  },
+  {
+   "id": "pharmacy",
+   "g": "health",
+   "en": "Pharmacy",
+   "ar": "صيدلية",
+   "ic": "pill",
+   "al": "صيدلية دوا علاج pharmacy medicine"
+  },
+  {
+   "id": "doctor",
+   "g": "health",
+   "en": "Doctor",
+   "ar": "دكتور",
+   "ic": "heartpulse",
+   "al": "دكتور عيادة كشف doctor clinic"
+  },
+  {
+   "id": "dentist",
+   "g": "health",
+   "en": "Dentist",
+   "ar": "أسنان",
+   "ic": "tooth",
+   "al": "سنان اسنان دكتور اسنان dentist"
+  },
+  {
+   "id": "gym",
+   "g": "health",
+   "en": "Gym",
+   "ar": "جيم",
+   "ic": "dumbbell",
+   "al": "جيم رياضة تمرين gym fitness"
+  },
+  {
+   "id": "insurance",
+   "g": "health",
+   "en": "Health insurance",
+   "ar": "تأمين صحي",
+   "ic": "shield",
+   "al": "تامين صحي health insurance"
+  },
+  {
+   "id": "lab",
+   "g": "health",
+   "en": "Labs and scans",
+   "ar": "تحاليل وأشعة",
+   "ic": "droplet",
+   "al": "تحاليل اشعة معمل lab scan"
+  },
+  {
+   "id": "hospital",
+   "g": "health",
+   "en": "Hospital",
+   "ar": "مستشفى",
+   "ic": "heartpulse",
+   "al": "مستشفى عمليات hospital"
+  },
+  {
+   "id": "therapy",
+   "g": "health",
+   "en": "Therapy",
+   "ar": "علاج نفسي",
+   "ic": "heart",
+   "al": "علاج نفسي دكتور نفسي therapy"
+  },
+  {
+   "id": "glasses",
+   "g": "health",
+   "en": "Glasses",
+   "ar": "نضارة",
+   "ic": "sparkle",
+   "al": "نضارة نظارة عدسات glasses"
+  },
+  {
+   "id": "clothing",
+   "g": "personal",
+   "en": "Clothing",
+   "ar": "هدوم",
+   "ic": "shirt",
+   "al": "هدوم لبس تيشرت بنطلون clothing clothes"
+  },
+  {
+   "id": "shoes",
+   "g": "personal",
+   "en": "Shoes",
+   "ar": "جزم",
+   "ic": "shoe",
+   "al": "جزمة جزم كوتشي shoes"
+  },
+  {
+   "id": "care",
+   "g": "personal",
+   "en": "Personal care",
+   "ar": "حلاقة وعناية",
+   "ic": "scissors",
+   "al": "حلاقة عناية كوافير مكياج care salon"
+  },
+  {
+   "id": "laundry",
+   "g": "personal",
+   "en": "Laundry",
+   "ar": "غسيل",
+   "ic": "basket",
+   "al": "غسيل دراي كلين مكوى laundry"
+  },
+  {
+   "id": "perfume",
+   "g": "personal",
+   "en": "Perfume",
+   "ar": "برفان",
+   "ic": "spray",
+   "al": "برفان عطر perfume"
+  },
+  {
+   "id": "cosmetics",
+   "g": "personal",
+   "en": "Cosmetics",
+   "ar": "مستحضرات تجميل",
+   "ic": "sparkle",
+   "al": "مكياج مستحضرات كريم cosmetics makeup"
+  },
+  {
+   "id": "spa",
+   "g": "personal",
+   "en": "Massage and spa",
+   "ar": "مساج وسبا",
+   "ic": "heart",
+   "al": "مساج سبا spa massage"
+  },
+  {
+   "id": "family-support",
+   "g": "family",
+   "en": "Family support",
+   "ar": "مصاريف العيلة",
+   "ic": "people",
+   "al": "مصاريف العيلة اهلي والدتي family support"
+  },
+  {
+   "id": "gifts",
+   "g": "family",
+   "en": "Gifts",
+   "ar": "هدايا",
+   "ic": "gift",
+   "al": "هدية هدايا gifts"
+  },
+  {
+   "id": "weddings",
+   "g": "family",
+   "en": "Weddings",
+   "ar": "أفراح",
+   "ic": "ring",
+   "al": "فرح افراح شبكة weddings"
+  },
+  {
+   "id": "charity",
+   "g": "family",
+   "en": "Charity and zakat",
+   "ar": "صدقة وزكاة",
+   "ic": "heart",
+   "al": "صدقة زكاة تبرع charity zakat"
+  },
+  {
+   "id": "kids",
+   "g": "family",
+   "en": "Kids",
+   "ar": "العيال",
+   "ic": "teddy",
+   "al": "عيال ولاد بنات kids children"
+  },
+  {
+   "id": "kids-school",
+   "g": "family",
+   "en": "School fees",
+   "ar": "مصاريف مدرسة",
+   "ic": "book",
+   "al": "مدرسة مصاريف مدرسة school fees"
+  },
+  {
+   "id": "babysitter",
+   "g": "family",
+   "en": "Babysitter",
+   "ar": "جليس أطفال",
+   "ic": "people",
+   "al": "جليس بيبي سيتر babysitter"
+  },
+  {
+   "id": "electronics",
+   "g": "shopping",
+   "en": "Electronics",
+   "ar": "إلكترونيات",
+   "ic": "laptop",
+   "al": "الكترونيات لابتوب شاشة electronics"
+  },
+  {
+   "id": "appliances",
+   "g": "shopping",
+   "en": "Home appliances",
+   "ar": "أجهزة بيت",
+   "ic": "box",
+   "al": "تلاجة غسالة بوتاجاز تكييف appliances"
+  },
+  {
+   "id": "phones",
+   "g": "shopping",
+   "en": "Phones",
+   "ar": "موبايل جديد",
+   "ic": "phone",
+   "al": "موبايل جديد تليفون شاحن phone"
+  },
+  {
+   "id": "games",
+   "g": "shopping",
+   "en": "Games",
+   "ar": "ألعاب",
+   "ic": "sparkle",
+   "al": "العاب بلايستيشن games"
+  },
+  {
+   "id": "jewelry",
+   "g": "shopping",
+   "en": "Jewellery",
+   "ar": "مجوهرات",
+   "ic": "ring",
+   "al": "دهب مجوهرات سلسلة خاتم jewellery gold"
+  },
+  {
+   "id": "online",
+   "g": "shopping",
+   "en": "Online orders",
+   "ar": "أونلاين",
+   "ic": "globe",
+   "al": "اونلاين امازون نون طلب اونلاين online amazon noon"
+  },
+  {
+   "id": "tuition",
+   "g": "study",
+   "en": "Tuition",
+   "ar": "مصاريف دراسة",
+   "ic": "book",
+   "al": "مصاريف دراسة جامعة تعليم tuition"
+  },
+  {
+   "id": "courses",
+   "g": "study",
+   "en": "Courses",
+   "ar": "كورسات",
+   "ic": "book",
+   "al": "كورس كورسات تدريب courses"
+  },
+  {
+   "id": "books",
+   "g": "study",
+   "en": "Books",
+   "ar": "كتب",
+   "ic": "book",
+   "al": "كتاب كتب books"
+  },
+  {
+   "id": "school-supplies",
+   "g": "study",
+   "en": "School supplies",
+   "ar": "أدوات مدرسية",
+   "ic": "basket",
+   "al": "ادوات مدرسية كشكول اقلام stationery"
+  },
+  {
+   "id": "exams",
+   "g": "study",
+   "en": "Exams and certificates",
+   "ar": "امتحانات وشهادات",
+   "ic": "receipt",
+   "al": "امتحان شهادة كورس امتحانات exams"
+  },
+  {
+   "id": "education",
+   "g": "study",
+   "en": "Education",
+   "ar": "تعليم",
+   "ic": "cap",
+   "al": "تعليم دراسة education"
+  },
+  {
+   "id": "flights",
+   "g": "trips",
+   "en": "Flights",
+   "ar": "طيران",
+   "ic": "plane",
+   "al": "طيران تذكرة طيارة flights"
+  },
+  {
+   "id": "hotels",
+   "g": "trips",
+   "en": "Hotels",
+   "ar": "فنادق",
+   "ic": "house",
+   "al": "فندق اقامة hotels"
+  },
+  {
+   "id": "visa",
+   "g": "trips",
+   "en": "Visa and passport",
+   "ar": "فيزا وباسبور",
+   "ic": "card",
+   "al": "فيزا باسبور تاشيرة visa passport"
+  },
+  {
+   "id": "travel",
+   "g": "trips",
+   "en": "Travel",
+   "ar": "سفر",
+   "ic": "suitcase",
+   "al": "سفر رحلة travel trip"
+  },
+  {
+   "id": "trip-food",
+   "g": "trips",
+   "en": "Food on the trip",
+   "ar": "أكل في السفر",
+   "ic": "dining",
+   "al": "اكل سفر مطاعم في السفر travel food"
+  },
+  {
+   "id": "tools",
+   "g": "work",
+   "en": "Tools",
+   "ar": "أدوات شغل",
+   "ic": "gear",
+   "al": "ادوات شغل معدات tools"
+  },
+  {
+   "id": "office",
+   "g": "work",
+   "en": "Office",
+   "ar": "مكتب ومستلزمات",
+   "ic": "briefcase",
+   "al": "مكتب مستلزمات شغل office"
+  },
+  {
+   "id": "coworking",
+   "g": "work",
+   "en": "Workspace",
+   "ar": "مساحة عمل",
+   "ic": "house",
+   "al": "مساحة عمل كووركينج coworking"
+  },
+  {
+   "id": "marketing",
+   "g": "work",
+   "en": "Marketing",
+   "ar": "تسويق وإعلانات",
+   "ic": "chart",
+   "al": "تسويق اعلانات marketing ads"
+  },
+  {
+   "id": "work-license",
+   "g": "work",
+   "en": "Licences",
+   "ar": "تراخيص",
+   "ic": "receipt",
+   "al": "ترخيص سجل تجاري licence"
+  },
+  {
+   "id": "fees",
+   "g": "money",
+   "en": "Bank fees",
+   "ar": "مصاريف بنك",
+   "ic": "receipt",
+   "al": "مصاريف بنك عمولة bank fees"
+  },
+  {
+   "id": "taxes",
+   "g": "money",
+   "en": "Taxes",
+   "ar": "ضرايب",
+   "ic": "bank",
+   "al": "ضرايب ضريبة taxes"
+  },
+  {
+   "id": "savings",
+   "g": "money",
+   "en": "Savings",
+   "ar": "توفير",
+   "ic": "coins",
+   "al": "توفير حوش savings"
+  },
+  {
+   "id": "debt",
+   "g": "money",
+   "en": "Debt payment",
+   "ar": "سداد دين",
+   "ic": "card",
+   "al": "دين قرض سداد loan debt"
+  },
+  {
+   "id": "cash-withdrawal",
+   "g": "money",
+   "en": "Cash withdrawal",
+   "ar": "سحب كاش",
+   "ic": "box",
+   "al": "سحب كاش atm ماكينة cash withdrawal"
+  },
+  {
+   "id": "transfer-out",
+   "g": "money",
+   "en": "Transfer",
+   "ar": "تحويل",
+   "ic": "return",
+   "al": "تحويل حوالة transfer"
+  },
+  {
+   "id": "insurance-general",
+   "g": "money",
+   "en": "Insurance",
+   "ar": "تأمين",
+   "ic": "shield",
+   "al": "تامين insurance"
+  },
+  {
+   "id": "gold",
+   "g": "money",
+   "en": "Gold",
+   "ar": "ذهب",
+   "ic": "coins",
+   "al": "ذهب دهب gold"
+  },
+  {
+   "id": "inst-car",
+   "g": "installments",
+   "en": "Car installment",
+   "ar": "قسط عربية",
+   "ic": "car",
+   "al": "قسط عربية تقسيط عربية car installment"
+  },
+  {
+   "id": "inst-mobile",
+   "g": "installments",
+   "en": "Mobile installment",
+   "ar": "قسط موبايل",
+   "ic": "phone",
+   "al": "قسط موبايل تقسيط موبايل phone installment"
+  },
+  {
+   "id": "inst-phone",
+   "g": "installments",
+   "en": "Phone installment",
+   "ar": "قسط تليفون",
+   "ic": "phone",
+   "al": "قسط تليفون تقسيط تليفون phone installment"
+  },
+  {
+   "id": "inst-furniture",
+   "g": "installments",
+   "en": "Furniture installment",
+   "ar": "قسط أثاث",
+   "ic": "sofa",
+   "al": "قسط اثاث تقسيط اثاث furniture installment"
+  },
+  {
+   "id": "inst-appliance",
+   "g": "installments",
+   "en": "Appliance installment",
+   "ar": "قسط أجهزة",
+   "ic": "box",
+   "al": "قسط اجهزة تلاجة غسالة تقسيط appliances installment"
+  },
+  {
+   "id": "inst-tv",
+   "g": "installments",
+   "en": "TV and electronics installment",
+   "ar": "قسط إلكترونيات",
+   "ic": "laptop",
+   "al": "قسط شاشة الكترونيات تقسيط tv installment"
+  },
+  {
+   "id": "inst-education",
+   "g": "installments",
+   "en": "Education installment",
+   "ar": "قسط تعليم",
+   "ic": "book",
+   "al": "قسط تعليم مدرسة جامعة تقسيط education installment"
+  },
+  {
+   "id": "inst-other",
+   "g": "installments",
+   "en": "Other installment",
+   "ar": "قسط تاني",
+   "ic": "receipt",
+   "al": "قسط تقسيط اقساط installment"
+  },
+  {
+   "id": "pet-food",
+   "g": "pets",
+   "en": "Pet food",
+   "ar": "أكل حيوانات",
+   "ic": "basket",
+   "al": "اكل قطط كلاب pet food"
+  },
+  {
+   "id": "vet",
+   "g": "pets",
+   "en": "Vet",
+   "ar": "دكتور بيطري",
+   "ic": "heartpulse",
+   "al": "بيطري دكتور حيوانات vet"
+  },
+  {
+   "id": "pet-supplies",
+   "g": "pets",
+   "en": "Pet supplies",
+   "ar": "مستلزمات حيوانات",
+   "ic": "teddy",
+   "al": "مستلزمات قطط كلاب pet supplies"
+  },
+  {
+   "id": "subscriptions",
+   "g": "life",
+   "en": "Subscriptions",
+   "ar": "اشتراكات",
+   "ic": "repeat",
+   "al": "اشتراك نتflix شاهد سبوتيفاي يوتيوب subscription"
+  },
+  {
+   "id": "entertainment",
+   "g": "life",
+   "en": "Entertainment",
+   "ar": "ترفيه",
+   "ic": "film",
+   "al": "ترفيه سينما خروجة entertainment cinema"
+  },
+  {
+   "id": "hobbies",
+   "g": "life",
+   "en": "Hobbies",
+   "ar": "هوايات",
+   "ic": "sparkle",
+   "al": "هواية هوايات hobbies"
+  },
+  {
+   "id": "other",
+   "g": "life",
+   "en": "Other",
+   "ar": "أخرى",
+   "ic": "box",
+   "al": "اخرى متفرقات other misc"
+  },
+  {
+   "id": "salary",
+   "g": "income",
+   "en": "Salary",
+   "ar": "المرتب",
+   "ic": "briefcase",
+   "al": "مرتب راتب salary"
+  },
+  {
+   "id": "freelance",
+   "g": "income",
+   "en": "Freelance",
+   "ar": "شغل حر",
+   "ic": "laptop",
+   "al": "شغل حر فريلانس freelance"
+  },
+  {
+   "id": "bonus",
+   "g": "income",
+   "en": "Bonus",
+   "ar": "بونص",
+   "ic": "sparkle",
+   "al": "بونص مكافأة bonus"
+  },
+  {
+   "id": "investment",
+   "g": "income",
+   "en": "Investment",
+   "ar": "استثمار",
+   "ic": "chart",
+   "al": "استثمار ارباح investment"
+  },
+  {
+   "id": "gift-in",
+   "g": "income",
+   "en": "Gift received",
+   "ar": "هدية جاتلي",
+   "ic": "envelope",
+   "al": "هدية جاتلي gift"
+  },
+  {
+   "id": "refund",
+   "g": "income",
+   "en": "Refund",
+   "ar": "مبلغ رجع",
+   "ic": "return",
+   "al": "مبلغ رجع استرداد refund"
+  },
+  {
+   "id": "other-income",
+   "g": "income",
+   "en": "Other income",
+   "ar": "دخل تاني",
+   "ic": "plus",
+   "al": "دخل تاني other income"
+  },
+  {
+   "id": "transfer-in",
+   "g": "income",
+   "en": "Transfer",
+   "ar": "تحويل",
+   "ic": "return",
+   "al": "تحويل حوالة transfer"
+  },
+  {
+   "id": "rent-in",
+   "g": "income",
+   "en": "Rent received",
+   "ar": "إيجار عقار",
+   "ic": "house",
+   "al": "ايجار عقار دخل ايجار rent"
+  },
+  {
+   "id": "dividends",
+   "g": "income",
+   "en": "Dividends",
+   "ar": "أرباح وأسهم",
+   "ic": "chart",
+   "al": "ارباح اسهم توزيعات dividends"
+  },
+  {
+   "id": "side-hustle",
+   "g": "income",
+   "en": "Side project",
+   "ar": "مشروع صغير",
+   "ic": "briefcase",
+   "al": "مشروع صغير بزنس side business"
+  }
+ ]
+}

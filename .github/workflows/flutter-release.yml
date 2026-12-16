@@ -1,0 +1,75 @@
+name: Release APK
+
+# Builds the Flutter app on a runner with real memory, because a release APK
+# needs Dart's ahead-of-time compile and that does not fit on a small machine.
+#
+# What the runner must supply, and why this file asks for it explicitly:
+#   - JDK 17 or newer. The Gradle wrapper is 9.5 and refuses Java 11.
+#   - The Flutter SDK at the pinned version below, not latest.
+#   - CMake and Ninja. One package in the tree carries native code and the build
+#     stops at :jni:configureCMakeDebug without Ninja.
+#   - The Android SDK with licences accepted; the Flutter action sets this up and
+#     Gradle installs the platforms it needs.
+#
+# The project is expected at ./flutter in this repository, because the repository
+# root holds the web app. If it is placed elsewhere, change working-directory and
+# the artifact path below.
+
+on:
+  workflow_dispatch:
+  push:
+    # The default branch, plus the branch the Flutter work lands on: GitHub
+    # refuses a manual dispatch for a workflow that is not on the default
+    # branch, so both have to be listed or a push starts nothing.
+    branches: [main, flutter]
+    paths:
+      - 'flutter/**'
+      - '.github/workflows/flutter-release.yml'
+
+jobs:
+  apk:
+    name: Build release APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ninja and CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake
+
+      - name: Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Build
+        working-directory: flutter
+        # Regenerates lib/data/version.dart from pubspec, then builds
+        # flutter build apk --release --split-per-abi.
+        #
+        # Signing: this project has no keystore, so Flutter's template signs the
+        # release build with the debug key. That installs by sideload on a phone
+        # and is not acceptable for any store. Adding a real keystore means a
+        # signingConfig in android/app/build.gradle.kts and the key material in
+        # repository secrets, which is a separate decision.
+        run: bash tools/build_release.sh
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: moneyday-release-apk
+          path: flutter/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14

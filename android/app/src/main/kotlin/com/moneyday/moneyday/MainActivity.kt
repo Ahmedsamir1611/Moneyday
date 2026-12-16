@@ -1,0 +1,162 @@
+package com.moneyday.moneyday
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * The phone side of the automation page: whether the app may read messages,
+ * asking for that permission, and reading the ones from the senders he picked.
+ *
+ * Only SMS is read. Nothing here decides what a message means; it hands the
+ * sender, body and time to Dart, and the rules about what may be written and
+ * what must never be stored live there, in one place.
+ */
+class MainActivity : FlutterFragmentActivity() {
+
+    private val channelName = "moneyday/sms"
+    private val notifyChannel = "moneyday/notify"
+    private val requestCode = 7301
+    private var pendingResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "permission" -> result.success(hasPermission())
+                "request" -> requestPermission(result)
+                "read" -> {
+                    val senders = call.argument<List<String>>("senders") ?: emptyList()
+                    val since = call.argument<Long>("since") ?: 0L
+                    val limit = call.argument<Int>("limit") ?: 200
+                    result.success(read(senders, since, limit))
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Notifications: what the app is allowed to do, whether Android will
+        // still show the prompt, and the way to the system page when it will
+        // not. The reminder button needs all three to never be a dead control.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, notifyChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "state" -> result.success(notificationState())
+                "openSettings" -> {
+                    openNotificationSettings()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun notificationState(): Map<String, Any?> {
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else {
+            androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+        }
+        val canAsk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)
+        return mapOf("granted" to granted, "canAsk" to canAsk, "sdk" to Build.VERSION.SDK_INT)
+    }
+
+    private fun openNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", packageName, null))
+        }
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+    }
+
+    private fun hasPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestPermission(result: MethodChannel.Result) {
+        if (hasPermission()) {
+            result.success(true)
+            return
+        }
+        if (pendingResult != null) {
+            result.error("busy", "A permission request is already open.", null)
+            return
+        }
+        pendingResult = result
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_SMS), requestCode)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != this.requestCode) return
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        pendingResult?.success(granted)
+        pendingResult = null
+    }
+
+    /**
+     * Reads the inbox for the given sender addresses, newest first, and says
+     * how many rows it actually walked. A scan that finds nothing has to be
+     * able to explain itself: an empty inbox and a read that never reached the
+     * messages look identical from the screen otherwise.
+     */
+    private fun read(senders: List<String>, since: Long, limit: Int): Map<String, Any?> {
+        val out = ArrayList<Map<String, Any?>>()
+        var scanned = 0
+        var skippedSender = 0
+        if (!hasPermission()) {
+            return mapOf("messages" to out, "scanned" to 0, "skippedSender" to 0, "permission" to false)
+        }
+        val wanted = senders.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+        val uri = Uri.parse("content://sms/inbox")
+        val projection = arrayOf("address", "body", "date")
+        val selection = if (since > 0) "date > ?" else null
+        val selectionArgs = if (since > 0) arrayOf(since.toString()) else null
+        // A read that fails has to say why. An exception here used to leave the
+        // channel silent, and the screen could only guess at the cause.
+        try {
+        contentResolver.query(uri, projection, selection, selectionArgs, "date DESC")?.use { c ->
+            val addressIdx = c.getColumnIndex("address")
+            val bodyIdx = c.getColumnIndex("body")
+            val dateIdx = c.getColumnIndex("date")
+            while (c.moveToNext() && out.size < limit) {
+                scanned++
+                val address = if (addressIdx >= 0) c.getString(addressIdx) ?: "" else ""
+                if (wanted.isNotEmpty() && wanted.none { address.uppercase().contains(it) }) {
+                    skippedSender++
+                    continue
+                }
+                out.add(
+                    mapOf(
+                        "address" to address,
+                        "body" to (if (bodyIdx >= 0) c.getString(bodyIdx) ?: "" else ""),
+                        "date" to (if (dateIdx >= 0) c.getLong(dateIdx) else 0L),
+                    )
+                )
+            }
+        }
+        } catch (e: Throwable) {
+            return mapOf(
+                "messages" to out,
+                "scanned" to scanned,
+                "skippedSender" to skippedSender,
+                "permission" to hasPermission(),
+                "error" to (e.javaClass.simpleName + ": " + (e.message ?: "")),
+            )
+        }
+        return mapOf(
+            "messages" to out,
+            "scanned" to scanned,
+            "skippedSender" to skippedSender,
+            "permission" to true,
+        )
+    }
+}

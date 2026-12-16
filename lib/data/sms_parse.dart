@@ -1,0 +1,461 @@
+/// Reading a bank's own message.
+///
+/// Nothing here knows a specific bank's template. A message is read for the
+/// four things a transaction has: how much, which way, who was paid, and when.
+/// The shape of the sentence around them changes from bank to bank and from
+/// one template to the next, so the rules look for the *marks* a transaction
+/// carries - a currency next to a number, a word that says money left or came
+/// in, a card's last four, a date - rather than for any bank's wording.
+///
+/// A message that is only a code is never a transaction. It is recognised and
+/// dropped before any of the reading happens, and its text is not kept.
+library;
+
+import 'dart:convert';
+
+/// One reading of one message. [ok] is false when the message is not a
+/// transaction or when something essential could not be read; [reason] says
+/// which, in the words the held list shows.
+class SmsReading {
+  const SmsReading({
+    required this.sender,
+    required this.raw,
+    this.ok = false,
+    this.isOtp = false,
+    this.amount = 0,
+    this.currency = '',
+    this.outgoing = true,
+    this.merchant = '',
+    this.last4 = '',
+    this.bankName = '',
+    this.when,
+    this.receivedAt,
+    this.reason = '',
+  });
+
+  final String sender;
+  final String raw;
+  final bool ok;
+
+  /// A code, not a transaction. Never stored, never listed, never shown.
+  final bool isOtp;
+
+  final double amount;
+  final String currency;
+
+  /// True when money left the account, false when it came in.
+  final bool outgoing;
+
+  /// The merchant or counterparty as the message named it, or empty.
+  final String merchant;
+
+  /// The card's last four digits when the message carries them, so two cards
+  /// at one bank can be told apart.
+  final String last4;
+
+  /// The bank's name, read from the message, falling back to the sender.
+  final String bankName;
+
+  final DateTime? when;
+
+  /// When the message arrived, used only when the message itself carries no
+  /// date, so a reading still has a moment to dedupe on.
+  final DateTime? receivedAt;
+
+  /// Why this message could not be read, in words for the held list.
+  final String reason;
+
+  /// The same transaction arriving twice - a bank's SMS and its app's
+  /// notification, say - collapses on this. Amount, direction, card and the
+  /// minute are enough: two different payments of the same amount on the same
+  /// card in the same minute do not happen.
+  String get dedupeKey {
+    final DateTime t = when ?? receivedAt ?? DateTime(1970);
+    final String m = '${t.year}-${t.month}-${t.day}-${t.hour}-${t.minute}';
+    return '$amount|${outgoing ? 'out' : 'in'}|$last4|$m';
+  }
+}
+
+/// Currency marks a message might carry, with the code they mean.
+const Map<String, String> _currencyMarks = <String, String>{
+  'egp': 'EGP',
+  'l.e': 'EGP',
+  'le': 'EGP',
+  'e£': 'EGP',
+  'ج.م': 'EGP',
+  'جنيه': 'EGP',
+  'usd': 'USD',
+  r'$': 'USD',
+  'us\$': 'USD',
+  'eur': 'EUR',
+  '€': 'EUR',
+  'gbp': 'GBP',
+  '£': 'GBP',
+  'sar': 'SAR',
+  'ر.س': 'SAR',
+  'aed': 'AED',
+  'د.إ': 'AED',
+  'kwd': 'KWD',
+  'dhs': 'AED',
+};
+
+/// Words that say the money left. Matched case-insensitively, on word edges so
+/// "paid" does not fire inside "unpaid".
+final List<RegExp> _outWords = <RegExp>[
+  RegExp(r'\b(purchase|payment|paid|pay|withdraw(?:al|n)?|withdrew|debit(?:ed)?|charged|spent|pos|atm|cash\s+out|transfer\s+out|sent)\b', caseSensitive: false),
+  // Money moved to a named party, or spent at a named merchant. Both are
+  // debits whatever the bank's sentence around them looks like, and both are
+  // how a transfer or a card payment is actually written. The name has to be
+  // a name: a capital letter, not a number, so "to your account" and
+  // "at 19:40" do not fire.
+  RegExp(r'\btransferred\b[^.]{0,40}?\bto\b', caseSensitive: false),
+  RegExp(r"\bto\s+[A-Z][A-Za-z0-9&.'-]{1,}"),
+  RegExp(r"\bat\s+[A-Z][A-Za-z0-9&.'-]{1,}"),
+  RegExp(r'(خصم|سحب|مسحوب|شراء|دفع|مدفوع|مدين|تحويل\s+صادر|حوالة\s+صادرة)'),
+  // Arabic writes a transfer out as "تم تحويل ... إلى" or "حولت ... إلى".
+  RegExp(r'(تم\s+تحويل|حولت|تحويل\s+مبلغ)'),
+  RegExp(r'\bإلى\s+[\u0600-\u06FF]{2,}'),
+];
+
+/// Words that say the money came in.
+final List<RegExp> _inWords = <RegExp>[
+  RegExp(r'\b(credit(?:ed)?|deposit(?:ed)?|received|refund(?:ed)?|salary|income|transfer\s+in|cash\s+in|reversal)\b', caseSensitive: false),
+  // Money arriving from a named party.
+  RegExp(r'\breceived\b[^.]{0,30}?\bfrom\b', caseSensitive: false),
+  RegExp(r"\bfrom\s+[A-Z][A-Za-z0-9&.'-]{1,}"),
+  RegExp(r'(إيداع|ايداع|أضيف|اضيف|إضافة|اضافة|راتب|استلام|استلمت|دائن|تحويل\s+وارد|حوالة\s+واردة|مرتجع)'),
+  RegExp(r'(وارد\s+من|استلمت\s+من|من\s+[\u0600-\u06FF]{3,})'),
+];
+
+/// A message that is only a code. Kept as a rule rather than a bank's wording:
+/// a code is digits, a word for a code, and a word about not sharing it, or a
+/// code word next to a code and nothing that reads as money.
+final List<RegExp> _otpSigns = <RegExp>[
+  RegExp(r'\b(otp|one[\s-]?time|verification|verification\s+code|passcode|code)\b', caseSensitive: false),
+  RegExp(r'(كود|رمز|التحقق|تحقق|للتأكيد|تأكيد)'),
+];
+final List<RegExp> _otpWarn = <RegExp>[
+  RegExp(r'\b(do\s+not\s+share|never\s+share|do\s+not\s+disclose|confidential|expires?\s+in|valid\s+for)\b', caseSensitive: false),
+  RegExp(r'(لا\s+تشارك|لا\s+تفصح|لا\s+تعطي|صالح\s+لمدة|ينتهي)'),
+];
+final RegExp _codeDigits = RegExp(r'\b\d{4,8}\b');
+
+/// Bank names as they appear at the start of a message, longest first so
+/// "Banque Misr" is not read as "Banque".
+/// True when a sender looks like a bank or a wallet rather than a person: it
+/// names one of the banks the reader already knows, or it is not a plain phone
+/// number. Used to start the import list with the senders that matter instead
+/// of an empty chooser.
+bool looksLikeBankSender(String address) {
+  final String a = address.trim().toUpperCase();
+  if (a.isEmpty) return false;
+  for (final String name in _bankNames) {
+    if (name.toUpperCase().length >= 3 && a.contains(name.toUpperCase())) return true;
+  }
+  final String bare = a.replaceAll('+', '').replaceAll(' ', '');
+  return RegExp(r'[A-Z]').hasMatch(bare);
+}
+
+const List<String> _bankNames = <String>[
+  'Arab African International Bank',
+  'Banque du Caire',
+  'National Bank of Egypt',
+  'Standard Chartered',
+  'Bank of America',
+  'Emirates NBD',
+  'Credit Agricole',
+  'Banque Misr',
+  'Faisal Islamic Bank',
+  'QNB Alahli',
+  'AlexBank',
+  'Deutsche Bank',
+  'Vodafone Cash',
+  'Etisalat Cash',
+  'Orange Cash',
+  'InstaPay',
+  'Barclays',
+  'Revolut',
+  'Monzo',
+  'Telda',
+  'CIB',
+  'NBE',
+  'HSBC',
+  'ADCB',
+  'ADIB',
+  'AAIB',
+  'Meeza',
+  'Citi',
+  'Chase',
+  'Al Ahli',
+  'Bank Misr',
+  'البنك الأهلي المصري',
+  'البنك العربي الأفريقي الدولي',
+  'بنك القاهرة',
+  'بنك الإسكندرية',
+  'بنك مصر',
+  'بنك فيصل الإسلامي',
+  'كريدي أجريكول',
+  'بنك الإمارات دبي الوطني',
+  'مصرف أبو ظبي الإسلامي',
+  'فودافون كاش',
+  'اتصالات كاش',
+  'انستاباي',
+];
+
+/// Senders that are a bank even when the body says nothing about the name.
+const Map<String, String> _senderBanks = <String, String>{
+  'cib': 'CIB',
+  'nbe': 'National Bank of Egypt',
+  'banquemisr': 'Banque Misr',
+  'bm': 'Banque Misr',
+  'qnb': 'QNB Alahli',
+  'aaib': 'AAIB',
+  'alexbank': 'AlexBank',
+  'adib': 'ADIB',
+  'hsbc': 'HSBC',
+  'adcb': 'ADCB',
+  'telda': 'Telda',
+  'instapay': 'InstaPay',
+  'vodafonecash': 'Vodafone Cash',
+  'vf-cash': 'Vodafone Cash',
+  'etisalat': 'Etisalat Cash',
+};
+
+/// Arabic-Indic digits, so a message written in them reads like any other.
+String _latinDigits(String s) {
+  const String eastern = '٠١٢٣٤٥٦٧٨٩';
+  const String persian = '۰۱۲۳۴۵۶۷۸۹';
+  final StringBuffer b = StringBuffer();
+  for (final int rune in s.runes) {
+    final String ch = String.fromCharCode(rune);
+    final int e = eastern.indexOf(ch);
+    final int p = persian.indexOf(ch);
+    if (e >= 0) {
+      b.write(e);
+    } else if (p >= 0) {
+      b.write(p);
+    } else {
+      b.write(ch);
+    }
+  }
+  return b.toString();
+}
+
+String _squeeze(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// Reads one message. [sender] is the number or id it came from, [body] its
+/// text, [now] the clock used when a message carries no date.
+SmsReading parseSms(String sender, String body, {DateTime? now}) {
+  final String raw = _squeeze(body);
+  final String text = _latinDigits(raw);
+  final DateTime clock = now ?? DateTime.now();
+
+  // A code is dropped before anything else looks at the message.
+  final bool hasCodeWord = _otpSigns.any((RegExp r) => r.hasMatch(text));
+  final bool hasWarn = _otpWarn.any((RegExp r) => r.hasMatch(text));
+  final bool hasCode = _codeDigits.hasMatch(text);
+  final bool looksLikeMoney = _amountOf(text) != null;
+  if (hasCode && hasCodeWord && (hasWarn || !looksLikeMoney)) {
+    // Nothing of the message is carried out of here except the fact that it
+    // was a code.
+    return SmsReading(sender: sender, raw: '', isOtp: true, reason: 'code');
+  }
+
+  final String bankName = _bankOf(sender, text);
+
+  final _Amount? amount = _amountOf(text);
+  if (amount == null) {
+    return SmsReading(sender: sender, raw: raw, bankName: bankName, reason: 'no amount');
+  }
+
+  final int out = _outWords.where((RegExp r) => r.hasMatch(text)).length;
+  final int into = _inWords.where((RegExp r) => r.hasMatch(text)).length;
+  if (out == 0 && into == 0) {
+    return SmsReading(
+      sender: sender,
+      raw: raw,
+      receivedAt: clock,
+      bankName: bankName,
+      amount: amount.value,
+      currency: amount.currency,
+      reason: 'no direction',
+    );
+  }
+
+  final String merchant = _merchantOf(text);
+  final String last4 = _last4Of(text);
+  final DateTime? when = _dateOf(text, clock);
+
+  return SmsReading(
+    sender: sender,
+    raw: raw,
+    receivedAt: clock,
+    ok: true,
+    amount: amount.value,
+    currency: amount.currency,
+    // A message that says both - "payment received" on a card statement, say -
+    // is read by which word comes first, because that is the sentence's own
+    // order of events.
+    outgoing: out == 0 ? false : (into == 0 ? true : _firstOf(text, _outWords) < _firstOf(text, _inWords)),
+    merchant: merchant,
+    last4: last4,
+    bankName: bankName,
+    when: when,
+  );
+}
+
+int _firstOf(String text, List<RegExp> rules) {
+  int best = -1;
+  for (final RegExp r in rules) {
+    final Match? m = r.firstMatch(text);
+    if (m == null) continue;
+    if (best < 0 || m.start < best) best = m.start;
+  }
+  return best < 0 ? 1 << 30 : best;
+}
+
+class _Amount {
+  const _Amount(this.value, this.currency);
+  final double value;
+  final String currency;
+}
+
+/// The first number that is marked as money: a currency before or after it.
+/// A bare number is not enough - messages are full of dates, card digits and
+/// reference numbers, and guessing which one is the amount is how a ledger
+/// gets wrong numbers in it.
+_Amount? _amountOf(String text) {
+  for (final MapEntry<String, String> c in _currencyMarks.entries) {
+    final String mark = RegExp.escape(c.key);
+    // after: 450.00 EGP
+    final RegExp after = RegExp('(\\d{1,3}(?:[,\\s]?\\d{3})*(?:\\.\\d{1,2})?)\\s*$mark', caseSensitive: false);
+    final Match? a = after.firstMatch(text);
+    if (a != null) {
+      final double? v = _toDouble(a.group(1)!);
+      if (v != null) return _Amount(v, c.value);
+    }
+    // before: EGP 450.00
+    final RegExp before = RegExp('$mark\\s*(\\d{1,3}(?:[,\\s]?\\d{3})*(?:\\.\\d{1,2})?)', caseSensitive: false);
+    final Match? b = before.firstMatch(text);
+    if (b != null) {
+      final double? v = _toDouble(b.group(1)!);
+      if (v != null) return _Amount(v, c.value);
+    }
+  }
+  return null;
+}
+
+double? _toDouble(String s) {
+  final String cleaned = s.replaceAll(RegExp(r'[,\s]'), '');
+  final double? v = double.tryParse(cleaned);
+  if (v == null || v <= 0) return null;
+  return v;
+}
+
+const Set<String> _notMerchants = <String>{
+  'حسابك', 'حساب', 'بطاقتك', 'البطاقة', 'كارتك', 'your account', 'your card', 'the account',
+};
+
+String _merchantOf(String text) {
+  final List<RegExp> rules = <RegExp>[
+    RegExp(r'\bat\s+([^,.;\n]{2,40}?)(?=\s+(?:on|at|with|using|for|\.|,|$))', caseSensitive: false),
+    RegExp(r'\b(?:to|from)\s+([A-Z][^,.;\n]{2,40}?)(?=\s+(?:on|with|using|for|\.|,|$))'),
+    RegExp(r'(?:لدى|عند|في)\s+([^,.;\n]{2,40}?)(?=\s+(?:يوم|بتاريخ|على|\.|,|$))'),
+  ];
+  for (final RegExp r in rules) {
+    final Match? m = r.firstMatch(text);
+    if (m != null) {
+      final String v = _squeeze(m.group(1)!).replaceAll(RegExp(r'^[-\s]+|[-\s]+$'), '');
+      if (v.isNotEmpty && !_notMerchants.contains(v.toLowerCase())) return v;
+    }
+  }
+  return '';
+}
+
+String _last4Of(String text) {
+  final List<RegExp> rules = <RegExp>[
+    RegExp(r'(?:card|acct|account|a/c|حساب|كارت|بطاقة)[^\d]{0,20}(\d{4})\b', caseSensitive: false),
+    RegExp(r'[*x•]{2,}\s*(\d{4})\b'),
+    RegExp(r'(?:ending|ends|ينتهي|تنتهي)[^\d]{0,10}(\d{4})\b', caseSensitive: false),
+  ];
+  for (final RegExp r in rules) {
+    final Match? m = r.firstMatch(text);
+    if (m != null) return m.group(1)!;
+  }
+  return '';
+}
+
+DateTime? _dateOf(String text, DateTime now) {
+  final List<RegExp> rules = <RegExp>[
+    RegExp(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b'),
+    RegExp(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{2})\b'),
+    RegExp(r'\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{4})?\b', caseSensitive: false),
+  ];
+  final Match? a = rules[0].firstMatch(text);
+  if (a != null) {
+    return _date(int.parse(a.group(1)!), int.parse(a.group(2)!), int.parse(a.group(3)!));
+  }
+  final Match? b = rules[1].firstMatch(text);
+  if (b != null) {
+    return _date(int.parse(b.group(1)!), int.parse(b.group(2)!), 2000 + int.parse(b.group(3)!));
+  }
+  final Match? c = rules[2].firstMatch(text);
+  if (c != null) {
+    const List<String> months = <String>['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    final int m = months.indexOf(c.group(2)!.toLowerCase().substring(0, 3)) + 1;
+    final int y = c.group(3) == null ? now.year : int.parse(c.group(3)!);
+    return _date(int.parse(c.group(1)!), m, y);
+  }
+  return null;
+}
+
+DateTime? _date(int d, int m, int y) {
+  if (d < 1 || d > 31 || m < 1 || m > 12 || y < 2000 || y > 2100) return null;
+  final DateTime v = DateTime(y, m, d);
+  if (v.day != d || v.month != m) return null;
+  return v;
+}
+
+/// The bank's name: the one it signed the message with, else the one its
+/// sender id is known by, else the sender itself, which is still a name he can
+/// correct in the app.
+String _bankOf(String sender, String text) {
+  for (final String name in _bankNames) {
+    if (RegExp('(^|[^\\p{L}])${RegExp.escape(name)}([^\\p{L}]|\$)', unicode: true, caseSensitive: false).hasMatch(text)) {
+      return name;
+    }
+  }
+  final String key = sender.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '');
+  for (final MapEntry<String, String> e in _senderBanks.entries) {
+    if (key == e.key || key.startsWith(e.key) || key.contains(e.key)) return e.value;
+  }
+  // A sender that looks like a brand rather than a phone number is its own
+  // name; a number is not, so the message's own words are used when they have
+  // something that reads like a name.
+  if (RegExp(r'[a-zA-Z]{3,}').hasMatch(sender)) return sender;
+  return _brandFromText(text);
+}
+
+/// The first capitalised or Arabic run of words before the sentence's colon,
+/// which is where banks put their own name.
+String _brandFromText(String text) {
+  final Match? head = RegExp(r'^([^:\n]{2,40})[:\-]').firstMatch(text);
+  if (head != null) {
+    final String v = _squeeze(head.group(1)!);
+    if (v.isNotEmpty && !RegExp(r'^\d+$').hasMatch(v)) return v;
+  }
+  return '';
+}
+
+/// Where a reading goes in the ledger, as the store's own entry shape. Kept
+/// here so the reader and the writer cannot drift apart.
+Map<String, dynamic> entryFrom(SmsReading r, String accountId) => <String, dynamic>{
+      'id': 'sms-${base64Url.encode(utf8.encode(r.dedupeKey)).replaceAll('=', '')}',
+      'date': (r.when ?? DateTime.now()).toIso8601String().substring(0, 10),
+      'amount': r.amount,
+      'type': r.outgoing ? 'out' : 'in',
+      'account': accountId,
+      'note': r.merchant,
+      'source': 'sms',
+      'key': r.dedupeKey,
+    };

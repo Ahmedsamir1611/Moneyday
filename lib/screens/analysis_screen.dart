@@ -1,0 +1,566 @@
+import 'package:flutter/material.dart';
+import '../data/format.dart';
+import '../data/models.dart';
+import '../data/period.dart';
+import '../data/store.dart';
+import 'settings_page.dart';
+import '../design/components.dart';
+import '../design/theme.dart';
+import '../design/tokens.dart';
+
+/// Analysis, in the approved B language, split into two readings.
+///
+/// The switch at the top decides what the screen is about: spending or income.
+/// It changes the data behind every section, not just a label. Spending mode
+/// answers where the money went, income mode answers where it came from, and
+/// each keeps its own chart, categories, accounts, biggest entries, month by
+/// month and trends.
+class AnalysisScreen extends StatefulWidget {
+  const AnalysisScreen({super.key, required this.store});
+  final MoneyStore store;
+
+  @override
+  State<AnalysisScreen> createState() => _AnalysisScreenState();
+}
+
+class _AnalysisScreenState extends State<AnalysisScreen> {
+  static const List<int> _ranges = <int>[1, 3, 6, 12];
+  int _range = _initialRange();
+
+  /// false reads spending, true reads income.
+  bool _incomeMode = Uri.base.queryParameters['mode'] == 'income';
+
+  /// Review switches: ?range=1|3|6|12 and ?mode=income open the screen there.
+  static int _initialRange() {
+    final String? r = Uri.base.queryParameters['range'];
+    final int? n = r == null ? null : int.tryParse(r);
+    return (n == 3 || n == 6 || n == 12) ? n! : 1;
+  }
+
+  String get _type => _incomeMode ? 'in' : 'out';
+
+  List<String> _monthsBack(String current, int n) {
+    final List<String> parts = current.split('-');
+    int y = int.tryParse(parts.first) ?? DateTime.now().year;
+    int m = parts.length > 1 ? (int.tryParse(parts[1]) ?? DateTime.now().month) : DateTime.now().month;
+    final List<String> out = <String>[];
+    for (int i = n - 1; i >= 0; i--) {
+      int mm = m - i;
+      int yy = y;
+      while (mm <= 0) {
+        mm += 12;
+        yy -= 1;
+      }
+      out.add('$yy-${mm.toString().padLeft(2, '0')}');
+    }
+    return out;
+  }
+
+  /// Everything of one type in one month.
+  double _totalIn(MoneyData d, String month, String type) {
+    double v = 0;
+    for (final Entry e in d.entries) {
+      if (d.inPeriod(month, e) && e.type == type) v += e.amount;
+    }
+    return v;
+  }
+
+  /// Everything of one type on one day.
+  double _totalOn(MoneyData d, String month, int day, String type) {
+    final String key = dateAtPeriodDay(month, d.monthStart, day);
+    double v = 0;
+    for (final Entry e in d.entries) {
+      if (e.date == key && e.type == type) v += e.amount;
+    }
+    return v;
+  }
+
+  /// One type in [month] up to [day], so a half-finished month is compared
+  /// with the same stretch of the month before it.
+  double _totalToDay(MoneyData d, String month, int day, String type, {String mainId = '', String categoryId = ''}) {
+    double v = 0;
+    for (final Entry e in d.entries) {
+      if (e.type != type || !d.inPeriod(month, e)) continue;
+      // A main category owns every entry filed under any of its
+      // sub-categories, which is what the rows below it are.
+      if (mainId.isNotEmpty && d.mainOf(d.categoryOf(e.categoryId))?.id != mainId) continue;
+      if (categoryId.isNotEmpty && e.categoryId != categoryId) continue;
+      final int dd = periodDayOf(e.date, month, d.monthStart);
+      if (dd <= day) v += e.amount;
+    }
+    return v;
+  }
+
+  int? _categoryDelta(MoneyData d, String id, int day, {bool asChild = false}) {
+    final String prev = _monthsBack(d.month, 2).first;
+    final double now = _totalToDay(d, d.month, day, _type, mainId: asChild ? '' : id, categoryId: asChild ? id : '');
+    final double before = _totalToDay(d, prev, day, _type, mainId: asChild ? '' : id, categoryId: asChild ? id : '');
+    if (before <= 0) return null;
+    return ((now - before) / before * 100).round();
+  }
+
+  String _tick(String month, bool ar) {
+    final int m = int.tryParse(month.split('-').last) ?? 1;
+    if (ar) return '$m';
+    final String name = kMonthNames[(m - 1).clamp(0, 11)];
+    return name.substring(0, 3);
+  }
+
+  bool _sameAsCategory(MoneyData d, Entry e) {
+    final Category? c = d.categoryOf(e.categoryId);
+    if (c == null || e.merchant.isEmpty) return false;
+    final String n = e.merchant.trim().toLowerCase();
+    return n == c.en.trim().toLowerCase() || n == c.ar.trim().toLowerCase();
+  }
+
+  String _dayLabel(String date, bool ar) {
+    final List<String> parts = date.split('-');
+    if (parts.length < 3) return date;
+    final int m = int.tryParse(parts[1]) ?? 1;
+    final int day = int.tryParse(parts[2]) ?? 1;
+    final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
+    return ar ? '$day $name' : '$day ${name.substring(0, 3)}';
+  }
+
+  /// Category figures for the current mode, biggest first, with the tail
+  /// folded into "other".
+  /// The main category he opened, or empty for the top of the tree.
+  String _openMain = '';
+
+  List<MapEntry<String, double>> _categoryRows(MoneyData d, List<String> months, bool ar, MoneyStrings t) {
+    // Grouped under the main category, the same tree the picker shows, so a
+    // screen of five flat rows becomes the shape he actually thinks in.
+    final Map<String, double> byCat = <String, double>{};
+    for (final Entry e in d.entries) {
+      if (e.type != _type || !months.contains(e.month)) continue;
+      final Category? main = d.mainOf(d.categoryOf(e.categoryId));
+      if (_openMain.isNotEmpty) {
+        // Inside one main category: its own sub-categories are the rows.
+        if (main?.id != _openMain) continue;
+        byCat[e.categoryId] = (byCat[e.categoryId] ?? 0) + e.amount;
+      } else {
+        final String key = main?.id ?? e.categoryId;
+        byCat[key] = (byCat[key] ?? 0) + e.amount;
+      }
+    }
+    final List<MapEntry<String, double>> sorted = byCat.entries.toList()
+      ..sort((MapEntry<String, double> a, MapEntry<String, double> b) => b.value.compareTo(a.value));
+    return sorted;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final MoneyStrings t = scope.strings;
+    final MoneyData d = widget.store.data;
+    final bool ar = t.ar;
+
+    final List<String> months = _monthsBack(d.month, _range);
+    final double income = months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'in'));
+    final double spent = months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'out'));
+    final double net = income - spent;
+    final int? rate = income > 0 ? (net / income * 100).round() : null;
+
+    final double modeTotal = _incomeMode ? income : spent;
+    final bool empty = modeTotal <= 0;
+    final Color seriesColor = kAccent;
+
+    final List<ChartPoint> points;
+    if (_range == 1) {
+      final String m = months.last;
+      final int days = periodLength(m, d.monthStart);
+      points = <ChartPoint>[
+        for (int i = 1; i <= days; i++)
+          ChartPoint(a: 0, b: _totalOn(d, m, i, _type), tick: (i == 1 || i % 5 == 0) ? '$i' : ''),
+      ];
+    } else {
+      points = <ChartPoint>[
+        for (final String m in months) ChartPoint(a: 0, b: _totalIn(d, m, _type), tick: _tick(m, ar)),
+      ];
+    }
+
+    // Top five categories, the rest folded into one "other" row.
+    final List<MapEntry<String, double>> sorted = _categoryRows(d, months, ar, t);
+    final List<MapEntry<String, double>> catRows = <MapEntry<String, double>>[];
+    final List<String> catIds = <String>[];
+    double tail = 0;
+    for (int i = 0; i < sorted.length; i++) {
+      if (i < 5) {
+        catRows.add(MapEntry<String, double>(
+            d.categoryOf(sorted[i].key)?.name(ar) ?? t.otherLabel, sorted[i].value));
+        catIds.add(sorted[i].key);
+      } else {
+        tail += sorted[i].value;
+      }
+    }
+    if (tail > 0) {
+      catRows.add(MapEntry<String, double>(t.otherLabel, tail));
+      catIds.add('');
+    }
+    final double catTotal = catRows.fold<double>(0, (double a, MapEntry<String, double> e) => a + e.value);
+
+    // By account, in the same mode: what left each account, or what landed in it.
+    final Map<String, double> byAccount = <String, double>{};
+    for (final Entry e in d.entries) {
+      if (e.type != _type || !months.contains(e.month)) continue;
+      byAccount[e.accountId] = (byAccount[e.accountId] ?? 0) + e.amount;
+    }
+    final List<MapEntry<String, double>> accountRows = <MapEntry<String, double>>[];
+    for (final Account a in d.accounts) {
+      final double v = byAccount[a.id] ?? 0;
+      if (v > 0) accountRows.add(MapEntry<String, double>(a.name, v));
+    }
+    accountRows.sort((MapEntry<String, double> a, MapEntry<String, double> b) => b.value.compareTo(a.value));
+
+    // The five biggest single entries of this mode.
+    final List<Entry> biggest = d.entries
+        .where((Entry e) => e.type == _type && months.contains(e.month))
+        .toList()
+      ..sort((Entry a, Entry b) => b.amount.compareTo(a.amount));
+    final List<Entry> biggestTop = biggest.take(5).toList();
+
+    final int todayDay = DateTime.now().day;
+    final String modeWord = _incomeMode ? t.incomes : t.expenses;
+
+    // The daily figure divides by the days the period has actually covered, so
+    // a month halfway through reads honestly instead of looking thin.
+    final List<String> firstParts = months.first.split('-');
+    final List<String> lastParts = months.last.split('-');
+    final DateTime periodStart = DateTime(int.parse(firstParts[0]), int.parse(firstParts[1]), 1);
+    final DateTime periodEnd = DateTime(int.parse(lastParts[0]), int.parse(lastParts[1]) + 1, 0);
+    final DateTime nowDay = DateTime.now();
+    final DateTime countedTo = nowDay.isBefore(periodEnd) ? nowDay : periodEnd;
+    final int coveredDays = countedTo.difference(periodStart).inDays + 1;
+    final double? daily = coveredDays <= 0 ? null : modeTotal / coveredDays;
+
+    return ListView(
+      padding: EdgeInsets.only(bottom: 212 + bottomInset(context)),
+      children: <Widget>[
+        TopBar(
+          title: t.analysis,
+          subtitle: '$modeWord · ${t.rangeLabel(_range)}',
+          actions: <Widget>[SettingsButton(store: widget.store)],
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.page),
+          child: ModeTabs(
+            options: <String>[t.expenses, t.incomes],
+            index: _incomeMode ? 1 : 0,
+            onChanged: (int i) => setState(() => _incomeMode = i == 1),
+          ),
+        ),
+        const SizedBox(height: 12),
+        MonthBar(label: monthLabel(d.month, ar: ar)),
+        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.page),
+          child: SegmentedControl(
+            options: <String>[for (final int n in _ranges) t.rangeLabel(n)],
+            index: _ranges.indexOf(_range),
+            onChanged: (int i) => setState(() => _range = _ranges[i]),
+          ),
+        ),
+        // The chart plots the series the switch is about, so a salary spike
+        // never flattens a month of spending and vice versa.
+        // No head: the tab above already says which series this is, and the
+        // word appeared three times in one column of the screen.
+        CanvasSection(
+          label: '',
+          child: empty
+              ? Text(t.anEmpty, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0))
+              : LineChart(
+                  points: points,
+                  color: seriesColor,
+                  height: _range == 1 ? 92 : 148,
+                  scaleLabel: formatMoney(points.fold<double>(0, (double a, ChartPoint c) => c.b > a ? c.b : a)),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.page, 28, Space.page, 0),
+          child: Column(
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(child: _Stat(label: t.income, value: formatMoney(income), color: p.pos)),
+                  Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
+                  Expanded(child: _Stat(label: t.spent, value: formatMoney(spent))),
+                ],
+              ),
+              Container(height: 1, color: p.ring, margin: const EdgeInsets.symmetric(vertical: 16)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: _Stat(
+                      label: t.anNet,
+                      value: formatMoney(net),
+                      color: net < 0 ? p.neg : p.pos,
+                    ),
+                  ),
+                  Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
+                  Expanded(
+                    child: _Stat(
+                      label: t.anSavings,
+                      value: rate == null ? '-' : '$rate%',
+                      sub: t.anOfIncome,
+                      color: (rate ?? 0) < 0 ? p.neg : null,
+                    ),
+                  ),
+                ],
+              ),
+              if (daily != null) ...<Widget>[
+                Container(height: 1, color: p.ring, margin: const EdgeInsets.symmetric(vertical: 16)),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: _Stat(
+                        label: _incomeMode ? t.dailyIncome : t.dailySpend,
+                        value: formatMoney(daily),
+                        sub: t.overDays(coveredDays),
+                        color: _incomeMode ? p.pos : null,
+                      ),
+                    ),
+                    const Expanded(child: SizedBox()),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        CanvasSection(
+          // The period sits in the head rather than at the edge, where the
+          // floating Add button covers it in one of the two languages.
+          label: _incomeMode
+              ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}'
+              : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}',
+          child: catRows.isEmpty
+              ? Text(t.anEmpty, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    CategoryBar(
+                      values: catRows.map((MapEntry<String, double> e) => e.value).toList(),
+                      total: catTotal,
+                      colors: <Color>[for (final String id in catIds) categoryColor(id)],
+                    ),
+                    const SizedBox(height: 14),
+                    for (int i = 0; i < catRows.length; i++)
+                      CategoryShareRow(
+                        name: catRows[i].key,
+                        value: catRows[i].value,
+                        share: catTotal <= 0 ? 0 : catRows[i].value / catTotal,
+                        color: categoryColor(catIds[i]),
+                        icon: catIds[i].isEmpty
+                            ? Icons.more_horiz_rounded
+                            : categoryIcon(d.categoryOf(catIds[i])?.icon ?? catIds[i], categoryId: catIds[i]),
+                        showTop: i > 0,
+                      ),
+                  ],
+                ),
+        ),
+        if (accountRows.length > 1)
+          CanvasSection(
+            label: _incomeMode ? t.anByAccountIncome : t.anByAccount,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (int i = 0; i < accountRows.length; i++)
+                  CategoryShareRow(
+                    name: accountRows[i].key,
+                    value: accountRows[i].value,
+                    share: modeTotal <= 0 ? 0 : accountRows[i].value / modeTotal,
+                    color: kCategoryHues[i % kCategoryHues.length],
+                    showTop: i > 0,
+                  ),
+              ],
+            ),
+          ),
+        if (biggestTop.isNotEmpty)
+          CanvasSection(
+            label: t.anBiggest,
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < biggestTop.length; i++)
+                  MoneyRow(
+                    title: d.categoryOf(biggestTop[i].categoryId)?.name(ar) ?? t.otherLabel,
+                    // The note is skipped when it just repeats the category
+                    // ("Salary" under Salary), which demo data does a lot.
+                    sub: <String>[
+                      _dayLabel(biggestTop[i].date, ar),
+                      _sameAsCategory(d, biggestTop[i]) ? '' : biggestTop[i].merchant,
+                    ].where((String s) => s.isNotEmpty).join(' · '),
+                    amount: formatMoney(biggestTop[i].amount),
+                    isIncome: _incomeMode,
+                    showTop: i > 0,
+                  ),
+              ],
+            ),
+          ),
+        CanvasSection(
+          label: _openMain.isEmpty
+              ? (_incomeMode ? t.anTrendsIncome : t.anTrends)
+              : (d.categoryOf(_openMain)?.name(ar) ?? t.anTrends),
+          trailing: _openMain.isEmpty ? null : t.allLabel,
+          onTrailing: _openMain.isEmpty ? null : () => setState(() => _openMain = ''),
+          child: catRows.isEmpty
+              ? Text(t.anEmpty, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0))
+              : Column(
+                  children: <Widget>[
+                    for (int i = 0; i < catRows.length; i++)
+                      _TrendRow(
+                        name: catRows[i].key,
+                        color: categoryColor(catIds[i]),
+                        icon: catIds[i].isEmpty
+                            ? Icons.more_horiz_rounded
+                            : categoryIcon(d.categoryOf(catIds[i])?.icon ?? catIds[i], categoryId: catIds[i]),
+                        value: catRows[i].value,
+                        delta: catIds[i].isEmpty ? null : _categoryDelta(d, catIds[i], todayDay, asChild: _openMain.isNotEmpty),
+                        upIsGood: _incomeMode,
+                        showTop: i > 0,
+                        // A main category with rows under it opens; a leaf does
+                        // not, so the chevron only appears where there is more.
+                        onTap: _openMain.isNotEmpty || catIds[i].isEmpty || d.childrenOf(catIds[i]).isEmpty
+                            ? null
+                            : () => setState(() => _openMain = catIds[i]),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.color, this.sub});
+  final String label;
+  final String value;
+  final Color? color;
+  final String? sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(label.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(value, style: MoneyText.base(p, size: 19, w: FontWeight.w700, color: color ?? p.ink, height: 1.15, tracking: -0.02)),
+            ),
+          ),
+          if (sub != null) ...<Widget>[
+            const SizedBox(height: 3),
+            Text(sub!, style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.2, tracking: 0)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TrendRow extends StatelessWidget {
+  const _TrendRow({
+    required this.name,
+    required this.color,
+    required this.value,
+    required this.delta,
+    required this.upIsGood,
+    required this.showTop,
+    this.onTap,
+    this.icon,
+  });
+
+  /// The category's own mark, in its colour, where a category is named.
+  final IconData? icon;
+
+  /// Opens this row's sub-categories. Null on a row with nothing under it.
+  final VoidCallback? onTap;
+  final String name;
+  final Color color;
+  final double value;
+  final int? delta;
+
+  /// Whether a rise is the good outcome: spending down is good, income up is
+  /// good. The arrow follows the number, the colour follows the meaning.
+  final bool upIsGood;
+  final bool showTop;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final Color deltaColor = delta == null
+        ? p.ink3
+        : ((delta! > 0) == upIsGood ? p.pos : p.neg);
+    final Widget row = Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: BoxDecoration(border: showTop ? Border(top: BorderSide(color: p.ring)) : null),
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: <Widget>[
+          if (icon != null)
+            SizedBox(width: 18, child: Icon(icon, size: 15, color: color))
+          else
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13, w: FontWeight.w500, height: 1.2, tracking: 0)),
+          ),
+          if (delta != null && delta != 0)
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    delta! > 0 ? Icons.north_east_rounded : Icons.south_east_rounded,
+                    size: 12,
+                    color: deltaColor,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '${delta!.abs()}%',
+                    style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: deltaColor, height: 1.2, tracking: 0),
+                  ),
+                ],
+              ),
+            )
+          else if (delta == 0)
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text('0%', style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+            ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 66,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                formatMoney(value),
+                textAlign: TextAlign.end,
+                style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0),
+              ),
+            ),
+          ),
+          if (onTap != null) ...<Widget>[
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, size: 16, color: p.ink3),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: row);
+  }
+}

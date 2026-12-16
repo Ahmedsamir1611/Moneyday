@@ -1,0 +1,850 @@
+import 'dart:async';
+import '../data/reminders.dart';
+import '../design/motion.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/csv_export.dart';
+import '../data/format.dart';
+import '../data/models.dart';
+import '../data/applock.dart';
+import '../data/store.dart';
+import '../data/version.dart';
+import '../design/components.dart';
+import 'automation_page.dart';
+import '../design/theme.dart';
+import 'lock_setup.dart';
+import '../design/tokens.dart';
+import '../i18n/strings.dart';
+import 'signin_page.dart';
+
+/// The gear's page. Laid out to be opened rather than filled in: what it looks
+/// like first, then where the data goes. Every row here does something.
+Future<void> showSettingsPage(BuildContext context, {required MoneyStore store}) {
+  final MoneyScope scope = MoneyScope.of(context);
+  return Navigator.of(context).push<void>(
+    appPageRoute<void>(
+      MoneyScope(
+        palette: scope.palette,
+        strings: scope.strings,
+        rtl: scope.rtl,
+        store: store,
+        child: _SettingsPage(store: store),
+      ),
+    ),
+  );
+}
+
+/// The gear itself, so every tab's bar carries the same one.
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key, required this.store});
+  final MoneyStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    return PillButton(
+      icon: Icons.settings_rounded,
+      onTap: () => showSettingsPage(context, store: store),
+    );
+  }
+}
+
+/// The automation glyph that sits beside the gear on Home: the page that
+/// records entries from bank messages has its own door.
+class AutomationButton extends StatelessWidget {
+  const AutomationButton({super.key, required this.store});
+  final MoneyStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    return PillButton(
+      icon: Icons.bolt_rounded,
+      onTap: () => showAutomationPage(context, store: store),
+    );
+  }
+}
+
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage({required this.store});
+  final MoneyStore store;
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Reminders.refresh().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Coming back from the system settings page: the grant may have changed
+  /// while the app was in the background, so the block re-reads it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    Reminders.refresh().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  bool _copied = false;
+
+  /// What the download button says after a save, or null for its normal label.
+  String? _shareState;
+  bool _copyFailed = false;
+  Timer? _timer;
+
+  MoneyStore get store => widget.store;
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    final String csv = buildCsv(store.data);
+    bool ok = true;
+    try {
+      await Clipboard.setData(ClipboardData(text: csv));
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _copied = ok;
+      _copyFailed = !ok;
+    });
+    _timer?.cancel();
+    _timer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() { _copied = false; _copyFailed = false; });
+    });
+  }
+
+  /// Saves the file first, then says what happened. The dialog claims saved
+  /// only when the file is on the device, and a cancelled share does not
+  /// change what the dialog says, because the file is still there.
+  Future<void> _download() async {
+    final String csv = buildCsv(store.data);
+    final String filename = csvFilename(store.data, DateTime.now());
+    final String path = await saveCsv(filename, csv);
+    if (!mounted) return;
+    setState(() => _shareState = null);
+    await _savedDialog(filename: filename, path: path);
+  }
+
+  Future<void> _savedDialog({required String filename, required String path}) async {
+    final MoneyStrings t = MoneyStrings(store.uiLang);
+    final Palette p = store.lightTheme ? Palette.light : Palette.dark;
+    final bool ok = path.isNotEmpty;
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.panel),
+              border: Border.all(color: ok ? p.ring : p.neg.withValues(alpha: 0.5)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 18, color: ok ? p.pos : p.neg),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        ok ? (kCsvCanOpen ? t.csvSavedTitle : t.csvHandedTitle) : t.csvCouldNotSave,
+                        style: MoneyText.base(p, size: 14.5, w: FontWeight.w700, height: 1.25, tracking: -0.01),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (ok)
+                  Text(filename, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.35, tracking: 0))
+                else
+                  Text(t.csvFailedBody, style: MoneyText.base(p, size: 11.5, color: p.ink2, height: 1.4, tracking: 0)),
+                const SizedBox(height: 14),
+                Row(
+                  children: <Widget>[
+                    if (ok && kCsvCanOpen) ...<Widget>[
+                      Expanded(
+                        child: _dialogButton(p, t.shareLabel, () async {
+                          final String outcome = await shareCsv(path);
+                          if (!mounted) return;
+                          Navigator.of(ctx).pop();
+                          if (outcome != 'shared') {
+                            store.showToast(outcome == 'dismissed' ? t.csvNotShared : t.csvUnavailable);
+                          }
+                        }, solid: true),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _dialogButton(p, t.openFileLabel, () async {
+                          await openCsv(path);
+                          if (mounted) Navigator.of(ctx).pop();
+                        }),
+                      ),
+                    ] else
+                      Expanded(child: _dialogButton(p, t.closeLabel, () => Navigator.of(ctx).pop(), solid: ok)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dialogButton(Palette p, String label, VoidCallback onTap, {bool solid = false}) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: solid ? kAccent : p.surface2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: solid ? kAccent : p.ring),
+        ),
+        child: Text(label,
+            style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: solid ? Colors.white : p.ink2, height: 1.2, tracking: 0)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: store,
+      builder: (BuildContext ctx, Widget? _) {
+        final Palette palette = store.lightTheme ? Palette.light : Palette.dark;
+        final MoneyStrings strings = MoneyStrings(store.uiLang);
+        return Directionality(
+          textDirection: strings.ar ? TextDirection.rtl : TextDirection.ltr,
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: CanvasBackground(
+              spec: palette.canvasSpec,
+              child: MoneyScope(
+                palette: palette,
+                strings: strings,
+                rtl: strings.ar,
+                store: store,
+                child: _body(palette, strings, context),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _body(Palette p, MoneyStrings t, BuildContext context) {
+    final bool ar = t.ar;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 10, Space.page, 28 + bottomInset(context)),
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            GestureDetector(
+              onTap: () => Navigator.of(context).pop(),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: p.surface2, shape: BoxShape.circle, border: Border.all(color: p.ring)),
+                child: Icon(Icons.arrow_back_rounded, size: 18, color: p.ink2),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(t.optionsTitle, style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        _accountPanel(p, t),
+        // What a dismissed banner leaves behind: the same count, the same two
+        // actions, so nothing sits on the phone without a way to move it.
+        if (store.pendingCount > 0) ...<Widget>[
+          const SizedBox(height: 22),
+          Text(t.guestPending(store.pendingCount), style: MoneyText.label(p)),
+          const SizedBox(height: 8),
+          Text(t.importExplain, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+          if (store.unattributedPending.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(t.unattributedCount(store.unattributedPending.length),
+                style: MoneyText.base(p, size: 11.5, color: p.neg, height: 1.4, tracking: 0)),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              GestureDetector(
+                onTap: () async {
+                  final int moved = await store.importPending();
+                  store.showToast(t.importedCount(moved));
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(12)),
+                  child: Text(t.importLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => store.dismissPending(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Text(t.dismissLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 22),
+        Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Expanded(child: _themeTile(p, t, light: true)),
+            const SizedBox(width: 12),
+            Expanded(child: _themeTile(p, t, light: false)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(t.accentLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        _accentRow(p),
+        const SizedBox(height: 22),
+        Text(t.remindersLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        _remindersRow(p, t),
+        const SizedBox(height: 22),
+        Text(t.countryCurrencyLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: PickerField(
+                palette: p,
+                value: countryName(store.data.settings.country, ar),
+                icon: Icons.public_rounded,
+                onTap: () async {
+                  final List<String> codes = kCountryCurrency.keys.toList();
+                  final int? picked = await showPickerList(
+                    context,
+                    title: t.countryLabel,
+                    options: <String>[
+                      for (final String c in codes) countryName(c, ar),
+                    ],
+                    selected: codes.indexOf(store.data.settings.country).clamp(0, codes.length - 1),
+                    p: p,
+                    t: t,
+                    ar: ar,
+                    store: store,
+                  );
+                  if (picked == null) return;
+                  // The country picks the default currency for new accounts and
+                  // entries. Nothing already recorded moves.
+                  await store.setCountry(codes[picked], currency: kCountryCurrency[codes[picked]] ?? store.data.settings.currency);
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PickerField(
+                palette: p,
+                value: currencyLabel(store.data.settings.currency, ar),
+                icon: Icons.payments_rounded,
+                onTap: () async {
+                  final int? picked = await showPickerList(
+                    context,
+                    title: t.currencyLabel,
+                    options: kCurrencies,
+                    selected: kCurrencies.indexOf(store.data.settings.currency).clamp(0, kCurrencies.length - 1),
+                    p: p,
+                    t: t,
+                    ar: ar,
+                    store: store,
+                  );
+                  if (picked != null) await store.setCurrency(kCurrencies[picked]);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Text(t.monthStartLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        PickerField(
+          palette: p,
+          value: t.dayOfMonth(store.data.settings.monthStart),
+          icon: Icons.event_repeat_rounded,
+          onTap: () async {
+            final int? picked = await showPickerList(
+              context,
+              title: t.monthStartLabel,
+              options: <String>[for (int i = 1; i <= 28; i++) t.dayOfMonth(i)],
+              selected: (store.data.settings.monthStart - 1).clamp(0, 27),
+              p: p,
+              t: t,
+              ar: ar,
+              store: store,
+            );
+            if (picked != null) await store.setMonthStart(picked + 1);
+          },
+        ),
+        if (store.data.settings.monthStart != 1) ...<Widget>[
+          const SizedBox(height: 8),
+          // The same range the header shows, from the same function, so the
+          // setting and the screen it drives read as one thing.
+          Text(
+            periodLabel(store.data.month, store.data.settings.monthStart, ar: ar),
+            style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: p.accentText, height: 1.3, tracking: 0),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(t.monthStartBody, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+        const SizedBox(height: 22),
+        Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          child: Column(
+            children: <Widget>[
+              _langRow(p, t, 'English', store.uiLang != 'ar', () => store.setLang('en')),
+              Divider(color: p.ring, height: 1),
+              _langRow(p, t, 'العربية', store.uiLang == 'ar', () => store.setLang('ar')),
+            ],
+          ),
+        ),
+        // The lock sits with the other things about this phone, not above his
+        // money and appearance settings.
+        if (store.signedIn) ...<Widget>[
+          Text(t.lockLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          _lockPanel(p, t),
+          const SizedBox(height: 22),
+        ],
+        const SizedBox(height: 22),
+        Text(t.dataLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(child: Text(t.savedSpaceLabel, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.2, tracking: 0))),
+                  Text(_size(store.data), textDirection: TextDirection.ltr, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.2, tracking: 0)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  Expanded(child: _action(p, _copied ? t.copiedToast : (_copyFailed ? t.copyFailed : t.copyCsv), _copy)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _action(p, _shareState ?? t.downloadCsv, _download, solid: true)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(t.storageNote, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+              if (store.saveFailed) ...<Widget>[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  decoration: BoxDecoration(
+                    color: p.neg.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.neg.withValues(alpha: 0.45)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(t.notSavedTitle, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.neg, height: 1.3, tracking: 0)),
+                      const SizedBox(height: 3),
+                      Text(t.notSavedBody, style: MoneyText.base(p, size: 11.5, color: p.ink2, height: 1.4, tracking: 0)),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(t.aboutLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          child: Row(
+            children: <Widget>[
+              Expanded(child: Text(t.versionLabel, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.2, tracking: 0))),
+              Text(kAppVersion, textDirection: TextDirection.ltr, style: MoneyText.base(p, size: 13, w: FontWeight.w700, height: 1.2, tracking: 0)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Divider(color: p.ring, height: 1),
+        const SizedBox(height: 12),
+        Text(t.closingLine, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+      ],
+    );
+  }
+
+  /// The app lock: what it does, whether it is on, and the two things he can
+  /// change about it. Turning it off asks for the passcode, so the lock cannot
+  /// be removed by whoever is holding the phone.
+  Widget _lockPanel(Palette p, MoneyStrings t) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(appLock.on ? t.lockLabel : t.lockLabel,
+              style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.25, tracking: -0.01)),
+          const SizedBox(height: 4),
+          Text(appLock.on ? t.lockOnBody : t.lockOffBody,
+              style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () async {
+              if (!appLock.on) {
+                await showLockSetup(context, palette: p, strings: t);
+              } else {
+                await showLockSetup(context, palette: p, strings: t, changing: true);
+              }
+              if (mounted) setState(() {});
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+              child: Text(appLock.on ? t.lockChange : t.lockTurnOn,
+                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+            ),
+          ),
+          if (appLock.on) ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(t.lockBioRow, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                ),
+                Switch(
+                  value: appLock.bio,
+                  activeThumbColor: kAccent,
+                  onChanged: (bool v) async {
+                    await appLock.setBio(v);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            GestureDetector(
+              onTap: () async {
+                await appLock.disable();
+                if (mounted) setState(() {});
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                child: Text(t.lockTurnOff, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Where the account lives. There is no session yet, so the panel says that
+  /// instead of showing an email and a verified tick it does not have.
+  Widget _accountPanel(Palette p, MoneyStrings t) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(store.signedIn ? store.accountEmail : t.accountNone,
+              style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.25, tracking: -0.01)),
+          const SizedBox(height: 4),
+          Text(
+            store.signedIn ? (store.accountVerified ? t.accountReadOnly : t.accountUnverified) : t.accountNoneBody,
+            style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0),
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () => showSignInPage(context, store: store),
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+              child: Text(store.signedIn ? t.reloadLabel : t.signInLabel,
+                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Reminders say what is true rather than what we hope: whether the
+  /// permission is granted, and when the next nudge is due.
+  Widget _remindersRow(Palette p, MoneyStrings t) {
+    final bool on = Reminders.granted;
+    final DateTime? next = Reminders.nextDue;
+    final String when = next == null
+        ? ''
+        : '${next.hour.toString().padLeft(2, '0')}:${next.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Row(
+        children: <Widget>[
+          Icon(on ? Icons.notifications_active_rounded : Icons.notifications_off_rounded, size: 19, color: on ? p.ink2 : p.ink3),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(on ? t.remindersOn : t.remindersOff,
+                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
+                const SizedBox(height: 3),
+                Text(
+                    on && when.isNotEmpty
+                        ? t.remindersNext(when)
+                        : (!Reminders.canAsk ? t.remindersBlocked : t.remindersOffBody),
+                    style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.25, tracking: 0)),
+                // If the phone side reported a failure, say it rather than
+                // leaving a button that looks dead.
+                if (Reminders.lastError.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Text(Reminders.lastError,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.warn, height: 1.25, tracking: 0)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () async {
+              if (on) {
+                await Reminders.scheduleAll();
+                if (mounted) setState(() {});
+                store.showToast(t.remindersToastOn);
+                return;
+              }
+              if (!Reminders.canAsk) {
+                // Android has stopped showing the prompt, so asking again would
+                // do nothing at all. Send him to the page that can change it.
+                await Reminders.openSystemSettings();
+                if (mounted) setState(() {});
+                return;
+              }
+              final bool ok = await Reminders.ask();
+              if (mounted) setState(() {});
+              store.showToast(ok ? t.remindersToastOn : t.remindersToastOff);
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: on ? p.surface2 : kAccent,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: on ? p.ring : kAccent),
+              ),
+              child: Text(
+                  on
+                      ? t.remindersRearm
+                      : (Reminders.canAsk ? t.remindersEnable : t.remindersOpenSettings),
+                  style: MoneyText.base(p, size: 12, w: FontWeight.w700, height: 1.1, tracking: 0, color: on ? p.ink2 : Colors.white)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The accents as colour rather than names: one swatch each, the one in use
+  /// ringed and ticked. Tapping one repaints the whole app at once, this page
+  /// and its two previews included.
+  Widget _accentRow(Palette p) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          for (final Accent a in kAccents)
+            Semantics(
+              label: store.uiLang == 'ar' ? a.ar : a.en,
+              button: true,
+              selected: store.accent == a.id,
+              child: GestureDetector(
+                onTap: () => store.setAccent(a.id),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: store.accent == a.id ? p.ink : Colors.transparent, width: 2),
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(colors: <Color>[a.fill, a.soft]),
+                    ),
+                    child: store.accent == a.id
+                        ? const Center(child: Icon(Icons.check_rounded, size: 15, color: Colors.white))
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// A small picture of the app in each mode, so the choice is made by looking
+  /// rather than by reading the word light or dark.
+  Widget _themeTile(Palette p, MoneyStrings t, {required bool light}) {
+    final Palette preview = light ? Palette.light : Palette.dark;
+    final bool on = store.lightTheme == light;
+    return GestureDetector(
+      onTap: () => store.setTheme(light ? 'light' : 'dark'),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: on ? kAccent.withValues(alpha: 0.10) : p.surface,
+          borderRadius: BorderRadius.circular(Radii.panel),
+          border: Border.all(color: on ? kAccent : p.ring, width: on ? 1.6 : 1),
+        ),
+        child: Column(
+          children: <Widget>[
+            Container(
+              height: 76,
+              decoration: BoxDecoration(color: preview.canvas, borderRadius: BorderRadius.circular(12)),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Container(height: 7, width: 34, decoration: BoxDecoration(color: preview.ink3, borderRadius: BorderRadius.circular(4))),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 30,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: <Color>[kAccent, kAccentSecond]),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: <Widget>[
+                        for (int i = 0; i < 4; i++)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Container(height: 5, decoration: BoxDecoration(color: preview.ink3.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(3))),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (on) ...<Widget>[Icon(Icons.check_circle_rounded, size: 14, color: p.accentText), const SizedBox(width: 5)],
+                Text(light ? t.lightLabel : t.darkLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: on ? p.accentText : p.ink2, height: 1.2, tracking: 0)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _langRow(Palette p, MoneyStrings t, String label, bool on, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: <Widget>[
+            Expanded(child: Text(label, style: MoneyText.base(p, size: 13.5, w: on ? FontWeight.w700 : FontWeight.w600, height: 1.2, tracking: 0))),
+            if (on) Icon(Icons.check_rounded, size: 18, color: p.accentText),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _action(Palette p, String label, VoidCallback onTap, {bool solid = false}) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: solid ? kAccent : p.surface2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: solid ? kAccent : p.ring),
+        ),
+        child: Text(label, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: solid ? Colors.white : p.ink2, height: 1.2, tracking: 0)),
+      ),
+    );
+  }
+
+  String _size(MoneyData d) {
+    final int n = buildCsv(d).length;
+    return n < 1024 ? '$n B' : '${(n / 1024).toStringAsFixed(1)} KB';
+  }
+}

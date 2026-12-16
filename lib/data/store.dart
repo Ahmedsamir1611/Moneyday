@@ -1,0 +1,1247 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../design/tokens.dart';
+import '../review.dart';
+import 'api.dart';
+import 'models.dart';
+import 'period.dart';
+import 'sms_inbox.dart';
+import 'sms_ledger.dart';
+import 'sms_parse.dart';
+import 'taxonomy.dart';
+
+/// Local cache with the web app's seven key names. On web the browser keeps
+/// them under a `flutter.` prefix, so this build holds its own copy in the same
+/// browser rather than reading the web app's keys directly; the account is the
+/// source of truth once the read path lands.
+class MoneyStore extends ChangeNotifier {
+  static const String kSettings = 'money-tracker.settings.v1';
+  static const String kDemo = 'money-tracker.demo.v1';
+  static const String kEntries = 'money-tracker.entries.v1';
+  static const String kAccounts = 'money-tracker.accounts.v1';
+  static const String kCategories = 'money-tracker.categories.v1';
+  static const String kBudgets = 'money-tracker.budgets.v1';
+  static const String kGoals = 'money-tracker.goals.v1';
+  static const String kBills = 'money-tracker.bills.v1';
+
+  /// What the automation has learned: one record per sender, the account it
+  /// writes into, the messages it could not read, and which message became
+  /// which entry.
+  static const String kSms = 'money-tracker.sms.v1';
+
+  /// What the app opens on. Empty means the gate: sign in, or choose guest.
+  static const String kSession = 'money-tracker.session.v1';
+
+  /// Guest entries he asked to keep when he signed in, held until the account
+  /// can take them. Nothing here has reached the server.
+  static const String kPending = 'money-tracker.pending-upload.v1';
+
+  /// The session the server handed back, so a signed-in device opens signed in
+  /// without asking him to type the password on every launch.
+  static const String kToken = 'money-tracker.session-token.v1';
+
+  static const List<String> allKeys = <String>[
+    kSettings, kEntries, kAccounts, kCategories, kBudgets, kGoals, kBills,
+  ];
+
+  MoneyStore() {
+    active = this;
+  }
+
+  /// The one store this app runs on, so a shared control can reach it without
+  /// threading a parameter through every screen.
+  static MoneyStore? active;
+
+  MoneyData data = demoData();
+  bool usingDemoData = true;
+  bool loaded = false;
+  String syncState = 'local';
+
+  /// '' until he signs in or picks guest; then 'account' or 'guest'. Saved, so
+  /// the app opens in the same place next launch.
+  String session = '';
+
+  bool get guest => session == 'guest';
+  bool get atGate => session.isEmpty;
+
+  /// Entries made in guest mode that he chose to keep at sign-in. They sit on
+  /// this device only: no request has been made for them.
+  List<Entry> pendingEntries = <Entry>[];
+
+  /// The automation's own memory. It is the same model the Accounts list
+  /// draws: an account made here is an account there.
+  SmsLedger sms = SmsLedger();
+  int get pendingCount => pendingEntries.length;
+
+  /// The pill the shell shows for a moment after a delete, same as the web
+  /// app's toast: 2.4s, then gone.
+  String toast = '';
+
+  /// What the app is drawing with. Settings changes these, and the root rebuild
+  /// redraws every screen, so a theme or language choice takes effect at once.
+  bool lightTheme = false;
+  String uiLang = 'en';
+
+  /// The accent he picked, by the web app's own name for it.
+  String accent = 'indigo';
+
+  /// The session the server handed back, kept in memory only for now.
+  String accountToken = '';
+  String accountEmail = '';
+  bool accountVerified = false;
+
+  bool get signedIn => accountToken.isNotEmpty;
+
+  /// Reads the account's data and makes it this device's data. Read-only: it
+  /// never writes to the account, so a load cannot change what is on the
+  /// server. Returns null when the account answered, or what went wrong.
+  Future<String?> loadFromAccount() async {
+    // The guest path never touches the account. With no token there is nothing
+    // to send, so this returns before a request is built; the only way a token
+    // exists is a sign-in he just completed.
+    if (accountToken.isEmpty) return guest ? null : 'Not signed in.';
+    final DataResult r = await const MoneyApiClient().fetchData(accountToken);
+    if (!r.ok) {
+      if (r.deadToken) {
+        accountToken = '';
+        accountEmail = '';
+        accountVerified = false;
+      }
+      notifyListeners();
+      if (r.unreachable) return 'Could not reach the account.';
+      return r.message ?? 'Could not read the account.';
+    }
+    final dynamic raw = r.payload!['data'];
+    final Map<String, dynamic> decoded = <String, dynamic>{};
+    if (raw is Map<String, dynamic>) {
+      raw.forEach((String k, dynamic v) {
+        if (v is String) {
+          try {
+            decoded[k] = jsonDecode(v);
+          } catch (_) {
+            // A key this build cannot parse is left out rather than guessed.
+          }
+        } else if (v is Map<String, dynamic>) {
+          decoded[k] = v;
+        }
+      });
+    }
+    final MoneyData incoming = fromPayload(decoded);
+    // An account with nothing in it does not overwrite what is on the phone.
+    // Until the account actually holds his numbers, the local ledger stands.
+    final bool accountEmpty = incoming.entries.isEmpty && incoming.accounts.isEmpty;
+    if (accountEmpty && (data.entries.isNotEmpty || data.accounts.isNotEmpty)) {
+      data.settings = incoming.settings;
+      data.month = incoming.month;
+    } else {
+      data = incoming;
+    }
+    usingDemoData = false;
+    accent = data.settings.accent;
+    applyAccent(accentById(accent));
+    loaded = true;
+    notifyListeners();
+    await persist();
+    // Guest entries are never added to the account's numbers. They stay on the
+    // phone, and the marker counts them so they are not silently forgotten.
+    return null;
+  }
+
+  /// True when the last write to storage failed, which is the one case the
+  /// sheet shows the red not-saved alert.
+  bool saveFailed = false;
+
+  /// How many paid marks were dropped because no payment backed them. The Bills
+  /// screen says the number once and clears it when he dismisses the line.
+  int clearedPaidMarks = 0;
+
+  /// Only the first save after launch reports cleared marks. After that the
+  /// mirror is doing its ordinary job, and a mark it drops is one whose payment
+  /// he just deleted, which he already watched happen.
+  bool _paidMarksReported = false;
+
+  Future<void> setTheme(String theme) async {
+    lightTheme = theme == 'light';
+    data.settings = data.settings.copyWith(theme: theme);
+    notifyListeners();
+    await persist();
+  }
+
+  /// The default currency for new accounts and entries. It never rewrites an
+  /// amount already recorded, and it never relabels an existing account.
+  Future<void> setCurrency(String code) async {
+    data.settings = data.settings.copyWith(currency: code);
+    notifyListeners();
+    await persist();
+  }
+
+  /// The country only picks the default currency; the currency stays its own
+  /// setting, so choosing a country does not overwrite a currency he set.
+  Future<void> setCountry(String code, {required String currency}) async {
+    data.settings = data.settings.copyWith(country: code, currency: currency);
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setAccent(String accentId) async {
+    accent = accentId;
+    applyAccent(accentById(accentId));
+    data.settings = data.settings.copyWith(accent: accentId);
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setLang(String lang) async {
+    uiLang = lang;
+    data.settings = data.settings.copyWith(lang: lang);
+    notifyListeners();
+    await persist();
+  }
+
+  /// The day his month starts on. The month he is looking at is re-read against
+  /// the new boundary, so the screen he is on follows the setting instead of
+  /// staying on a period that no longer exists under that name.
+  /// How many saved payments took their bill's category the first time this
+  /// ran. Reported, never silent: his data changed and he should know.
+  int billCategoriesAdopted = 0;
+
+  /// A payment made from a bill carries that bill's category. Entries saved
+  /// before bills carried one take it now. Idempotent: an entry already in the
+  /// bill's category is left alone, so running it again touches nothing.
+  void adoptBillCategories() {
+    if (data.bills.isEmpty || data.entries.isEmpty) return;
+    final Map<String, String> byId = <String, String>{
+      for (final Bill b in data.bills)
+        if (b.categoryId.isNotEmpty) b.id: b.categoryId,
+    };
+    if (byId.isEmpty) return;
+    int n = 0;
+    for (int i = 0; i < data.entries.length; i++) {
+      final Entry e = data.entries[i];
+      final String? cat = byId[e.billId];
+      if (cat == null || e.categoryId == cat) continue;
+      data.entries[i] = e.withCategory(cat);
+      n++;
+    }
+    billCategoriesAdopted = n;
+  }
+
+  /// His picture, or an empty string to go back to his initial.
+  Future<void> setAvatar(String base64Jpeg) async {
+    data.settings = data.settings.copyWith(avatar: base64Jpeg);
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setMonthStart(int day) async {
+    final int clamped = day < 1 ? 1 : (day > 28 ? 28 : day);
+    data.settings = data.settings.copyWith(monthStart: clamped);
+    data.month = periodKeyOf(DateTime.now(), clamped);
+    notifyListeners();
+    await persist();
+  }
+
+  /// Attach a message sender to an account, from the account end. The same
+  /// join the sender end makes, so nothing downstream cares which way he came
+  /// in: one account, one sender, no second account made.
+  Future<void> linkSender(String sender, String accountId) async {
+    final String key = senderKey(sender);
+    if (key.isEmpty || accountId.isEmpty) return;
+    final SmsSource? existing = sms.forSender(key);
+    if (existing != null) {
+      existing.accountId = accountId;
+    } else {
+      sms.sources.add(SmsSource(sender: key, accountId: accountId, name: ''));
+    }
+    notifyListeners();
+    await persist();
+  }
+
+  /// The senders already attached to an account.
+  List<String> sendersFor(String accountId) =>
+      sms.sources.where((SmsSource s) => s.accountId == accountId).map((SmsSource s) => s.sender).toList();
+
+  /// Move the month he is looking at, and take every screen with it.
+  Future<void> shiftMonth(int delta) async {
+    if (delta == 0) return;
+    data.month = shiftPeriodKey(data.month, delta);
+    notifyListeners();
+    await persist();
+  }
+  Timer? _toastTimer;
+
+  void showToast(String message) {
+    toast = message;
+    notifyListeners();
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(milliseconds: 2400), () {
+      toast = '';
+      notifyListeners();
+    });
+  }
+
+  final MoneyApi api = MoneyApi();
+
+  Future<void> load() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final Map<String, dynamic> raw = <String, dynamic>{
+      'settings': _decode(prefs.getString(kSettings)),
+      'entries': _decode(prefs.getString(kEntries)),
+      'accounts': _decode(prefs.getString(kAccounts)),
+      'categories': _decode(prefs.getString(kCategories)),
+      'budgets': _decode(prefs.getString(kBudgets)),
+      'goals': _decode(prefs.getString(kGoals)),
+      'bills': _decode(prefs.getString(kBills)),
+    };
+    final bool any = raw.values.any((dynamic v) => v != null);
+    if (any) {
+      data = fromPayload(raw);
+      if (migrateToTree(data)) await _persistCategories();
+      // Whether what is stored still starts from the demo seed. A saved entry
+      // does not turn demo data into his data, so the header keeps saying so
+      // until the API brings real numbers.
+      usingDemoData = prefs.getString(kDemo) == '1';
+      adoptBillCategories();
+      if (billCategoriesAdopted > 0) await persist();
+    }
+    accent = reviewAccent.isNotEmpty ? reviewAccent : data.settings.accent;
+    applyAccent(accentById(accent));
+    // Where this device left off, and anything guest mode kept for the account.
+    sms = SmsLedger();
+    final String? smsRaw = prefs.getString(kSms);
+    if (smsRaw != null && smsRaw.isNotEmpty) {
+      try {
+        final dynamic j = jsonDecode(smsRaw);
+        if (j is Map<String, dynamic>) sms.load(j);
+      } catch (_) {
+        // A blob this build cannot read starts the automation from empty
+        // rather than from a guess.
+      }
+    }
+    session = prefs.getString(kSession) ?? '';
+    accountToken = prefs.getString(kToken) ?? '';
+    if (session == 'account' && accountToken.isEmpty) session = '';
+    pendingEntries = <Entry>[];
+    final String? pend = prefs.getString(kPending);
+    if (pend != null && pend.isNotEmpty) {
+      try {
+        final dynamic list = jsonDecode(pend);
+        if (list is List) {
+          for (final dynamic e in list) {
+            if (e is Map<String, dynamic>) pendingEntries.add(Entry.fromJson(e));
+          }
+        }
+      } catch (_) {
+        // A blob this build cannot read is dropped rather than guessed at.
+      }
+    }
+    loaded = true;
+    notifyListeners();
+  }
+
+  /// Adds a category he typed himself. A name that already exists is not
+  /// duplicated: the existing one comes back instead, because two categories
+  /// with one name would split his history and break the suggestion.
+  Future<Category?> addCategory(String name, {String parent = '', String icon = ''}) async {
+    final String clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.isEmpty) return null;
+    // A new category always belongs somewhere in the tree: it is a
+    // sub-category of the main one he picked.
+    final String mainId = parent.isNotEmpty ? parent : (data.mainCategories.isEmpty ? '' : data.mainCategories.first.id);
+    for (final Category c in data.categories) {
+      if (c.group == mainId &&
+          (c.en.trim().toLowerCase() == clean.toLowerCase() || (c.ar.trim().isNotEmpty && c.ar.trim() == clean))) {
+        return c;
+      }
+    }
+    int next = 1;
+    for (final Category c in data.categories) {
+      final int n = int.tryParse(c.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (n >= next) next = n + 1;
+    }
+    final Category created = Category(
+      id: 'u$next',
+      en: clean,
+      ar: clean,
+      group: mainId,
+      icon: icon.isNotEmpty ? icon : 'box',
+    );
+    data.categories.add(created);
+    await persist();
+    return created;
+  }
+
+  /// Writes the categories, budgets and entries after a migration, so the move
+  /// happens once rather than on every launch.
+  Future<void> _persistCategories() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kCategories, jsonEncode(data.categories.map((Category c) => c.toJson()).toList()));
+      await prefs.setString(kBudgets, jsonEncode(data.budgets));
+      await prefs.setString(kEntries, jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()));
+    } catch (_) {
+      // A failed write leaves the old blob in place; the next launch migrates
+      // again, which is safe because the move is idempotent.
+    }
+  }
+
+  /// Opens the app with nothing in it. No demo seed, and no key is written
+  /// except the session, so a guest never sees numbers he did not type.
+  Future<void> enterGuest() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    for (final String k in allKeys) {
+      await prefs.remove(k);
+    }
+    data = emptyData();
+    usingDemoData = false;
+    accountToken = '';
+    accountEmail = '';
+    accountVerified = false;
+    pendingEntries = <Entry>[];
+    session = 'guest';
+    await prefs.setString(kSession, session);
+    loaded = true;
+    notifyListeners();
+    await persist();
+  }
+
+  /// Holds what he typed as a guest on this phone, so signing in does not lose
+  /// it and does not move it. Nothing here is sent: the account has no write
+  /// path, so these entries stay local and the marker counts them.
+  Future<void> holdGuestEntries(List<Entry> entries) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    pendingEntries = List<Entry>.of(entries);
+    await prefs.setString(kPending, jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()));
+    notifyListeners();
+  }
+
+  /// True once he has dismissed the guest-entries banner. The entries stay on
+  /// the phone and Settings still offers the same action, so dismissing is not
+  /// a dead end.
+  bool pendingDismissed = false;
+
+  void dismissPending() {
+    pendingDismissed = true;
+    notifyListeners();
+  }
+
+  /// The held entries that name an account this ledger does not have. They are
+  /// listed rather than guessed at, and stay held until he says where they go.
+  List<Entry> get unattributedPending => pendingEntries
+      .where((Entry e) => e.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == e.accountId))
+      .toList();
+
+  /// Moves the guest entries into the ledger on this phone. An entry already
+  /// here (same day, amount, direction and merchant) is not written twice, and
+  /// an entry whose account is missing is left held. Returns how many landed.
+  Future<int> importPending() async {
+    final List<Entry> keep = <Entry>[];
+    int moved = 0;
+    for (final Entry e in pendingEntries) {
+      if (e.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == e.accountId)) {
+        keep.add(e);
+        continue;
+      }
+      final bool there = data.entries.any((Entry x) =>
+          x.date == e.date &&
+          x.type == e.type &&
+          (x.amount - e.amount).abs() < 0.005 &&
+          x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase());
+      if (there) continue;
+      final Entry copy = Entry(
+        id: nextEntryId(),
+        date: e.date,
+        amount: e.amount,
+        type: e.type,
+        categoryId: e.categoryId,
+        accountId: e.accountId,
+        toAccountId: e.toAccountId,
+        merchant: e.merchant,
+        description: e.description,
+        month: e.month,
+        time: e.time,
+        billId: e.billId,
+      );
+      data.entries.add(copy);
+      moved++;
+    }
+    pendingEntries = keep;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kPending, jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()));
+    if (pendingEntries.isEmpty) pendingDismissed = false;
+    notifyListeners();
+    await persist();
+    return moved;
+  }
+
+  /// Signing in when the app was not in guest mode.
+  Future<void> enterAccount() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    session = 'account';
+    await prefs.setString(kSession, session);
+    notifyListeners();
+  }
+
+  /// Keeps the server's session on the device, so the next launch is signed in.
+  Future<void> rememberSession() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kToken, accountToken);
+  }
+
+  /// Forgets the session and returns to the gate.
+  Future<void> signOut() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kToken);
+    await prefs.remove(kSession);
+    session = '';
+    accountToken = '';
+    accountEmail = '';
+    accountVerified = false;
+    notifyListeners();
+  }
+
+  Future<void> persist() async {
+    try {
+      await _persist();
+      saveFailed = false;
+    } catch (_) {
+      saveFailed = true;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    _mirrorPaidMarks();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kSettings, jsonEncode(data.settings.toJson()));
+    await prefs.setString(kEntries, jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()));
+    await prefs.setString(kAccounts, jsonEncode(data.accounts.map((Account a) => a.toJson()).toList()));
+    await prefs.setString(kCategories, jsonEncode(data.categories.map((Category c) => c.toJson()).toList()));
+    await prefs.setString(kBudgets, jsonEncode(data.budgets));
+    await prefs.setString(kGoals, jsonEncode(data.goals.map((Goal g) => g.toJson()).toList()));
+    await prefs.setString(kBills, jsonEncode(data.bills.map((Bill b) => b.toJson()).toList()));
+    await prefs.setString(kSms, jsonEncode(sms.toJson()));
+    await prefs.setString(kDemo, usingDemoData ? '1' : '0');
+    _paidMarksReported = true;
+    syncState = 'saved locally';
+  }
+
+  /// The address this account verified, kept on the device with the badge it
+  /// earned. Only called after the server confirmed a code.
+  Future<void> setEmailVerified(String address) async {
+    data.settings = data.settings.copyWith(email: address, emailVerified: true);
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> saveBudgets(Map<String, double> next) async {
+    data.budgets
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+    await persist();
+  }
+
+  /// Add or replace a bill. Writes through to storage, so a bill he adds is
+  /// still there after leaving the tab.
+  Future<void> upsertBill(Bill bill) async {
+    final int i = data.bills.indexWhere((Bill b) => b.id == bill.id);
+    if (i >= 0) {
+      data.bills[i] = bill;
+    } else {
+      data.bills.add(bill);
+    }
+    notifyListeners();
+    await persist();
+  }
+
+  /// Add or replace an entry, and follow it to its month so the screen he
+  /// lands on is the month he just wrote into.
+  Future<void> deleteEntry(int id) async {
+    data.entries.removeWhere((Entry e) => e.id == id);
+    notifyListeners();
+    await persist();
+  }
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> upsertEntry(Entry entry) async {
+    final int i = data.entries.indexWhere((Entry e) => e.id == entry.id);
+    if (i >= 0) {
+      data.entries[i] = entry;
+    } else {
+      data.entries.add(entry);
+    }
+    if (entry.month.isNotEmpty) data.month = entry.month;
+    notifyListeners();
+    await persist();
+  }
+
+  int nextEntryId() {
+    int max = 0;
+    for (final Entry e in data.entries) {
+      if (e.id > max) max = e.id;
+    }
+    return max + 1;
+  }
+
+  /// Add or replace an account, written through like the bills.
+  Future<void> saveAccount(Account account, {bool namedByUser = false}) async {
+    if (namedByUser) {
+      // He named this account himself. The automation stops renaming it, and
+      // the name he typed is the name every later message is filed under.
+      for (final SmsSource s in sms.sources) {
+        if (s.accountId == account.id) {
+          s.named = true;
+          s.name = account.name;
+        }
+      }
+    }
+    final int i = data.accounts.indexWhere((Account a) => a.id == account.id);
+    if (i >= 0) {
+      data.accounts[i] = account;
+    } else {
+      data.accounts.add(account);
+    }
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> saveGoal(Goal goal) async {
+    final int i = data.goals.indexWhere((Goal g) => g.id == goal.id);
+    if (i >= 0) {
+      data.goals[i] = goal;
+    } else {
+      data.goals.add(goal);
+    }
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> deleteGoal(String id) async {
+    data.goals.removeWhere((Goal g) => g.id == id);
+    notifyListeners();
+    await persist();
+  }
+
+  String nextGoalId() {
+    int max = 0;
+    for (final Goal g in data.goals) {
+      final int n = int.tryParse(g.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (n > max) max = n;
+    }
+    return 'g${max + 1}';
+  }
+
+  String nextAccountId() {
+    int max = 0;
+    for (final Account a in data.accounts) {
+      final int n = int.tryParse(a.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (n > max) max = n;
+    }
+    return 'a${max + 1}';
+  }
+
+  /// Reads the phone's messages into the ledger.
+  ///
+  /// A message the reader understands is written with no question asked. A
+  /// message it cannot read is held, with the reader's own reason, until he
+  /// teaches it. A sender never seen before makes its own account, named from
+  /// the message, so the Accounts list and this page show one model.
+  Future<SmsIngestReport> ingestSms(List<SmsMessage> messages) async {
+    int written = 0;
+    int collapsed = 0;
+    int held = 0;
+    // A message he never taught does not wait forever: after 30 days it drops
+    // off the list, so the queue stays a thing he can clear.
+    final DateTime cutoff = DateTime.now().subtract(const Duration(days: 30));
+    sms.held.removeWhere((HeldSms h) => h.at.isBefore(cutoff));
+    final List<String> newAccounts = <String>[];
+    final List<String> renamed = <String>[];
+
+    for (final SmsMessage m in messages) {
+      final SmsReading r = parseSms(m.address, m.body, now: m.date);
+      // A code is not a transaction and is not kept anywhere.
+      if (r.isOtp) continue;
+      final String key = senderKey(m.address);
+      SmsSource? src = sms.forSender(key);
+
+      // A message the reader could not finish, but whose missing piece he has
+      // taught this sender before, is finished here rather than held again.
+      bool ok = r.ok;
+      bool outgoing = r.outgoing;
+      double amount = r.amount;
+      if (!ok && r.reason == 'no direction' && src?.learnedOutgoing != null && r.amount > 0) {
+        ok = true;
+        outgoing = src!.learnedOutgoing!;
+        amount = r.amount;
+      }
+
+      if (!ok) {
+        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        if (already) continue;
+        sms.held.add(HeldSms(
+          id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+          sender: m.address,
+          body: m.body,
+          at: m.date,
+          reason: r.reason,
+          amount: r.amount,
+          currency: r.currency,
+          merchant: r.merchant,
+        ));
+        held++;
+        continue;
+      }
+
+      // An account he has given a match key owns the message it names, whatever
+      // the sender is: that is how a card charge lands on the card he added
+      // instead of making a second account beside it. Two accounts naming it
+      // just as well is not a guess to make, so the message waits for him.
+      final AccountMatch match = data.matchAccount(m.body);
+      if (match.ambiguous) {
+        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        if (!already) {
+          sms.held.add(HeldSms(
+            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+            sender: m.address,
+            body: m.body,
+            at: m.date,
+            reason: 'two accounts',
+            amount: r.amount,
+            currency: r.currency,
+            merchant: r.merchant,
+          ));
+          held++;
+        }
+        continue;
+      }
+
+      // Where it goes: the account the message names, else the sender's own
+      // account, made now if this sender is new.
+      String accountId = match.account?.id ?? src?.accountId ?? '';
+      // An account that did not have this key yet learns it from the message
+      // that named it, so the next one matches by itself.
+      if (match.account == null && r.last4.isNotEmpty) {
+        final int known = data.accounts.indexWhere((Account a) => a.id == accountId);
+        if (known >= 0 && !data.accounts[known].keys.contains(r.last4)) {
+          data.accounts[known] = data.accounts[known].withKey(r.last4);
+        }
+      }
+      final int at = data.accounts.indexWhere((Account a) => a.id == accountId);
+      if (at < 0) {
+        final String name = r.bankName.isNotEmpty ? r.bankName : (RegExp(r'[a-zA-Z]{2,}').hasMatch(m.address) ? m.address : 'Account');
+        final Account created = Account(
+          id: nextAccountId(),
+          name: name,
+          kind: _smsKind(name),
+          currency: r.currency.isNotEmpty ? r.currency : data.settings.currency,
+          // The message named the number, so the account it makes carries it
+          // from the start and every later message matches by itself.
+          keys: <String>[if (r.last4.isNotEmpty) r.last4],
+        );
+        data.accounts.add(created);
+        accountId = created.id;
+        if (src == null) {
+          src = SmsSource(sender: key, accountId: accountId, name: name, currency: created.currency, created: true);
+          sms.sources.add(src);
+        } else {
+          src.accountId = accountId;
+          src.name = name;
+        }
+        newAccounts.add(name);
+      } else if (src != null && !src.named && r.bankName.isNotEmpty && data.accounts[at].name != r.bankName) {
+        // A later message from the same sender names the bank more fully.
+        // Only until he names it himself: after that his name stands.
+        renamed.add(r.bankName);
+        data.accounts[at] = Account(
+          id: data.accounts[at].id,
+          name: r.bankName,
+          opening: data.accounts[at].opening,
+          kind: data.accounts[at].kind,
+          currency: data.accounts[at].currency,
+          icon: data.accounts[at].icon,
+        );
+        src.name = r.bankName;
+      }
+
+      // The same transaction twice - the bank's SMS and the wallet's - is one
+      // entry, and the count says how many messages it came from.
+      final String dk = '${r.dedupeKey}|$key';
+      final int? existingId = sms.written[dk];
+      if (existingId != null && data.entries.any((Entry e) => e.id == existingId)) {
+        sms.collapsed[dk] = (sms.collapsed[dk] ?? 1) + 1;
+        collapsed++;
+        continue;
+      }
+
+      // A message that carries a date but no clock ("on 15/12/2026") is filed
+      // on that day at the minute it arrived, not at midnight.
+      final DateTime when = r.when == null
+          ? m.date
+          : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
+      final String merchant = r.merchant.isNotEmpty ? r.merchant : r.bankName;
+      final Entry entry = Entry(
+        id: nextEntryId(),
+        date: '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}',
+        amount: amount,
+        type: outgoing ? 'out' : 'in',
+        accountId: accountId,
+        merchant: merchant,
+        description: '',
+        month: '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
+        time: '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+      );
+      data.entries.add(entry);
+      sms.written[dk] = entry.id;
+      sms.collapsed[dk] = sms.collapsed[dk] ?? 1;
+      written++;
+      if (src != null) {
+        src.written = src.written + 1;
+        src.lastSeen = m.date;
+        if (r.currency.isNotEmpty) src.currency = r.currency;
+      }
+    }
+
+    if (written + collapsed + held + newAccounts.length > 0) {
+      await persist();
+    } else {
+      notifyListeners();
+    }
+    return SmsIngestReport(
+      written: written,
+      collapsed: collapsed,
+      held: held,
+      newAccounts: newAccounts,
+      renamed: renamed,
+    );
+  }
+
+  /// Writes a held message from what he filled in, and remembers the direction
+  /// for this sender if that is what was missing, so the same shape next time
+  /// does not come back to him.
+  Future<void> teachHeld(
+    String id, {
+    required double amount,
+    required bool outgoing,
+    required String accountId,
+    String merchant = '',
+    DateTime? when,
+  }) async {
+    final int i = sms.held.indexWhere((HeldSms h) => h.id == id);
+    if (i < 0) return;
+    final HeldSms h = sms.held.removeAt(i);
+    final DateTime at = when ?? h.at;
+    final Entry entry = Entry(
+      id: nextEntryId(),
+      date: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+      amount: amount,
+      type: outgoing ? 'out' : 'in',
+      accountId: accountId,
+      merchant: merchant.trim().isNotEmpty ? merchant.trim() : h.sender,
+      description: '',
+      month: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+      time: '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+    );
+    data.entries.add(entry);
+    sms.written['taught:${h.id}'] = entry.id;
+    if (h.reason == 'no direction') {
+      final String key = senderKey(h.sender);
+      SmsSource? src = sms.forSender(key);
+      if (src == null) {
+        src = SmsSource(sender: key, accountId: accountId, name: h.sender);
+        sms.sources.add(src);
+      }
+      src.learnedOutgoing = outgoing;
+      src.accountId = accountId;
+    }
+    await persist();
+  }
+
+  /// Forgets a held message without writing anything, for one he does not want
+  /// in the ledger at all.
+  Future<void> dismissHeld(String id) async {
+    sms.held.removeWhere((HeldSms h) => h.id == id);
+    await persist();
+  }
+
+  static String _smsKind(String name) {
+    final String n = name.toLowerCase();
+    if (RegExp(r'cash|wallet|instapay|telda|paymob|valu|mogo').hasMatch(n)) return 'wallet';
+    return 'bank';
+  }
+
+  Future<void> deleteBill(String id) async {
+    data.bills.removeWhere((Bill b) => b.id == id);
+    notifyListeners();
+    await persist();
+  }
+
+  /// The entries that paid [bill] in [month]. The bill id on the entry is what
+  /// this client writes and reads first; a payment that only matches by
+  /// merchant still counts, because the web app may drop an id it does not
+  /// know. Matching by merchant alone is safe because two bills may not share
+  /// a name.
+  List<Entry> billPayments(Bill bill, String month) {
+    final String name = bill.name.trim().toLowerCase();
+    return data.entries.where((Entry e) {
+      if (e.type != 'out' || e.month != month) return false;
+      if (e.billId.isNotEmpty) return e.billId == bill.id;
+      // The fallback, for a payment that came back from the web app with our
+      // id stripped: it has to agree on the name, the money and the account.
+      // A manual expense at a shop that happens to share a bill's name is
+      // otherwise a false paid mark, which is the one error this screen must
+      // not make.
+      if (name.isEmpty || e.merchant.trim().toLowerCase() != name) return false;
+      if ((e.amount - bill.amount).abs() > 0.005) return false;
+      if (bill.accountId.isNotEmpty && e.accountId.isNotEmpty && e.accountId != bill.accountId) return false;
+      return true;
+    }).toList();
+  }
+
+  /// A bill is paid for a month when a transaction paid it. There is no second
+  /// answer, which is why the paid list on the bill is written from this and
+  /// never read for it.
+  bool isBillPaid(Bill bill, String month) => billPayments(bill, month).isNotEmpty;
+
+  /// Payments that name a bill which no longer exists, so the screen can name
+  /// them instead of letting them disappear.
+  List<Entry> orphanPayments(String month) => data.entries.where((Entry e) {
+        if (e.type != 'out' || e.month != month || e.billId.isEmpty) return false;
+        return !data.bills.any((Bill b) => b.id == e.billId);
+      }).toList();
+
+  /// The expense category a name points at, so a bill called Rent or Internet
+  /// finds its own row without anyone choosing. Empty when nothing matches: an
+  /// entry with no category is honest, a wrong one is not.
+  String categoryForName(String name) {
+    final String n = name.trim().toLowerCase();
+    if (n.isEmpty) return '';
+    bool expense(Category c) => c.id != 'income' && c.group != 'income';
+    for (final Category c in data.categories) {
+      if (!expense(c)) continue;
+      if (c.id.toLowerCase() == n || c.en.toLowerCase() == n || c.ar.trim() == name.trim()) return c.id;
+    }
+    for (final Category c in data.categories) {
+      if (!expense(c) || c.en.length < 4) continue;
+      if (n.contains(c.en.toLowerCase())) return c.id;
+    }
+    return '';
+  }
+
+  /// Records the payment for [bill] as one ordinary entry, written the way the
+  /// entry page writes one. The bill's paid state follows from this entry.
+  Future<Entry> payBill(Bill bill, {required String accountId, required double amount, required String date}) async {
+    final String merchant = bill.name.trim();
+    // The bill's own category, which is the whole point: a bill knows what it
+    // is for. A bill made before bills carried one falls back to the category
+    // his own payments for this merchant used, then to a category named after
+    // the bill. It never falls back to "the first category in the list": that
+    // is how a rent payment was filed under Food with the restaurant icon.
+    String cat = bill.categoryId;
+    if (cat.isEmpty) {
+      for (final Entry e in data.entries) {
+        if (e.type == 'out' && e.merchant.trim().toLowerCase() == merchant.toLowerCase() && e.categoryId.isNotEmpty) {
+          cat = e.categoryId;
+          break;
+        }
+      }
+    }
+    if (cat.isEmpty) cat = categoryForName(merchant);
+    final DateTime n = DateTime.now();
+    final Entry entry = Entry(
+      id: nextEntryId(),
+      date: date,
+      amount: amount,
+      type: 'out',
+      categoryId: cat,
+      accountId: accountId,
+      merchant: merchant,
+      month: date.length >= 7 ? date.substring(0, 7) : '',
+      time: '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
+      billId: bill.id,
+    );
+    await upsertEntry(entry);
+    return entry;
+  }
+
+  /// Un-paying is deleting the transaction, so the screen asks first and names
+  /// the entry it is about to remove.
+  Future<void> unpayBill(Bill bill, String month) async {
+    final Set<int> ids = billPayments(bill, month).map((Entry e) => e.id).toSet();
+    data.entries.removeWhere((Entry e) => ids.contains(e.id));
+    notifyListeners();
+    await persist();
+  }
+
+  /// The paid list on each bill is a mirror of the entries, recomputed on every
+  /// save so the web app never reads a stale flag, and this client never reads
+  /// the flag at all. A month marked paid with no payment behind it is dropped;
+  /// the count is kept so the screen can say how many went.
+  void _mirrorPaidMarks() {
+    int cleared = 0;
+    for (int i = 0; i < data.bills.length; i++) {
+      final Bill b = data.bills[i];
+      final String name = b.name.trim().toLowerCase();
+      final Set<String> backed = <String>{};
+      for (final Entry e in data.entries) {
+        if (e.type != 'out') continue;
+        if (e.billId.isNotEmpty) {
+          if (e.billId == b.id && e.month.isNotEmpty) backed.add(e.month);
+        } else if (name.isNotEmpty && e.merchant.trim().toLowerCase() == name && e.month.isNotEmpty) {
+          backed.add(e.month);
+        }
+      }
+      final List<String> next = backed.toList()..sort();
+      final bool same = next.length == b.paidMonths.length && next.every(b.paidMonths.contains);
+      if (same) continue;
+      for (final String m in b.paidMonths) {
+        if (!backed.contains(m)) cleared++;
+      }
+      data.bills[i] = b.copyWith(paidMonths: next);
+    }
+    if (cleared > 0 && !_paidMarksReported) clearedPaidMarks += cleared;
+  }
+
+  Future<void> setBillState(String id, {required bool paused, required String skippedMonth}) async {
+    final int i = data.bills.indexWhere((Bill b) => b.id == id);
+    if (i < 0) return;
+    final Bill cur = data.bills[i];
+    data.bills[i] = Bill(
+      id: cur.id,
+      name: cur.name,
+      amount: cur.amount,
+      sub: cur.sub,
+      day: cur.day,
+      paidMonths: cur.paidMonths,
+      skippedMonth: skippedMonth,
+      paused: paused,
+      accountId: cur.accountId,
+    );
+    notifyListeners();
+    await persist();
+  }
+
+  String nextBillId() {
+    int max = 0;
+    for (final Bill b in data.bills) {
+      final int n = int.tryParse(b.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (n > max) max = n;
+    }
+    return 'b${max + 1}';
+  }
+
+  dynamic _decode(String? s) {
+    if (s == null || s.isEmpty) return null;
+    try {
+      return jsonDecode(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The approved tree as categories: each main category with no parent, and
+  /// every sub-category naming its parent.
+  static List<Category> treeCategories() => <Category>[
+        for (final CatSeed seed in kCategoryTree)
+          Category(id: seed.id, en: seed.en, ar: seed.ar, group: seed.parent, icon: seed.icon),
+      ];
+
+  /// Old installs carry the five flat categories, and anything he made himself
+  /// carries no parent. Both are moved onto the tree in place: his entries,
+  /// budgets and bills keep their numbers, only the category id they point at
+  /// changes. Idempotent, because the app is installed over the top of what is
+  /// already on the phone.
+  static bool migrateToTree(MoneyData d) {
+    final bool hasLegacy = d.categories.any((Category c) => kLegacyCategoryMap.containsKey(c.id));
+    final bool hasTree = d.categories.any((Category c) => c.id == 'groceries');
+    if (!hasLegacy && hasTree) {
+      // Already on the tree. Only orphan categories (no parent, not a main one)
+      // can still need a home.
+      bool fixed = false;
+      for (int i = 0; i < d.categories.length; i++) {
+        final Category c = d.categories[i];
+        if (c.isMain || c.id == 'income') continue;
+        if (d.categories.any((Category p) => p.id == c.group)) continue;
+        d.categories[i] = Category(id: c.id, en: c.en, ar: c.ar, group: kLegacyCustomParent, icon: c.icon.isNotEmpty ? c.icon : 'box');
+        fixed = true;
+      }
+      return fixed;
+    }
+    if (!hasLegacy && !hasTree) return false;
+
+    final Map<String, String> map = kLegacyCategoryMap;
+    final List<Category> kept = <Category>[];
+    for (final Category c in d.categories) {
+      final String? moved = map[c.id];
+      if (moved != null) continue;
+      // His own category keeps its name and its id; it just gains a parent.
+      if (c.isMain && c.id != 'income') {
+        kept.add(Category(id: c.id, en: c.en, ar: c.ar, group: kLegacyCustomParent, icon: c.icon.isNotEmpty ? c.icon : 'box'));
+      } else {
+        kept.add(c);
+      }
+    }
+    final Set<String> ids = kept.map((Category c) => c.id).toSet();
+    d.categories = <Category>[
+      ...treeCategories(),
+      for (final Category c in kept)
+        if (!ids.contains(c.id) || !kCategoryTree.any((CatSeed s) => s.id == c.id)) c,
+    ];
+    for (int i = 0; i < d.entries.length; i++) {
+      final String? moved = map[d.entries[i].categoryId];
+      if (moved != null) d.entries[i] = d.entries[i].withCategory(moved);
+    }
+    final Map<String, double> budgets = <String, double>{};
+    d.budgets.forEach((String id, double v) => budgets[map[id] ?? id] = (budgets[map[id] ?? id] ?? 0) + v);
+    d.budgets = budgets;
+    return true;
+  }
+
+  static List<Category> _categoriesOrTree(dynamic raw) {
+    final List<Category> got = raw is List
+        ? raw.whereType<Map<String, dynamic>>().map(Category.fromJson).toList()
+        : <Category>[];
+    return got.isEmpty ? treeCategories() : got;
+  }
+
+  static MoneyData fromPayload(Map<String, dynamic> p) {
+    final dynamic settingsRaw = p['settings'];
+    final dynamic entriesRaw = p['entries'];
+    final dynamic accountsRaw = p['accounts'];
+    final dynamic categoriesRaw = p['categories'];
+    final dynamic budgetsRaw = p['budgets'];
+    final dynamic goalsRaw = p['goals'];
+    final dynamic billsRaw = p['bills'];
+    final Settings settings =
+        settingsRaw is Map<String, dynamic> ? Settings.fromJson(settingsRaw) : Settings();
+    return MoneyData(
+      settings: settings,
+      entries: entriesRaw is List
+          ? entriesRaw.whereType<Map<String, dynamic>>().map(Entry.fromJson).toList()
+          : <Entry>[],
+      accounts: accountsRaw is List
+          ? accountsRaw.whereType<Map<String, dynamic>>().map(Account.fromJson).toList()
+          : <Account>[],
+      // A payload with no categories is not "he has no categories": it is an
+      // account that never carried them. The standard set is the floor, so
+      // signing in can never leave him with an empty category sheet.
+      categories: _categoriesOrTree(categoriesRaw),
+      budgets: budgetsRaw is Map
+          ? budgetsRaw.map((dynamic k, dynamic v) => MapEntry<String, double>('$k', (v is num) ? v.toDouble() : 0))
+          : <String, double>{},
+      goals: goalsRaw is List
+          ? goalsRaw.whereType<Map<String, dynamic>>().map(Goal.fromJson).toList()
+          : <Goal>[],
+      bills: billsRaw is List
+          ? billsRaw.whereType<Map<String, dynamic>>().map(Bill.fromJson).toList()
+          : <Bill>[],
+      month: periodKeyOf(DateTime.now(), settings.monthStart),
+    );
+  }
+
+  static String currentMonth() {
+    final DateTime now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
+}
+
+/// Sample data for the feel test. Every value here is placeholder: the real
+/// numbers come from /api/data once sign-in lands.
+/// The month [n] months before a `yyyy-MM` key.
+String _prev(String month, int n) {
+  int y = int.parse(month.split('-').first);
+  int m = int.parse(month.split('-').last);
+  for (int i = 0; i < n; i++) {
+    m -= 1;
+    if (m == 0) {
+      m = 12;
+      y -= 1;
+    }
+  }
+  return '$y-${m.toString().padLeft(2, '0')}';
+}
+
+MoneyData demoData() {
+  final String m = MoneyStore.currentMonth();
+  final String d = '$m-';
+  return MoneyData(
+    settings: Settings(),
+    month: m,
+    accounts: <Account>[
+      Account(id: 'a1', name: 'CIB', kind: 'bank', opening: 21400, currency: 'EGP'),
+      Account(id: 'a2', name: 'Cash', kind: 'cash', opening: 3200, currency: 'EGP'),
+      Account(id: 'a3', name: 'Vodafone Cash', kind: 'wallet', opening: 1650, currency: 'EGP'),
+      // A card is a debt, so the demo shows one with a limit, something spent on
+      // it, and a repayment, rather than only balance accounts.
+      Account(id: 'a4', name: 'CIB Credit Card', kind: 'card', opening: 0, limit: 20000, currency: 'EGP', icon: 'assets/banks/cib.png', keys: <String>['4821']),
+    ],
+    categories: MoneyStore.treeCategories(),
+    entries: <Entry>[
+      Entry(id: 108, date: '${d}14', amount: 24500, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: m, time: '09:12'),
+      Entry(id: 110, date: '${d}08', amount: 6500, type: 'in', categoryId: 'freelance', accountId: 'a3', merchant: 'Site build', month: m, time: '16:20'),
+      Entry(id: 109, date: '${d}06', amount: 1200, type: 'in', categoryId: 'gift-in', accountId: 'a2', merchant: 'Birthday', month: m, time: '13:05'),
+      Entry(id: 107, date: '${d}14', amount: 486.5, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Carrefour', month: m, time: '19:40'),
+      Entry(id: 106, date: '${d}13', amount: 320, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Lamoakhza', month: m, time: '21:05'),
+      Entry(id: 105, date: '${d}13', amount: 75, type: 'out', categoryId: 'taxi', accountId: 'a2', merchant: 'Uber', month: m, time: '20:44'),
+      Entry(id: 104, date: '${d}12', amount: 1250, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Electricity', month: m, time: '11:02'),
+      Entry(id: 103, date: '${d}11', amount: 189, type: 'out', categoryId: 'pharmacy', accountId: 'a1', merchant: 'Pharmacy', month: m, time: '17:20'),
+      Entry(id: 102, date: '${d}10', amount: 640, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Seoudi', month: m, time: '18:31'),
+      Entry(id: 101, date: '${d}09', amount: 210, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Breakfast', month: m, time: '10:15'),
+      // The card: two spends, each due 55 days after its own date, and a
+      // repayment that is money moved onto the card, never income.
+      Entry(id: 99, date: '${d}04', amount: 1250, type: 'out', categoryId: 'groceries', accountId: 'a4', merchant: 'Amazon', month: m, time: '12:30'),
+      Entry(id: 98, date: '${d}08', amount: 640, type: 'out', categoryId: 'restaurants', accountId: 'a4', merchant: 'Buffalo Burger', month: m, time: '20:10'),
+      Entry(id: 97, date: '${d}13', amount: 1500, type: 'xfer', accountId: 'a1', toAccountId: 'a4', month: m, time: '09:00'),
+      // two earlier months, so the Analysis ranges have something to draw
+      Entry(id: 71, date: '${_prev(m, 1)}-03', amount: 24500, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: _prev(m, 1), time: '09:05'),
+      Entry(id: 73, date: '${_prev(m, 1)}-10', amount: 5000, type: 'in', categoryId: 'freelance', accountId: 'a3', merchant: 'Logo work', month: _prev(m, 1), time: '12:40'),
+      Entry(id: 72, date: '${_prev(m, 1)}-20', amount: 3000, type: 'in', categoryId: 'bonus', accountId: 'a1', merchant: 'Quarter bonus', month: _prev(m, 1), time: '10:00'),
+      Entry(id: 70, date: '${_prev(m, 1)}-04', amount: 9000, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Rent', month: _prev(m, 1), time: '11:00'),
+      Entry(id: 69, date: '${_prev(m, 1)}-09', amount: 3800, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Groceries', month: _prev(m, 1), time: '18:20'),
+      Entry(id: 68, date: '${_prev(m, 1)}-16', amount: 2600, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Dinners out', month: _prev(m, 1), time: '21:30'),
+      Entry(id: 67, date: '${_prev(m, 1)}-21', amount: 1100, type: 'out', categoryId: 'taxi', accountId: 'a2', merchant: 'Fuel', month: _prev(m, 1), time: '08:40'),
+      Entry(id: 66, date: '${_prev(m, 1)}-26', amount: 1900, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Home repairs', month: _prev(m, 1), time: '13:15'),
+      Entry(id: 65, date: '${_prev(m, 2)}-02', amount: 24500, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: _prev(m, 2), time: '09:05'),
+      Entry(id: 74, date: '${_prev(m, 2)}-11', amount: 4000, type: 'in', categoryId: 'freelance', accountId: 'a3', merchant: 'Retainer', month: _prev(m, 2), time: '15:30'),
+      Entry(id: 64, date: '${_prev(m, 2)}-04', amount: 9000, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Rent', month: _prev(m, 2), time: '11:00'),
+      Entry(id: 63, date: '${_prev(m, 2)}-08', amount: 4400, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Groceries', month: _prev(m, 2), time: '18:20'),
+      Entry(id: 62, date: '${_prev(m, 2)}-15', amount: 2900, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Dinners out', month: _prev(m, 2), time: '21:30'),
+      Entry(id: 61, date: '${_prev(m, 2)}-20', amount: 1300, type: 'out', categoryId: 'taxi', accountId: 'a2', merchant: 'Fuel', month: _prev(m, 2), time: '08:40'),
+      Entry(id: 60, date: '${_prev(m, 2)}-24', amount: 600, type: 'out', categoryId: 'pharmacy', accountId: 'a1', merchant: 'Pharmacy', month: _prev(m, 2), time: '17:05'),
+    ],
+    budgets: <String, double>{'groceries': 3000, 'restaurants': 2000, 'taxi': 900},
+    goals: <Goal>[Goal(id: 'g1', name: 'New laptop', saved: 12000, target: 28000)],
+    bills: <Bill>[
+      // Rent falls on the 1st and is unpaid, so the list has a late bill to
+      // explain; Adobe is paused, so it has one that is switched off.
+      Bill(id: 'b1', name: 'Internet', amount: 450, sub: true, day: 18, accountId: 'a1'),
+      Bill(id: 'b2', name: 'Netflix', amount: 165, sub: true, day: 21, paidMonths: <String>[m], accountId: 'a2'),
+      Bill(id: 'b3', name: 'Gym', amount: 700, day: 27, accountId: 'a1'),
+      Bill(id: 'b4', name: 'Rent', amount: 6000, day: 1, accountId: 'a1'),
+      Bill(id: 'b5', name: 'Adobe', amount: 220, sub: true, day: 5, paused: true, accountId: 'a2'),
+    ],
+  );
+}
+
+/// The app with nothing in it: no accounts, no entries, no seed. Guest mode
+/// starts here, so every number on the screen was typed by the person holding
+/// the phone.
+MoneyData emptyData() {
+  return MoneyData(
+    settings: Settings(),
+    month: MoneyStore.currentMonth(),
+    accounts: <Account>[],
+    categories: MoneyStore.treeCategories(),
+    entries: <Entry>[],
+    budgets: <String, double>{},
+    goals: <Goal>[],
+    bills: <Bill>[],
+  );
+}

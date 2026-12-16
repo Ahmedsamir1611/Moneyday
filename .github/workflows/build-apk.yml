@@ -1,0 +1,45 @@
+name: build-apk
+
+# The release APK, built where there is memory for it. A standard runner has
+# 7 GB; the machine this app was developed on has 2, and the Flutter compiler
+# alone wants about one, so local release builds kept being killed mid-run.
+on:
+  workflow_dispatch:
+  push:
+    branches: [flutter]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: flutter
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      # The checked-in gradle.properties carries a small heap because it is
+      # tuned for the 2 GB development box. A runner has room for the real one.
+      - name: Give Gradle the memory a runner has
+        run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' android/gradle.properties
+
+      - run: flutter pub get
+
+      # Same config as the local build: release, arm64 only, version from
+      # pubspec.yaml, signed with the debug key (this build is for sideloading).
+      - run: flutter build apk --release --target-platform android-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moneyday-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
