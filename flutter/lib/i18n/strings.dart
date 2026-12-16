@@ -17,7 +17,9 @@ class MoneyStrings {
   String get accounts => ar ? 'الحسابات' : 'Accounts';
 
   String get leftToSpend => ar ? 'فاضل تصرفه' : 'Left to spend';
-  String get leftOver => ar ? 'أكتر من الداخل' : 'Left over';
+  /// What is left of the month's money. "أكتر من الداخل" read as "more than
+  /// the income", which is not what the number means: it is what remains.
+  String get leftOver => ar ? 'الباقي' : 'Left over';
   String get income => ar ? 'الداخل' : 'Income';
   String get spent => ar ? 'المصروف' : 'Spent';
   String get balance => ar ? 'الرصيد' : 'Balance';
@@ -242,6 +244,16 @@ class MoneyStrings {
   String get remindersBlocked =>
       ar ? 'الموبايل مش هيسأل تاني. افتح إعدادات التنبيهات وفكها من هناك.' : 'Android will not ask again. Allow notifications in the phone settings.';
   String get remindersOpenSettings => ar ? 'افتح الإعدادات' : 'Open settings';
+
+  /// Said right after he saves a bill, so a reminder he just set cannot sit
+  /// silent because of a permission he never saw.
+  String get notifOffTitle => ar ? 'الإشعارات مقفولة' : 'Notifications are off';
+  String billNotifOffBody(int day) => ar
+      ? 'الفاتورة دي هتفكرك الساعة 9 الصبح يوم $day. بس الإشعارات مقفولة على التليفون، فمش هيوصلك حاجة لحد ما تسمح بيها.'
+      : 'This bill will remind you at 9:00 on day $day. Notifications are off on this phone, so nothing will arrive until you allow them.';
+  String get notifAllow => ar ? 'اسمح بالإشعارات' : 'Allow notifications';
+  String get notifLater => ar ? 'مش دلوقتي' : 'Not now';
+  String get billNotifOnBody => ar ? 'هتفكرك الساعة 9 الصبح يوم الاستحقاق.' : 'It will remind you at 9:00 on the day it is due.';
   String get remindersRearm => ar ? 'ظبّطها تاني' : 'Re-arm';
   String remindersNext(String when) => ar ? 'الجاي $when' : 'Next $when';
   String get remindersToastOn => ar ? 'التنبيهات اتظبطت' : 'Reminders are set';
@@ -626,8 +638,26 @@ class MoneyStrings {
   String get lockNew => ar ? 'الرقم الجديد' : 'New passcode';
   String get lockAgain => ar ? 'الرقم تاني' : 'New passcode again';
   String get lockSave => ar ? 'حفظ' : 'Save';
-  String get lockNeedsSix => ar ? 'الرقم لازم ٦ أرقام.' : 'The passcode is six digits.';
+  String get lockNeedsSix => ar ? 'الرقم لازم 6 أرقام.' : 'The passcode is six digits.';
   String get lockMismatch => ar ? 'الرقمين مش زي بعض.' : 'The two passcodes do not match.';
+
+  /// The second entry, on the same screen as the first.
+  String get lockConfirmTitle => ar ? 'اكتبه تاني' : 'Enter it again';
+  String get lockConfirmBody => ar
+      ? 'نفس الستة أرقام مرة كمان، عشان نتأكد إنك حفظتهم.'
+      : 'The same six digits once more, so we know they are the ones you meant.';
+  String get lockConfirmNote => ar ? 'اكتب الرقم تاني' : 'Type it again';
+  String get lockCurrentBody => ar ? 'اكتب رقمك الحالي الأول.' : 'Enter your current passcode first.';
+  String get lockDigitsNote => ar ? 'ستة أرقام، ومش بتظهر على الشاشة' : 'Six digits, and they never appear on the screen';
+
+  /// Offered first when the phone has a fingerprint or face unlock.
+  String get lockBioTap => ar ? 'دوس على البصمة' : 'Tap to use your fingerprint';
+  String get lockUsePasscode => ar ? 'استخدم الرقم السري' : 'Use passcode';
+
+  /// After five wrong tries. Says how long in the language he is reading.
+  String lockLockout(int seconds) => ar
+      ? 'محاولات كتير. جرب تاني بعد $seconds ثانية.'
+      : 'Too many tries. Try again in ${seconds}s.';
 
   // ---- Guest mode ----
   String get accountLoadFailed => ar
@@ -863,4 +893,26 @@ class MoneyStrings {
   // Developer notes, ours rather than the app's: no equivalent in the bundle.
   String get nextBatch => ar ? 'الشاشة دي في الدفعة الجاية' : 'This screen comes in the next batch';
   String get demoNote => ar ? 'بيانات تجريبية لحد ما نربط الـ API' : 'Demo data until the API is wired';
+
+  /// Said once, on the launch that removes the sample rows an earlier build
+  /// had written into a real account.
+  /// The seeded rows that could not be rescued stay on screen until he clears
+  /// them himself. This is the line and the button that do it.
+  String get sampleNote => ar
+      ? 'الأرقام اللي على الشاشة دي بيانات تجريبية مننا، مش بتاعتك.'
+      : 'The numbers on this screen are sample data of ours, not yours.';
+  String get sampleClear => ar ? 'امسح البيانات التجريبية' : 'Clear the sample data';
+
+  /// Restoring a rescue copy the app wrote before it cleared anything.
+  String get restoreLabel => ar ? 'استرجع نسخة' : 'Restore a backup';
+  String get restoreTitle => ar ? 'النسخ على التليفون ده' : 'Backups on this phone';
+  String get restoreNote => ar
+      ? 'دي النسخ اللي التطبيق حفظها قبل ما يمسح أي حاجة. اختار واحدة ترجعها.'
+      : 'These are the copies the app saved before it cleared anything. Pick one to bring back.';
+  String get restoreNone => ar ? 'مفيش نسخ على التليفون ده.' : 'No backups on this phone.';
+  String get restoreDone => ar ? 'النسخة اترجعت.' : 'The backup is back.';
+
+  String get demoClearedNote => ar
+      ? 'شلت الأرقام التجريبية اللي كانت اتسجلت في حسابك. الحساب بقى فاضي زي ما هو المفروض.'
+      : 'The sample numbers an earlier build had written into your account are gone. The account is empty, as it should be.';
 }

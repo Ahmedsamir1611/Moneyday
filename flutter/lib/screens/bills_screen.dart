@@ -3,6 +3,7 @@ import '../design/motion.dart';
 import 'package:flutter/services.dart';
 import '../data/format.dart';
 import '../data/models.dart';
+import '../data/reminders.dart';
 import '../data/store.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
@@ -458,6 +459,81 @@ class _BillLine extends StatelessWidget {
 }
 
 /// Add or edit one bill. Writes through the store, so it survives the tab.
+/// The end of the path that sets a bill reminder: one place that says whether
+/// the phone will actually show it, and the two ways to change that.
+Future<void> showBillNoticeCheck(BuildContext context,
+    {required MoneyStore store, required Palette p, required MoneyStrings t, required int day}) async {
+  await Reminders.refresh();
+  if (Reminders.granted) {
+    store.showToast(t.billNotifOnBody);
+    return;
+  }
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    useSafeArea: true,
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext ctx) => Directionality(
+      textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(ctx)),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          border: Border.all(color: p.ring),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.notifications_off_rounded, size: 19, color: p.warn),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(t.notifOffTitle,
+                      style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(t.billNotifOffBody(day), style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0)),
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                final bool ok = await Reminders.ask();
+                store.showToast(ok ? t.billNotifOnBody : t.remindersOffBody);
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
+                child: Text(Reminders.canAsk ? t.notifAllow : t.remindersOpenSettings,
+                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: () => Navigator.of(ctx).pop(),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                child: Text(t.notifLater,
+                    style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _BillSheet extends StatefulWidget {
   const _BillSheet({
     required this.store,
@@ -543,7 +619,11 @@ class _BillSheetState extends State<_BillSheet> {
       categoryId: _categoryId.isEmpty ? widget.store.categoryForName(name) : _categoryId,
     );
     await widget.store.upsertBill(bill);
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    // A reminder he just set has to end somewhere that says whether the phone
+    // will actually show it. A paused bill says nothing, so it asks nothing.
+    if (!_paused) await showBillNoticeCheck(context, store: widget.store, p: widget.p, t: widget.t, day: day);
   }
 
   Future<void> _delete() async {

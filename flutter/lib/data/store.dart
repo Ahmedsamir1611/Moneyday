@@ -7,7 +7,11 @@ import '../review.dart';
 import 'api.dart';
 import 'models.dart';
 import 'period.dart';
+import 'reminders.dart';
 import 'sms_inbox.dart';
+import 'automation.dart';
+import 'backup.dart';
+import 'banks.dart';
 import 'sms_ledger.dart';
 import 'sms_parse.dart';
 import 'taxonomy.dart';
@@ -44,6 +48,10 @@ class MoneyStore extends ChangeNotifier {
 
   /// Who the session belongs to, and what that address proved. Kept beside the
   /// token so a restart opens as the same person, badge included.
+  /// The automation's banks: senders, apps, rules, switches and the account
+  /// each one writes into. One entry per bank, as the page shows them.
+  static const String kAuto = 'money-tracker.automation-banks.v1';
+
   static const String kEmail = 'money-tracker.account-email.v1';
   static const String kVerified = 'money-tracker.account-verified.v1';
 
@@ -143,7 +151,7 @@ class MoneyStore extends ChangeNotifier {
     // An account with nothing in it does not overwrite what is on the phone.
     // Until the account actually holds his numbers, the local ledger stands.
     final bool accountEmpty = incoming.entries.isEmpty && incoming.accounts.isEmpty;
-    if (accountEmpty && (data.entries.isNotEmpty || data.accounts.isNotEmpty)) {
+    if (accountEmpty && !usingDemoData && (data.entries.isNotEmpty || data.accounts.isNotEmpty)) {
       data.settings = incoming.settings;
       data.month = incoming.month;
     } else {
@@ -165,6 +173,7 @@ class MoneyStore extends ChangeNotifier {
     usingDemoData = false;
     accent = data.settings.accent;
     applyAccent(accentById(accent));
+    seedAutoBanks();
     loaded = true;
     accountNeedsReauth = false;
     notifyListeners();
@@ -175,9 +184,125 @@ class MoneyStore extends ChangeNotifier {
     return null;
   }
 
+  /// True when the launch dropped demo rows that an earlier build had written
+  /// into a real account. The page says so once, so the change is not silent.
+  bool demoCleared = false;
+
+  /// Where the rescue copy of the cleared blob was written, empty when there
+  /// was nothing to write it to. It is never deleted by the app.
+  String demoBackupPath = '';
+
+  /// True when the stored blob is the seed and no rescue copy could be written
+  /// or read back. Nothing is cleared until he says so on the screen.
+  bool demoPendingClear = false;
+
+  /// Clears the seeded rows on his word, with no rescue copy. The line and the
+  /// button are the safeguard in this path.
+  Future<void> clearSeededNow() async {
+    final Settings kept = data.settings;
+    final String keptMonth = data.month;
+    final List<Category> keptCats = data.categories;
+    data = emptyData();
+    data.settings = kept;
+    data.month = keptMonth;
+    if (keptCats.isNotEmpty) data.categories = keptCats;
+    usingDemoData = false;
+    demoPendingClear = false;
+    demoCleared = true;
+    notifyListeners();
+    await persist();
+  }
+
+  /// Reads a rescue copy back into the app, the way any other payload is read.
+  /// Returns null when it worked, or what was wrong with it.
+  Future<String?> restoreBackupPayload(String text) async {
+    try {
+      final dynamic decoded = jsonDecode(text);
+      if (decoded is! Map) return 'That file is not a Moneyday backup.';
+      final Map<String, dynamic> m = Map<String, dynamic>.from(decoded);
+      if (m['entries'] == null && m['accounts'] == null) {
+        return 'That file has no ledger in it.';
+      }
+      data = fromPayload(m);
+      usingDemoData = false;
+      demoPendingClear = false;
+      accent = data.settings.accent;
+      applyAccent(accentById(accent));
+      notifyListeners();
+      await persist();
+      return null;
+    } catch (_) {
+      return 'That file could not be read.';
+    }
+  }
+
   /// True when the session survived a restart but its token did not. The
   /// account panel offers one sign-in rather than looking signed out.
   bool accountNeedsReauth = false;
+
+  /// The banks the automation reads, one per bank.
+  AutoBook auto = AutoBook();
+
+  /// Brings the bank list up to date with his accounts and the senders the
+  /// reader has seen. Idempotent: it only ever adds what is missing and never
+  /// moves a bank off the account he chose.
+  void seedAutoBanks() {
+    for (final Account a in data.accounts) {
+      final String bankId = _bankIdOf(a);
+      if (bankId.isEmpty) continue;
+      Bank? catalog;
+      for (final Bank c in kBanks) {
+        if (c.id == bankId) {
+          catalog = c;
+          break;
+        }
+      }
+      final AutoBank b = auto.ensure(bankId, en: catalog?.en ?? a.name, ar: catalog?.ar ?? '');
+      if (b.accountId.isEmpty) b.accountId = a.id;
+    }
+    for (final SmsSource src in sms.sources) {
+      AutoBank? b = auto.byId(_bankIdOfAccount(src.accountId));
+      if (b == null) {
+        final String hay = '${src.name} ${src.sender}'.toLowerCase();
+        for (final Bank c in kBanks) {
+          if (hay.contains(c.en.toLowerCase()) || (c.ar.isNotEmpty && hay.contains(c.ar.toLowerCase()))) {
+            b = auto.ensure(c.id, en: c.en, ar: c.ar);
+            break;
+          }
+        }
+      }
+      if (b == null) continue;
+      if (!b.accepts(src.sender)) b.senders.add(src.sender);
+    }
+  }
+
+  String _bankIdOf(Account a) {
+    if (a.icon.startsWith('assets/banks/')) {
+      final String f = a.icon.split('/').last;
+      return f.contains('.') ? f.substring(0, f.indexOf('.')) : f;
+    }
+    final String hay = a.name.toLowerCase();
+    for (final Bank b in kBanks) {
+      if (hay.contains(b.en.toLowerCase()) || (b.ar.isNotEmpty && a.name.contains(b.ar))) return b.id;
+    }
+    return '';
+  }
+
+  String _bankIdOfAccount(String accountId) {
+    for (final Account a in data.accounts) {
+      if (a.id == accountId) return _bankIdOf(a);
+    }
+    return '';
+  }
+
+  /// Which bank a message belongs to, by sender first and then by a name the
+  /// message carries. Null when no bank claims it.
+  AutoBank? autoBankFor(String sender, String body) => auto.forMessage(sender, body);
+
+  Future<void> saveAuto() async {
+    notifyListeners();
+    await persist();
+  }
 
   /// True when the last write to storage failed, which is the one case the
   /// sheet shows the red not-saved alert.
@@ -336,6 +461,14 @@ class MoneyStore extends ChangeNotifier {
       adoptBillCategories();
       if (billCategoriesAdopted > 0) await persist();
     }
+    final String? autoRaw = prefs.getString(kAuto);
+    if (autoRaw != null && autoRaw.isNotEmpty) {
+      try {
+        auto = AutoBook.fromJson(jsonDecode(autoRaw));
+      } catch (_) {
+        auto = AutoBook();
+      }
+    }
     accent = reviewAccent.isNotEmpty ? reviewAccent : data.settings.accent;
     applyAccent(accentById(accent));
     // Where this device left off, and anything guest mode kept for the account.
@@ -351,6 +484,42 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     session = prefs.getString(kSession) ?? '';
+    // A real account never holds the demo seed. What an earlier build put
+    // there is dropped here, on the first launch of this one, so he does not
+    // have to delete our sample numbers by hand. Settings stay his.
+    if (session == 'account') {
+      final Settings kept = data.settings;
+      final String keptMonth = data.month;
+      final List<Category> keptCats = data.categories;
+      if (!any) {
+        // Nothing was ever stored on this phone: an account starts empty.
+        data = emptyData();
+        data.settings = kept;
+      } else if (prefs.getString(kDemo) == '1') {
+        // This blob is the seed we wrote, with anything on top of it. A mixed
+        // blob is treated as seeded: our rows are not sorted from his, the
+        // rescue copy is what protects him.
+        //
+        // The clear only happens once that copy has been written and read back.
+        // Without a copy that can be read, nothing is discarded behind his
+        // back: the sample rows stay on screen with one line and one button
+        // that clears them on his word.
+        demoBackupPath = await saveBackup(
+          'seeded-${DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first}.json',
+          const JsonEncoder.withIndent('  ').convert(raw),
+        );
+        if (demoBackupPath.isEmpty) {
+          demoPendingClear = true;
+        } else {
+          data = emptyData();
+          data.settings = kept;
+          data.month = keptMonth;
+          if (keptCats.isNotEmpty) data.categories = keptCats;
+          demoCleared = true;
+        }
+      }
+      usingDemoData = false;
+    }
     accountToken = prefs.getString(kToken) ?? '';
     accountEmail = prefs.getString(kEmail) ?? '';
     accountVerified = prefs.getBool(kVerified) ?? false;
@@ -372,6 +541,7 @@ class MoneyStore extends ChangeNotifier {
         // A blob this build cannot read is dropped rather than guessed at.
       }
     }
+    seedAutoBanks();
     loaded = true;
     notifyListeners();
   }
@@ -628,6 +798,7 @@ class MoneyStore extends ChangeNotifier {
     await prefs.setString(kGoals, jsonEncode(data.goals.map((Goal g) => g.toJson()).toList()));
     await prefs.setString(kBills, jsonEncode(data.bills.map((Bill b) => b.toJson()).toList()));
     await prefs.setString(kSms, jsonEncode(sms.toJson()));
+    await prefs.setString(kAuto, jsonEncode(auto.toJson()));
     await prefs.setString(kDemo, usingDemoData ? '1' : '0');
     _paidMarksReported = true;
     syncState = 'saved locally';
@@ -654,6 +825,13 @@ class MoneyStore extends ChangeNotifier {
 
   /// Add or replace a bill. Writes through to storage, so a bill he adds is
   /// still there after leaving the tab.
+  /// Keeps the phone's bill notices in step with the bills themselves. Called
+  /// after anything that changes a bill, so a paid or paused bill stops
+  /// speaking and a new one starts.
+  Future<void> syncBillReminders() async {
+    await Reminders.syncBills(data.bills, lang: uiLang);
+  }
+
   Future<void> upsertBill(Bill bill) async {
     final int i = data.bills.indexWhere((Bill b) => b.id == bill.id);
     if (i >= 0) {
@@ -663,6 +841,7 @@ class MoneyStore extends ChangeNotifier {
     }
     notifyListeners();
     await persist();
+    await syncBillReminders();
   }
 
   /// Add or replace an entry, and follow it to its month so the screen he
@@ -979,6 +1158,7 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
+
   static String _smsKind(String name) {
     final String n = name.toLowerCase();
     if (RegExp(r'cash|wallet|instapay|telda|paymob|valu|mogo').hasMatch(n)) return 'wallet';
@@ -989,6 +1169,7 @@ class MoneyStore extends ChangeNotifier {
     data.bills.removeWhere((Bill b) => b.id == id);
     notifyListeners();
     await persist();
+    await syncBillReminders();
   }
 
   /// The entries that paid [bill] in [month]. The bill id on the entry is what
@@ -1086,6 +1267,8 @@ class MoneyStore extends ChangeNotifier {
     data.entries.removeWhere((Entry e) => ids.contains(e.id));
     notifyListeners();
     await persist();
+    await syncBillReminders();
+    await syncBillReminders();
   }
 
   /// The paid list on each bill is a mirror of the entries, recomputed on every

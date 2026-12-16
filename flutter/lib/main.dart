@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -21,6 +22,21 @@ import 'shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Every error the framework catches is printed with its Dart stack, so a
+  // release build in a browser can still say what went wrong instead of only
+  // that something did.
+  // Errors that escape the framework - a failed future nobody awaited - are
+  // the ones that would otherwise reach the browser as a bare Error.
+  PlatformDispatcher.instance.onError = (Object e, StackTrace s) {
+    // ignore: avoid_print
+    print('ASYNC_ERROR: $e | $s');
+    return true;
+  };
+  FlutterError.onError = (FlutterErrorDetails d) {
+    // ignore: avoid_print
+    print('FLUTTER_ERROR: ${d.exceptionAsString()} | ${d.stack ?? ''}');
+    FlutterError.presentError(d);
+  };
   // Demo entry points so the build can be reviewed in both modes and both
   // languages: ?theme=light&lang=ar&screen=activity
   final Map<String, String> q = Uri.base.queryParameters;
@@ -152,7 +168,15 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
     final bool askedTheme = q.containsKey('theme');
     Reminders.init();
     SharedPreferences.getInstance().then((SharedPreferences prefs) {
-      final bool seen = prefs.getBool(_kOnboarded) ?? false;
+      // A stored value of the wrong type throws out of getBool, and a throw
+      // here escapes as an uncaught error on the launch path. A launch reads
+      // what it can and treats anything else as "not seen yet".
+      bool seen = false;
+      try {
+        seen = prefs.getBool(_kOnboarded) ?? false;
+      } catch (_) {
+        seen = false;
+      }
       if (!mounted) return;
       setState(() => _onboarded = seen && !reviewOnboard);
     });
@@ -174,7 +198,9 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
         _store.accountEmail = 'ahmed@example.com';
       }
       if (rq['lock'] == '1') {
-        appLock.setPasscode('123456').then((_) => appLock.lockNow());
+        // `&bio=1` turns the fingerprint on as well, so the state where it is
+        // offered before the keypad can be looked at.
+        appLock.setPasscode('123456', withBio: rq['bio'] == '1').then((_) => appLock.lockNow());
       }
       // A device that is already signed in reads the account before anything is
       // shown, so a second launch opens on his numbers rather than on what the
@@ -182,6 +208,11 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       if (_store.session == 'account' && _store.accountToken.isNotEmpty && _store.accountToken != 'review') {
         _store.loadFromAccount();
       }
+      // The phone's bill notices are rebuilt from the bills on every launch, so
+      // they survive a reboot and follow anything paid or paused elsewhere.
+      _store.syncBillReminders();
+      // Says it once, so a ledger that came back smaller is not a mystery.
+      if (_store.demoCleared) _store.showToast(MoneyStrings(_store.uiLang).demoClearedNote);
       if (reviewAddGoal) {
         _store.saveGoal(Goal(
           id: _store.nextGoalId(),
