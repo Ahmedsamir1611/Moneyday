@@ -128,7 +128,16 @@ class MoneyStore extends ChangeNotifier {
         }
       });
     }
-    data = fromPayload(decoded);
+    final MoneyData incoming = fromPayload(decoded);
+    // An account with nothing in it does not overwrite what is on the phone.
+    // Until the account actually holds his numbers, the local ledger stands.
+    final bool accountEmpty = incoming.entries.isEmpty && incoming.accounts.isEmpty;
+    if (accountEmpty && (data.entries.isNotEmpty || data.accounts.isNotEmpty)) {
+      data.settings = incoming.settings;
+      data.month = incoming.month;
+    } else {
+      data = incoming;
+    }
     usingDemoData = false;
     accent = data.settings.accent;
     applyAccent(accentById(accent));
@@ -194,6 +203,31 @@ class MoneyStore extends ChangeNotifier {
   /// The day his month starts on. The month he is looking at is re-read against
   /// the new boundary, so the screen he is on follows the setting instead of
   /// staying on a period that no longer exists under that name.
+  /// How many saved payments took their bill's category the first time this
+  /// ran. Reported, never silent: his data changed and he should know.
+  int billCategoriesAdopted = 0;
+
+  /// A payment made from a bill carries that bill's category. Entries saved
+  /// before bills carried one take it now. Idempotent: an entry already in the
+  /// bill's category is left alone, so running it again touches nothing.
+  void adoptBillCategories() {
+    if (data.bills.isEmpty || data.entries.isEmpty) return;
+    final Map<String, String> byId = <String, String>{
+      for (final Bill b in data.bills)
+        if (b.categoryId.isNotEmpty) b.id: b.categoryId,
+    };
+    if (byId.isEmpty) return;
+    int n = 0;
+    for (int i = 0; i < data.entries.length; i++) {
+      final Entry e = data.entries[i];
+      final String? cat = byId[e.billId];
+      if (cat == null || e.categoryId == cat) continue;
+      data.entries[i] = e.withCategory(cat);
+      n++;
+    }
+    billCategoriesAdopted = n;
+  }
+
   /// His picture, or an empty string to go back to his initial.
   Future<void> setAvatar(String base64Jpeg) async {
     data.settings = data.settings.copyWith(avatar: base64Jpeg);
@@ -269,6 +303,8 @@ class MoneyStore extends ChangeNotifier {
       // does not turn demo data into his data, so the header keeps saying so
       // until the API brings real numbers.
       usingDemoData = prefs.getString(kDemo) == '1';
+      adoptBillCategories();
+      if (billCategoriesAdopted > 0) await persist();
     }
     accent = reviewAccent.isNotEmpty ? reviewAccent : data.settings.accent;
     applyAccent(accentById(accent));
@@ -1068,6 +1104,13 @@ class MoneyStore extends ChangeNotifier {
     return true;
   }
 
+  static List<Category> _categoriesOrTree(dynamic raw) {
+    final List<Category> got = raw is List
+        ? raw.whereType<Map<String, dynamic>>().map(Category.fromJson).toList()
+        : <Category>[];
+    return got.isEmpty ? treeCategories() : got;
+  }
+
   static MoneyData fromPayload(Map<String, dynamic> p) {
     final dynamic settingsRaw = p['settings'];
     final dynamic entriesRaw = p['entries'];
@@ -1086,9 +1129,10 @@ class MoneyStore extends ChangeNotifier {
       accounts: accountsRaw is List
           ? accountsRaw.whereType<Map<String, dynamic>>().map(Account.fromJson).toList()
           : <Account>[],
-      categories: categoriesRaw is List
-          ? categoriesRaw.whereType<Map<String, dynamic>>().map(Category.fromJson).toList()
-          : <Category>[],
+      // A payload with no categories is not "he has no categories": it is an
+      // account that never carried them. The standard set is the floor, so
+      // signing in can never leave him with an empty category sheet.
+      categories: _categoriesOrTree(categoriesRaw),
       budgets: budgetsRaw is Map
           ? budgetsRaw.map((dynamic k, dynamic v) => MapEntry<String, double>('$k', (v is num) ? v.toDouble() : 0))
           : <String, double>{},

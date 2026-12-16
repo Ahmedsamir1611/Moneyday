@@ -322,6 +322,8 @@ class MoneyStrings {
   String get importRangeQuarter => ar ? 'آخر 3 شهور' : 'Last 3 months';
   String get importRangeYear => ar ? 'آخر سنة' : 'Last year';
   String get importAllSenders => ar ? 'كل المرسلين' : 'All senders';
+  String get autoNoSenderYet => ar ? 'لسه مفيش مرسل' : 'No sender yet';
+  String get autoLinkSender => ar ? 'اربطه' : 'Link';
   String get importNext => ar ? 'التالي' : 'Next';
   String get importRun => ar ? 'استورد' : 'Import';
   String get importNothingRead => ar

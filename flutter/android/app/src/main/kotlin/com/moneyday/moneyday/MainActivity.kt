@@ -120,6 +120,9 @@ class MainActivity : FlutterFragmentActivity() {
         val projection = arrayOf("address", "body", "date")
         val selection = if (since > 0) "date > ?" else null
         val selectionArgs = if (since > 0) arrayOf(since.toString()) else null
+        // A read that fails has to say why. An exception here used to leave the
+        // channel silent, and the screen could only guess at the cause.
+        try {
         contentResolver.query(uri, projection, selection, selectionArgs, "date DESC")?.use { c ->
             val addressIdx = c.getColumnIndex("address")
             val bodyIdx = c.getColumnIndex("body")
@@ -139,6 +142,15 @@ class MainActivity : FlutterFragmentActivity() {
                     )
                 )
             }
+        }
+        } catch (e: Throwable) {
+            return mapOf(
+                "messages" to out,
+                "scanned" to scanned,
+                "skippedSender" to skippedSender,
+                "permission" to hasPermission(),
+                "error" to (e.javaClass.simpleName + ": " + (e.message ?: "")),
+            )
         }
         return mapOf(
             "messages" to out,

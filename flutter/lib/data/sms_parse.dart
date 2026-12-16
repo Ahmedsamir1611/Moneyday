@@ -142,6 +142,20 @@ final RegExp _codeDigits = RegExp(r'\b\d{4,8}\b');
 
 /// Bank names as they appear at the start of a message, longest first so
 /// "Banque Misr" is not read as "Banque".
+/// True when a sender looks like a bank or a wallet rather than a person: it
+/// names one of the banks the reader already knows, or it is not a plain phone
+/// number. Used to start the import list with the senders that matter instead
+/// of an empty chooser.
+bool looksLikeBankSender(String address) {
+  final String a = address.trim().toUpperCase();
+  if (a.isEmpty) return false;
+  for (final String name in _bankNames) {
+    if (name.toUpperCase().length >= 3 && a.contains(name.toUpperCase())) return true;
+  }
+  final String bare = a.replaceAll('+', '').replaceAll(' ', '');
+  return RegExp(r'[A-Z]').hasMatch(bare);
+}
+
 const List<String> _bankNames = <String>[
   'Arab African International Bank',
   'Banque du Caire',

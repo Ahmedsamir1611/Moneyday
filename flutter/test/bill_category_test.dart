@@ -45,6 +45,27 @@ void main() {
     expect(entry.categoryId, '');
   });
 
+  test('a payment saved before the bill had a category takes it, once', () async {
+    final MoneyStore store = await freshStore();
+    await store.upsertBill(Bill(id: 'b5', name: 'Rent', amount: 3000, day: 1, categoryId: 'rent'));
+    store.data.entries.add(Entry(
+      id: 1,
+      date: '2026-12-16',
+      amount: 3000,
+      type: 'out',
+      categoryId: 'food',
+      accountId: 'a1',
+      merchant: 'Rent',
+      month: '2026-12',
+      billId: 'b5',
+    ));
+    store.adoptBillCategories();
+    expect(store.data.entries.firstWhere((Entry e) => e.billId == 'b5').categoryId, 'rent');
+    expect(store.billCategoriesAdopted, 1);
+    store.adoptBillCategories();
+    expect(store.billCategoriesAdopted, 0);
+  });
+
   test('the bill category survives a restart', () async {
     final MoneyStore store = await freshStore();
     await store.upsertBill(Bill(id: 'b4', name: 'Rent', amount: 3000, day: 1, categoryId: 'rent'));

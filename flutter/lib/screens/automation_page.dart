@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/sms_inbox.dart';
 import '../data/sms_ledger.dart';
+import '../data/sms_parse.dart';
 import '../data/store.dart';
 import '../data/format.dart';
 import '../design/motion.dart';
@@ -30,6 +31,14 @@ class _AutomationPage extends StatefulWidget {
   State<_AutomationPage> createState() => _AutomationPageState();
 }
 
+/// The sender an account's own keys point at, and how many messages they
+/// caught. Discovered from the inbox, never typed by him.
+class _AccountDiscovery {
+  const _AccountDiscovery(this.sender, this.count);
+  final String sender;
+  final int count;
+}
+
 class _AutomationPageState extends State<_AutomationPage> {
   /// Running is the state the page opens on: automation is on unless he stops
   /// it. It is a switch here, not a stored preference, until the device side
@@ -38,10 +47,47 @@ class _AutomationPageState extends State<_AutomationPage> {
 
   bool _reading = false;
 
+  /// What the messages on this phone say about the accounts he already has:
+  /// the sender each account's own keys point at, and how many messages that
+  /// account's keys caught. Accounts seed the discovery; he never types a
+  /// sender name before the app has looked.
+  Map<String, _AccountDiscovery> _discovered = <String, _AccountDiscovery>{};
+
+  Future<void> _discover() async {
+    if (widget.store.data.accounts.isEmpty) return;
+    await SmsInbox.refreshPermission();
+    if (!SmsInbox.granted) return;
+    final List<SmsMessage> inbox = await SmsInbox.readNow(limit: 800);
+    if (inbox.isEmpty || !mounted) return;
+    final Map<String, Map<String, int>> perAccount = <String, Map<String, int>>{};
+    for (final SmsMessage m in inbox) {
+      final AccountMatch match = widget.store.data.matchAccount('${m.address} ${m.body}');
+      final Account? a = match.account;
+      if (a == null) continue;
+      final Map<String, int> bySender = perAccount.putIfAbsent(a.id, () => <String, int>{});
+      bySender[m.address] = (bySender[m.address] ?? 0) + 1;
+    }
+    final Map<String, _AccountDiscovery> found = <String, _AccountDiscovery>{};
+    for (final MapEntry<String, Map<String, int>> e in perAccount.entries) {
+      String bestSender = '';
+      int bestCount = 0;
+      for (final MapEntry<String, int> s in e.value.entries) {
+        if (s.value > bestCount) {
+          bestCount = s.value;
+          bestSender = s.key;
+        }
+      }
+      if (bestSender.isNotEmpty) found[e.key] = _AccountDiscovery(bestSender, bestCount);
+    }
+    if (!mounted) return;
+    setState(() => _discovered = found);
+  }
+
   @override
   void initState() {
     super.initState();
     _read();
+    _discover();
     if (reviewImport.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -246,7 +292,12 @@ class _AutomationPageState extends State<_AutomationPage> {
 
     // One account can be fed by more than one sender, so the senders are
     // gathered per account rather than one row per sender.
+    // Every account he has, not only the ones a sender already writes into:
+    // an account he just added is exactly the one he expects to see here.
     final Map<String, List<SmsSource>> byAccount = <String, List<SmsSource>>{};
+    for (final Account a in widget.store.data.accounts) {
+      byAccount[a.id] = <SmsSource>[];
+    }
     for (final SmsSource src in sources) {
       byAccount.putIfAbsent(src.accountId, () => <SmsSource>[]).add(src);
     }
@@ -256,6 +307,7 @@ class _AutomationPageState extends State<_AutomationPage> {
       final int i = widget.store.data.accounts.indexWhere((Account a) => a.id == e.key);
       if (i < 0) continue;
       final Account a = widget.store.data.accounts[i];
+      final _AccountDiscovery? seen = _discovered[a.id];
       // The sender is only worth printing where it says something the account's
       // own name does not: printing "CIB" under "CIB" is the same name twice.
       // The sender id as it arrives, shown only where it says something the
@@ -309,14 +361,33 @@ class _AutomationPageState extends State<_AutomationPage> {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(_kindLabel(t, a.kind),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.ink3, height: 1.15, tracking: 0)),
+                  Text(
+                    seen != null
+                        ? '${seen.sender} · ${t.smsCount(seen.count)}'
+                        : (senders.isNotEmpty ? '${senders.join(', ')} · ${_kindLabel(t, a.kind)}' : t.autoNoSenderYet),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.ink3, height: 1.15, tracking: 0),
+                  ),
                 ],
               ),
             ),
-            if (senders.isNotEmpty) ...<Widget>[
+            if (seen != null && !senders.contains(seen.sender.toUpperCase())) ...<Widget>[
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () async {
+                  await widget.store.linkSender(seen.sender, a.id);
+                  if (mounted) setState(() {});
+                },
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: p.accentWash, borderRadius: BorderRadius.circular(9)),
+                  child: Text(t.autoLinkSender,
+                      style: MoneyText.base(p, size: 10.5, w: FontWeight.w700, color: p.accentText, height: 1.1, tracking: 0)),
+                ),
+              ),
+            ] else if (senders.isNotEmpty) ...<Widget>[
               const SizedBox(width: 8),
               Text(senders.join(', '),
                   maxLines: 1,
@@ -631,6 +702,7 @@ class _ImportSheetState extends State<_ImportSheet> {
   /// already knows.
   List<SmsSenderCount> _found = const <SmsSenderCount>[];
   bool _scanning = false;
+  bool _scanRefused = false;
 
   static const List<int> _days = <int>[0, 7, 30, 90, 365];
 
@@ -644,6 +716,9 @@ class _ImportSheetState extends State<_ImportSheet> {
     setState(() => _scanning = true);
     await SmsInbox.refreshPermission();
     final List<SmsSenderCount> found = SmsInbox.granted ? await SmsInbox.scanSenders() : const <SmsSenderCount>[];
+    // Why the list is empty matters: a refused permission and an empty inbox
+    // look the same from here unless we say which one it was.
+    _scanRefused = !SmsInbox.granted;
     if (!mounted) return;
     setState(() {
       _found = found;
@@ -654,7 +729,7 @@ class _ImportSheetState extends State<_ImportSheet> {
         ..clear()
         ..addAll(<String>[
           for (final SmsSenderCount s in found)
-            if (widget.store.data.matchAccount(s.address).account != null) s.address,
+            if (widget.store.data.matchAccount(s.address).account != null || looksLikeBankSender(s.address)) s.address,
         ]);
     });
   }
@@ -691,7 +766,11 @@ class _ImportSheetState extends State<_ImportSheet> {
 
   Future<void> _run() async {
     if (_chosen.isEmpty) {
-      setState(() => _note = widget.t.importNoneChosen);
+      // An empty list is not his fault: say which reason it was, and where the
+      // permission is if that is the one.
+      setState(() => _note = _found.isEmpty
+          ? (_scanRefused ? widget.t.importNothingRead : widget.t.smsNothingAtAll)
+          : widget.t.importNoneChosen);
       return;
     }
     setState(() {

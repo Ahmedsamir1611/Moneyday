@@ -93,6 +93,8 @@ class SmsInbox {
         scanned = (answer['scanned'] as int?) ?? raw.length;
         skippedSender = (answer['skippedSender'] as int?) ?? 0;
         channelAnswered = (answer['permission'] as bool?) ?? true;
+        final String why = (answer['error'] as String?) ?? '';
+        if (why.isNotEmpty) lastError = 'read: $why';
       } else if (answer is List) {
         // An older device side answered with the rows alone.
         raw = answer;
