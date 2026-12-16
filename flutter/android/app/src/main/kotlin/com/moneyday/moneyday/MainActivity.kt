@@ -31,11 +31,39 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "permission" -> result.success(hasPermission())
                 "request" -> requestPermission(result)
+                "openSettings" -> {
+                    // The permission page for this app, for when the prompt will
+                    // not come back. Same shape as the notification one.
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.fromParts("package", packageName, null))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    result.success(true)
+                }
                 "read" -> {
-                    val senders = call.argument<List<String>>("senders") ?: emptyList()
-                    val since = call.argument<Long>("since") ?: 0L
-                    val limit = call.argument<Int>("limit") ?: 200
-                    result.success(read(senders, since, limit))
+                    // Dart sends a number that fits in 32 bits as an int and a
+                    // bigger one as a long. Asking for a fixed type threw a cast
+                    // error on the platform thread for every read with no date
+                    // bound - which is the read the page runs - so the page was
+                    // told the call failed and blamed it on the permission.
+                    // Numbers are read as numbers and converted here.
+                    try {
+                        val senders = (call.argument<List<*>>("senders") ?: emptyList<Any?>())
+                            .mapNotNull { it as? String }
+                        val since = (call.argument<Any?>("since") as? Number)?.toLong() ?: 0L
+                        val limit = (call.argument<Any?>("limit") as? Number)?.toInt() ?: 200
+                        result.success(read(senders, since, limit))
+                    } catch (e: Throwable) {
+                        result.success(
+                            mapOf(
+                                "messages" to emptyList<Map<String, Any?>>(),
+                                "scanned" to 0,
+                                "skippedSender" to 0,
+                                "permission" to hasPermission(),
+                                "error" to (e.javaClass.simpleName + ": " + (e.message ?: "")),
+                            )
+                        )
+                    }
                 }
                 else -> result.notImplemented()
             }

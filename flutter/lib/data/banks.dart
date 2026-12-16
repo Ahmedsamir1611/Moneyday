@@ -5,11 +5,16 @@
 /// of its initial, which is honest and never a wrong image. [asset] is empty on
 /// a monogram.
 class Bank {
-  const Bank(this.id, this.en, this.ar, {this.asset = ''});
+  const Bank(this.id, this.en, this.ar, {this.asset = '', this.wallet = false});
   final String id;
   final String en;
   final String ar;
   final String asset;
+
+  /// A wallet rather than a bank. The picker keeps them in their own section,
+  /// because a man looking for Telda should not have to read thirteen banks to
+  /// find it.
+  final bool wallet;
 
   String name(bool useAr) => useAr && ar.isNotEmpty ? ar : en;
 
@@ -19,6 +24,10 @@ class Bank {
 
 /// Egyptian banks first, then the internationals a phone here is likely to hold.
 const List<Bank> kBanks = <Bank>[
+  // Wallets first in the list, so the picker can take the wallets it finds and
+  // keep the banks in the order below.
+  Bank('telda', 'Telda', 'تيلدا', wallet: true),
+  Bank('vodafonecash', 'Vodafone Cash', 'فودافون كاش', wallet: true),
   Bank('cib', 'CIB', 'بنك CIB', asset: 'assets/banks/cib.png'),
   Bank('nbe', 'National Bank of Egypt', 'البنك الأهلي المصري', asset: 'assets/banks/nbe.png'),
   Bank('banquemisr', 'Banque Misr', 'بنك مصر', asset: 'assets/banks/banquemisr.png'),

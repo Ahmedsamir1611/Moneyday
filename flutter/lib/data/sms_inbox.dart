@@ -33,6 +33,10 @@ class SmsSenderCount {
 /// The phone side, spoken to over a channel the Android activity answers.
 /// On web and on a device that has not granted the permission, every call
 /// returns empty and [granted] stays false, so the page can say so plainly.
+/// What the last read actually did. The page used to infer this from a count
+/// and a flag, and so printed a cause it had never been told.
+enum SmsRead { none, ok, noPermission, error }
+
 class SmsInbox {
   SmsInbox._();
 
@@ -50,6 +54,19 @@ class SmsInbox {
   static int skippedSender = 0;
   static bool channelAnswered = false;
   static String lastError = '';
+  static SmsRead lastOutcome = SmsRead.none;
+
+  /// The system page for this app, for the case where the permission will not
+  /// be granted from inside the app any more and he has to do it himself.
+  static Future<bool> openSystemSettings() async {
+    if (kIsWeb) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('openSettings')) ?? false;
+    } catch (e) {
+      lastError = 'settings: $e';
+      return false;
+    }
+  }
 
   static Future<void> refreshPermission() async {
     if (kIsWeb) return;
@@ -78,7 +95,10 @@ class SmsInbox {
     DateTime? since,
     int limit = 200,
   }) async {
-    if (kIsWeb || !granted) return const <SmsMessage>[];
+    if (kIsWeb || !granted) {
+      lastOutcome = SmsRead.noPermission;
+      return const <SmsMessage>[];
+    }
     try {
       final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
         'senders': senders,
@@ -94,7 +114,7 @@ class SmsInbox {
         skippedSender = (answer['skippedSender'] as int?) ?? 0;
         channelAnswered = (answer['permission'] as bool?) ?? true;
         final String why = (answer['error'] as String?) ?? '';
-        if (why.isNotEmpty) lastError = 'read: $why';
+        if (why.isNotEmpty) lastError = why;
       } else if (answer is List) {
         // An older device side answered with the rows alone.
         raw = answer;
@@ -126,10 +146,20 @@ class SmsInbox {
       readCount = out.length;
       scannedCount = scanned;
       noAmountCount = out.where((SmsMessage m) => m.amount == null).length;
-      lastError = '';
+      // The phone's own verdict, kept as a verdict: refused, failed, or read.
+      if (!channelAnswered) {
+        lastOutcome = SmsRead.noPermission;
+        if (lastError.isEmpty) lastError = 'the phone refused the read';
+      } else if (lastError.isNotEmpty) {
+        lastOutcome = SmsRead.error;
+      } else {
+        lastOutcome = SmsRead.ok;
+        lastError = '';
+      }
       return out;
     } catch (e) {
-      lastError = 'read: $e';
+      lastError = '$e';
+      lastOutcome = SmsRead.error;
       lastCheck = DateTime.now();
       return const <SmsMessage>[];
     }

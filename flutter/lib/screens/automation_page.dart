@@ -49,6 +49,15 @@ class _AutomationPageState extends State<_AutomationPage> {
 
   bool _reading = false;
 
+  /// The name of a bank that is not on the short list, typed by him.
+  final TextEditingController _bankName = TextEditingController();
+
+  @override
+  void dispose() {
+    _bankName.dispose();
+    super.dispose();
+  }
+
 
   Future<void> _discover() async {
     if (widget.store.data.accounts.isEmpty) return;
@@ -502,9 +511,70 @@ class _AutomationPageState extends State<_AutomationPage> {
                 ),
             ],
           ),
+          const SizedBox(height: 10),
+          // The list above is a shortcut, not the limit: any bank he deals with
+          // can be added by typing its name.
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: TextField(
+                    controller: _bankName,
+                    style: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink, height: 1.2, tracking: 0),
+                    cursorColor: kAccent,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addTypedBank(t),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: t.bankAnyName,
+                      hintStyle: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => _addTypedBank(t),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.ring)),
+                  child: Text(t.bankAdd,
+                      style: MoneyText.base(p, size: 12, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0)),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  /// A bank that is not on the short list: its name becomes its identity, and
+  /// the sender keys and the account link are set on its card like any other.
+  Future<void> _addTypedBank(MoneyStrings t) async {
+    final String name = _bankName.text.trim();
+    if (name.isEmpty) return;
+    final String id = 'own-${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
+    if (widget.store.auto.banks.any((AutoBank b) => b.id == id)) {
+      widget.store.showToast(t.bankAlreadyThere);
+      return;
+    }
+    await widget.store.addAutoBank(id: id, en: name, ar: name);
+    _bankName.clear();
+    if (!mounted) return;
+    widget.store.showToast(t.bankAdded(name));
+    setState(() {});
   }
 
   Widget _switch(Palette p, bool on, VoidCallback tap) {
@@ -571,15 +641,32 @@ class _AutomationPageState extends State<_AutomationPage> {
             ),
           ),
           const SizedBox(width: 10),
-          GestureDetector(
-            onTap: _allow,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
-              child: Text(t.smsEnable,
-                  style: MoneyText.base(p, size: 12, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              GestureDetector(
+                onTap: _allow,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
+                  child: Text(t.smsEnable,
+                      style: MoneyText.base(p, size: 12, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
+                ),
+              ),
+              // If Android will not show the prompt again, the app takes him to
+              // the page where the switch lives instead of leaving him to hunt.
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () async {
+                  await SmsInbox.openSystemSettings();
+                  if (mounted) setState(() {});
+                },
+                behavior: HitTestBehavior.opaque,
+                child: Text(t.smsOpenSettings,
+                    style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+              ),
+            ],
           ),
         ],
       ),
@@ -616,10 +703,18 @@ class _AutomationPageState extends State<_AutomationPage> {
                 ),
                 if (!_reading && last != null) ...<Widget>[
                   const SizedBox(height: 2),
+                  // What the phone actually said about the last read: refused,
+                  // failed with this message, or read and found nothing. The
+                  // page used to infer a cause from a count and printed one it
+                  // had never been told.
                   Text(
-                    SmsInbox.scannedCount == 0
-                        ? (SmsInbox.channelAnswered ? t.smsNothingAtAll : t.smsNoPermissionAtRead)
-                        : '${t.smsScanLine(SmsInbox.scannedCount, SmsInbox.readCount)} · ${t.smsSkipped(SmsInbox.otpDropped, SmsInbox.noAmountCount)}',
+                    SmsInbox.lastOutcome == SmsRead.error
+                        ? t.smsReadFailed(SmsInbox.lastError)
+                        : SmsInbox.lastOutcome == SmsRead.noPermission
+                            ? t.smsNoPermissionAtRead
+                            : (SmsInbox.scannedCount == 0
+                                ? t.smsNothingAtAll
+                                : '${t.smsScanLine(SmsInbox.scannedCount, SmsInbox.readCount)} · ${t.smsSkipped(SmsInbox.otpDropped, SmsInbox.noAmountCount)}'),
                     style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0),
                   ),
                 ],
@@ -976,8 +1071,10 @@ class _ImportSheetState extends State<_ImportSheet> {
     if (_chosen.isEmpty) {
       // An empty list is not his fault: say which reason it was, and where the
       // permission is if that is the one.
+      // The body line already says why the list is empty; repeating it in red
+      // below is the screen talking to itself.
       setState(() => _note = _found.isEmpty
-          ? (_scanRefused ? widget.t.importNothingRead : widget.t.smsNothingAtAll)
+          ? (_scanRefused ? widget.t.importNothingRead : '')
           : widget.t.importNoneChosen);
       return;
     }
