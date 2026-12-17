@@ -198,20 +198,12 @@ class MoneyStore extends ChangeNotifier {
       return r.message ?? 'Could not read the account.';
     }
     final dynamic raw = r.payload!['data'];
-    final Map<String, dynamic> decoded = <String, dynamic>{};
-    if (raw is Map<String, dynamic>) {
-      raw.forEach((String k, dynamic v) {
-        if (v is String) {
-          try {
-            decoded[k] = jsonDecode(v);
-          } catch (_) {
-            // A key this build cannot parse is left out rather than guessed.
-          }
-        } else if (v is Map<String, dynamic>) {
-          decoded[k] = v;
-        }
-      });
-    }
+    // The server keys are the prefixed ones ("money-tracker.accounts.v1") and
+    // everything here works in the short names. This used to decode them under
+    // their server keys, which quietly broke the guard below: it looks rows up
+    // by the short key, found nothing, and treated every one of his rows as a
+    // row of ours - so the merge wrote an object twin of each and pushed it.
+    final Map<String, dynamic> decoded = raw is Map<String, dynamic> ? decodePayload(raw) : <String, dynamic>{};
     noteAccountCopy(decoded);
     // The account's copy is merged with this device's, never laid over it.
     // What he typed here and the account does not have yet is kept, and then
@@ -262,7 +254,8 @@ class MoneyStore extends ChangeNotifier {
   /// True when the account holds [id] under [key] as one of the web app's array
   /// rows. Such a row is shown and counted here, and left untouched on a save.
   bool _webRow(String key, String id) {
-    final dynamic list = _lastRemote[key];
+    final String serverKey = kServerKeys[key] ?? key;
+    final dynamic list = _lastRemote[key] ?? _lastRemote[serverKey];
     if (list is! List) return false;
     for (final dynamic row in list) {
       if (row is List && row.isNotEmpty && '${row[0]}' == id) return true;
