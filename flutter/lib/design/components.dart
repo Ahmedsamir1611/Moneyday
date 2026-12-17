@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../data/models.dart';
 import '../data/store.dart';
 import '../screens/profile_page.dart';
@@ -35,7 +37,12 @@ class BrandMark extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.24),
-        child: Image.asset('assets/brand/app_icon.png', width: size, height: size, fit: BoxFit.cover),
+        child: Image.asset(
+          'assets/brand/app_icon.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+        ),
       ),
     );
   }
@@ -43,7 +50,13 @@ class BrandMark extends StatelessWidget {
 
 /// .mt-topbar: brand on the leading edge, round 42px actions on the trailing.
 class TopBar extends StatelessWidget {
-  const TopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[], this.leading});
+  const TopBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const <Widget>[],
+    this.leading,
+  });
   final String title;
   final String? subtitle;
   final List<Widget> actions;
@@ -56,7 +69,12 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Padding(
-      padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 14, Space.page, 8),
+      padding: EdgeInsets.fromLTRB(
+        Space.page,
+        MediaQuery.of(context).padding.top + 14,
+        Space.page,
+        8,
+      ),
       child: Row(
         children: <Widget>[
           // The header mark is a mark, not a button: tapping the logo did
@@ -73,16 +91,31 @@ class TopBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(p, size: 16, w: FontWeight.w600, tracking: -0.02, height: 1.15)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(
+                    p,
+                    size: 16,
+                    w: FontWeight.w600,
+                    tracking: -0.02,
+                    height: 1.15,
+                  ),
+                ),
                 if (subtitle != null) ...<Widget>[
                   const SizedBox(height: 2),
-                  Text(subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.1)),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink3,
+                      height: 1.1,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -91,9 +124,13 @@ class TopBar extends StatelessWidget {
           // One actions row on every screen, in the same order: automation,
           // settings, profile. Screens used to pass their own set, so Home had
           // the automation button and every other header did not.
-          AutomationButton(store: MoneyStore.active ?? MoneyScope.of(context).store),
+          AutomationButton(
+            store: MoneyStore.active ?? MoneyScope.of(context).store,
+          ),
           const SizedBox(width: 8),
-          SettingsButton(store: MoneyStore.active ?? MoneyScope.of(context).store),
+          SettingsButton(
+            store: MoneyStore.active ?? MoneyScope.of(context).store,
+          ),
           const SizedBox(width: 8),
           const ProfileButton(),
         ],
@@ -117,9 +154,21 @@ class ProfileButton extends StatelessWidget {
     final Settings? s = store?.data.settings;
     final String avatar = s?.avatar ?? '';
     final String name = (s?.name ?? '').trim();
-    final String initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final String initial = name.isEmpty
+        ? '?'
+        : name.characters.first.toUpperCase();
     final Widget face = avatar.isEmpty
-        ? Text(initial, style: MoneyText.base(p, size: 15, w: FontWeight.w700, color: p.accentText, height: 1.1, tracking: 0))
+        ? Text(
+            initial,
+            style: MoneyText.base(
+              p,
+              size: 15,
+              w: FontWeight.w700,
+              color: p.accentText,
+              height: 1.1,
+              tracking: 0,
+            ),
+          )
         : ClipOval(
             child: Image.memory(
               base64Decode(avatar),
@@ -135,7 +184,9 @@ class ProfileButton extends StatelessWidget {
       child: Tooltip(
         message: t.profileTitle,
         child: GestureDetector(
-          onTap: store == null ? null : () => showProfilePage(context, store: store),
+          onTap: store == null
+              ? null
+              : () => showProfilePage(context, store: store),
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 42,
@@ -144,7 +195,10 @@ class ProfileButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: p.surface,
               shape: BoxShape.circle,
-              border: Border.all(color: p.accentText.withValues(alpha: 0.55), width: 1.5),
+              border: Border.all(
+                color: p.accentText.withValues(alpha: 0.55),
+                width: 1.5,
+              ),
             ),
             child: face,
           ),
@@ -176,7 +230,15 @@ class PillButton extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: label != null
-            ? Text(label!, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1))
+            ? Text(
+                label!,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  w: FontWeight.w600,
+                  height: 1,
+                ),
+              )
             : Icon(icon, size: 19, color: p.ink),
       ),
     );
@@ -205,7 +267,13 @@ class MonthBar extends StatelessWidget {
                 label,
                 maxLines: 1,
                 textAlign: TextAlign.center,
-                style: MoneyText.base(p, size: 14.5, w: FontWeight.w500, height: 1.2, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 14.5,
+                  w: FontWeight.w500,
+                  height: 1.2,
+                  tracking: 0,
+                ),
               ),
             ),
           ),
@@ -215,7 +283,12 @@ class MonthBar extends StatelessWidget {
     );
   }
 
-  Widget _nav(BuildContext context, IconData icon, VoidCallback? onTap, Palette p) {
+  Widget _nav(
+    BuildContext context,
+    IconData icon,
+    VoidCallback? onTap,
+    Palette p,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -281,7 +354,12 @@ class HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Container(
-      margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      margin: const EdgeInsets.fromLTRB(
+        Space.page,
+        0,
+        Space.page,
+        Space.cardGap,
+      ),
       padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.hero),
@@ -291,9 +369,16 @@ class HeroCard extends StatelessWidget {
           colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
           stops: const <double>[0, 0.55, 1],
         ),
-        border: p.bright ? null : Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        border: p.bright
+            ? null
+            : Border.all(color: Colors.white.withValues(alpha: 0.10)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: p.heroShadow, blurRadius: 40, spreadRadius: -18, offset: const Offset(0, 18)),
+          BoxShadow(
+            color: p.heroShadow,
+            blurRadius: 40,
+            spreadRadius: -18,
+            offset: const Offset(0, 18),
+          ),
         ],
       ),
       child: Column(
@@ -316,15 +401,23 @@ class HeroCard extends StatelessWidget {
                     duration: const Duration(milliseconds: 240),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (Widget kid, Animation<double> a) => FadeTransition(
-                      opacity: a,
-                      child: SlideTransition(
-                        position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero).animate(a),
-                        child: kid,
-                      ),
-                    ),
+                    transitionBuilder: (Widget kid, Animation<double> a) =>
+                        FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.12),
+                              end: Offset.zero,
+                            ).animate(a),
+                            child: kid,
+                          ),
+                        ),
                     child: valueNumber == null
-                        ? Text(value, key: ValueKey<String>(value), style: MoneyText.hero(p))
+                        ? Text(
+                            value,
+                            key: ValueKey<String>(value),
+                            style: MoneyText.hero(p),
+                          )
                         : AnimatedAmount(
                             value: valueNumber!,
                             fromZeroOnFirst: true,
@@ -338,14 +431,30 @@ class HeroCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 7),
-              Text(currency, style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72), height: 1.1)),
+              Text(
+                currency,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.72),
+                  height: 1.1,
+                ),
+              ),
             ],
           ),
           if (contextLine != null) ...<Widget>[
             const SizedBox(height: 7),
             Text(
               contextLine!,
-              style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.74), height: 1.2, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                w: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.74),
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ],
           const SizedBox(height: 15),
@@ -353,7 +462,9 @@ class HeroCard extends StatelessWidget {
             children: <Widget>[
               for (int i = 0; i < cells.length; i++) ...<Widget>[
                 if (i > 0) const SizedBox(width: 9),
-                Expanded(child: _cell(context, p, cells[i].key, cells[i].value)),
+                Expanded(
+                  child: _cell(context, p, cells[i].key, cells[i].value),
+                ),
               ],
             ],
           ),
@@ -361,7 +472,14 @@ class HeroCard extends StatelessWidget {
             const SizedBox(height: 11),
             Text(
               progressLabel!,
-              style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.74), height: 1.2, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 11,
+                w: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.74),
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
             const SizedBox(height: 6),
             ClipRRect(
@@ -381,7 +499,14 @@ class HeroCard extends StatelessWidget {
             const SizedBox(height: 9),
             Text(
               warningLine!,
-              style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: const Color(0xFFFFD9D9), height: 1.2, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                w: FontWeight.w600,
+                color: const Color(0xFFFFD9D9),
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ],
           // The foot row only exists when it carries something the card does
@@ -391,11 +516,24 @@ class HeroCard extends StatelessWidget {
             const SizedBox(height: 13),
             Row(
               children: <Widget>[
-                Text(footLabel.toUpperCase(), style: MoneyText.label(p, color: Colors.white.withValues(alpha: 0.70))),
+                Text(
+                  footLabel.toUpperCase(),
+                  style: MoneyText.label(
+                    p,
+                    color: Colors.white.withValues(alpha: 0.70),
+                  ),
+                ),
                 const Spacer(),
                 Text(
                   '$footValue $currency',
-                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.1, tracking: 0),
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    height: 1.1,
+                    tracking: 0,
+                  ),
                 ),
               ],
             ),
@@ -416,7 +554,13 @@ class HeroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(k.toUpperCase(), style: MoneyText.label(p, color: Colors.white.withValues(alpha: 0.74))),
+          Text(
+            k.toUpperCase(),
+            style: MoneyText.label(
+              p,
+              color: Colors.white.withValues(alpha: 0.74),
+            ),
+          ),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -426,7 +570,18 @@ class HeroCard extends StatelessWidget {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 switchInCurve: Curves.easeOutCubic,
-                child: Text(v, key: ValueKey<String>(v), style: MoneyText.base(p, size: 15.5, w: FontWeight.w600, color: Colors.white, height: 1.1, tracking: 0)),
+                child: Text(
+                  v,
+                  key: ValueKey<String>(v),
+                  style: MoneyText.base(
+                    p,
+                    size: 15.5,
+                    w: FontWeight.w600,
+                    color: Colors.white,
+                    height: 1.1,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
           ),
@@ -446,7 +601,12 @@ class QuickRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      padding: const EdgeInsets.fromLTRB(
+        Space.page,
+        0,
+        Space.page,
+        Space.cardGap,
+      ),
       child: Row(
         children: <Widget>[
           for (int i = 0; i < labels.length; i++) ...<Widget>[
@@ -470,7 +630,17 @@ class QuickRow extends StatelessWidget {
                     const SizedBox(height: 9),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(labels[i], style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink2, height: 1.1, tracking: 0)),
+                      child: Text(
+                        labels[i],
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w500,
+                          color: p.ink2,
+                          height: 1.1,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -485,7 +655,15 @@ class QuickRow extends StatelessWidget {
 
 /// A dark tile in both modes: the goal card.
 class GoalTile extends StatelessWidget {
-  const GoalTile({super.key, required this.kicker, required this.name, required this.saved, required this.target, required this.currency, required this.ofLabel});
+  const GoalTile({
+    super.key,
+    required this.kicker,
+    required this.name,
+    required this.saved,
+    required this.target,
+    required this.currency,
+    required this.ofLabel,
+  });
   final String kicker;
   final String name;
   final double saved;
@@ -498,22 +676,45 @@ class GoalTile extends StatelessWidget {
     final Palette p = MoneyScope.of(context).palette;
     final double pct = target <= 0 ? 0 : (saved / target).clamp(0.0, 1.0);
     return Container(
-      margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      margin: const EdgeInsets.fromLTRB(
+        Space.page,
+        0,
+        Space.page,
+        Space.cardGap,
+      ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
         color: const Color(0xFF101A33),
         borderRadius: BorderRadius.circular(Radii.panel),
         border: Border.all(color: const Color(0x1FFFFFFF)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: const Color(0x66000000), blurRadius: 30, spreadRadius: -18, offset: const Offset(0, 14)),
+          BoxShadow(
+            color: const Color(0x66000000),
+            blurRadius: 30,
+            spreadRadius: -18,
+            offset: const Offset(0, 14),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(kicker.toUpperCase(), style: MoneyText.label(p, color: const Color(0x8FFFFFFF))),
+          Text(
+            kicker.toUpperCase(),
+            style: MoneyText.label(p, color: const Color(0x8FFFFFFF)),
+          ),
           const SizedBox(height: 6),
-          Text(name, style: MoneyText.base(p, size: 15, w: FontWeight.w600, color: Colors.white, height: 1.2, tracking: -0.02)),
+          Text(
+            name,
+            style: MoneyText.base(
+              p,
+              size: 15,
+              w: FontWeight.w600,
+              color: Colors.white,
+              height: 1.2,
+              tracking: -0.02,
+            ),
+          ),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -521,7 +722,17 @@ class GoalTile extends StatelessWidget {
             children: <Widget>[
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: Text(formatMoney(saved), style: MoneyText.base(p, size: 18, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: -0.02)),
+                child: Text(
+                  formatMoney(saved),
+                  style: MoneyText.base(
+                    p,
+                    size: 18,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.1,
+                    tracking: -0.02,
+                  ),
+                ),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -529,7 +740,13 @@ class GoalTile extends StatelessWidget {
                   '$ofLabel ${formatMoney(target)} $currency',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: MoneyText.base(p, size: 11.5, color: const Color(0xA6FFFFFF), height: 1.1, tracking: 0),
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: const Color(0xA6FFFFFF),
+                    height: 1.1,
+                    tracking: 0,
+                  ),
                 ),
               ),
               const SizedBox(width: 5),
@@ -537,19 +754,29 @@ class GoalTile extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 child: Text(
                   '· ${(pct * 100).round()}%',
-                  style: MoneyText.base(p, size: 11.5, color: const Color(0xA6FFFFFF), height: 1.1, tracking: 0),
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: const Color(0xA6FFFFFF),
+                    height: 1.1,
+                    tracking: 0,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Bar(value: pct, height: 6, track: const Color(0x33FFFFFF), fill: Colors.white),
+          Bar(
+            value: pct,
+            height: 6,
+            track: const Color(0x33FFFFFF),
+            fill: Colors.white,
+          ),
         ],
       ),
     );
   }
 }
-
 
 /// A one-line picker: it shows the current choice and opens a list. Used where
 /// the options can grow (accounts, categories), so the row keeps its width and
@@ -726,7 +953,13 @@ Future<int?> showPickerList(
 
 /// A 6px progress bar.
 class Bar extends StatelessWidget {
-  const Bar({super.key, required this.value, this.height = 6, this.track, this.fill});
+  const Bar({
+    super.key,
+    required this.value,
+    this.height = 6,
+    this.track,
+    this.fill,
+  });
   final double value;
   final double height;
   final Color? track;
@@ -768,7 +1001,11 @@ class Bar extends StatelessWidget {
 
 /// A plain surface card with the app's ring and padding.
 class SurfaceCard extends StatelessWidget {
-  const SurfaceCard({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 16)});
+  const SurfaceCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 16),
+  });
   final Widget child;
   final EdgeInsets padding;
 
@@ -776,7 +1013,12 @@ class SurfaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Container(
-      margin: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.cardGap),
+      margin: const EdgeInsets.fromLTRB(
+        Space.page,
+        0,
+        Space.page,
+        Space.cardGap,
+      ),
       padding: padding,
       decoration: cardDecoration(p, radius: Radii.panel),
       child: child,
@@ -796,7 +1038,14 @@ class SectionHead extends StatelessWidget {
     final Palette p = MoneyScope.of(context).palette;
     return Row(
       children: <Widget>[
-        Expanded(child: Text(title, style: MoneyText.h(p), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Expanded(
+          child: Text(
+            title,
+            style: MoneyText.h(p),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         if (link != null)
           GestureDetector(
             onTap: onTap,
@@ -805,7 +1054,11 @@ class SectionHead extends StatelessWidget {
               children: <Widget>[
                 Text(link!, style: MoneyText.link(p)),
                 const SizedBox(width: 2),
-                Icon(Icons.chevron_right_rounded, size: 15, color: p.accentText),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 15,
+                  color: p.accentText,
+                ),
               ],
             ),
           ),
@@ -816,11 +1069,29 @@ class SectionHead extends StatelessWidget {
 
 /// One transaction row: plain glyph, title, sub, amount.
 class MoneyRow extends StatelessWidget {
-  const MoneyRow({super.key, required this.title, required this.sub, required this.amount, required this.isIncome, this.icon, this.iconColor, this.showTop = true, this.onTap, this.onLongPress, this.selected = false, this.note = ''});
+  const MoneyRow({
+    super.key,
+    required this.title,
+    required this.sub,
+    required this.amount,
+    required this.isIncome,
+    this.icon,
+    this.iconColor,
+    this.showTop = true,
+    this.onTap,
+    this.onLongPress,
+    this.selected = false,
+    this.note = '',
+    this.neutral = false,
+  });
   final String title;
   final String sub;
   final String amount;
   final bool isIncome;
+
+  /// Money moving between two of his own accounts: not income, not spending,
+  /// so it carries no sign at all and neither the in nor the out colour.
+  final bool neutral;
   final IconData? icon;
 
   /// A category's own colour, when the icon is a category's mark.
@@ -846,7 +1117,9 @@ class MoneyRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 58),
       decoration: BoxDecoration(
         color: selected ? kAccent.withValues(alpha: 0.14) : null,
-        border: showTop && !selected ? Border(top: BorderSide(color: p.ring)) : null,
+        border: showTop && !selected
+            ? Border(top: BorderSide(color: p.ring))
+            : null,
         borderRadius: selected ? BorderRadius.circular(12) : null,
       ),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -859,9 +1132,14 @@ class MoneyRow extends StatelessWidget {
             height: 30,
             child: Center(
               child: Icon(
-                icon ?? (isIncome ? Icons.south_west_rounded : Icons.north_east_rounded),
+                icon ??
+                    (neutral
+                        ? Icons.swap_horiz_rounded
+                        : (isIncome
+                              ? Icons.south_west_rounded
+                              : Icons.north_east_rounded)),
                 size: 16,
-                color: iconColor ?? (isIncome ? p.pos : p.ink3),
+                color: iconColor ?? (isIncome && !neutral ? p.pos : p.ink3),
               ),
             ),
           ),
@@ -871,9 +1149,31 @@ class MoneyRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.25, tracking: -0.01)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: FontWeight.w600,
+                    height: 1.25,
+                    tracking: -0.01,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.ink3,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ],
             ),
           ),
@@ -885,12 +1185,29 @@ class MoneyRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  '${isIncome ? '+' : '-'}$amount',
-                  style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: isIncome ? p.pos : p.ink, height: 1.2, tracking: 0),
+                  neutral ? amount : '${isIncome ? '+' : '-'}$amount',
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: FontWeight.w600,
+                    color: isIncome && !neutral ? p.pos : p.ink,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
                 ),
                 if (note.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 2),
-                  Text(note, style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                  Text(
+                    note,
+                    style: MoneyText.base(
+                      p,
+                      size: 10.5,
+                      w: FontWeight.w600,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -920,7 +1237,14 @@ const List<Color> kCategoryHues = <Color>[
 ];
 
 class DonutCard extends StatelessWidget {
-  const DonutCard({super.key, required this.title, required this.link, required this.center, required this.caption, required this.rows});
+  const DonutCard({
+    super.key,
+    required this.title,
+    required this.link,
+    required this.center,
+    required this.caption,
+    required this.rows,
+  });
   final String title;
   final String link;
   final String center;
@@ -930,7 +1254,10 @@ class DonutCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
-    final double total = rows.fold<double>(0, (double a, MapEntry<String, double> e) => a + e.value);
+    final double total = rows.fold<double>(
+      0,
+      (double a, MapEntry<String, double> e) => a + e.value,
+    );
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -944,8 +1271,13 @@ class DonutCard extends StatelessWidget {
                 height: 108,
                 child: CustomPaint(
                   painter: _DonutPainter(
-                    values: rows.map((MapEntry<String, double> e) => e.value).toList(),
-                    colors: <Color>[for (int i = 0; i < rows.length; i++) kCategoryHues[i % kCategoryHues.length]],
+                    values: rows
+                        .map((MapEntry<String, double> e) => e.value)
+                        .toList(),
+                    colors: <Color>[
+                      for (int i = 0; i < rows.length; i++)
+                        kCategoryHues[i % kCategoryHues.length],
+                    ],
                     track: p.track,
                   ),
                   child: Center(
@@ -956,11 +1288,29 @@ class DonutCard extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Directionality(
                             textDirection: TextDirection.ltr,
-                            child: Text(center, style: MoneyText.base(p, size: 15.5, w: FontWeight.w700, height: 1.1, tracking: -0.02)),
+                            child: Text(
+                              center,
+                              style: MoneyText.base(
+                                p,
+                                size: 15.5,
+                                w: FontWeight.w700,
+                                height: 1.1,
+                                tracking: -0.02,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(caption, style: MoneyText.base(p, size: 10, color: p.ink3, height: 1.1, tracking: 0)),
+                        Text(
+                          caption,
+                          style: MoneyText.base(
+                            p,
+                            size: 10,
+                            color: p.ink3,
+                            height: 1.1,
+                            tracking: 0,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -978,21 +1328,53 @@ class DonutCard extends StatelessWidget {
                             Container(
                               width: 8,
                               height: 8,
-                              decoration: BoxDecoration(color: kCategoryHues[i % kCategoryHues.length], shape: BoxShape.circle),
+                              decoration: BoxDecoration(
+                                color: kCategoryHues[i % kCategoryHues.length],
+                                shape: BoxShape.circle,
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(rows[i].key, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.2, tracking: 0)),
+                              child: Text(
+                                rows[i].key,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MoneyText.base(
+                                  p,
+                                  size: 12.5,
+                                  color: p.ink2,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 6),
-                            Text(formatMoney(rows[i].value), style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                            Text(
+                              formatMoney(rows[i].value),
+                              style: MoneyText.base(
+                                p,
+                                size: 12.5,
+                                w: FontWeight.w600,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     if (total == 0)
                       Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text(caption, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.3, tracking: 0)),
+                        child: Text(
+                          caption,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            color: p.ink3,
+                            height: 1.3,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -1006,7 +1388,11 @@ class DonutCard extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  _DonutPainter({required this.values, required this.colors, required this.track});
+  _DonutPainter({
+    required this.values,
+    required this.colors,
+    required this.track,
+  });
   final List<double> values;
   final List<Color> colors;
   final Color track;
@@ -1014,7 +1400,12 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const double stroke = 13;
-    final Rect rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final Rect rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
     final Paint base = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
@@ -1039,12 +1430,18 @@ class _DonutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DonutPainter old) => old.values != values || old.colors != colors;
+  bool shouldRepaint(_DonutPainter old) =>
+      old.values != values || old.colors != colors;
 }
 
 /// Rounded segmented filter, the app's .mt-seg.
 class SegmentedFilter extends StatelessWidget {
-  const SegmentedFilter({super.key, required this.options, required this.index, required this.onChanged});
+  const SegmentedFilter({
+    super.key,
+    required this.options,
+    required this.index,
+    required this.onChanged,
+  });
   final List<String> options;
   final int index;
   final ValueChanged<int> onChanged;
@@ -1073,7 +1470,14 @@ class SegmentedFilter extends StatelessWidget {
               ),
               child: Text(
                 options[i],
-                style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: on ? Colors.white : p.ink2, height: 1, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w500,
+                  color: on ? Colors.white : p.ink2,
+                  height: 1,
+                  tracking: 0,
+                ),
               ),
             ),
           );
@@ -1125,7 +1529,16 @@ class _SearchFieldState extends State<SearchField> {
               children: <Widget>[
                 if (_c.text.isEmpty)
                   IgnorePointer(
-                    child: Text(widget.hint, style: MoneyText.base(p, size: 13.5, color: p.ink3, height: 1.4, tracking: 0)),
+                    child: Text(
+                      widget.hint,
+                      style: MoneyText.base(
+                        p,
+                        size: 13.5,
+                        color: p.ink3,
+                        height: 1.4,
+                        tracking: 0,
+                      ),
+                    ),
                   ),
                 TextField(
                   controller: _c,
@@ -1136,8 +1549,16 @@ class _SearchFieldState extends State<SearchField> {
                   textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
                   textAlign: TextAlign.start,
                   cursorColor: kAccent,
-                  style: MoneyText.base(p, size: 13.5, height: 1.4, tracking: 0),
-                  decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none),
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                  ),
                 ),
               ],
             ),
@@ -1150,7 +1571,12 @@ class _SearchFieldState extends State<SearchField> {
 
 /// A horizontally scrolling chip, .mt-chip.
 class ChipRow extends StatelessWidget {
-  const ChipRow({super.key, required this.labels, required this.index, required this.onChanged});
+  const ChipRow({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+  });
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
@@ -1179,7 +1605,14 @@ class ChipRow extends StatelessWidget {
               ),
               child: Text(
                 labels[i],
-                style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: on ? p.accentText : p.ink2, height: 1, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w500,
+                  color: on ? p.accentText : p.ink2,
+                  height: 1,
+                  tracking: 0,
+                ),
               ),
             ),
           );
@@ -1191,7 +1624,13 @@ class ChipRow extends StatelessWidget {
 
 /// The floating dock, .mt-tabs: 68 high, radius 22, accent bar over the tab.
 class Dock extends StatelessWidget {
-  const Dock({super.key, required this.labels, required this.icons, required this.index, required this.onChanged});
+  const Dock({
+    super.key,
+    required this.labels,
+    required this.icons,
+    required this.index,
+    required this.onChanged,
+  });
   final List<String> labels;
   final List<IconData> icons;
   final int index;
@@ -1213,7 +1652,12 @@ class Dock extends StatelessWidget {
           borderRadius: BorderRadius.circular(Radii.panel),
           border: Border.all(color: p.ring),
           boxShadow: <BoxShadow>[
-            BoxShadow(color: const Color(0xE6030822), blurRadius: 40, spreadRadius: -22, offset: const Offset(0, 18)),
+            BoxShadow(
+              color: const Color(0xE6030822),
+              blurRadius: 40,
+              spreadRadius: -22,
+              offset: const Offset(0, 18),
+            ),
           ],
         ),
         child: Row(
@@ -1236,7 +1680,11 @@ class Dock extends StatelessWidget {
                             scale: i == index ? 1.14 : 1,
                             duration: const Duration(milliseconds: 180),
                             curve: Curves.easeOutBack,
-                            child: Icon(icons[i], size: 20, color: i == index ? kAccent : p.ink3),
+                            child: Icon(
+                              icons[i],
+                              size: 20,
+                              color: i == index ? kAccent : p.ink3,
+                            ),
                           ),
                           const SizedBox(height: 5),
                           FittedBox(
@@ -1244,7 +1692,16 @@ class Dock extends StatelessWidget {
                             child: Text(
                               labels[i],
                               maxLines: 1,
-                              style: MoneyText.base(p, size: 9.5, w: i == index ? FontWeight.w600 : FontWeight.w500, color: i == index ? kAccent : p.ink3, height: 1, tracking: 0),
+                              style: MoneyText.base(
+                                p,
+                                size: 9.5,
+                                w: i == index
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: i == index ? kAccent : p.ink3,
+                                height: 1,
+                                tracking: 0,
+                              ),
                             ),
                           ),
                         ],
@@ -1255,7 +1712,10 @@ class Dock extends StatelessWidget {
                           child: Container(
                             width: 16,
                             height: 3,
-                            decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(99)),
+                            decoration: BoxDecoration(
+                              color: kAccent,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
                           ),
                         ),
                     ],
@@ -1289,7 +1749,17 @@ class PlaceholderBody extends StatelessWidget {
             children: <Widget>[
               Text(title, style: MoneyText.h(p), textAlign: TextAlign.center),
               const SizedBox(height: 6),
-              Text(note, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0), textAlign: TextAlign.center),
+              Text(
+                note,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -1335,39 +1805,64 @@ class CanvasSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Container(height: 1, color: p.ring),
-          if (label.isNotEmpty || value != null || trailing != null) ...<Widget>[
-          const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(child: Text(label.toUpperCase(), style: MoneyText.label(p))),
-              if (value != null)
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(value!, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: valueColor, height: 1.1, tracking: 0)),
+          if (label.isNotEmpty ||
+              value != null ||
+              trailing != null) ...<Widget>[
+            const SizedBox(height: 16),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(label.toUpperCase(), style: MoneyText.label(p)),
                 ),
-              if (trailing != null) ...<Widget>[
-                if (value != null) const SizedBox(width: 12),
-                GestureDetector(
-                  onTap: onTrailing,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        trailing!,
-                        style: onTrailing == null
-                            ? MoneyText.base(p, size: 12, w: FontWeight.w600, color: p.ink3, height: 1.1, tracking: 0)
-                            : MoneyText.link(p),
+                if (value != null)
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      value!,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w600,
+                        color: valueColor,
+                        height: 1.1,
+                        tracking: 0,
                       ),
-                      if (onTrailing != null) ...<Widget>[
-                        const SizedBox(width: 2),
-                        Icon(Icons.chevron_right_rounded, size: 15, color: p.accentText),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
+                if (trailing != null) ...<Widget>[
+                  if (value != null) const SizedBox(width: 12),
+                  GestureDetector(
+                    onTap: onTrailing,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          trailing!,
+                          style: onTrailing == null
+                              ? MoneyText.base(
+                                  p,
+                                  size: 12,
+                                  w: FontWeight.w600,
+                                  color: p.ink3,
+                                  height: 1.1,
+                                  tracking: 0,
+                                )
+                              : MoneyText.link(p),
+                        ),
+                        if (onTrailing != null) ...<Widget>[
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 15,
+                            color: p.accentText,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
           ],
           const SizedBox(height: 12),
           child,
@@ -1379,7 +1874,13 @@ class CanvasSection extends StatelessWidget {
 
 /// One horizontal bar, split by category: readable at a glance.
 class CategoryBar extends StatelessWidget {
-  const CategoryBar({super.key, required this.values, required this.total, this.height = 12, this.colors});
+  const CategoryBar({
+    super.key,
+    required this.values,
+    required this.total,
+    this.height = 12,
+    this.colors,
+  });
   final List<double> values;
   final double total;
   final double height;
@@ -1391,7 +1892,13 @@ class CategoryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     if (total <= 0) {
-      return Container(height: height, decoration: BoxDecoration(color: p.track, borderRadius: BorderRadius.circular(height / 2)));
+      return Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: p.track,
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
+      );
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(height / 2),
@@ -1405,7 +1912,9 @@ class CategoryBar extends StatelessWidget {
               Expanded(
                 flex: (values[i] / total * 1000).round().clamp(1, 1000),
                 child: ColoredBox(
-                  color: (colors != null && i < colors!.length) ? colors![i] : kCategoryHues[i % kCategoryHues.length],
+                  color: (colors != null && i < colors!.length)
+                      ? colors![i]
+                      : kCategoryHues[i % kCategoryHues.length],
                 ),
               ),
             ],
@@ -1445,28 +1954,63 @@ class CategoryShareRow extends StatelessWidget {
     final Palette p = MoneyScope.of(context).palette;
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
-      decoration: BoxDecoration(border: showTop ? Border(top: BorderSide(color: p.ring)) : null),
+      decoration: BoxDecoration(
+        border: showTop ? Border(top: BorderSide(color: p.ring)) : null,
+      ),
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: <Widget>[
           if (icon != null)
             SizedBox(width: 18, child: Icon(icon, size: 15, color: color))
           else
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13, w: FontWeight.w500, height: 1.2, tracking: 0)),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MoneyText.base(
+                p,
+                size: 13,
+                w: FontWeight.w500,
+                height: 1.2,
+                tracking: 0,
+              ),
+            ),
           ),
           if (trailing != null) ...<Widget>[
             Directionality(
               textDirection: TextDirection.ltr,
-              child: Text(trailing!, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+              child: Text(
+                trailing!,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  color: p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
             ),
             const SizedBox(width: 12),
           ],
           Directionality(
             textDirection: TextDirection.ltr,
-            child: Text('${(share * 100).round()}%', style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+            child: Text(
+              '${(share * 100).round()}%',
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                color: p.ink3,
+                height: 1.2,
+                tracking: 0,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           SizedBox(
@@ -1476,7 +2020,13 @@ class CategoryShareRow extends StatelessWidget {
               child: Text(
                 formatMoney(value),
                 textAlign: TextAlign.end,
-                style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  height: 1.2,
+                  tracking: 0,
+                ),
               ),
             ),
           ),
@@ -1581,16 +2131,45 @@ class _BarsPainter extends CustomPainter {
       final ChartPoint pt = points[i];
       final double x = slot * i + slot / 2;
       if (single) {
-        _bar(canvas, x - barW / 2, barW, (pt.b / maxV) * chartH, chartH, colorB, radius);
+        _bar(
+          canvas,
+          x - barW / 2,
+          barW,
+          (pt.b / maxV) * chartH,
+          chartH,
+          colorB,
+          radius,
+        );
       } else {
-        _bar(canvas, x - barW - 0.5, barW, (pt.a / maxV) * chartH, chartH, colorA, radius);
-        _bar(canvas, x + 0.5, barW, (pt.b / maxV) * chartH, chartH, colorB, radius);
+        _bar(
+          canvas,
+          x - barW - 0.5,
+          barW,
+          (pt.a / maxV) * chartH,
+          chartH,
+          colorA,
+          radius,
+        );
+        _bar(
+          canvas,
+          x + 0.5,
+          barW,
+          (pt.b / maxV) * chartH,
+          chartH,
+          colorB,
+          radius,
+        );
       }
       if (pt.tick.isNotEmpty) {
         final TextPainter tp = TextPainter(
           text: TextSpan(
             text: pt.tick,
-            style: TextStyle(fontFamily: kFont, fontFamilyFallback: kFontFallback, fontSize: 9.5, color: tickColor),
+            style: TextStyle(
+              fontFamily: kFont,
+              fontFamilyFallback: kFontFallback,
+              fontSize: 9.5,
+              color: tickColor,
+            ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -1599,17 +2178,30 @@ class _BarsPainter extends CustomPainter {
     }
   }
 
-  void _bar(Canvas canvas, double left, double width, double h, double chartH, Color color, double radius) {
+  void _bar(
+    Canvas canvas,
+    double left,
+    double width,
+    double h,
+    double chartH,
+    Color color,
+    double radius,
+  ) {
     if (h <= 0) return;
     final Rect r = Rect.fromLTWH(left, chartH - h, width, h);
     canvas.drawRRect(
-      RRect.fromRectAndCorners(r, topLeft: Radius.circular(radius), topRight: Radius.circular(radius)),
+      RRect.fromRectAndCorners(
+        r,
+        topLeft: Radius.circular(radius),
+        topRight: Radius.circular(radius),
+      ),
       Paint()..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) => old.points != points || old.single != single;
+  bool shouldRepaint(_BarsPainter old) =>
+      old.points != points || old.single != single;
 }
 
 /// One series drawn as a line: a dot on every point, the fill under it faint,
@@ -1736,7 +2328,10 @@ class _LinePainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: <Color>[color.withValues(alpha: 0.18), color.withValues(alpha: 0)],
+            colors: <Color>[
+              color.withValues(alpha: 0.18),
+              color.withValues(alpha: 0),
+            ],
           ).createShader(Rect.fromLTWH(0, 0, size.width, chartH)),
       );
       canvas.drawPath(
@@ -1765,7 +2360,11 @@ class _LinePainter extends CustomPainter {
       if (progress <= 0 || at > progress + 0.001) continue;
       canvas.drawCircle(pts[i], r, Paint()..color = color);
       if (i == 0 || i == pts.length - 1) {
-        canvas.drawCircle(pts[i], r + 2.6, Paint()..color = color.withValues(alpha: 0.22));
+        canvas.drawCircle(
+          pts[i],
+          r + 2.6,
+          Paint()..color = color.withValues(alpha: 0.22),
+        );
       }
     }
 
@@ -1775,11 +2374,19 @@ class _LinePainter extends CustomPainter {
       final TextPainter tp = TextPainter(
         text: TextSpan(
           text: tick,
-          style: TextStyle(fontFamily: kFont, fontFamilyFallback: kFontFallback, fontSize: 9.5, color: tickColor),
+          style: TextStyle(
+            fontFamily: kFont,
+            fontFamilyFallback: kFontFallback,
+            fontSize: 9.5,
+            color: tickColor,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final double x = (pts[i].dx - tp.width / 2).clamp(0.0, size.width - tp.width);
+      final double x = (pts[i].dx - tp.width / 2).clamp(
+        0.0,
+        size.width - tp.width,
+      );
       tp.paint(canvas, Offset(x, chartH + 3));
     }
 
@@ -1787,7 +2394,12 @@ class _LinePainter extends CustomPainter {
       final TextPainter tp = TextPainter(
         text: TextSpan(
           text: scaleLabel,
-          style: TextStyle(fontFamily: kFont, fontFamilyFallback: kFontFallback, fontSize: 9.5, color: tickColor),
+          style: TextStyle(
+            fontFamily: kFont,
+            fontFamilyFallback: kFontFallback,
+            fontSize: 9.5,
+            color: tickColor,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -1805,7 +2417,8 @@ class _LinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LinePainter old) => old.progress != progress || old.points != points || old.color != color;
+  bool shouldRepaint(_LinePainter old) =>
+      old.progress != progress || old.points != points || old.color != color;
 }
 
 /// Fourteen days from today, with a dot under the days something falls due.
@@ -1931,7 +2544,9 @@ class ModeTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ring))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.ring)),
+      ),
       child: Row(
         children: <Widget>[
           for (int i = 0; i < options.length; i++)
@@ -1959,7 +2574,10 @@ class ModeTabs extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Container(height: 2, color: i == index ? kAccent : Colors.transparent),
+                    Container(
+                      height: 2,
+                      color: i == index ? kAccent : Colors.transparent,
+                    ),
                   ],
                 ),
               ),
@@ -2055,17 +2673,27 @@ class ToastPill extends StatelessWidget {
             opacity: message.isEmpty ? 0 : 1,
             duration: const Duration(milliseconds: 200),
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.78,
+              ),
               child: Semantics(
                 liveRegion: true,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: p.surface2,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: p.ring),
                     boxShadow: <BoxShadow>[
-                      BoxShadow(color: const Color(0x66030822), blurRadius: 26, spreadRadius: -12, offset: const Offset(0, 10)),
+                      BoxShadow(
+                        color: const Color(0x66030822),
+                        blurRadius: 26,
+                        spreadRadius: -12,
+                        offset: const Offset(0, 10),
+                      ),
                     ],
                   ),
                   child: Row(
@@ -2074,8 +2702,15 @@ class ToastPill extends StatelessWidget {
                       Container(
                         width: 18,
                         height: 18,
-                        decoration: BoxDecoration(color: p.pos.withValues(alpha: 0.32), shape: BoxShape.circle),
-                        child: Icon(Icons.check_rounded, size: 14, color: kAccent),
+                        decoration: BoxDecoration(
+                          color: p.pos.withValues(alpha: 0.32),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 14,
+                          color: kAccent,
+                        ),
                       ),
                       const SizedBox(width: 7),
                       Flexible(
@@ -2083,7 +2718,13 @@ class ToastPill extends StatelessWidget {
                           message,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w600,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
                         ),
                       ),
                     ],

@@ -147,8 +147,19 @@ class Entry {
     if (rawCat is String) {
       cat = rawCat;
     } else {
-      final int at = _num(rawCat).toInt();
-      if (at >= 0 && at < cats.length) cat = cats[at].id;
+      // A number here is an id first and a position only when it is not one.
+      // His document numbers its categories: row 2 of 29 November carries 44,
+      // the id of Uncategorized, and reading 44 as a position landed it on the
+      // 45th category of the app's own tree - Laundry - so five transfers were
+      // titled and filed as laundry. A position is still honoured for an older
+      // document that stored one, but only when no category has that id.
+      final int n = _num(rawCat).toInt();
+      final String asId = '$n';
+      if (cats.any((Category c) => c.id == asId)) {
+        cat = asId;
+      } else if (n >= 0 && n < cats.length) {
+        cat = cats[n].id;
+      }
     }
     final String date =
         '${compact.substring(0, 4)}-${compact.substring(4, 6)}-${compact.substring(6)}';

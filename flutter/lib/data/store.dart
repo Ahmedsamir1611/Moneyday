@@ -2598,8 +2598,16 @@ class MoneyStore extends ChangeNotifier {
   /// a name.
   List<Entry> billPayments(Bill bill, String month) {
     final String name = bill.name.trim().toLowerCase();
+    final int start = data.settings.monthStart;
     return data.entries.where((Entry e) {
-      if (e.type != 'out' || e.month != month) return false;
+      // The period a payment belongs to is the period its DATE falls in, not
+      // the calendar month it is dated. With a month that starts on the 25th,
+      // a payment on 1 December belongs to 25 Nov - 24 Dec, and reading its
+      // calendar month credited it to 25 Dec - 24 Jan: the bill then showed
+      // unpaid in the cycle it was paid in and paid in the next one.
+      if (e.type != 'out' || periodKeyOfDate(e.date, start) != month) {
+        return false;
+      }
       if (e.billId.isNotEmpty) return e.billId == bill.id;
       // The fallback, for a payment that came back from the web app with our
       // id stripped: it has to agree on the name, the money and the account.
@@ -2625,7 +2633,11 @@ class MoneyStore extends ChangeNotifier {
   /// Payments that name a bill which no longer exists, so the screen can name
   /// them instead of letting them disappear.
   List<Entry> orphanPayments(String month) => data.entries.where((Entry e) {
-    if (e.type != 'out' || e.month != month || e.billId.isEmpty) return false;
+    if (e.type != 'out' ||
+        periodKeyOfDate(e.date, data.settings.monthStart) != month ||
+        e.billId.isEmpty) {
+      return false;
+    }
     return !data.bills.any((Bill b) => b.id == e.billId);
   }).toList();
 
