@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/attachments.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../design/theme.dart';
@@ -117,53 +118,99 @@ Future<void> _renameSheet({
   final TextEditingController name = TextEditingController(text: cat.name(ar));
   name.selection = TextSelection(baseOffset: 0, extentOffset: name.text.length);
   final TextEditingController emoji = TextEditingController(text: cat.emoji);
+  String pic = cat.pic;
   await showModalBottomSheet<void>(
     useSafeArea: true,
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (BuildContext ctx) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-      child: Directionality(
-        textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-        child: _panel(
-          ctx,
-          p,
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                t.editCategoryTitle,
-                style: MoneyText.base(
-                  p,
-                  size: 15,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.ring),
+    builder: (BuildContext ctx) => StatefulBuilder(
+      builder: (BuildContext ctx, void Function(void Function()) setSheet) =>
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: Directionality(
+              textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+              child: _panel(
+                ctx,
+                p,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      t.editCategoryTitle,
+                      style: MoneyText.base(
+                        p,
+                        size: 15,
+                        w: FontWeight.w700,
+                        height: 1.2,
+                        tracking: 0,
                       ),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Container(
+                            height: 48,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: p.surface2,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: p.ring),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: TextField(
+                                    controller: name,
+                                    autofocus: true,
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 14,
+                                      w: FontWeight.w600,
+                                      height: 1.2,
+                                      tracking: 0,
+                                    ),
+                                    decoration: InputDecoration(
+                                      isCollapsed: true,
+                                      border: InputBorder.none,
+                                      hintText: t.newCategoryHint,
+                                      hintStyle: MoneyText.base(
+                                        p,
+                                        size: 13,
+                                        color: p.ink3,
+                                        height: 1.2,
+                                        tracking: 0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        // Any character his own keyboard can produce, not a fixed
+                        // set. Clearing it brings the icon name back.
+                        Container(
+                          width: 64,
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: p.surface2,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.ring),
+                          ),
+                          child: Center(
                             child: TextField(
-                              controller: name,
-                              autofocus: true,
+                              controller: emoji,
+                              textAlign: TextAlign.center,
                               style: MoneyText.base(
                                 p,
-                                size: 14,
+                                size: 18,
                                 w: FontWeight.w600,
                                 height: 1.2,
                                 tracking: 0,
@@ -171,10 +218,10 @@ Future<void> _renameSheet({
                               decoration: InputDecoration(
                                 isCollapsed: true,
                                 border: InputBorder.none,
-                                hintText: t.newCategoryHint,
+                                hintText: t.emojiHint,
                                 hintStyle: MoneyText.base(
                                   p,
-                                  size: 13,
+                                  size: 16,
                                   color: p.ink3,
                                   height: 1.2,
                                   tracking: 0,
@@ -182,91 +229,141 @@ Future<void> _renameSheet({
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  // Any character his own keyboard can produce, not a fixed
-                  // set. Clearing it brings the icon name back.
-                  Container(
-                    width: 64,
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: p.surface2,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Center(
-                      child: TextField(
-                        controller: emoji,
-                        textAlign: TextAlign.center,
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        t.emojiLabel,
                         style: MoneyText.base(
                           p,
-                          size: 18,
-                          w: FontWeight.w600,
+                          size: 11.5,
+                          w: FontWeight.w500,
+                          color: p.ink3,
                           height: 1.2,
                           tracking: 0,
                         ),
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                          hintText: t.emojiHint,
-                          hintStyle: MoneyText.base(
-                            p,
-                            size: 16,
-                            color: p.ink3,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // The picture: chosen on the phone, stored outside the document,
+                    // and the category keeps only its key.
+                    GestureDetector(
+                      onTap: () async {
+                        if (!canPickPicture) return;
+                        final PickedPicture got = await pickPicture();
+                        if (!got.ok) return;
+                        await store.setCategoryPicture(cat.id, got.key);
+                        if (ctx.mounted) setSheet(() => pic = got.key);
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.ring),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              pic.isEmpty
+                                  ? Icons.image_outlined
+                                  : Icons.check_circle_rounded,
+                              size: 18,
+                              color: pic.isEmpty ? p.ink3 : p.accentText,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                !canPickPicture
+                                    ? t.pictureWebOnly
+                                    : (pic.isEmpty
+                                          ? t.pictureLabel
+                                          : t.pictureSaved),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 12.5,
+                                  w: FontWeight.w600,
+                                  color: !canPickPicture
+                                      ? p.ink3
+                                      : (pic.isEmpty ? p.ink : p.accentText),
+                                  height: 1.25,
+                                  tracking: 0,
+                                ),
+                              ),
+                            ),
+                            if (pic.isNotEmpty && canPickPicture)
+                              GestureDetector(
+                                onTap: () async {
+                                  await store.setCategoryPicture(cat.id, '');
+                                  if (ctx.mounted) setSheet(() => pic = '');
+                                },
+                                behavior: HitTestBehavior.opaque,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    t.pictureRemove,
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 11.5,
+                                      w: FontWeight.w600,
+                                      color: p.neg,
+                                      height: 1.2,
+                                      tracking: 0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  t.emojiLabel,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    w: FontWeight.w500,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
+                    const SizedBox(height: 12),
+                    _primaryButton(
+                      ctx,
+                      p,
+                      label: t.save,
+                      onTap: () async {
+                        await store.editCategory(
+                          cat.id,
+                          name: name.text,
+                          emoji: emoji.text,
+                          ar: ar,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _cancelButton(ctx, p, t),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              _primaryButton(
-                ctx,
-                p,
-                label: t.save,
-                onTap: () async {
-                  await store.editCategory(
-                    cat.id,
-                    name: name.text,
-                    emoji: emoji.text,
-                    ar: ar,
-                  );
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-              ),
-              const SizedBox(height: 8),
-              _cancelButton(ctx, p, t),
-            ],
+            ),
           ),
-        ),
-      ),
     ),
   );
   name.dispose();
   emoji.dispose();
 }
+
+/// The edit sheet on its own, for the review hook and for anything that wants
+/// to open it without the action sheet in front of it.
+Future<void> showCategoryEdit({
+  required BuildContext context,
+  required MoneyStore store,
+  required Palette p,
+  required MoneyStrings t,
+  required bool ar,
+  required Category cat,
+}) =>
+    _renameSheet(context: context, store: store, p: p, t: t, ar: ar, cat: cat);
 
 // ------------------------------------------------------------------ move
 

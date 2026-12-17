@@ -25,8 +25,10 @@ class MainActivity : FlutterFragmentActivity() {
     private val filesChannel = "moneyday/files"
     private val requestCode = 7301
     private val pickCode = 7302
+    private val imageCode = 7303
     private var pendingResult: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingImage: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -76,6 +78,15 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, filesChannel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickCsv" -> pickCsv(result)
+                "pickImage" -> pickImage(result)
+                "readAttachment" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    result.success(readAttachment(key))
+                }
+                "deleteAttachment" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    result.success(deleteAttachment(key))
+                }
                 else -> result.notImplemented()
             }
         }
@@ -148,8 +159,119 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /// The picture store: one JPEG per key, in the app's own folder. The
+    /// document only ever holds the key, so a picture never lands in the
+    /// ledger.
+    private fun attachmentsDir(): java.io.File {
+        val dir = java.io.File(filesDir, "attachments")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    /// A key is generated here and is only ever made of hex digits, so a key
+    /// that arrives from Dart can never name a path outside this folder.
+    private fun safeKey(key: String): String? {
+        if (key.isEmpty() || key.length > 40) return null
+        for (c in key) {
+            if (!(c.isLetterOrDigit())) return null
+        }
+        return key
+    }
+
+    private fun readAttachment(key: String): Any? {
+        val k = safeKey(key) ?: return null
+        return try {
+            val f = java.io.File(attachmentsDir(), "$k.jpg")
+            if (!f.exists()) null else f.readBytes()
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    private fun deleteAttachment(key: String): Boolean {
+        val k = safeKey(key) ?: return false
+        return try {
+            java.io.File(attachmentsDir(), "$k.jpg").delete()
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /// Shrinks to a longest side of 1200 and hands back a JPEG, the same limit
+    /// the web app applies before it stores a picture. Decoding is done twice:
+    /// once for the bounds so a 12-megapixel photo is not held whole, then at
+    /// the sample size that gets it close.
+    private fun decodeScaled(raw: ByteArray, maxSide: Int): android.graphics.Bitmap? {
+        val bounds = android.graphics.BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= maxSide || bounds.outHeight / (sample * 2) >= maxSide) {
+            sample *= 2
+        }
+        val opts = android.graphics.BitmapFactory.Options()
+        opts.inSampleSize = sample
+        val decoded = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size, opts) ?: return null
+        val longest = kotlin.math.max(decoded.width, decoded.height)
+        if (longest <= maxSide) return decoded
+        val scale = maxSide.toFloat() / longest.toFloat()
+        val w = kotlin.math.max(1, (decoded.width * scale).toInt())
+        val h = kotlin.math.max(1, (decoded.height * scale).toInt())
+        val scaled = android.graphics.Bitmap.createScaledBitmap(decoded, w, h, true)
+        if (scaled !== decoded) decoded.recycle()
+        return scaled
+    }
+
+    private fun pickImage(result: MethodChannel.Result) {
+        if (pendingImage != null) {
+            result.error("busy", "A picture chooser is already open.", null)
+            return
+        }
+        pendingImage = result
+        val intent = android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        try {
+            startActivityForResult(intent, imageCode)
+        } catch (e: Throwable) {
+            pendingImage = null
+            result.success(mapOf("error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == imageCode) {
+            val pending = pendingImage
+            pendingImage = null
+            if (pending == null) return
+            if (resultCode != android.app.Activity.RESULT_OK) {
+                pending.success(mapOf("cancelled" to true))
+                return
+            }
+            val uri = data?.data
+            if (uri == null) {
+                pending.success(mapOf("error" to "The chooser returned no picture."))
+                return
+            }
+            try {
+                val raw = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("The picture could not be opened.")
+                val bmp = decodeScaled(raw, 1200)
+                    ?: return pending.success(mapOf("error" to "That file is not a picture the app can read."))
+                val out = java.io.ByteArrayOutputStream()
+                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, out)
+                val jpeg = out.toByteArray()
+                val key = "p" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+                java.io.File(attachmentsDir(), "$key.jpg").writeBytes(jpeg)
+                pending.success(mapOf("key" to key, "w" to bmp.width, "h" to bmp.height, "bytes" to jpeg.size))
+            } catch (e: Throwable) {
+                pending.success(mapOf("error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))
+            }
+            return
+        }
         if (requestCode != pickCode) return
         val pending = pendingPick
         pendingPick = null

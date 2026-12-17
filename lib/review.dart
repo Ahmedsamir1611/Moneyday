@@ -111,6 +111,10 @@ bool reviewMultiCurrency = false;
 /// entry form first.
 String reviewCatManage = '';
 
+/// Review only: opens the category edit sheet (name, emoji, picture) for this
+/// category id.
+String reviewCatEdit = '';
+
 /// Review only: opens the delete walk for this category id, straight to the
 /// first entry, so a capture can show a row mid-walk.
 String reviewCatWalk = '';

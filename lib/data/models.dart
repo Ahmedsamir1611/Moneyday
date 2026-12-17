@@ -334,6 +334,7 @@ class Category {
     this.group = '',
     this.icon = '',
     this.emoji = '',
+    this.pic = '',
   });
   final String id;
   final String en;
@@ -350,6 +351,12 @@ class Category {
   /// category he made then still draws something recognisable.
   final String emoji;
 
+  /// The key of a picture he chose, if any - a key and nothing else. The bytes
+  /// live in the app's own attachment store, never in the document, so his
+  /// ledger keeps the size it has. The web app ignores a key it does not know
+  /// and draws `icon`, so a document written here still reads there.
+  final String pic;
+
   bool get isMain => group.isEmpty;
 
   String name(bool useAr) => useAr && ar.isNotEmpty ? ar : en;
@@ -362,6 +369,7 @@ class Category {
         group: group ?? this.group,
         icon: icon ?? this.icon,
         emoji: emoji,
+        pic: pic,
       );
 
   factory Category.fromJson(Map<String, dynamic> j) => Category(
@@ -371,6 +379,7 @@ class Category {
     group: _str(j['g'] ?? j['group']),
     icon: _str(j['ic'] ?? j['icon']),
     emoji: _str(j['emoji'] ?? j['e']),
+    pic: _str(j['pic']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -380,6 +389,7 @@ class Category {
     if (group.isNotEmpty) 'g': group,
     if (icon.isNotEmpty) 'ic': icon,
     if (emoji.isNotEmpty) 'emoji': emoji,
+    if (pic.isNotEmpty) 'pic': pic,
   };
 }
 

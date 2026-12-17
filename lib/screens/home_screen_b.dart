@@ -101,6 +101,24 @@ class HomeScreenB extends StatelessWidget {
       });
     }
 
+    if (reviewCatEdit.isNotEmpty && !_catFired) {
+      _catFired = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Category? cat;
+        for (final Category c in d.categories) {
+          if (c.id == reviewCatEdit) cat = c;
+        }
+        if (cat == null) return;
+        showCategoryEdit(
+          context: context,
+          store: store,
+          p: p,
+          t: t,
+          ar: ar,
+          cat: cat,
+        );
+      });
+    }
     if ((reviewCatManage.isNotEmpty || reviewCatWalk.isNotEmpty) &&
         !_catFired) {
       _catFired = true;

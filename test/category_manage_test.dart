@@ -138,6 +138,27 @@ void main() {
     expect(s.data.categories.any((Category c) => c.id == 'net'), isFalse);
   });
 
+  test('a picture is a key on the category, never bytes, and it round-trips through the document', () async {
+    final MoneyStore s = await fresh();
+    expect(await s.setCategoryPicture('coffee', 'pabc123456789'), isTrue);
+    final Map<String, dynamic> row = byId(s, 'coffee').toJson();
+    expect(row['pic'], 'pabc123456789');
+    expect(row.length, lessThan(8), reason: 'the row carries a key, not an image');
+    final Category back = Category.fromJson(row);
+    expect(back.pic, 'pabc123456789');
+    expect(back.icon, 'cup', reason: 'the icon name stays, so the web app still draws a mark');
+    expect(s.entriesUsing('coffee'), 2, reason: 'pointing at a picture changes no entry');
+  });
+
+  test('clearing a picture leaves the icon in place', () async {
+    final MoneyStore s = await fresh();
+    await s.setCategoryPicture('coffee', 'pabc123456789');
+    expect(await s.setCategoryPicture('coffee', ''), isTrue);
+    expect(byId(s, 'coffee').pic, '');
+    expect(byId(s, 'coffee').icon, 'cup');
+    expect(byId(s, 'coffee').toJson().containsKey('pic'), isFalse);
+  });
+
   test('a move reorders inside its group and keeps the entries', () async {
     final MoneyStore s = await fresh();
     expect(kids(s, 'life'), <String>['food', 'coffee']);

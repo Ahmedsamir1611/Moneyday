@@ -790,6 +790,14 @@ class MoneyStrings {
   String get editCategoryTitle => ar ? 'عدّل التصنيف' : 'Edit category';
   String get emojiLabel => ar ? 'إيموجي' : 'Emoji';
   String get emojiHint => '😀';
+  String get pictureLabel => ar ? 'صورة من تليفونك' : 'Picture from your phone';
+  String get pictureSaved => ar ? 'صورة متحفظة' : 'Picture saved';
+  String get pictureRemove => ar ? 'شيل الصورة' : 'Remove the picture';
+  String get pictureWebOnly => ar
+      ? 'الصورة بتتختار من على التليفون. هنا في المتصفح مش متاح.'
+      : 'A picture is chosen on the phone. The browser build cannot open a chooser.';
+  String get pictureFailed =>
+      ar ? 'الصورة مجتش' : 'The picture did not come through';
   String get moveCategory => ar ? 'نقله' : 'Move';
   String get moveUp => ar ? 'فوق شوية' : 'Move up';
   String get moveDown => ar ? 'تحت شوية' : 'Move down';

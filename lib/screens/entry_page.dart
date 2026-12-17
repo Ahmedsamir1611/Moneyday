@@ -9,6 +9,7 @@ import '../design/theme.dart';
 import 'scroll_time_picker.dart';
 import 'category_manage.dart';
 import '../design/tokens.dart';
+import '../design/category_pic.dart';
 import '../i18n/strings.dart';
 
 /// The entry form as the web app has it: a full page with a bar at the top, the
@@ -1352,20 +1353,15 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Widget _catGlyph(Palette p, Category c, {double size = 19, Color? color}) {
-    final Color col = color ?? p.ink2;
-    // A category made before the tree carried one character instead of an icon.
-    if (c.icon.isEmpty && c.emoji.isNotEmpty) {
-      return Text(
-        c.emoji,
-        style: MoneyText.base(p, size: size - 2, height: 1.1, tracking: 0),
-      );
-    }
-    return Icon(
-      categoryIcon(c.icon.isNotEmpty ? c.icon : c.id),
+    // A picture he chose, then an emoji, then the built-in icon.
+    return CategoryMark(
+      category: c,
       size: size,
-      color: col,
+      color: color ?? p.ink2,
+      iconFor: categoryIcon,
     );
   }
+
 
   /// What the entry will be saved with: his pick if he made one, otherwise the
   /// suggestion, otherwise the default the form opened with.

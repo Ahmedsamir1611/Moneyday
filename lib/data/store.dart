@@ -970,6 +970,28 @@ class MoneyStore extends ChangeNotifier {
       group: c.group,
       icon: c.icon,
       emoji: one,
+      pic: c.pic,
+    );
+    await persist();
+    return true;
+  }
+
+  /// Points a category at a picture in the attachment store, or clears it with
+  /// an empty key. Only the key is written, so the document never grows by an
+  /// image.
+  Future<bool> setCategoryPicture(String id, String key) async {
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return false;
+    final Category c = data.categories[i];
+    if (c.pic == key) return true;
+    data.categories[i] = Category(
+      id: c.id,
+      en: c.en,
+      ar: c.ar,
+      group: c.group,
+      icon: c.icon,
+      emoji: c.emoji,
+      pic: key,
     );
     await persist();
     return true;
