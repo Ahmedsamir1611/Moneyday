@@ -1046,15 +1046,13 @@ class _GoalBlock extends StatelessWidget {
   }
 }
 
-/// The accounts block, read as a chart: the total leads, a pie splits it by
-/// account, and each account sits under it with its share and its balance.
+/// The accounts block: one donut, one list, and nothing printed twice.
 ///
-/// It draws itself in when Home opens, on the same short curve the rest of the
-/// app uses, and a slice answers the finger: pressing one lifts it, names the
-/// account with its share and its balance, and pressing it again - or anywhere
-/// else - returns to the whole. A slice carries its account's initial as well
-/// as its colour, so the pie reads without relying on colour, and an account
-/// with nothing in it yet is a row, never a slice of width zero.
+/// The total lives in the hole of the donut, so there is no separate figure
+/// above it; each account appears once, with its colour, its amount and its
+/// share on one line; and pressing a slice names that account in the middle
+/// while its row goes bold. An account holding nothing keeps its row, muted,
+/// and never takes a slice.
 class _BalancesBlock extends StatefulWidget {
   const _BalancesBlock({
     required this.d,
@@ -1081,9 +1079,8 @@ class _BalancesBlockState extends State<_BalancesBlock>
     duration: kCount,
   )..forward();
 
-  /// Review hook only: `?pieanim=1` replays the draw-in every couple of
-  /// seconds so it can be recorded from a headless browser. A release build has
-  /// no query string, so this never runs on his phone.
+  int? _selected;
+
   void _replayForReview() {
     if (!reviewPieAnim) return;
     Timer.periodic(const Duration(milliseconds: 2200), (Timer t) {
@@ -1097,8 +1094,6 @@ class _BalancesBlockState extends State<_BalancesBlock>
     });
   }
 
-  int? _selected;
-
   @override
   void initState() {
     super.initState();
@@ -1110,10 +1105,6 @@ class _BalancesBlockState extends State<_BalancesBlock>
     _draw.dispose();
     super.dispose();
   }
-
-  List<Account> _holding(Map<String, double> money) => widget.d.balanceAccounts
-      .where((Account a) => (money[a.id] ?? 0) > 0)
-      .toList();
 
   void _tapSlice(
     Offset at,
@@ -1129,8 +1120,9 @@ class _BalancesBlockState extends State<_BalancesBlock>
     if (total <= 0) return;
     final Offset c = Offset(size.width / 2, size.height / 2);
     final Offset d = at - c;
-    // Outside the pie: a press on the background returns to the whole.
-    if (d.distance > size.width / 2 + 6) {
+    final double outer = size.width / 2;
+    final double inner = outer * 0.62;
+    if (d.distance > outer || d.distance < inner) {
       setState(() => _selected = null);
       return;
     }
@@ -1160,188 +1152,98 @@ class _BalancesBlockState extends State<_BalancesBlock>
       0,
       (double a, double b) => a + b,
     );
-    final List<Account> holding = _holding(money);
-    final Account? chosen = _selected != null && _selected! < holding.length
-        ? holding[_selected!]
-        : null;
-    // A colour per account, taken by its place in his list rather than hashed
-    // from its id: hashing gave Cash and Vodafone Cash the same green, and two
-    // slices of one colour cannot be told apart. The order is his account
-    // order, so an account keeps its colour between screens and sessions.
+    final List<Account> holding = accounts
+        .where((Account a) => (money[a.id] ?? 0) > 0)
+        .toList();
     final Map<String, Color> tint = <String, Color>{
       for (int i = 0; i < accounts.length; i++)
         accounts[i].id: kCategoryPalette[i % kCategoryPalette.length],
     };
+    final Account? chosen = _selected != null && _selected! < holding.length
+        ? holding[_selected!]
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        // The figure that leads. When a slice is chosen, the account it belongs
-        // to is named here with its share and its balance.
-        if (chosen == null) ...<Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: <Widget>[
-              Text(
-                formatMoney(total),
-                style: MoneyText.base(
-                  p,
-                  size: 26,
-                  w: FontWeight.w700,
-                  height: 1.1,
-                  tracking: -0.02,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                t.currency,
-                style: MoneyText.base(
-                  p,
-                  size: 12,
-                  w: FontWeight.w600,
-                  color: p.ink3,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-            ],
-          ),
-        ] else ...<Widget>[
-          Text(
-            chosen.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: MoneyText.base(
-              p,
-              size: 13,
-              w: FontWeight.w600,
-              color: p.ink2,
-              height: 1.2,
-              tracking: 0,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: <Widget>[
-              Text(
-                formatMoney(money[chosen.id] ?? 0),
-                style: MoneyText.base(
-                  p,
-                  size: 24,
-                  w: FontWeight.w700,
-                  height: 1.1,
-                  tracking: -0.02,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '${t.currency} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
-                style: MoneyText.base(
-                  p,
-                  size: 11.5,
-                  w: FontWeight.w600,
-                  color: p.ink3,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            SizedBox(
-              width: 104,
-              height: 104,
-              child: LayoutBuilder(
-                builder: (BuildContext c, BoxConstraints box) {
-                  final Size size = Size(box.maxWidth, box.maxHeight);
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (TapDownDetails e) =>
-                        _tapSlice(e.localPosition, size, holding, money),
-                    child: AnimatedBuilder(
-                      animation: _draw,
-                      builder: (BuildContext c, Widget? _) => CustomPaint(
-                        painter: _PiePainter(
-                          values: <double>[
-                            for (final Account a in holding) money[a.id]!,
-                          ],
-                          // The same map the legend and the rows read, so the
-                          // pie and the legend cannot disagree.
-                          colors: <Color>[
-                            for (final Account a in holding) tint[a.id]!,
-                          ],
-                          labels: <String>[
-                            for (final Account a in holding)
-                              a.name.characters.first.toUpperCase(),
-                          ],
-                          track: p.track,
-                          surface: p.surface,
-                          progress: Curves.easeOutCubic.transform(_draw.value),
-                          selected: _selected,
-                        ),
+        Center(
+          child: SizedBox(
+            width: 148,
+            height: 148,
+            child: LayoutBuilder(
+              builder: (BuildContext c, BoxConstraints box) {
+                final Size size = Size(box.maxWidth, box.maxHeight);
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (TapDownDetails e) =>
+                      _tapSlice(e.localPosition, size, holding, money),
+                  child: AnimatedBuilder(
+                    animation: _draw,
+                    builder: (BuildContext c, Widget? _) => CustomPaint(
+                      painter: _DonutPainter(
+                        values: <double>[
+                          for (final Account a in holding) money[a.id]!,
+                        ],
+                        colors: <Color>[
+                          for (final Account a in holding) tint[a.id]!,
+                        ],
+                        track: p.track,
+                        progress: Curves.easeOutCubic.transform(_draw.value),
+                        selected: _selected,
+                        holeFactor: 0.62,
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  for (int i = 0; i < holding.length; i++)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () =>
-                          setState(() => _selected = _selected == i ? null : i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: tint[holding[i].id]!,
-                                borderRadius: BorderRadius.circular(3),
+                            if (chosen != null) ...<Widget>[
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  chosen.name,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 10,
+                                    w: FontWeight.w600,
+                                    color: p.ink3,
+                                    height: 1.1,
+                                    tracking: 0,
+                                  ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                holding[i].name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: MoneyText.base(
-                                  p,
-                                  size: 11.5,
-                                  w: _selected == i
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: p.ink2,
-                                  height: 1.2,
-                                  tracking: 0,
+                              const SizedBox(height: 2),
+                            ],
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  formatMoney(
+                                    chosen == null
+                                        ? total
+                                        : (money[chosen.id] ?? 0),
+                                  ),
+                                  style: MoneyText.base(
+                                    p,
+                                    size: chosen == null ? 19 : 17,
+                                    w: FontWeight.w700,
+                                    height: 1.05,
+                                    tracking: -0.02,
+                                  ),
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 1),
                             Text(
-                              total > 0
-                                  ? '${((money[holding[i].id]! / total) * 100).round()}%'
-                                  : '',
+                              chosen == null
+                                  ? t.currency
+                                  : '${t.currency} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
                               style: MoneyText.base(
                                 p,
-                                size: 11,
+                                size: 9.5,
                                 w: FontWeight.w600,
                                 color: p.ink3,
-                                height: 1.2,
+                                height: 1.1,
                                 tracking: 0,
                               ),
                             ),
@@ -1349,135 +1251,178 @@ class _BalancesBlockState extends State<_BalancesBlock>
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+                );
+              },
             ),
-          ],
+          ),
         ),
-        const SizedBox(height: 4),
-        for (final Account a in accounts)
-          GestureDetector(
-            onTap: widget.onOpen,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: tint[a.id]!,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      a.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(
-                        p,
-                        size: 12.5,
-                        w: FontWeight.w600,
-                        height: 1.2,
-                        tracking: -0.01,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    (d.balanceOfAccount(a) ?? 0) == 0
-                        ? t.nothingInItYet
-                        : formatMoney(d.balanceOfAccount(a)!),
-                    style: MoneyText.base(
-                      p,
-                      size: 12.5,
-                      w: FontWeight.w600,
-                      color: (d.balanceOfAccount(a) ?? 0) == 0 ? p.ink3 : p.ink,
-                      height: 1.2,
-                      tracking: 0,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        const SizedBox(height: 22),
+        for (int i = 0; i < accounts.length; i++)
+          _row(
+            p,
+            t,
+            d,
+            accounts[i],
+            tint,
+            money,
+            total,
+            holding.indexOf(accounts[i]),
           ),
       ],
     );
   }
+
+  Widget _row(
+    Palette p,
+    MoneyStrings t,
+    MoneyData d,
+    Account a,
+    Map<String, Color> tint,
+    Map<String, double> money,
+    double total,
+    int sliceIndex,
+  ) {
+    final double? balance = d.balanceOfAccount(a);
+    final bool empty = (balance ?? 0) == 0;
+    final bool on = sliceIndex >= 0 && _selected == sliceIndex;
+    return GestureDetector(
+      onTap: widget.onOpen,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                color: tint[a.id],
+                borderRadius: BorderRadius.circular(4),
+                border: on ? Border.all(color: p.ink, width: 1.6) : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                a.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: on ? FontWeight.w700 : FontWeight.w500,
+                  color: empty ? p.ink3 : p.ink,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
+              ),
+            ),
+            if (!empty) ...<Widget>[
+              Text(
+                formatMoney(balance!),
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 34,
+                child: Text(
+                  total > 0 ? '${((money[a.id]! / total) * 100).round()}%' : '',
+                  textAlign: TextAlign.right,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w500,
+                    color: p.ink3,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
+              ),
+            ] else
+              Text(
+                t.nothingInItYet,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// One pie: a colour and an initial per account, a gap between slices so two
-/// neighbours never read as one, the chosen slice lifted out of the ring, and
-/// the whole thing drawn by [progress] so it arrives rather than appearing.
-class _PiePainter extends CustomPainter {
-  const _PiePainter({
+/// One donut: a colour per account, a gap between slices so two neighbours
+/// never read as one, the chosen slice drawn thicker, and the whole ring drawn
+/// by [progress] so it arrives rather than appearing.
+class _DonutPainter extends CustomPainter {
+  const _DonutPainter({
     required this.values,
     required this.colors,
-    required this.labels,
     required this.track,
-    required this.surface,
     required this.progress,
     required this.selected,
+    required this.holeFactor,
   });
   final List<double> values;
   final List<Color> colors;
-  final List<String> labels;
   final Color track;
-  final Color surface;
   final double progress;
   final int? selected;
+  final double holeFactor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final double total = values.fold<double>(0, (double a, double b) => a + b);
     final Offset center = Offset(size.width / 2, size.height / 2);
-    final double radius = size.width / 2;
-    canvas.drawCircle(center, radius, Paint()..color = track);
+    final double outer = size.width / 2;
+    final double width = outer * (1 - holeFactor);
+    final double radius = outer - width / 2;
+    final Paint base = Paint()
+      ..color = track
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    canvas.drawCircle(center, radius, base);
     if (total <= 0 || progress <= 0) return;
     double start = -math.pi / 2;
-    const double gap = 0.03;
+    const double gap = 0.035;
     for (int i = 0; i < values.length; i++) {
       final double sweep = (values[i] / total) * 2 * math.pi * progress;
       if (sweep <= 0) continue;
       final bool on = selected == i;
-      final double r = on ? radius : radius - 2;
-      final Paint slice = Paint()..color = colors[i % colors.length];
+      final Paint slice = Paint()
+        ..color = colors[i % colors.length]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = on ? width + 5 : width
+        ..strokeCap = StrokeCap.butt;
       canvas.drawArc(
-        Rect.fromCircle(center: center, radius: r),
+        Rect.fromCircle(center: center, radius: radius),
         start + gap / 2,
         (sweep - gap).clamp(0.0, 2 * math.pi),
-        true,
+        false,
         slice,
       );
-      // The account's initial sits in its slice, so the pie is readable
-      // without relying on colour.
-      if (sweep > 0.28) {
-        final double mid = start + sweep / 2;
-        final Offset at =
-            center + Offset(math.cos(mid), math.sin(mid)) * (r * 0.66);
-        final TextPainter tp = TextPainter(
-          text: TextSpan(
-            text: labels[i % labels.length],
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
-      }
       start += sweep;
     }
   }
 
   @override
-  bool shouldRepaint(_PiePainter old) =>
+  bool shouldRepaint(_DonutPainter old) =>
       old.progress != progress ||
       old.selected != selected ||
       old.values != values ||
-      old.colors != colors;
+      old.colors != colors ||
+      old.track != track;
 }
