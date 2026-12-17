@@ -1283,6 +1283,7 @@ class MoneyStore extends ChangeNotifier {
         billId: e.billId,
       );
       data.entries.add(copy);
+      noteNewRow('entries', '${copy.id}');
       moved++;
     }
     pendingEntries = keep;
@@ -1876,22 +1877,22 @@ class MoneyStore extends ChangeNotifier {
       );
       if (there) continue;
       seen.add(key);
-      data.entries.add(
-        Entry(
-          id: nextEntryId(),
-          date: r.date,
-          amount: r.amount,
-          type: r.type,
-          categoryId: categoryId,
-          accountId: accountId,
-          toAccountId: toId,
-          merchant: r.merchant,
-          description: r.note,
-          month: r.date.substring(0, 7),
-          time: r.time.isEmpty ? '00:00' : r.time,
-          tags: r.tags,
-        ),
+      final Entry made = Entry(
+        id: nextEntryId(),
+        date: r.date,
+        amount: r.amount,
+        type: r.type,
+        categoryId: categoryId,
+        accountId: accountId,
+        toAccountId: toId,
+        merchant: r.merchant,
+        description: r.note,
+        month: r.date.substring(0, 7),
+        time: r.time.isEmpty ? '00:00' : r.time,
+        tags: r.tags,
       );
+      data.entries.add(made);
+      noteNewRow('entries', '${made.id}');
       written++;
     }
     notifyListeners();
@@ -1981,8 +1982,15 @@ class MoneyStore extends ChangeNotifier {
       // Already added: either this app wrote it, or an entry of the same day,
       // amount, direction and account is already in the ledger - which is how a
       // message imported before, or typed by hand, is recognised.
+      // A message counts as already here only when the row it was written as
+      // is still in the ledger. The mark on its own is not enough: a row a save
+      // dropped, or one he deleted, leaves the mark behind, and the message
+      // would then be refused for ever with nothing to show for it.
+      final int? wroteAs = sms.written[dk];
+      final bool stillHere =
+          wroteAs != null && data.entries.any((Entry e) => e.id == wroteAs);
       final bool dup =
-          sms.written.containsKey(dk) ||
+          stillHere ||
           data.entries.any(
             (Entry e) =>
                 e.date == date &&
@@ -2036,6 +2044,10 @@ class MoneyStore extends ChangeNotifier {
             '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
       );
       data.entries.add(entry);
+      // A row this device made has to say so, or the save path reads it as a
+      // leftover of an old copy and never sends it: the import would show rows
+      // that his account never hears about.
+      noteNewRow('entries', '${entry.id}');
       sms.written[c.dedupeKey] = entry.id;
       sms.collapsed[c.dedupeKey] = sms.collapsed[c.dedupeKey] ?? 1;
       written++;
@@ -2366,6 +2378,7 @@ class MoneyStore extends ChangeNotifier {
         source: 'sms|${m.address}|${m.date.toIso8601String()}',
       );
       data.entries.add(entry);
+      noteNewRow('entries', '${entry.id}');
       sms.written[dk] = entry.id;
       if (ref.isNotEmpty) {
         sms.refs[ref] = entry.id;
@@ -2470,22 +2483,22 @@ class MoneyStore extends ChangeNotifier {
       if (h.id == first.id) continue;
       if (h.amount <= 0) continue;
       final DateTime at = h.at;
-      data.entries.add(
-        Entry(
-          id: nextEntryId(),
-          date:
-              '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
-          amount: h.amount,
-          type: outgoing ? 'out' : 'in',
-          accountId: accountId,
-          merchant: h.merchant.isNotEmpty ? h.merchant : h.sender,
-          description: '',
-          month:
-              '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
-          time:
-              '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
-        ),
+      final Entry made = Entry(
+        id: nextEntryId(),
+        date:
+            '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+        amount: h.amount,
+        type: outgoing ? 'out' : 'in',
+        accountId: accountId,
+        merchant: h.merchant.isNotEmpty ? h.merchant : h.sender,
+        description: '',
+        month:
+            '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+        time:
+            '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
       );
+      data.entries.add(made);
+      noteNewRow('entries', '${made.id}');
       sms.held.removeWhere((HeldSms x) => x.id == h.id);
       written++;
     }
@@ -2526,6 +2539,7 @@ class MoneyStore extends ChangeNotifier {
           '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
     );
     data.entries.add(entry);
+    noteNewRow('entries', '${entry.id}');
     sms.written['taught:${h.id}'] = entry.id;
     // Teaching a message also links its sender to the account he chose: that is
     // the "Link and add" the page offers, and it is why the next message from

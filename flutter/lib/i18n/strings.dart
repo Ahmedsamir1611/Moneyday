@@ -427,6 +427,30 @@ class MoneyStrings {
   String get autoImportSub =>
       ar ? 'من المرسلين اللي تختارهم' : 'From the senders you pick';
   String get autoImportAction => ar ? 'استورد' : 'Import';
+
+  /// What the last press of Import read, and how much of it can be added.
+  String importReadLine(int read, int found) {
+    if (ar) {
+      final String r = read == 1
+          ? 'رسالة واحدة'
+          : read == 2
+          ? 'رسالتين'
+          : (read >= 3 && read <= 10 ? '$read رسايل' : '$read رسالة');
+      final String f = found == 1
+          ? 'واحدة تتضاف'
+          : found == 2
+          ? 'اتنين يتضافوا'
+          : (found >= 3 && found <= 10 ? '$found يتضافوا' : '$found تتضاف');
+      return 'قريت $r · $f';
+    }
+    return 'Read $read ${read == 1 ? 'message' : 'messages'} · $found to add';
+  }
+
+  /// A press that found nothing new says so, rather than looking dead.
+  String importNothingNew(int read) => ar
+      ? (read == 0 ? 'مفيش رسايل اتقريت' : 'مفيش جديد في اللي قريته')
+      : (read == 0 ? 'No messages were read' : 'Nothing new in what I read');
+
   String get autoImportToast =>
       ar ? 'الاستيراد لسه مش موصول' : 'Import is not wired yet';
 

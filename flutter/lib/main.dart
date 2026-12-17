@@ -1,13 +1,16 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+
 import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'i18n/latin_digits.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'data/applock.dart';
 import 'data/models.dart';
 import 'data/auto_notice.dart';
@@ -87,6 +90,7 @@ Future<void> main() async {
   reviewNoTour = q['notour'] == '1';
   reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
   reviewImport = q['import'] ?? '';
+  reviewImportRange = int.tryParse(q['importRange'] ?? '') ?? -1;
   // Review hook: open the Link and add sheet for the first held message, so a
   // capture can show the sheet itself rather than a tap that has to find it.
   reviewLinkHeld = q['linkheld'] == '1';
@@ -102,22 +106,34 @@ Future<void> main() async {
   reviewSelectFirst = q['select'] == '1';
   reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
-  runApp(MoneydayApp(
-    palette: (q['theme'] ?? savedTheme) == 'light' ? Palette.light : Palette.dark,
-    accentId: savedAccent,
-    lang: (q['lang'] ?? savedLang) == 'ar' ? 'ar' : 'en',
-    initialTab: q['screen'] == 'activity'
-        ? 1
-        : (q['screen'] == 'analysis'
-            ? 2
-            : (q['screen'] == 'bills'
-                ? 3
-                : (q['screen'] == 'budgets' ? 4 : (q['screen'] == 'accounts' ? 5 : 0)))),
-  ));
+  runApp(
+    MoneydayApp(
+      palette: (q['theme'] ?? savedTheme) == 'light'
+          ? Palette.light
+          : Palette.dark,
+      accentId: savedAccent,
+      lang: (q['lang'] ?? savedLang) == 'ar' ? 'ar' : 'en',
+      initialTab: q['screen'] == 'activity'
+          ? 1
+          : (q['screen'] == 'analysis'
+                ? 2
+                : (q['screen'] == 'bills'
+                      ? 3
+                      : (q['screen'] == 'budgets'
+                            ? 4
+                            : (q['screen'] == 'accounts' ? 5 : 0)))),
+    ),
+  );
 }
 
 class MoneydayApp extends StatefulWidget {
-  const MoneydayApp({super.key, required this.palette, required this.accentId, required this.lang, this.initialTab = 0});
+  const MoneydayApp({
+    super.key,
+    required this.palette,
+    required this.accentId,
+    required this.lang,
+    this.initialTab = 0,
+  });
   final Palette palette;
   final String accentId;
   final String lang;
@@ -127,7 +143,8 @@ class MoneydayApp extends StatefulWidget {
   State<MoneydayApp> createState() => _MoneydayAppState();
 }
 
-class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _MoneydayAppState extends State<MoneydayApp>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final MoneyStore _store = MoneyStore();
 
   /// A soft dip whenever the accent changes. The whole app repaints at once on
@@ -150,7 +167,8 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The lock follows the app out of the screen: away for longer than the
     // grace period and it asks again, a glance at another app and it does not.
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) appLock.onPaused();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)
+      appLock.onPaused();
   }
 
   @override
@@ -160,6 +178,7 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
     _accentFade.dispose();
     super.dispose();
   }
+
   /// Review hook: ?inset=34 pretends the phone reports a gesture band, so the
   /// dock, the Add button and the scroll padding can be seen clear of it.
   double _inset = 0;
@@ -207,16 +226,20 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       setState(() => _onboarded = reviewNoTour || (seen && !reviewOnboard));
     });
     _store.load().then((_) async {
-          if (!askedLang) _store.uiLang = _store.data.settings.lang;
-          if (!askedTheme) _store.lightTheme = _store.data.settings.theme == 'light';
+      if (!askedLang) _store.uiLang = _store.data.settings.lang;
+      if (!askedTheme)
+        _store.lightTheme = _store.data.settings.theme == 'light';
       // Review entry points for the two new states.
       final Map<String, String> rq = Uri.base.queryParameters;
       if (reviewRemindAsk) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final BuildContext? askCtx = _navKey.currentContext;
           if (askCtx == null) return;
-          showReminderAsk(askCtx,
-              p: _store.lightTheme ? Palette.light : Palette.dark, t: MoneyStrings(_store.uiLang));
+          showReminderAsk(
+            askCtx,
+            p: _store.lightTheme ? Palette.light : Palette.dark,
+            t: MoneyStrings(_store.uiLang),
+          );
         });
       }
       if (rq['gate'] == '1') _store.session = '';
@@ -230,7 +253,8 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
       // Review hook: ?theme=light|dark, so a screen can be looked at in the
       // theme it will be seen in rather than only the harness default.
-      if (rq['theme'] == 'light' || rq['theme'] == 'dark') _store.setTheme(rq['theme']!);
+      if (rq['theme'] == 'light' || rq['theme'] == 'dark')
+        _store.setTheme(rq['theme']!);
       // A build before this one wrote bank messages into the ledger on its own.
       // The list of what it wrote is offered once, on the first launch that can
       // show it, so he does not have to hunt for rows he recognises.
@@ -246,11 +270,14 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       // read elsewhere, so the read can be checked against real rows.
       final String docPath = rq['document'] ?? '';
       if (docPath.isNotEmpty) {
-        http.get(Uri.parse(docPath)).then((http.Response r) {
-          if (r.statusCode != 200) return;
-          final dynamic j = jsonDecode(r.body);
-          if (j is Map<String, dynamic>) _store.applyAccountDocument(j);
-        }).catchError((Object _) {});
+        http
+            .get(Uri.parse(docPath))
+            .then((http.Response r) {
+              if (r.statusCode != 200) return;
+              final dynamic j = jsonDecode(r.body);
+              if (j is Map<String, dynamic>) _store.applyAccountDocument(j);
+            })
+            .catchError((Object _) {});
       }
       // Review hook: ?lock=1 sets a passcode and locks, so the lock screen can
       // be looked at without one being on the phone.
@@ -263,12 +290,16 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       if (rq['lock'] == '1') {
         // `&bio=1` turns the fingerprint on as well, so the state where it is
         // offered before the keypad can be looked at.
-        appLock.setPasscode('123456', withBio: rq['bio'] == '1').then((_) => appLock.lockNow());
+        appLock
+            .setPasscode('123456', withBio: rq['bio'] == '1')
+            .then((_) => appLock.lockNow());
       }
       // A device that is already signed in reads the account before anything is
       // shown, so a second launch opens on his numbers rather than on what the
       // last launch cached.
-      if (_store.session == 'account' && _store.accountToken.isNotEmpty && _store.accountToken != 'review') {
+      if (_store.session == 'account' &&
+          _store.accountToken.isNotEmpty &&
+          _store.accountToken != 'review') {
         _store.loadFromAccount();
       }
       // The badge comes from the account's own record, so a launch asks it
@@ -280,56 +311,76 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       // they survive a reboot and follow anything paid or paused elsewhere.
       _store.syncBillReminders();
       // Says it once, so a ledger that came back smaller is not a mystery.
-      if (_store.demoCleared) _store.showToast(MoneyStrings(_store.uiLang).demoClearedNote);
+      if (_store.demoCleared)
+        _store.showToast(MoneyStrings(_store.uiLang).demoClearedNote);
       if (reviewAddGoal) {
-        _store.saveGoal(Goal(
-          id: _store.nextGoalId(),
-          name: 'Trip to Alexandria',
-          saved: 3000,
-          target: 9000,
-        ));
+        _store.saveGoal(
+          Goal(
+            id: _store.nextGoalId(),
+            name: 'Trip to Alexandria',
+            saved: 3000,
+            target: 9000,
+          ),
+        );
       }
       if (reviewMultiCurrency) {
-        _store.data.accounts.add(Account(
-          id: _store.nextAccountId(),
-          name: 'HSBC London',
-          kind: 'bank',
-          opening: 1200,
-          currency: 'USD',
-        ));
-        _store.data.entries.add(Entry(
-          id: _store.nextEntryId(),
-          date: '${_store.data.month}-05',
-          amount: 300,
-          type: 'out',
-          categoryId: 'flights',
-          accountId: 'a4',
-          merchant: 'British Airways',
-          month: _store.data.month,
-          time: '10:00',
-        ));
+        _store.data.accounts.add(
+          Account(
+            id: _store.nextAccountId(),
+            name: 'HSBC London',
+            kind: 'bank',
+            opening: 1200,
+            currency: 'USD',
+          ),
+        );
+        _store.data.entries.add(
+          Entry(
+            id: _store.nextEntryId(),
+            date: '${_store.data.month}-05',
+            amount: 300,
+            type: 'out',
+            categoryId: 'flights',
+            accountId: 'a4',
+            merchant: 'British Airways',
+            month: _store.data.month,
+            time: '10:00',
+          ),
+        );
       }
       if (reviewAddEntry.isNotEmpty) {
         // The same store call the sheet's Save makes.
         final DateTime n = DateTime.now();
-        final String day = '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
-        _store.upsertEntry(Entry(
-          id: _store.nextEntryId(),
-          date: day,
-          amount: 480,
-          type: reviewAddEntry,
-          categoryId: reviewAddEntry == 'out' ? 'c1' : (reviewAddEntry == 'in' ? 'c6' : ''),
-          accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
-          toAccountId: reviewAddEntry == 'xfer' && _store.data.accounts.length > 1 ? _store.data.accounts[1].id : '',
-          merchant: reviewAddEntry == 'xfer' ? '' : 'Groceries run',
-          month: day.substring(0, 7),
-          time: '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
-        ));
+        final String day =
+            '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+        _store.upsertEntry(
+          Entry(
+            id: _store.nextEntryId(),
+            date: day,
+            amount: 480,
+            type: reviewAddEntry,
+            categoryId: reviewAddEntry == 'out'
+                ? 'c1'
+                : (reviewAddEntry == 'in' ? 'c6' : ''),
+            accountId: _store.data.accounts.isEmpty
+                ? ''
+                : _store.data.accounts.first.id,
+            toAccountId:
+                reviewAddEntry == 'xfer' && _store.data.accounts.length > 1
+                ? _store.data.accounts[1].id
+                : '',
+            merchant: reviewAddEntry == 'xfer' ? '' : 'Groceries run',
+            month: day.substring(0, 7),
+            time:
+                '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
+          ),
+        );
       }
       if (reviewVerifyOpen) {
         // The real flow always arrives with the address the account was made
         // with; the demo store has none, so the capture shows that address.
-        _store.data.settings = _store.data.settings.copyWith(email: 'ahmed@example.com');
+        _store.data.settings = _store.data.settings.copyWith(
+          email: 'ahmed@example.com',
+        );
       }
       if (reviewSmsSim) {
         // Stand-in messages, written the way banks and wallets write them, run
@@ -337,25 +388,78 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
         // reader cannot finish, so the held list is real too.
         final DateTime now = DateTime.now();
         await _store.ingestSms(<SmsMessage>[
-          SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10', date: now.subtract(const Duration(minutes: 42)), isOtpOnly: false),
-          SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10', date: now.subtract(const Duration(minutes: 42)), isOtpOnly: false),
-          SmsMessage(address: 'NBE', body: 'National Bank of Egypt: you transferred EGP 1,200.00 to VODAFONE on 15/12/2026', date: now.subtract(const Duration(hours: 3)), isOtpOnly: false),
-          SmsMessage(address: 'Banque Misr', body: 'بنك مصر: تم خصم مبلغ 250.00 ج.م من حسابك المنتهي 4417 لدى طلبات', date: now.subtract(const Duration(hours: 5)), isOtpOnly: false),
-          SmsMessage(address: 'QNB', body: 'QNB Alahli: salary EGP 12,500.00 credited to your account ending 9021', date: now.subtract(const Duration(hours: 8)), isOtpOnly: false),
-          SmsMessage(address: 'Telda', body: 'Telda: EGP 75.50 at UBER', date: now.subtract(const Duration(hours: 26)), isOtpOnly: false),
-          SmsMessage(address: 'BDC', body: 'تم خصم مبلغ 240.00 ج.م من حسابك المنتهي 4417', date: now.subtract(const Duration(hours: 9)), isOtpOnly: false),
-          SmsMessage(address: 'AAIB', body: 'AAIB: your account 3312 was debited 5,000.00 EGP', date: now.subtract(const Duration(hours: 30)), isOtpOnly: false),
-          SmsMessage(address: 'HSBC', body: 'HSBC: you received EGP 200.00 from SALMA on 14/12/2026', date: now.subtract(const Duration(hours: 34)), isOtpOnly: false),
-          SmsMessage(address: 'BDC', body: 'BDC: transaction of EGP 240.00 ref 8891', date: now.subtract(const Duration(hours: 12)), isOtpOnly: false),
+          SmsMessage(
+            address: 'CIB',
+            body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10',
+            date: now.subtract(const Duration(minutes: 42)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'CIB',
+            body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10',
+            date: now.subtract(const Duration(minutes: 42)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'NBE',
+            body: 'National Bank of Egypt: you transferred EGP 1,200.00 to VODAFONE on 15/12/2026',
+            date: now.subtract(const Duration(hours: 3)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'Banque Misr',
+            body: 'بنك مصر: تم خصم مبلغ 250.00 ج.م من حسابك المنتهي 4417 لدى طلبات',
+            date: now.subtract(const Duration(hours: 5)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'QNB',
+            body: 'QNB Alahli: salary EGP 12,500.00 credited to your account ending 9021',
+            date: now.subtract(const Duration(hours: 8)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'Telda',
+            body: 'Telda: EGP 75.50 at UBER',
+            date: now.subtract(const Duration(hours: 26)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'BDC',
+            body: 'تم خصم مبلغ 240.00 ج.م من حسابك المنتهي 4417',
+            date: now.subtract(const Duration(hours: 9)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'AAIB',
+            body: 'AAIB: your account 3312 was debited 5,000.00 EGP',
+            date: now.subtract(const Duration(hours: 30)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'HSBC',
+            body: 'HSBC: you received EGP 200.00 from SALMA on 14/12/2026',
+            date: now.subtract(const Duration(hours: 34)),
+            isOtpOnly: false,
+          ),
+          SmsMessage(
+            address: 'BDC',
+            body: 'BDC: transaction of EGP 240.00 ref 8891',
+            date: now.subtract(const Duration(hours: 12)),
+            isOtpOnly: false,
+          ),
         ]);
       }
       if (reviewMonthStart > 0) {
         await _store.setMonthStart(reviewMonthStart);
       }
       if (reviewPayRent) {
-        final String account = _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id;
+        final String account = _store.data.accounts.isEmpty
+            ? ''
+            : _store.data.accounts.first.id;
         final DateTime now = DateTime.now();
-        final String date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        final String date =
+            '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
         final Bill rent = Bill(
           id: _store.nextBillId(),
           name: 'Rent',
@@ -368,22 +472,31 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
           accountId: account,
         );
         await _store.upsertBill(rent);
-        await _store.payBill(rent, accountId: account, amount: 3000, date: date);
+        await _store.payBill(
+          rent,
+          accountId: account,
+          amount: 3000,
+          date: date,
+        );
       }
       if (reviewAddBillDay <= 0) return;
       // Same store call the sheet's Save button makes, so a capture proves the
       // day order and the hero total rather than a separate drawing path.
-      _store.upsertBill(Bill(
-        id: _store.nextBillId(),
-        name: 'Electricity',
-        amount: 320,
-        sub: false,
-        day: reviewAddBillDay,
-        paidMonths: const <String>[],
-        skippedMonth: '',
-        paused: false,
-        accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
-      ));
+      _store.upsertBill(
+        Bill(
+          id: _store.nextBillId(),
+          name: 'Electricity',
+          amount: 320,
+          sub: false,
+          day: reviewAddBillDay,
+          paidMonths: const <String>[],
+          skippedMonth: '',
+          paused: false,
+          accountId: _store.data.accounts.isEmpty
+              ? ''
+              : _store.data.accounts.first.id,
+        ),
+      );
     });
   }
 
@@ -394,124 +507,137 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[_store, appLock]),
       builder: (BuildContext context, Widget? _) => MaterialApp(
-      navigatorKey: _navKey,
-      title: 'Moneyday',
-      debugShowCheckedModeBanner: false,
-      // Material's own dialogs - the date and time pickers - take their words
-      // from here. Without this the app spoke Arabic and its pickers did not.
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        // Material's words in the app's language, its numbers in the app's
-        // digits: one numeral convention across the whole product.
-        LatinDigitsLocalizationsDelegate(),
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
-      locale: _store.uiLang == 'ar' ? const Locale('ar') : const Locale('en'),
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: kFont,
-        scaffoldBackgroundColor: Colors.transparent,
-        colorScheme: ColorScheme.fromSeed(seedColor: kAccent, brightness: _store.lightTheme ? Brightness.light : Brightness.dark),
-      ),
-      home: AnimatedBuilder(
-        animation: _store,
-        builder: (BuildContext context, Widget? _) {
-          // The lock comes before everything, including the gate: a locked app
-          // shows nothing about what is inside.
-          // Only an account holder has a passcode: guest mode has nothing
-          // behind a lock, so a guest who backgrounds the app comes back to it
-          // open rather than to a passcode screen he never set.
-          if (appLock.loaded && appLock.on && !appLock.unlocked && _store.session == 'account') {
-            final MoneyStrings t = MoneyStrings(_store.uiLang);
-            return MoneyScope(
-              palette: _store.lightTheme ? Palette.light : Palette.dark,
-              strings: t,
-              rtl: t.ar,
-              store: _store,
-              child: LockPage(lock: appLock, palette: _store.lightTheme ? Palette.light : Palette.dark, strings: t),
-            );
-          }
-          // The tour comes before the gate: a first run explains the app, then
-          // asks him to sign in or try it as a guest. Never the other way round.
-          if (!_onboarded) {
-            final MoneyStrings t = MoneyStrings(_store.uiLang);
-            return MoneyScope(
-              palette: _store.lightTheme ? Palette.light : Palette.dark,
-              strings: t,
-              rtl: t.ar,
-              store: _store,
-              child: OnboardingPage(
+        navigatorKey: _navKey,
+        title: 'Moneyday',
+        debugShowCheckedModeBanner: false,
+        // Material's own dialogs - the date and time pickers - take their words
+        // from here. Without this the app spoke Arabic and its pickers did not.
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          // Material's words in the app's language, its numbers in the app's
+          // digits: one numeral convention across the whole product.
+          LatinDigitsLocalizationsDelegate(),
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const <Locale>[Locale('en'), Locale('ar')],
+        locale: _store.uiLang == 'ar' ? const Locale('ar') : const Locale('en'),
+        theme: ThemeData(
+          useMaterial3: true,
+          fontFamily: kFont,
+          scaffoldBackgroundColor: Colors.transparent,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: kAccent,
+            brightness: _store.lightTheme ? Brightness.light : Brightness.dark,
+          ),
+        ),
+        home: AnimatedBuilder(
+          animation: _store,
+          builder: (BuildContext context, Widget? _) {
+            // The lock comes before everything, including the gate: a locked app
+            // shows nothing about what is inside.
+            // Only an account holder has a passcode: guest mode has nothing
+            // behind a lock, so a guest who backgrounds the app comes back to it
+            // open rather than to a passcode screen he never set.
+            if (appLock.loaded &&
+                appLock.on &&
+                !appLock.unlocked &&
+                _store.session == 'account') {
+              final MoneyStrings t = MoneyStrings(_store.uiLang);
+              return MoneyScope(
+                palette: _store.lightTheme ? Palette.light : Palette.dark,
+                strings: t,
+                rtl: t.ar,
                 store: _store,
-                onDone: (bool finished) async {
-                  final SharedPreferences prefs = await SharedPreferences.getInstance();
-                  await prefs.setBool(_kOnboarded, true);
-                  if (!mounted) return;
-                  // The tour ends at the gate, not inside the app: there is no
-                  // ledger yet, and nothing to log an entry against.
-                  setState(() => _onboarded = true);
-                  // The one self-started permission ask in the app: reminders
-                  // need notifications, and a man who never makes a bill would
-                  // otherwise never be asked. It says nothing after this.
-                  if (!mounted) return;
-                  final BuildContext? askCtx = _navKey.currentContext;
-                  if (askCtx == null) return;
-                  final Palette askP = _store.lightTheme ? Palette.light : Palette.dark;
-                  final MoneyStrings askT = MoneyStrings(_store.uiLang);
-                  await showReminderAsk(askCtx, p: askP, t: askT);
-                },
-              ),
-            );
-          }
-          // The gate: until he signs in or chooses guest, the app does not open.
-          if (!_store.loaded || _store.atGate) {
-            final MoneyStrings t = MoneyStrings(_store.uiLang);
-            return MoneyScope(
-              palette: _store.lightTheme ? Palette.light : Palette.dark,
-              strings: t,
-              rtl: t.ar,
+                child: LockPage(
+                  lock: appLock,
+                  palette: _store.lightTheme ? Palette.light : Palette.dark,
+                  strings: t,
+                ),
+              );
+            }
+            // The tour comes before the gate: a first run explains the app, then
+            // asks him to sign in or try it as a guest. Never the other way round.
+            if (!_onboarded) {
+              final MoneyStrings t = MoneyStrings(_store.uiLang);
+              return MoneyScope(
+                palette: _store.lightTheme ? Palette.light : Palette.dark,
+                strings: t,
+                rtl: t.ar,
+                store: _store,
+                child: OnboardingPage(
+                  store: _store,
+                  onDone: (bool finished) async {
+                    final SharedPreferences prefs =
+                        await SharedPreferences.getInstance();
+                    await prefs.setBool(_kOnboarded, true);
+                    if (!mounted) return;
+                    // The tour ends at the gate, not inside the app: there is no
+                    // ledger yet, and nothing to log an entry against.
+                    setState(() => _onboarded = true);
+                    // The one self-started permission ask in the app: reminders
+                    // need notifications, and a man who never makes a bill would
+                    // otherwise never be asked. It says nothing after this.
+                    if (!mounted) return;
+                    final BuildContext? askCtx = _navKey.currentContext;
+                    if (askCtx == null) return;
+                    final Palette askP = _store.lightTheme
+                        ? Palette.light
+                        : Palette.dark;
+                    final MoneyStrings askT = MoneyStrings(_store.uiLang);
+                    await showReminderAsk(askCtx, p: askP, t: askT);
+                  },
+                ),
+              );
+            }
+            // The gate: until he signs in or chooses guest, the app does not open.
+            if (!_store.loaded || _store.atGate) {
+              final MoneyStrings t = MoneyStrings(_store.uiLang);
+              return MoneyScope(
+                palette: _store.lightTheme ? Palette.light : Palette.dark,
+                strings: t,
+                rtl: t.ar,
+                store: _store,
+                child: SignInPage(store: _store, gate: true),
+              );
+            }
+            // The gate: until he signs in or chooses guest, the app does not open.
+            if (!_store.loaded || _store.atGate) {
+              final MoneyStrings t = MoneyStrings(_store.uiLang);
+              return MoneyScope(
+                palette: _store.lightTheme ? Palette.light : Palette.dark,
+                strings: t,
+                rtl: t.ar,
+                store: _store,
+                child: SignInPage(store: _store, gate: true),
+              );
+            }
+            Widget shell = Shell(
               store: _store,
-              child: SignInPage(store: _store, gate: true),
-            );
-          }
-          // The gate: until he signs in or chooses guest, the app does not open.
-          if (!_store.loaded || _store.atGate) {
-            final MoneyStrings t = MoneyStrings(_store.uiLang);
-            return MoneyScope(
               palette: _store.lightTheme ? Palette.light : Palette.dark,
-              strings: t,
-              rtl: t.ar,
-              store: _store,
-              child: SignInPage(store: _store, gate: true),
+              strings: MoneyStrings(_store.uiLang),
+              initialTab: widget.initialTab,
             );
-          }
-          Widget shell = Shell(
-            store: _store,
-            palette: _store.lightTheme ? Palette.light : Palette.dark,
-            strings: MoneyStrings(_store.uiLang),
-            initialTab: widget.initialTab,
-          );
-          shell = AnimatedBuilder(
-            animation: _accentFade,
-            builder: (BuildContext context, Widget? kid) {
-              final double v = Curves.easeInOut.transform(_accentFade.value);
-              return Opacity(opacity: 0.72 + 0.28 * v, child: kid);
-            },
-            child: shell,
-          );
-          if (_inset > 0) {
-            final MediaQueryData m = MediaQuery.of(context);
-            shell = MediaQuery(
-              data: m.copyWith(
-                padding: m.padding.copyWith(bottom: _inset),
-                viewPadding: m.viewPadding.copyWith(bottom: _inset),
-              ),
+            shell = AnimatedBuilder(
+              animation: _accentFade,
+              builder: (BuildContext context, Widget? kid) {
+                final double v = Curves.easeInOut.transform(_accentFade.value);
+                return Opacity(opacity: 0.72 + 0.28 * v, child: kid);
+              },
               child: shell,
             );
-          }
-          return shell;
-        },
-      ),
+            if (_inset > 0) {
+              final MediaQueryData m = MediaQuery.of(context);
+              shell = MediaQuery(
+                data: m.copyWith(
+                  padding: m.padding.copyWith(bottom: _inset),
+                  viewPadding: m.viewPadding.copyWith(bottom: _inset),
+                ),
+                child: shell,
+              );
+            }
+            return shell;
+          },
+        ),
       ),
     );
   }

@@ -100,11 +100,14 @@ class SmsInbox {
       return const <SmsMessage>[];
     }
     try {
-      final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
-        'senders': senders,
-        'since': since?.millisecondsSinceEpoch ?? 0,
-        'limit': limit,
-      });
+      final dynamic answer = await _channel.invokeMethod<dynamic>(
+        'read',
+        <String, dynamic>{
+          'senders': senders,
+          'since': since?.millisecondsSinceEpoch ?? 0,
+          'limit': limit,
+        },
+      );
       List<dynamic> raw = <dynamic>[];
       int scanned = 0;
       skippedSender = 0;
@@ -134,13 +137,15 @@ class SmsInbox {
           otpDropped++;
           continue; // dropped here, before anything can store or show it
         }
-        out.add(SmsMessage(
-          address: address,
-          body: body,
-          date: DateTime.fromMillisecondsSinceEpoch(ms),
-          isOtpOnly: false,
-          amount: parseAmount(body),
-        ));
+        out.add(
+          SmsMessage(
+            address: address,
+            body: body,
+            date: DateTime.fromMillisecondsSinceEpoch(ms),
+            isOtpOnly: false,
+            amount: parseAmount(body),
+          ),
+        );
       }
       lastCheck = DateTime.now();
       readCount = out.length;
@@ -169,14 +174,23 @@ class SmsInbox {
   /// left. Nothing is stored and nothing is written: this is the list he picks
   /// his banks from, so it comes from the messages themselves rather than from
   /// the accounts the app already knows.
-  static Future<List<SmsSenderCount>> scanSenders({int limit = 500}) async {
+  static Future<List<SmsSenderCount>> scanSenders({
+    int limit = 500,
+    DateTime? since,
+  }) async {
     if (kIsWeb || !granted) return const <SmsSenderCount>[];
     try {
-      final dynamic answer = await _channel.invokeMethod<dynamic>('read', <String, dynamic>{
-        'senders': <String>[],
-        'since': 0,
-        'limit': limit,
-      });
+      // The range is part of the question, not decoration: the list he picks
+      // from has to be the senders who wrote inside the range he chose, or
+      // every choice of range shows him the same counts.
+      final dynamic answer = await _channel.invokeMethod<dynamic>(
+        'read',
+        <String, dynamic>{
+          'senders': <String>[],
+          'since': since?.millisecondsSinceEpoch ?? 0,
+          'limit': limit,
+        },
+      );
       List<dynamic> raw = <dynamic>[];
       if (answer is Map) {
         raw = (answer['messages'] as List<dynamic>?) ?? <dynamic>[];
@@ -192,7 +206,9 @@ class SmsInbox {
         if (!counts.containsKey(address)) order.add(address);
         counts[address] = (counts[address] ?? 0) + 1;
       }
-      return <SmsSenderCount>[for (final String a in order) SmsSenderCount(a, counts[a] ?? 0)];
+      return <SmsSenderCount>[
+        for (final String a in order) SmsSenderCount(a, counts[a] ?? 0),
+      ];
     } catch (e) {
       lastError = 'scan: $e';
       return const <SmsSenderCount>[];
@@ -204,7 +220,10 @@ class SmsInbox {
   static bool isOtpOnly(String body) {
     final String b = body.toLowerCase();
     final bool hasCode = RegExp(r'(?<!\d)\d{4,8}(?!\d)').hasMatch(body);
-    final bool otpWord = RegExp(r'otp|one[-\s]?time|verification|passcode|كود|رمز|التحقق|مرة واحدة', caseSensitive: false).hasMatch(b);
+    final bool otpWord = RegExp(
+      r'otp|one[-\s]?time|verification|passcode|كود|رمز|التحقق|مرة واحدة',
+      caseSensitive: false,
+    ).hasMatch(b);
     final bool hasAmount = parseAmount(body) != null;
     return hasCode && otpWord && !hasAmount;
   }
