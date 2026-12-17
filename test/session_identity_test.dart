@@ -10,7 +10,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       MoneyStore.kSession: 'account',
       MoneyStore.kToken: 'a-token',
-      MoneyStore.kEmail: 'ahmed@example.com',
+      MoneyStore.kEmail: 'user@example.com',
       MoneyStore.kVerified: true,
     });
     final MoneyStore store = MoneyStore();
@@ -18,7 +18,7 @@ void main() {
     expect(store.session, 'account');
     expect(store.atGate, isFalse, reason: 'a signed-in phone does not land on the gate');
     expect(store.signedIn, isTrue);
-    expect(store.accountEmail, 'ahmed@example.com');
+    expect(store.accountEmail, 'user@example.com');
     expect(store.accountVerified, isTrue);
     expect(store.accountNeedsReauth, isFalse);
   });
@@ -26,7 +26,7 @@ void main() {
   test('a token that did not survive is not a sign-out', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       MoneyStore.kSession: 'account',
-      MoneyStore.kEmail: 'ahmed@example.com',
+      MoneyStore.kEmail: 'user@example.com',
       MoneyStore.kVerified: true,
     });
     final MoneyStore store = MoneyStore();
@@ -34,12 +34,12 @@ void main() {
     expect(store.atGate, isFalse);
     expect(store.signedIn, isFalse);
     expect(store.accountNeedsReauth, isTrue, reason: 'Settings asks for one sign-in');
-    expect(store.accountEmail, 'ahmed@example.com', reason: 'the person is still known');
+    expect(store.accountEmail, 'user@example.com', reason: 'the person is still known');
     expect(store.accountVerified, isTrue);
   });
 
   test('a payload with no verification field cannot clear a proven badge', () {
-    final Settings incoming = Settings.fromJson(<String, dynamic>{'lang': 'en', 'email': 'ahmed@example.com'});
+    final Settings incoming = Settings.fromJson(<String, dynamic>{'lang': 'en', 'email': 'user@example.com'});
     expect(incoming.emailVerified, isFalse, reason: 'the payload carried nothing to prove it');
     final Settings kept = incoming.copyWith(emailVerified: true);
     expect(kept.emailVerified, isTrue);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/format.dart';
+import '../data/entry_search.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../design/components.dart';
@@ -95,19 +96,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 return false;
             }
             if (_query.isNotEmpty) {
-              // Same haystack the web app searches: the category in both languages,
-              // the note, the month, the time, any tags, and the account's name.
-              final Category? cat = d.categoryOf(e.categoryId);
-              final String hay = <String>[
-                cat?.name(true) ?? '',
-                cat?.name(false) ?? '',
-                e.merchant,
-                e.description,
-                e.month,
-                e.time,
-                e.tags.join(' '),
-                _accountName(d, e.accountId),
-              ].join(' ').toLowerCase();
+              // Everything printed on the row, in both languages, plus the
+              // details under it. The title comes from the same function the
+              // row is drawn with, so what he reads is what he can search.
+              final String hay = entrySearchText(
+                d,
+                e,
+                accountName: _accountName(d, e.accountId),
+              );
               if (!hay.contains(_query.trim().toLowerCase())) return false;
             }
             return true;
@@ -325,7 +321,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       _LeavingRow(
                         leaving: _gone.containsKey(byDay[day]![i].id),
                         child: MoneyRow(
-                          title: _rowTitle(d, byDay[day]![i], ar, t),
+                          title: entryRowTitle(d, byDay[day]![i], t),
                           sub: <String>[
                             byDay[day]![i].merchant,
                             _accountName(d, byDay[day]![i].accountId),
@@ -653,30 +649,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
       default:
         return t.all;
     }
-  }
-
-  /// What a row is called. A repayment onto a card has no merchant and no
-  /// category, so it is named for what it is, in the title position where a
-  /// merchant name sits on every other row.
-  String _rowTitle(MoneyData d, Entry e, bool ar, MoneyStrings t) {
-    if (e.isTransfer) {
-      final Account? to = d.accountOf(e.toAccountId);
-      if (to != null && to.kind == 'card') return t.cardRepayment;
-      // A transfer is named for what it is. It has no category of its own, and
-      // a category left on the row from elsewhere is not what it is either.
-      return t.transfer;
-    }
-    // The category names the row, the way he reads his own list: "Groceries",
-    // then "Carrefour · CIB · 19:40" underneath. The merchant is a detail, not
-    // the title, and a row with no merchant still has its category to be called
-    // by.
-    final Category? cat = d.categoryOf(e.categoryId);
-    if (cat != null && cat.name(ar).isNotEmpty) return cat.name(ar);
-    if (e.merchant.isNotEmpty) return e.merchant;
-    if (e.description.isNotEmpty) return e.description;
-    if (e.isTransfer) return t.transfer;
-    if (e.isIncome) return t.income;
-    return t.expense;
   }
 
   /// The due line for a charge made on a credit card: its own date plus the
