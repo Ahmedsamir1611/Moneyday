@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/period.dart';
@@ -42,7 +43,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   List<String> _monthsBack(String current, int n) {
     final List<String> parts = current.split('-');
     int y = int.tryParse(parts.first) ?? DateTime.now().year;
-    int m = parts.length > 1 ? (int.tryParse(parts[1]) ?? DateTime.now().month) : DateTime.now().month;
+    int m = parts.length > 1
+        ? (int.tryParse(parts[1]) ?? DateTime.now().month)
+        : DateTime.now().month;
     final List<String> out = <String>[];
     for (int i = n - 1; i >= 0; i--) {
       int mm = m - i;
@@ -77,13 +80,22 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   /// One type in [month] up to [day], so a half-finished month is compared
   /// with the same stretch of the month before it.
-  double _totalToDay(MoneyData d, String month, int day, String type, {String mainId = '', String categoryId = ''}) {
+  double _totalToDay(
+    MoneyData d,
+    String month,
+    int day,
+    String type, {
+    String mainId = '',
+    String categoryId = '',
+  }) {
     double v = 0;
     for (final Entry e in d.entries) {
       if (e.type != type || !d.inPeriod(month, e)) continue;
       // A main category owns every entry filed under any of its
       // sub-categories, which is what the rows below it are.
-      if (mainId.isNotEmpty && d.mainOf(d.categoryOf(e.categoryId))?.id != mainId) continue;
+      if (mainId.isNotEmpty &&
+          d.mainOf(d.categoryOf(e.categoryId))?.id != mainId)
+        continue;
       if (categoryId.isNotEmpty && e.categoryId != categoryId) continue;
       final int dd = periodDayOf(e.date, month, d.monthStart);
       if (dd <= day) v += e.amount;
@@ -93,8 +105,22 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   int? _categoryDelta(MoneyData d, String id, int day, {bool asChild = false}) {
     final String prev = _monthsBack(d.month, 2).first;
-    final double now = _totalToDay(d, d.month, day, _type, mainId: asChild ? '' : id, categoryId: asChild ? id : '');
-    final double before = _totalToDay(d, prev, day, _type, mainId: asChild ? '' : id, categoryId: asChild ? id : '');
+    final double now = _totalToDay(
+      d,
+      d.month,
+      day,
+      _type,
+      mainId: asChild ? '' : id,
+      categoryId: asChild ? id : '',
+    );
+    final double before = _totalToDay(
+      d,
+      prev,
+      day,
+      _type,
+      mainId: asChild ? '' : id,
+      categoryId: asChild ? id : '',
+    );
     if (before <= 0) return null;
     return ((now - before) / before * 100).round();
   }
@@ -118,7 +144,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     if (parts.length < 3) return date;
     final int m = int.tryParse(parts[1]) ?? 1;
     final int day = int.tryParse(parts[2]) ?? 1;
-    final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
+    final String name = (ar
+        ? kMonthNamesAr
+        : kMonthNames)[(m - 1).clamp(0, 11)];
     return ar ? '$day $name' : '$day ${name.substring(0, 3)}';
   }
 
@@ -127,7 +155,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   /// The main category he opened, or empty for the top of the tree.
   String _openMain = '';
 
-  List<MapEntry<String, double>> _categoryRows(MoneyData d, List<String> months, bool ar, MoneyStrings t) {
+  List<MapEntry<String, double>> _categoryRows(
+    MoneyData d,
+    List<String> months,
+    bool ar,
+    MoneyStrings t,
+  ) {
     // Grouped under the main category, the same tree the picker shows, so a
     // screen of five flat rows becomes the shape he actually thinks in.
     final Map<String, double> byCat = <String, double>{};
@@ -144,7 +177,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       }
     }
     final List<MapEntry<String, double>> sorted = byCat.entries.toList()
-      ..sort((MapEntry<String, double> a, MapEntry<String, double> b) => b.value.compareTo(a.value));
+      ..sort(
+        (MapEntry<String, double> a, MapEntry<String, double> b) =>
+            b.value.compareTo(a.value),
+      );
     return sorted;
   }
 
@@ -157,8 +193,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final bool ar = t.ar;
 
     final List<String> months = _monthsBack(d.month, _range);
-    final double income = months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'in'));
-    final double spent = months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'out'));
+    final double income = months.fold<double>(
+      0,
+      (double a, String m) => a + _totalIn(d, m, 'in'),
+    );
+    final double spent = months.fold<double>(
+      0,
+      (double a, String m) => a + _totalIn(d, m, 'out'),
+    );
     final double net = income - spent;
     final int? rate = income > 0 ? (net / income * 100).round() : null;
 
@@ -172,23 +214,37 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       final int days = periodLength(m, d.monthStart);
       points = <ChartPoint>[
         for (int i = 1; i <= days; i++)
-          ChartPoint(a: 0, b: _totalOn(d, m, i, _type), tick: (i == 1 || i % 5 == 0) ? '$i' : ''),
+          ChartPoint(
+            a: 0,
+            b: _totalOn(d, m, i, _type),
+            tick: (i == 1 || i % 5 == 0) ? '$i' : '',
+          ),
       ];
     } else {
       points = <ChartPoint>[
-        for (final String m in months) ChartPoint(a: 0, b: _totalIn(d, m, _type), tick: _tick(m, ar)),
+        for (final String m in months)
+          ChartPoint(a: 0, b: _totalIn(d, m, _type), tick: _tick(m, ar)),
       ];
     }
 
     // Top five categories, the rest folded into one "other" row.
-    final List<MapEntry<String, double>> sorted = _categoryRows(d, months, ar, t);
+    final List<MapEntry<String, double>> sorted = _categoryRows(
+      d,
+      months,
+      ar,
+      t,
+    );
     final List<MapEntry<String, double>> catRows = <MapEntry<String, double>>[];
     final List<String> catIds = <String>[];
     double tail = 0;
     for (int i = 0; i < sorted.length; i++) {
       if (i < 5) {
-        catRows.add(MapEntry<String, double>(
-            d.categoryOf(sorted[i].key)?.name(ar) ?? t.otherLabel, sorted[i].value));
+        catRows.add(
+          MapEntry<String, double>(
+            d.categoryOf(sorted[i].key)?.name(ar) ?? t.otherLabel,
+            sorted[i].value,
+          ),
+        );
         catIds.add(sorted[i].key);
       } else {
         tail += sorted[i].value;
@@ -198,7 +254,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       catRows.add(MapEntry<String, double>(t.otherLabel, tail));
       catIds.add('');
     }
-    final double catTotal = catRows.fold<double>(0, (double a, MapEntry<String, double> e) => a + e.value);
+    final double catTotal = catRows.fold<double>(
+      0,
+      (double a, MapEntry<String, double> e) => a + e.value,
+    );
 
     // By account, in the same mode: what left each account, or what landed in it.
     final Map<String, double> byAccount = <String, double>{};
@@ -206,18 +265,23 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       if (e.type != _type || !months.contains(e.month)) continue;
       byAccount[e.accountId] = (byAccount[e.accountId] ?? 0) + e.amount;
     }
-    final List<MapEntry<String, double>> accountRows = <MapEntry<String, double>>[];
+    final List<MapEntry<String, double>> accountRows =
+        <MapEntry<String, double>>[];
     for (final Account a in d.accounts) {
       final double v = byAccount[a.id] ?? 0;
       if (v > 0) accountRows.add(MapEntry<String, double>(a.name, v));
     }
-    accountRows.sort((MapEntry<String, double> a, MapEntry<String, double> b) => b.value.compareTo(a.value));
+    accountRows.sort(
+      (MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.compareTo(a.value),
+    );
 
     // The five biggest single entries of this mode.
-    final List<Entry> biggest = d.entries
-        .where((Entry e) => e.type == _type && months.contains(e.month))
-        .toList()
-      ..sort((Entry a, Entry b) => b.amount.compareTo(a.amount));
+    final List<Entry> biggest =
+        d.entries
+            .where((Entry e) => e.type == _type && months.contains(e.month))
+            .toList()
+          ..sort((Entry a, Entry b) => b.amount.compareTo(a.amount));
     final List<Entry> biggestTop = biggest.take(5).toList();
 
     final int todayDay = DateTime.now().day;
@@ -227,14 +291,23 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // a month halfway through reads honestly instead of looking thin.
     final List<String> firstParts = months.first.split('-');
     final List<String> lastParts = months.last.split('-');
-    final DateTime periodStart = DateTime(int.parse(firstParts[0]), int.parse(firstParts[1]), 1);
-    final DateTime periodEnd = DateTime(int.parse(lastParts[0]), int.parse(lastParts[1]) + 1, 0);
+    final DateTime periodStart = DateTime(
+      int.parse(firstParts[0]),
+      int.parse(firstParts[1]),
+      1,
+    );
+    final DateTime periodEnd = DateTime(
+      int.parse(lastParts[0]),
+      int.parse(lastParts[1]) + 1,
+      0,
+    );
     final DateTime nowDay = DateTime.now();
     final DateTime countedTo = nowDay.isBefore(periodEnd) ? nowDay : periodEnd;
     final int coveredDays = countedTo.difference(periodStart).inDays + 1;
     final double? daily = coveredDays <= 0 ? null : modeTotal / coveredDays;
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(bottom: 212 + bottomInset(context)),
       children: <Widget>[
         TopBar(
@@ -269,12 +342,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         CanvasSection(
           label: '',
           child: empty
-              ? Text(t.anEmpty, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0))
+              ? Text(
+                  t.anEmpty,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                )
               : LineChart(
                   points: points,
                   color: seriesColor,
                   height: _range == 1 ? 92 : 148,
-                  scaleLabel: formatMoney(points.fold<double>(0, (double a, ChartPoint c) => c.b > a ? c.b : a)),
+                  scaleLabel: formatMoney(
+                    points.fold<double>(
+                      0,
+                      (double a, ChartPoint c) => c.b > a ? c.b : a,
+                    ),
+                  ),
                 ),
         ),
         Padding(
@@ -284,12 +371,29 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Expanded(child: _Stat(label: t.income, value: formatMoney(income), color: p.pos)),
-                  Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
-                  Expanded(child: _Stat(label: t.spent, value: formatMoney(spent))),
+                  Expanded(
+                    child: _Stat(
+                      label: t.income,
+                      value: formatMoney(income),
+                      color: p.pos,
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 46,
+                    color: p.ring,
+                    margin: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  Expanded(
+                    child: _Stat(label: t.spent, value: formatMoney(spent)),
+                  ),
                 ],
               ),
-              Container(height: 1, color: p.ring, margin: const EdgeInsets.symmetric(vertical: 16)),
+              Container(
+                height: 1,
+                color: p.ring,
+                margin: const EdgeInsets.symmetric(vertical: 16),
+              ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -300,7 +404,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       color: net < 0 ? p.neg : p.pos,
                     ),
                   ),
-                  Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
+                  Container(
+                    width: 1,
+                    height: 46,
+                    color: p.ring,
+                    margin: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
                   Expanded(
                     child: _Stat(
                       label: t.anSavings,
@@ -312,7 +421,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ],
               ),
               if (daily != null) ...<Widget>[
-                Container(height: 1, color: p.ring, margin: const EdgeInsets.symmetric(vertical: 16)),
+                Container(
+                  height: 1,
+                  color: p.ring,
+                  margin: const EdgeInsets.symmetric(vertical: 16),
+                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -338,14 +451,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}'
               : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}',
           child: catRows.isEmpty
-              ? Text(t.anEmpty, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0))
+              ? Text(
+                  t.anEmpty,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     CategoryBar(
-                      values: catRows.map((MapEntry<String, double> e) => e.value).toList(),
+                      values: catRows
+                          .map((MapEntry<String, double> e) => e.value)
+                          .toList(),
                       total: catTotal,
-                      colors: <Color>[for (final String id in catIds) categoryColor(id)],
+                      colors: <Color>[
+                        for (final String id in catIds) categoryColor(id),
+                      ],
                     ),
                     const SizedBox(height: 14),
                     for (int i = 0; i < catRows.length; i++)
@@ -356,7 +482,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         color: categoryColor(catIds[i]),
                         icon: catIds[i].isEmpty
                             ? Icons.more_horiz_rounded
-                            : categoryIcon(d.categoryOf(catIds[i])?.icon ?? catIds[i], categoryId: catIds[i]),
+                            : categoryIcon(
+                                d.categoryOf(catIds[i])?.icon ?? catIds[i],
+                                categoryId: catIds[i],
+                              ),
                         showTop: i > 0,
                       ),
                   ],
@@ -372,7 +501,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   CategoryShareRow(
                     name: accountRows[i].key,
                     value: accountRows[i].value,
-                    share: modeTotal <= 0 ? 0 : accountRows[i].value / modeTotal,
+                    share: modeTotal <= 0
+                        ? 0
+                        : accountRows[i].value / modeTotal,
                     color: kCategoryHues[i % kCategoryHues.length],
                     showTop: i > 0,
                   ),
@@ -386,12 +517,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               children: <Widget>[
                 for (int i = 0; i < biggestTop.length; i++)
                   MoneyRow(
-                    title: d.categoryOf(biggestTop[i].categoryId)?.name(ar) ?? t.otherLabel,
+                    title:
+                        d.categoryOf(biggestTop[i].categoryId)?.name(ar) ??
+                        t.otherLabel,
                     // The note is skipped when it just repeats the category
                     // ("Salary" under Salary), which demo data does a lot.
                     sub: <String>[
                       _dayLabel(biggestTop[i].date, ar),
-                      _sameAsCategory(d, biggestTop[i]) ? '' : biggestTop[i].merchant,
+                      _sameAsCategory(d, biggestTop[i])
+                          ? ''
+                          : biggestTop[i].merchant,
                     ].where((String s) => s.isNotEmpty).join(' · '),
                     amount: formatMoney(biggestTop[i].amount),
                     isIncome: _incomeMode,
@@ -405,9 +540,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               ? (_incomeMode ? t.anTrendsIncome : t.anTrends)
               : (d.categoryOf(_openMain)?.name(ar) ?? t.anTrends),
           trailing: _openMain.isEmpty ? null : t.allLabel,
-          onTrailing: _openMain.isEmpty ? null : () => setState(() => _openMain = ''),
+          onTrailing: _openMain.isEmpty
+              ? null
+              : () => setState(() => _openMain = ''),
           child: catRows.isEmpty
-              ? Text(t.anEmpty, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0))
+              ? Text(
+                  t.anEmpty,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                )
               : Column(
                   children: <Widget>[
                     for (int i = 0; i < catRows.length; i++)
@@ -416,14 +562,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         color: categoryColor(catIds[i]),
                         icon: catIds[i].isEmpty
                             ? Icons.more_horiz_rounded
-                            : categoryIcon(d.categoryOf(catIds[i])?.icon ?? catIds[i], categoryId: catIds[i]),
+                            : categoryIcon(
+                                d.categoryOf(catIds[i])?.icon ?? catIds[i],
+                                categoryId: catIds[i],
+                              ),
                         value: catRows[i].value,
-                        delta: catIds[i].isEmpty ? null : _categoryDelta(d, catIds[i], todayDay, asChild: _openMain.isNotEmpty),
+                        delta: catIds[i].isEmpty
+                            ? null
+                            : _categoryDelta(
+                                d,
+                                catIds[i],
+                                todayDay,
+                                asChild: _openMain.isNotEmpty,
+                              ),
                         upIsGood: _incomeMode,
                         showTop: i > 0,
                         // A main category with rows under it opens; a leaf does
                         // not, so the chevron only appears where there is more.
-                        onTap: _openMain.isNotEmpty || catIds[i].isEmpty || d.childrenOf(catIds[i]).isEmpty
+                        onTap:
+                            _openMain.isNotEmpty ||
+                                catIds[i].isEmpty ||
+                                d.childrenOf(catIds[i]).isEmpty
                             ? null
                             : () => setState(() => _openMain = catIds[i]),
                       ),
@@ -457,12 +616,31 @@ class _Stat extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: Text(value, style: MoneyText.base(p, size: 19, w: FontWeight.w700, color: color ?? p.ink, height: 1.15, tracking: -0.02)),
+              child: Text(
+                value,
+                style: MoneyText.base(
+                  p,
+                  size: 19,
+                  w: FontWeight.w700,
+                  color: color ?? p.ink,
+                  height: 1.15,
+                  tracking: -0.02,
+                ),
+              ),
             ),
           ),
           if (sub != null) ...<Widget>[
             const SizedBox(height: 3),
-            Text(sub!, style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.2, tracking: 0)),
+            Text(
+              sub!,
+              style: MoneyText.base(
+                p,
+                size: 11,
+                color: p.ink3,
+                height: 1.2,
+                tracking: 0,
+              ),
+            ),
           ],
         ],
       ),
@@ -505,17 +683,34 @@ class _TrendRow extends StatelessWidget {
         : ((delta! > 0) == upIsGood ? p.pos : p.neg);
     final Widget row = Container(
       constraints: const BoxConstraints(minHeight: 44),
-      decoration: BoxDecoration(border: showTop ? Border(top: BorderSide(color: p.ring)) : null),
+      decoration: BoxDecoration(
+        border: showTop ? Border(top: BorderSide(color: p.ring)) : null,
+      ),
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: <Widget>[
           if (icon != null)
             SizedBox(width: 18, child: Icon(icon, size: 15, color: color))
           else
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 13, w: FontWeight.w500, height: 1.2, tracking: 0)),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MoneyText.base(
+                p,
+                size: 13,
+                w: FontWeight.w500,
+                height: 1.2,
+                tracking: 0,
+              ),
+            ),
           ),
           if (delta != null && delta != 0)
             Directionality(
@@ -524,14 +719,23 @@ class _TrendRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
-                    delta! > 0 ? Icons.north_east_rounded : Icons.south_east_rounded,
+                    delta! > 0
+                        ? Icons.north_east_rounded
+                        : Icons.south_east_rounded,
                     size: 12,
                     color: deltaColor,
                   ),
                   const SizedBox(width: 2),
                   Text(
                     '${delta!.abs()}%',
-                    style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: deltaColor, height: 1.2, tracking: 0),
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      w: FontWeight.w600,
+                      color: deltaColor,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
                   ),
                 ],
               ),
@@ -539,7 +743,17 @@ class _TrendRow extends StatelessWidget {
           else if (delta == 0)
             Directionality(
               textDirection: TextDirection.ltr,
-              child: Text('0%', style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+              child: Text(
+                '0%',
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w600,
+                  color: p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
             ),
           const SizedBox(width: 12),
           SizedBox(
@@ -549,7 +763,13 @@ class _TrendRow extends StatelessWidget {
               child: Text(
                 formatMoney(value),
                 textAlign: TextAlign.end,
-                style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  height: 1.2,
+                  tracking: 0,
+                ),
               ),
             ),
           ),
@@ -561,6 +781,10 @@ class _TrendRow extends StatelessWidget {
       ),
     );
     if (onTap == null) return row;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: row);
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: row,
+    );
   }
 }

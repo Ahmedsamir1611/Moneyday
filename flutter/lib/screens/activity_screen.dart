@@ -152,6 +152,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     return Stack(
       children: <Widget>[
         ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(
             bottom: 176 + bottomInset(context) + (_selecting ? 84 : 0),
           ),

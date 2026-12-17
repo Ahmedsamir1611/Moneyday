@@ -23,6 +23,9 @@ import 'sync.dart';
 import 'sms_parse.dart';
 import 'taxonomy.dart';
 
+/// Where the background write stands.
+enum SyncState { idle, syncing, failed }
+
 /// Local cache with the web app's seven key names. On web the browser keeps
 /// them under a `flutter.` prefix, so this build holds its own copy in the same
 /// browser rather than reading the web app's keys directly; the account is the
@@ -1377,6 +1380,24 @@ class MoneyStore extends ChangeNotifier {
   Timer? _pushTimer;
   String lastSyncError = '';
 
+  /// Where the background write stands. Nothing draws a spinner from this on
+  /// every save; the screens use it to say when they last matched the server.
+  SyncState sync = SyncState.idle;
+
+  /// When a write last succeeded. Null until the first one does, so "never"
+  /// is a state the screen can say out loud instead of showing a fake time.
+  DateTime? lastSyncedAt;
+
+  Future<void>? _inFlight;
+  bool _pushAgain = false;
+
+  /// Test seam: the network write. A real build leaves it null and uses the
+  /// account.
+  static Future<String?> Function()? pushOverride;
+
+  /// Test seam for the pull. A real build leaves it null and reads the account.
+  static Future<String?> Function()? refreshOverride;
+
   /// Settings he changed on this device since the account was last read. Only
   /// these may differ from the account's own values; every other setting
   /// belongs to the account, so a phone that started from defaults cannot
@@ -1423,14 +1444,74 @@ class MoneyStore extends ChangeNotifier {
   void _schedulePush() {
     if (!signedIn || usingDemoData) return;
     _pushTimer?.cancel();
-    _pushTimer = Timer(const Duration(seconds: 2), () async {
-      lastSyncError = await pushToAccount() ?? '';
-      // A save that did not happen has to say so. He cannot tell a silent
-      // refusal from a save that worked, and from where he sits they look the
-      // same until the data is gone.
-      if (lastSyncError.isNotEmpty) showToast(lastSyncError);
+    _pushTimer = Timer(const Duration(seconds: 2), _runPush);
+  }
+
+  /// One write at a time. A change that lands while a write is in flight does
+  /// not cancel it and is not dropped: the write finishes, and a second one
+  /// runs after it carrying everything that changed in between.
+  Future<void> _runPush() async {
+    if (_inFlight != null) {
+      _pushAgain = true;
+      return;
+    }
+    _inFlight = _pushOnce();
+    await _inFlight;
+    _inFlight = null;
+    if (_pushAgain) {
+      _pushAgain = false;
+      await _runPush();
+    }
+  }
+
+  /// Writes what this device holds and reports what happened. Nothing is
+  /// cleared unless the account took it, so a change survives a failure and is
+  /// retried by itself when the network comes back.
+  Future<void> _pushOnce() async {
+    sync = SyncState.syncing;
+    notifyListeners();
+    final String? error = pushOverride != null
+        ? await pushOverride!()
+        : await pushToAccount();
+    if (error == null) {
+      lastSyncError = '';
+      lastSyncedAt = DateTime.now();
+      sync = SyncState.idle;
       notifyListeners();
-    });
+      return;
+    }
+    lastSyncError = error;
+    sync = SyncState.failed;
+    // No queue and no later retry: this app works on a connection, and a change
+    // that could not be saved is said out loud now rather than held and sent
+    // later. He sees the account's own words. The next change he makes tries
+    // again, because every change asks the account.
+    showToast(error);
+    notifyListeners();
+  }
+
+  /// Pull-to-refresh: read the account and redraw from it. It never writes, and
+  /// it never throws away a change that has not been saved yet - what he
+  /// changed here is merged over the account's copy and travels on the next
+  /// background write. Returns null when the account was read, or the reason it
+  /// was not.
+  Future<String?> refreshFromAccount() async {
+    if (!signedIn) return 'Not signed in.';
+    sync = SyncState.syncing;
+    notifyListeners();
+    final String? error = refreshOverride != null
+        ? await refreshOverride!()
+        : await loadFromAccount();
+    if (error == null) {
+      lastSyncError = '';
+      lastSyncedAt = DateTime.now();
+      sync = SyncState.idle;
+    } else {
+      lastSyncError = error;
+      sync = SyncState.failed;
+    }
+    notifyListeners();
+    return error;
   }
 
   Future<void> _persist() async {

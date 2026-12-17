@@ -451,6 +451,14 @@ class MoneyStrings {
       ? (read == 0 ? 'مفيش رسايل اتقريت' : 'مفيش جديد في اللي قريته')
       : (read == 0 ? 'No messages were read' : 'Nothing new in what I read');
 
+  /// When the screen last matched the account, said plainly.
+  String syncedAt(DateTime? at) {
+    if (at == null) return ar ? 'لسه متزامنش' : 'Not synced yet';
+    final String hm =
+        '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return ar ? 'متزامن · $hm' : 'Synced · $hm';
+  }
+
   String get autoImportToast =>
       ar ? 'الاستيراد لسه مش موصول' : 'Import is not wired yet';
 

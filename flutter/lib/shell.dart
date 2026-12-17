@@ -55,6 +55,21 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  /// Pull-to-refresh, on every screen that shows account data. It reads the
+  /// account and redraws; a failure is said in the account's own words instead
+  /// of leaving him with a screen that looks synced when it is not.
+  Future<void> _pullFromAccount() async {
+    final String? error = await widget.store.refreshFromAccount();
+    if (!mounted) return;
+    final MoneyStrings t = MoneyStrings(widget.store.uiLang);
+    if (error != null) {
+      widget.store.showToast(error);
+      return;
+    }
+    final DateTime? at = widget.store.lastSyncedAt;
+    widget.store.showToast(t.syncedAt(at));
+  }
+
   @override
   Widget build(BuildContext context) {
     // The shell listens to the store itself, so a theme or language change
@@ -106,20 +121,32 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                     curve: Curves.easeOutCubic,
                                   ),
                                 ),
-                            child: IndexedStack(
-                              index: _tab,
-                              children: <Widget>[
-                                HomeScreenB(
-                                  store: widget.store,
-                                  onOpenActivity: () => _goTo(1),
-                                  onSelectTab: _goTo,
-                                ),
-                                ActivityScreen(store: widget.store),
-                                AnalysisScreen(store: widget.store),
-                                BillsScreen(store: widget.store),
-                                BudgetScreen(store: widget.store),
-                                AccountsScreen(store: widget.store),
-                              ],
+                            // Pull down anywhere in the app and it reads the
+                            // account again. The account is the truth, so a
+                            // pull never writes and never invents anything; it
+                            // only redraws the screen from what the server
+                            // holds.
+                            child: RefreshIndicator(
+                              color: kAccent,
+                              backgroundColor: palette.surface,
+                              notificationPredicate: (ScrollNotification n) =>
+                                  n.depth == 0,
+                              onRefresh: _pullFromAccount,
+                              child: IndexedStack(
+                                index: _tab,
+                                children: <Widget>[
+                                  HomeScreenB(
+                                    store: widget.store,
+                                    onOpenActivity: () => _goTo(1),
+                                    onSelectTab: _goTo,
+                                  ),
+                                  ActivityScreen(store: widget.store),
+                                  AnalysisScreen(store: widget.store),
+                                  BillsScreen(store: widget.store),
+                                  BudgetScreen(store: widget.store),
+                                  AccountsScreen(store: widget.store),
+                                ],
+                              ),
                             ),
                           ),
                         ),

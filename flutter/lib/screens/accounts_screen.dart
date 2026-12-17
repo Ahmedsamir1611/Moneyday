@@ -150,6 +150,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final List<String> otherCurrencies = _d.otherCurrencies;
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
       children: <Widget>[
         TopBar(

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../design/motion.dart';
+
 import 'package:flutter/services.dart';
+
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
@@ -38,7 +41,8 @@ class _BillsScreenState extends State<BillsScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final MoneyScope scope = MoneyScope.of(context);
-        final Bill? editing = reviewSheet != 'add' && widget.store.data.bills.isNotEmpty
+        final Bill? editing =
+            reviewSheet != 'add' && widget.store.data.bills.isNotEmpty
             ? widget.store.data.bills.first
             : null;
         _openSheet(scope.palette, scope.strings, bill: editing);
@@ -105,7 +109,16 @@ class _BillsScreenState extends State<BillsScreen> {
           Icon(Icons.info_outline_rounded, size: 15, color: p.ink3),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text, style: MoneyText.base(p, size: 11.5, color: p.ink2, height: 1.4, tracking: 0)),
+            child: Text(
+              text,
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                color: p.ink2,
+                height: 1.4,
+                tracking: 0,
+              ),
+            ),
           ),
           if (onDismiss != null) ...<Widget>[
             const SizedBox(width: 8),
@@ -130,22 +143,40 @@ class _BillsScreenState extends State<BillsScreen> {
 
     bool off(Bill b) => b.paused || b.skippedMonth == _month;
 
-    final List<Bill> sorted = List<Bill>.of(d.bills)..sort((Bill a, Bill b) => a.day.compareTo(b.day));
+    final List<Bill> sorted = List<Bill>.of(d.bills)
+      ..sort((Bill a, Bill b) => a.day.compareTo(b.day));
     final List<Bill> active = sorted.where((Bill b) => !off(b)).toList();
-    final double total = active.fold<double>(0, (double a, Bill b) => a + b.amount);
-    final double subs = active.where((Bill b) => b.sub).fold<double>(0, (double a, Bill b) => a + b.amount);
-    final int paidCount = active.where((Bill b) => widget.store.isBillPaid(b, _month)).length;
+    final double total = active.fold<double>(
+      0,
+      (double a, Bill b) => a + b.amount,
+    );
+    final double subs = active
+        .where((Bill b) => b.sub)
+        .fold<double>(0, (double a, Bill b) => a + b.amount);
+    final int paidCount = active
+        .where((Bill b) => widget.store.isBillPaid(b, _month))
+        .length;
 
     final DateTime now = DateTime.now();
-    final String today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final String today =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
       children: <Widget>[
-        TopBar(title: t.bills, subtitle: t.subBills, actions: <Widget>[SettingsButton(store: widget.store)]),
+        TopBar(
+          title: t.bills,
+          subtitle: t.subBills,
+          actions: <Widget>[SettingsButton(store: widget.store)],
+        ),
         const SizedBox(height: 4),
         MonthBar(
-          label: periodLabel(_month, widget.store.data.settings.monthStart, ar: ar),
+          label: periodLabel(
+            _month,
+            widget.store.data.settings.monthStart,
+            ar: ar,
+          ),
           onPrev: () => setState(() => _month = _shift(_month, -1)),
           onNext: () => setState(() => _month = _shift(_month, 1)),
         ),
@@ -154,7 +185,8 @@ class _BillsScreenState extends State<BillsScreen> {
           label: t.billsThisMonth,
           value: formatMoney(total),
           currency: t.currency,
-          paidLine: '${t.paidCount} $paidCount ${ar ? 'من' : 'of'} ${active.length}',
+          paidLine:
+              '${t.paidCount} $paidCount ${ar ? 'من' : 'of'} ${active.length}',
           subsLabel: t.subsTotal,
           subsValue: '${formatMoney(subs)} ${t.currency}',
           ar: ar,
@@ -163,7 +195,13 @@ class _BillsScreenState extends State<BillsScreen> {
           padding: const EdgeInsets.fromLTRB(Space.page, 8, Space.page, 0),
           child: Text(
             t.billsHint,
-            style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.45, tracking: 0),
+            style: MoneyText.base(
+              p,
+              size: 12,
+              color: p.ink3,
+              height: 1.45,
+              tracking: 0,
+            ),
           ),
         ),
         if (widget.store.clearedPaidMarks > 0)
@@ -172,7 +210,8 @@ class _BillsScreenState extends State<BillsScreen> {
             child: _notice(
               p,
               t.clearedMarks(widget.store.clearedPaidMarks),
-              onDismiss: () => setState(() => widget.store.clearedPaidMarks = 0),
+              onDismiss: () =>
+                  setState(() => widget.store.clearedPaidMarks = 0),
             ),
           ),
         if (widget.store.orphanPayments(_month).isNotEmpty)
@@ -193,7 +232,13 @@ class _BillsScreenState extends State<BillsScreen> {
                   child: FadeIn(
                     child: Text(
                       t.noBills,
-                      style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0),
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        color: p.ink3,
+                        height: 1.45,
+                        tracking: 0,
+                      ),
                     ),
                   ),
                 )
@@ -210,7 +255,11 @@ class _BillsScreenState extends State<BillsScreen> {
                     t: t,
                     p: p,
                     onPay: () => _openPaySheet(p, t, b),
-                    onResume: () => widget.store.setBillState(b.id, paused: false, skippedMonth: ''),
+                    onResume: () => widget.store.setBillState(
+                      b.id,
+                      paused: false,
+                      skippedMonth: '',
+                    ),
                     onOpen: () => _openSheet(p, t, bill: b),
                   ),
             ],
@@ -255,9 +304,16 @@ class _BillsHero extends StatelessWidget {
           colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
           stops: const <double>[0, 0.55, 1],
         ),
-        border: p.bright ? null : Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        border: p.bright
+            ? null
+            : Border.all(color: Colors.white.withValues(alpha: 0.10)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: p.heroShadow, blurRadius: 40, spreadRadius: -18, offset: const Offset(0, 18)),
+          BoxShadow(
+            color: p.heroShadow,
+            blurRadius: 40,
+            spreadRadius: -18,
+            offset: const Offset(0, 18),
+          ),
         ],
       ),
       child: Column(
@@ -283,25 +339,72 @@ class _BillsHero extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     child: Text(
                       value,
-                      style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
+                      style: MoneyText.base(
+                        p,
+                        size: 34,
+                        w: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.05,
+                        tracking: -0.02,
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              Text(currency, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8), height: 1.1, tracking: 0.02)),
+              Text(
+                currency,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.8),
+                  height: 1.1,
+                  tracking: 0.02,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              Text(paidLine, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.2, tracking: ar ? 0 : 0.01)),
+              Text(
+                paidLine,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.82),
+                  height: 1.2,
+                  tracking: ar ? 0 : 0.01,
+                ),
+              ),
               const Spacer(),
-              Text(subsLabel, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.2, tracking: ar ? 0 : 0.01)),
+              Text(
+                subsLabel,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.82),
+                  height: 1.2,
+                  tracking: ar ? 0 : 0.01,
+                ),
+              ),
               const SizedBox(width: 6),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: Text(subsValue, style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                child: Text(
+                  subsValue,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ],
           ),
@@ -345,14 +448,18 @@ class _BillLine extends StatelessWidget {
     final String due = bill.dueIn(month);
     final bool late = !paid && !off && due.compareTo(today) < 0;
     final List<String> meta = <String>[
-      off ? (bill.paused ? t.pausedTag : t.skippedTag) : (bill.sub ? t.subscription : t.billKind),
+      off
+          ? (bill.paused ? t.pausedTag : t.skippedTag)
+          : (bill.sub ? t.subscription : t.billKind),
       '${t.dueLabel} ${bill.day}',
       if (account != null && account!.isNotEmpty) account!,
     ];
 
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.ring))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.ring)),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: <Widget>[
@@ -382,7 +489,13 @@ class _BillLine extends StatelessWidget {
                     meta.join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0),
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
                   ),
                 ],
               ),
@@ -396,7 +509,17 @@ class _BillLine extends StatelessWidget {
                 color: p.neg.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Text(t.overdue, style: MoneyText.base(p, size: 10.5, w: FontWeight.w700, color: p.neg, height: 1.1, tracking: 0)),
+              child: Text(
+                t.overdue,
+                style: MoneyText.base(
+                  p,
+                  size: 10.5,
+                  w: FontWeight.w700,
+                  color: p.neg,
+                  height: 1.1,
+                  tracking: 0,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
           ],
@@ -404,7 +527,14 @@ class _BillLine extends StatelessWidget {
             textDirection: TextDirection.ltr,
             child: Text(
               formatMoney(bill.amount),
-              style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: off ? p.ink3 : null, height: 1.2, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 13.5,
+                w: FontWeight.w600,
+                color: off ? p.ink3 : null,
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ),
           // Pay opens the sheet that records the transaction. There is no
@@ -415,11 +545,18 @@ class _BillLine extends StatelessWidget {
               onTap: onPay,
               behavior: HitTestBehavior.opaque,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: paid ? p.pos.withValues(alpha: 0.16) : Colors.transparent,
+                  color: paid
+                      ? p.pos.withValues(alpha: 0.16)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: paid ? p.pos.withValues(alpha: 0.55) : p.accentLine),
+                  border: Border.all(
+                    color: paid ? p.pos.withValues(alpha: 0.55) : p.accentLine,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -430,7 +567,14 @@ class _BillLine extends StatelessWidget {
                     ],
                     Text(
                       paid ? t.paidTag : t.payLabel,
-                      style: MoneyText.base(p, size: 11, w: FontWeight.w700, color: paid ? p.pos : p.accentText, height: 1.1, tracking: 0),
+                      style: MoneyText.base(
+                        p,
+                        size: 11,
+                        w: FontWeight.w700,
+                        color: paid ? p.pos : p.accentText,
+                        height: 1.1,
+                        tracking: 0,
+                      ),
                     ),
                   ],
                 ),
@@ -444,13 +588,26 @@ class _BillLine extends StatelessWidget {
             GestureDetector(
               onTap: onResume,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: p.surface,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: p.ring),
                 ),
-                child: Text(t.resume, style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
+                child: Text(
+                  t.resume,
+                  style: MoneyText.base(
+                    p,
+                    size: 11,
+                    w: FontWeight.w600,
+                    color: p.ink2,
+                    height: 1.1,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
           ],
@@ -463,8 +620,13 @@ class _BillLine extends StatelessWidget {
 /// Add or edit one bill. Writes through the store, so it survives the tab.
 /// The end of the path that sets a bill reminder: one place that says whether
 /// the phone will actually show it, and the two ways to change that.
-Future<void> showBillNoticeCheck(BuildContext context,
-    {required MoneyStore store, required Palette p, required MoneyStrings t, required int day}) async {
+Future<void> showBillNoticeCheck(
+  BuildContext context, {
+  required MoneyStore store,
+  required Palette p,
+  required MoneyStrings t,
+  required int day,
+}) async {
   await Reminders.refresh();
   if (Reminders.granted) {
     store.showToast(t.billNotifOnBody);
@@ -479,7 +641,12 @@ Future<void> showBillNoticeCheck(BuildContext context,
     builder: (BuildContext ctx) => Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
       child: Container(
-        padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(ctx)),
+        padding: EdgeInsets.fromLTRB(
+          Space.page,
+          18,
+          Space.page,
+          20 + bottomInset(ctx),
+        ),
         decoration: BoxDecoration(
           color: p.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -494,13 +661,30 @@ Future<void> showBillNoticeCheck(BuildContext context,
                 Icon(Icons.notifications_off_rounded, size: 19, color: p.warn),
                 const SizedBox(width: 9),
                 Expanded(
-                  child: Text(t.notifOffTitle,
-                      style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                  child: Text(
+                    t.notifOffTitle,
+                    style: MoneyText.base(
+                      p,
+                      size: 17,
+                      w: FontWeight.w700,
+                      height: 1.2,
+                      tracking: -0.01,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(t.billNotifOffBody(day), style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0)),
+            Text(
+              t.billNotifOffBody(day),
+              style: MoneyText.base(
+                p,
+                size: 12.5,
+                color: p.ink3,
+                height: 1.45,
+                tracking: 0,
+              ),
+            ),
             const SizedBox(height: 16),
             GestureDetector(
               onTap: () async {
@@ -512,9 +696,21 @@ Future<void> showBillNoticeCheck(BuildContext context,
               child: Container(
                 height: 48,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
-                child: Text(Reminders.canAsk ? t.notifAllow : t.remindersOpenSettings,
-                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                decoration: BoxDecoration(
+                  color: kAccent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  Reminders.canAsk ? t.notifAllow : t.remindersOpenSettings,
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -524,9 +720,21 @@ Future<void> showBillNoticeCheck(BuildContext context,
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                child: Text(t.notifLater,
-                    style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Text(
+                  t.notifLater,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w600,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
           ],
@@ -558,14 +766,26 @@ class _BillSheet extends StatefulWidget {
 }
 
 class _BillSheetState extends State<_BillSheet> {
-  late final TextEditingController _name = TextEditingController(text: widget.bill?.name ?? '');
-  late final TextEditingController _amount = TextEditingController(
-    text: widget.bill == null ? '' : (widget.bill!.amount == widget.bill!.amount.roundToDouble() ? widget.bill!.amount.toStringAsFixed(0) : widget.bill!.amount.toString()),
+  late final TextEditingController _name = TextEditingController(
+    text: widget.bill?.name ?? '',
   );
-  late final TextEditingController _day = TextEditingController(text: '${widget.bill?.day ?? 1}');
+  late final TextEditingController _amount = TextEditingController(
+    text: widget.bill == null
+        ? ''
+        : (widget.bill!.amount == widget.bill!.amount.roundToDouble()
+              ? widget.bill!.amount.toStringAsFixed(0)
+              : widget.bill!.amount.toString()),
+  );
+  late final TextEditingController _day = TextEditingController(
+    text: '${widget.bill?.day ?? 1}',
+  );
   late bool _sub = widget.bill?.sub ?? false;
   late bool _paused = widget.bill?.paused ?? false;
-  late String _accountId = widget.bill?.accountId ?? (widget.store.data.accounts.isEmpty ? '' : widget.store.data.accounts.first.id);
+  late String _accountId =
+      widget.bill?.accountId ??
+      (widget.store.data.accounts.isEmpty
+          ? ''
+          : widget.store.data.accounts.first.id);
   late String _categoryId = widget.bill?.categoryId ?? '';
   String _error = '';
 
@@ -594,13 +814,17 @@ class _BillSheetState extends State<_BillSheet> {
       return;
     }
     final bool dup = widget.store.data.bills.any(
-      (Bill b) => b.id != widget.bill?.id && b.name.trim().toLowerCase() == name.toLowerCase(),
+      (Bill b) =>
+          b.id != widget.bill?.id &&
+          b.name.trim().toLowerCase() == name.toLowerCase(),
     );
     if (dup) {
       setState(() => _error = widget.t.errDuplicateBill);
       return;
     }
-    final double? amount = double.tryParse(_amount.text.trim().replaceAll(',', ''));
+    final double? amount = double.tryParse(
+      _amount.text.trim().replaceAll(',', ''),
+    );
     if (amount == null || amount <= 0) {
       setState(() => _error = widget.t.errAmount);
       return;
@@ -618,34 +842,76 @@ class _BillSheetState extends State<_BillSheet> {
       accountId: _accountId,
       // A bill he never gave a category gets the one its own name points at,
       // so the payment it makes lands where the bill belongs.
-      categoryId: _categoryId.isEmpty ? widget.store.categoryForName(name) : _categoryId,
+      categoryId: _categoryId.isEmpty
+          ? widget.store.categoryForName(name)
+          : _categoryId,
     );
     await widget.store.upsertBill(bill);
     if (!mounted) return;
     Navigator.of(context).pop();
     // A reminder he just set has to end somewhere that says whether the phone
     // will actually show it. A paused bill says nothing, so it asks nothing.
-    if (!_paused) await showBillNoticeCheck(context, store: widget.store, p: widget.p, t: widget.t, day: day);
+    if (!_paused)
+      await showBillNoticeCheck(
+        context,
+        store: widget.store,
+        p: widget.p,
+        t: widget.t,
+        day: day,
+      );
   }
 
   Future<void> _delete() async {
     final String? id = widget.bill?.id;
     if (id == null) return;
     final Palette p = widget.p;
-    final bool gone = await showDialog<bool>(
+    final bool gone =
+        await showDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => AlertDialog(
             backgroundColor: p.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: p.ring)),
-            title: Text(widget.t.confirmDeleteBill, style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.3, tracking: 0)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: p.ring),
+            ),
+            title: Text(
+              widget.t.confirmDeleteBill,
+              style: MoneyText.base(
+                p,
+                size: 16,
+                w: FontWeight.w700,
+                height: 1.3,
+                tracking: 0,
+              ),
+            ),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(widget.t.keep, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                child: Text(
+                  widget.t.keep,
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: FontWeight.w600,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(widget.t.delete, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: p.neg, height: 1.2, tracking: 0)),
+                child: Text(
+                  widget.t.delete,
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: FontWeight.w700,
+                    color: p.neg,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ],
           ),
@@ -682,7 +948,10 @@ class _BillSheetState extends State<_BillSheet> {
                 child: Container(
                   width: 36,
                   height: 4,
-                  decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(
+                    color: p.ring,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -691,24 +960,57 @@ class _BillSheetState extends State<_BillSheet> {
                   Expanded(
                     child: Text(
                       widget.bill == null ? t.addBill : t.editBill,
-                      style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01),
+                      style: MoneyText.base(
+                        p,
+                        size: 17,
+                        w: FontWeight.w700,
+                        height: 1.2,
+                        tracking: -0.01,
+                      ),
                     ),
                   ),
                   if (widget.bill != null)
                     GestureDetector(
                       onTap: _delete,
-                      child: Text(t.delete, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+                      child: Text(
+                        t.delete,
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w600,
+                          color: p.neg,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                 ],
               ),
               const SizedBox(height: 16),
-              _field(p, t.billName, _name, TextInputType.text, t.billNamePlaceholder),
+              _field(
+                p,
+                t.billName,
+                _name,
+                TextInputType.text,
+                t.billNamePlaceholder,
+              ),
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
-                  Expanded(child: _field(p, t.amount, _amount, const TextInputType.numberWithOptions(decimal: true), '0')),
+                  Expanded(
+                    child: _field(
+                      p,
+                      t.amount,
+                      _amount,
+                      const TextInputType.numberWithOptions(decimal: true),
+                      '0',
+                    ),
+                  ),
                   const SizedBox(width: 12),
-                  SizedBox(width: 96, child: _field(p, t.dueDay, _day, TextInputType.number, '1')),
+                  SizedBox(
+                    width: 96,
+                    child: _field(p, t.dueDay, _day, TextInputType.number, '1'),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -716,9 +1018,19 @@ class _BillSheetState extends State<_BillSheet> {
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  _choice(p, t.billKind, !_sub, () => setState(() => _sub = false)),
+                  _choice(
+                    p,
+                    t.billKind,
+                    !_sub,
+                    () => setState(() => _sub = false),
+                  ),
                   const SizedBox(width: 8),
-                  _choice(p, t.subscription, _sub, () => setState(() => _sub = true)),
+                  _choice(
+                    p,
+                    t.subscription,
+                    _sub,
+                    () => setState(() => _sub = true),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -729,7 +1041,12 @@ class _BillSheetState extends State<_BillSheet> {
                 runSpacing: 8,
                 children: <Widget>[
                   for (final Account a in widget.store.data.accounts)
-                    _choice(p, a.name, _accountId == a.id, () => setState(() => _accountId = a.id)),
+                    _choice(
+                      p,
+                      a.name,
+                      _accountId == a.id,
+                      () => setState(() => _accountId = a.id),
+                    ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -750,12 +1067,14 @@ class _BillSheetState extends State<_BillSheet> {
                       Expanded(
                         child: Text(
                           _categoryName(),
-                          style: MoneyText.base(p,
-                              size: 13.5,
-                              w: FontWeight.w600,
-                              color: _categoryId.isEmpty ? p.ink3 : p.ink,
-                              height: 1.2,
-                              tracking: 0),
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w600,
+                            color: _categoryId.isEmpty ? p.ink3 : p.ink,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
                         ),
                       ),
                       Icon(Icons.expand_more_rounded, size: 20, color: p.ink3),
@@ -767,7 +1086,17 @@ class _BillSheetState extends State<_BillSheet> {
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(t.pausedTag, style: MoneyText.base(p, size: 13, w: FontWeight.w500, color: p.ink2, height: 1.2, tracking: 0)),
+                    child: Text(
+                      t.pausedTag,
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w500,
+                        color: p.ink2,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ),
                   Switch(
                     value: _paused,
@@ -778,7 +1107,17 @@ class _BillSheetState extends State<_BillSheet> {
               ),
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
-                Text(_error, style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.neg, height: 1.3, tracking: 0)),
+                Text(
+                  _error,
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    w: FontWeight.w500,
+                    color: p.neg,
+                    height: 1.3,
+                    tracking: 0,
+                  ),
+                ),
               ],
               const SizedBox(height: 16),
               Row(
@@ -794,7 +1133,17 @@ class _BillSheetState extends State<_BillSheet> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: p.ring),
                         ),
-                        child: Text(t.cancel, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                        child: Text(
+                          t.cancel,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w600,
+                            color: p.ink2,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -810,7 +1159,17 @@ class _BillSheetState extends State<_BillSheet> {
                           color: kAccent,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Text(t.save, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                        child: Text(
+                          t.save,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -848,18 +1207,31 @@ class _BillSheetState extends State<_BillSheet> {
       builder: (BuildContext ctx) => Directionality(
         textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
         child: Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+          ),
           padding: EdgeInsets.fromLTRB(20, 14, 20, 16 + bottomInset(ctx)),
           decoration: BoxDecoration(
             color: p.sheet,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(Radii.panel),
+            ),
             border: Border.all(color: p.ring),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(t.category, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
+              Text(
+                t.category,
+                style: MoneyText.base(
+                  p,
+                  size: 15,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
               const SizedBox(height: 10),
               Flexible(
                 child: ListView(
@@ -870,21 +1242,35 @@ class _BillSheetState extends State<_BillSheet> {
                         behavior: HitTestBehavior.opaque,
                         onTap: () => Navigator.of(ctx).pop(c.id),
                         child: Padding(
-                          padding: EdgeInsets.fromLTRB(c.isMain ? 0 : 18, 11, 0, 11),
+                          padding: EdgeInsets.fromLTRB(
+                            c.isMain ? 0 : 18,
+                            11,
+                            0,
+                            11,
+                          ),
                           child: Row(
                             children: <Widget>[
                               Expanded(
                                 child: Text(
                                   c.name(ar),
-                                  style: MoneyText.base(p,
-                                      size: c.isMain ? 13.5 : 13,
-                                      w: c.isMain ? FontWeight.w700 : FontWeight.w500,
-                                      color: c.isMain ? p.ink : p.ink2,
-                                      height: 1.2,
-                                      tracking: 0),
+                                  style: MoneyText.base(
+                                    p,
+                                    size: c.isMain ? 13.5 : 13,
+                                    w: c.isMain
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: c.isMain ? p.ink : p.ink2,
+                                    height: 1.2,
+                                    tracking: 0,
+                                  ),
                                 ),
                               ),
-                              if (c.id == _categoryId) Icon(Icons.check_rounded, size: 18, color: p.accentText),
+                              if (c.id == _categoryId)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: p.accentText,
+                                ),
                             ],
                           ),
                         ),
@@ -900,8 +1286,16 @@ class _BillSheetState extends State<_BillSheet> {
     if (picked != null && mounted) setState(() => _categoryId = picked);
   }
 
-  Widget _field(Palette p, String label, TextEditingController c, TextInputType type, String hint) {
-    final bool numeric = type == TextInputType.number || type == const TextInputType.numberWithOptions(decimal: true);
+  Widget _field(
+    Palette p,
+    String label,
+    TextEditingController c,
+    TextInputType type,
+    String hint,
+  ) {
+    final bool numeric =
+        type == TextInputType.number ||
+        type == const TextInputType.numberWithOptions(decimal: true);
     final bool ar = widget.ar;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -911,22 +1305,52 @@ class _BillSheetState extends State<_BillSheet> {
         TextField(
           controller: c,
           keyboardType: type,
-          textDirection: numeric ? TextDirection.ltr : (ar ? TextDirection.rtl : TextDirection.ltr),
+          textDirection: numeric
+              ? TextDirection.ltr
+              : (ar ? TextDirection.rtl : TextDirection.ltr),
           textAlign: numeric || ar ? TextAlign.right : TextAlign.left,
-          inputFormatters: type == const TextInputType.numberWithOptions(decimal: true) || type == TextInputType.number
-              ? <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]
+          inputFormatters:
+              type == const TextInputType.numberWithOptions(decimal: true) ||
+                  type == TextInputType.number
+              ? <TextInputFormatter>[
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ]
               : null,
-          style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.3, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 14,
+            w: FontWeight.w600,
+            height: 1.3,
+            tracking: 0,
+          ),
           decoration: InputDecoration(
             isDense: true,
             hintText: hint,
-            hintStyle: MoneyText.base(p, size: 13, color: p.ink3, height: 1.3, tracking: 0),
+            hintStyle: MoneyText.base(
+              p,
+              size: 13,
+              color: p.ink3,
+              height: 1.3,
+              tracking: 0,
+            ),
             filled: true,
             fillColor: p.surface2,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: kAccent, width: 1.4)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: p.ring),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: p.ring),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: kAccent, width: 1.4),
+            ),
           ),
         ),
       ],
@@ -945,7 +1369,14 @@ class _BillSheetState extends State<_BillSheet> {
         ),
         child: Text(
           label,
-          style: MoneyText.base(p, size: 12, w: FontWeight.w600, color: on ? Colors.white : p.ink2, height: 1.1, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 12,
+            w: FontWeight.w600,
+            color: on ? Colors.white : p.ink2,
+            height: 1.1,
+            tracking: 0,
+          ),
         ),
       ),
     );
@@ -977,23 +1408,31 @@ class _PaySheet extends StatefulWidget {
 }
 
 class _PaySheetState extends State<_PaySheet> {
-  late final TextEditingController _amount = TextEditingController(text: _plain(widget.bill.amount));
-  late final TextEditingController _date = TextEditingController(text: _defaultDate(widget.month));
+  late final TextEditingController _amount = TextEditingController(
+    text: _plain(widget.bill.amount),
+  );
+  late final TextEditingController _date = TextEditingController(
+    text: _defaultDate(widget.month),
+  );
   late String _accountId = widget.bill.accountId.isNotEmpty
       ? widget.bill.accountId
-      : (widget.store.data.accounts.isEmpty ? '' : widget.store.data.accounts.first.id);
+      : (widget.store.data.accounts.isEmpty
+            ? ''
+            : widget.store.data.accounts.first.id);
   bool _confirmDelete = false;
   String _error = '';
 
   /// The amount the field opens with, grouped the way the row above groups it,
   /// so one screen never prints 6000 above 6,000. Parsing strips the commas.
-  static String _plain(double v) => v == v.roundToDouble() ? formatMoney(v) : v.toString();
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? formatMoney(v) : v.toString();
 
   /// Today, unless the month he is looking at is a different one, in which case
   /// the first of that month, so a payment never lands outside the month shown.
   static String _defaultDate(String month) {
     final DateTime n = DateTime.now();
-    final String today = '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+    final String today =
+        '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
     return today.substring(0, 7) == month ? today : '$month-01';
   }
 
@@ -1004,10 +1443,13 @@ class _PaySheetState extends State<_PaySheet> {
     super.dispose();
   }
 
-  List<Entry> get _payments => widget.store.billPayments(widget.bill, widget.month);
+  List<Entry> get _payments =>
+      widget.store.billPayments(widget.bill, widget.month);
 
   Future<void> _record() async {
-    final double? amount = double.tryParse(_amount.text.trim().replaceAll(',', ''));
+    final double? amount = double.tryParse(
+      _amount.text.trim().replaceAll(',', ''),
+    );
     if (amount == null || amount <= 0) {
       setState(() => _error = widget.t.errAmount);
       return;
@@ -1021,7 +1463,12 @@ class _PaySheetState extends State<_PaySheet> {
       setState(() => _error = widget.t.errAccount);
       return;
     }
-    await widget.store.payBill(widget.bill, accountId: _accountId, amount: amount, date: date);
+    await widget.store.payBill(
+      widget.bill,
+      accountId: _accountId,
+      amount: amount,
+      date: date,
+    );
     if (!mounted) return;
     widget.store.showToast(widget.t.paymentRecorded);
     Navigator.of(context).pop();
@@ -1066,13 +1513,34 @@ class _PaySheetState extends State<_PaySheet> {
                 child: Container(
                   width: 36,
                   height: 4,
-                  decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(
+                    color: p.ring,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
-              Text(t.payTitle, style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+              Text(
+                t.payTitle,
+                style: MoneyText.base(
+                  p,
+                  size: 17,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
+              ),
               const SizedBox(height: 3),
-              Text(widget.bill.name, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.3, tracking: 0)),
+              Text(
+                widget.bill.name,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  color: p.ink3,
+                  height: 1.3,
+                  tracking: 0,
+                ),
+              ),
               const SizedBox(height: 16),
               if (paid) ...<Widget>[
                 for (final Entry e in payments) ...<Widget>[
@@ -1085,7 +1553,11 @@ class _PaySheetState extends State<_PaySheet> {
                     ),
                     child: Row(
                       children: <Widget>[
-                        Icon(Icons.check_circle_rounded, size: 16, color: p.pos),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 16,
+                          color: p.pos,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           // The figure sits at the row's leading edge in both
@@ -1096,7 +1568,13 @@ class _PaySheetState extends State<_PaySheet> {
                               textDirection: TextDirection.ltr,
                               child: Text(
                                 '${formatMoney(e.amount)} ${t.currency}',
-                                style: MoneyText.base(p, size: 13, w: FontWeight.w700, height: 1.2, tracking: 0),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 13,
+                                  w: FontWeight.w700,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
                               ),
                             ),
                           ),
@@ -1105,7 +1583,13 @@ class _PaySheetState extends State<_PaySheet> {
                         Text(
                           e.date,
                           textDirection: TextDirection.ltr,
-                          style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.2, tracking: 0),
+                          style: MoneyText.base(
+                            p,
+                            size: 12,
+                            color: p.ink3,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
                         ),
                       ],
                     ),
@@ -1114,22 +1598,57 @@ class _PaySheetState extends State<_PaySheet> {
                 ],
                 if (_confirmDelete) ...<Widget>[
                   Text(
-                    t.deletePaymentQ('${formatMoney(payments.first.amount)} ${t.currency}', widget.bill.name, payments.first.date),
-                    style: MoneyText.base(p, size: 12, color: p.neg, height: 1.4, tracking: 0),
+                    t.deletePaymentQ(
+                      '${formatMoney(payments.first.amount)} ${t.currency}',
+                      widget.bill.name,
+                      payments.first.date,
+                    ),
+                    style: MoneyText.base(
+                      p,
+                      size: 12,
+                      color: p.neg,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
                   ),
                   const SizedBox(height: 10),
                 ],
                 Row(
                   children: <Widget>[
-                    Expanded(child: _button(p, t.deletePayment, () => _delete(payments.first), danger: true)),
+                    Expanded(
+                      child: _button(
+                        p,
+                        t.deletePayment,
+                        () => _delete(payments.first),
+                        danger: true,
+                      ),
+                    ),
                     const SizedBox(width: 10),
-                    Expanded(child: _button(p, t.cancel, () => Navigator.of(context).pop())),
+                    Expanded(
+                      child: _button(
+                        p,
+                        t.cancel,
+                        () => Navigator.of(context).pop(),
+                      ),
+                    ),
                   ],
                 ),
               ] else ...<Widget>[
-                _field(p, t.payAmountLabel, _amount, const TextInputType.numberWithOptions(decimal: true), '0'),
+                _field(
+                  p,
+                  t.payAmountLabel,
+                  _amount,
+                  const TextInputType.numberWithOptions(decimal: true),
+                  '0',
+                ),
                 const SizedBox(height: 12),
-                _field(p, t.payDateLabel, _date, TextInputType.text, '2026-12-01'),
+                _field(
+                  p,
+                  t.payDateLabel,
+                  _date,
+                  TextInputType.text,
+                  '2026-12-01',
+                ),
                 const SizedBox(height: 14),
                 Text(t.paidFrom.toUpperCase(), style: MoneyText.label(p)),
                 const SizedBox(height: 8),
@@ -1138,12 +1657,26 @@ class _PaySheetState extends State<_PaySheet> {
                   runSpacing: 8,
                   children: <Widget>[
                     for (final Account a in widget.store.data.accounts)
-                      _choice(p, a.name, a.id == _accountId, () => setState(() => _accountId = a.id)),
+                      _choice(
+                        p,
+                        a.name,
+                        a.id == _accountId,
+                        () => setState(() => _accountId = a.id),
+                      ),
                   ],
                 ),
                 if (_error.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 10),
-                  Text(_error, style: MoneyText.base(p, size: 11.5, color: p.neg, height: 1.35, tracking: 0)),
+                  Text(
+                    _error,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.neg,
+                      height: 1.35,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 _button(p, t.recordPayment, _record, solid: true),
@@ -1155,7 +1688,13 @@ class _PaySheetState extends State<_PaySheet> {
     );
   }
 
-  Widget _field(Palette p, String label, TextEditingController c, TextInputType type, String hint) {
+  Widget _field(
+    Palette p,
+    String label,
+    TextEditingController c,
+    TextInputType type,
+    String hint,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1173,12 +1712,24 @@ class _PaySheetState extends State<_PaySheet> {
           child: TextField(
             controller: c,
             keyboardType: type,
-            style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+            style: MoneyText.base(
+              p,
+              size: 13.5,
+              w: FontWeight.w600,
+              height: 1.2,
+              tracking: 0,
+            ),
             decoration: InputDecoration(
               isDense: true,
               border: InputBorder.none,
               hintText: hint,
-              hintStyle: MoneyText.base(p, size: 13.5, color: p.ink3, height: 1.2, tracking: 0),
+              hintStyle: MoneyText.base(
+                p,
+                size: 13.5,
+                color: p.ink3,
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ),
         ),
@@ -1199,13 +1750,26 @@ class _PaySheetState extends State<_PaySheet> {
         ),
         child: Text(
           label,
-          style: MoneyText.base(p, size: 12.5, w: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.accentText : p.ink2, height: 1.2, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 12.5,
+            w: on ? FontWeight.w700 : FontWeight.w600,
+            color: on ? p.accentText : p.ink2,
+            height: 1.2,
+            tracking: 0,
+          ),
         ),
       ),
     );
   }
 
-  Widget _button(Palette p, String label, VoidCallback onTap, {bool solid = false, bool danger = false}) {
+  Widget _button(
+    Palette p,
+    String label,
+    VoidCallback onTap, {
+    bool solid = false,
+    bool danger = false,
+  }) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -1213,9 +1777,15 @@ class _PaySheetState extends State<_PaySheet> {
         height: 46,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: solid ? kAccent : (danger ? p.neg.withValues(alpha: 0.14) : p.surface2),
+          color: solid
+              ? kAccent
+              : (danger ? p.neg.withValues(alpha: 0.14) : p.surface2),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: solid ? kAccent : (danger ? p.neg.withValues(alpha: 0.5) : p.ring)),
+          border: Border.all(
+            color: solid
+                ? kAccent
+                : (danger ? p.neg.withValues(alpha: 0.5) : p.ring),
+          ),
         ),
         child: Text(
           label,
