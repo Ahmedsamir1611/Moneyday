@@ -22,7 +22,9 @@ children = tree['children']
 cats = []
 for p in parents:
     cats.append({'id': p['id'], 'en': p['en'], 'ar': p['ar'], 'ic': p.get('ic', '')})
-    for c in children.get(p['id'], []):
+    for c in children:
+        if c.get('g') != p['id']:
+            continue
         cats.append({'id': c['id'], 'en': c['en'], 'ar': c['ar'], 'g': p['id'], 'ic': c.get('ic', '')})
 leaf = [c for c in cats if c.get('g')]
 
@@ -60,7 +62,7 @@ while day <= date(2026, 12, 17):
                      '09:00', ''])
     if day.day % 11 == 0:
         n += 1
-        rows.append([n, day.strftime('%Y%m%d'), 2, 50000, 'uncategorized', 'a2', 'Transfer', 'a1', '', '18:30', ''])
+        rows.append([n, day.strftime('%Y%m%d'), 2, 50000, 'other', 'a2', 'Transfer', 'a1', '', '18:30', ''])
     day += timedelta(days=1)
 
 bills = [

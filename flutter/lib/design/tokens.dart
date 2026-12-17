@@ -334,11 +334,9 @@ IconData categoryIcon(String id, {String categoryId = ''}) {
   // A mark he picked from the Material set: stored as `md:<name>` so it can
   // never be confused with one of the app's own names.
   if (id.startsWith('md:')) {
-    return IconData(
-      // ignore: non_const_argument_for_const_parameter
-      kMaterialIcons[id.substring(3)] ?? 0xe8b6,
-      fontFamily: 'MaterialIcons',
-    );
+    // A compile-time constant from the picker's own set: the release build can
+    // see every glyph it ships, so the icon font is tree-shaken to those.
+    return kIconSet[id.substring(3)] ?? Icons.category_rounded;
   }
   // Income reads as money arriving, not as a bag: the tree's own mark for these
   // is a briefcase, which at row size looks like shopping.
