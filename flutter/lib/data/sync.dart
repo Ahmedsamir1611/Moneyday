@@ -77,6 +77,7 @@ Map<String, dynamic> mergePayload(
   Map<String, dynamic> local,
   Map<String, dynamic> remote, {
   Set<String> settingsChanged = const <String>{},
+  bool budgetsChanged = false,
 }) {
   final Map<String, dynamic> out = <String, dynamic>{};
   final Set<String> keys = <String>{...local.keys, ...remote.keys};
@@ -107,6 +108,14 @@ Map<String, dynamic> mergePayload(
             : null,
       );
     } else if (l is Map && r is Map) {
+      // Budgets are a set of keys he chose. Unioning them puts back a budget he
+      // erased: the key is gone here, still on the account, and the union keeps
+      // the account's. When he changed one here, this device's map is the whole
+      // truth and goes up as it is.
+      if (k == 'budgets' && budgetsChanged) {
+        out[k] = l;
+        continue;
+      }
       final Map<String, dynamic> both = <String, dynamic>{
         ...r.cast<String, dynamic>(),
         ...l.cast<String, dynamic>(),
@@ -458,6 +467,7 @@ Map<String, dynamic> payloadForWrite({
   Set<String> settingsChanged = const <String>{},
   Map<String, Set<String>> newRows = const <String, Set<String>>{},
   bool categoriesChanged = false,
+  bool budgetsChanged = false,
 }) {
   final Map<String, dynamic> out = <String, dynamic>{...rawRemote};
   for (final String key in local.keys) {
@@ -518,6 +528,7 @@ Map<String, dynamic> payloadForWrite({
       <String, dynamic>{key: onlyHisChanges},
       <String, dynamic>{key: theirs},
       settingsChanged: settingsChanged,
+      budgetsChanged: budgetsChanged,
     );
     one = applyRemovals(one, <String, Set<String>>{key: gone});
     out[serverKey] = jsonEncode(
