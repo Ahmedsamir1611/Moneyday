@@ -380,6 +380,18 @@ Future<void> _moveSheet({
 
 // ---------------------------------------------------------------- delete
 
+/// The delete walk on its own, for the review hook and for anything that wants
+/// to open it without the action sheet in front of it.
+Future<void> showCategoryDelete({
+  required BuildContext context,
+  required MoneyStore store,
+  required Palette p,
+  required MoneyStrings t,
+  required bool ar,
+  required Category cat,
+}) =>
+    _deleteSheet(context: context, store: store, p: p, t: t, ar: ar, cat: cat);
+
 Future<void> _deleteSheet({
   required BuildContext context,
   required MoneyStore store,
