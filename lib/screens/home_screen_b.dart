@@ -1272,9 +1272,10 @@ class _BalancesBlockState extends State<_BalancesBlock>
                           values: <double>[
                             for (final Account a in holding) money[a.id]!,
                           ],
+                          // The same map the legend and the rows read, so the
+                          // pie and the legend cannot disagree.
                           colors: <Color>[
-                            for (final Account a in holding)
-                              categoryColor(a.id),
+                            for (final Account a in holding) tint[a.id]!,
                           ],
                           labels: <String>[
                             for (final Account a in holding)
@@ -1366,9 +1367,7 @@ class _BalancesBlockState extends State<_BalancesBlock>
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: (d.balanceOfAccount(a) ?? 0) == 0
-                          ? p.track
-                          : tint[a.id]!,
+                      color: tint[a.id]!,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
