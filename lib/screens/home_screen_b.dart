@@ -53,8 +53,11 @@ class HomeScreenB extends StatelessWidget {
     // calendar month: a period that starts on the 25th is on its 20th day on
     // the 13th, and a finished one has had all of its days.
     final int day = math.max(d.daysElapsed, 1);
-    final double perDay = d.spent / day;
+    // What is left to spend a day for the rest of the period. The bare spent-
+    // per-day average is gone from this card: it was a number with no question
+    // behind it, and he read it as advice.
     final int daysLeft = d.daysLeft;
+    final double perDayLeft = daysLeft <= 0 ? d.balance : d.balance / daysLeft;
 
     final List<MapEntry<String, double>> ring =
         d.ringRows(ar: ar, otherLabel: t.otherLabel, max: 5);
@@ -186,11 +189,17 @@ class HomeScreenB extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         HeroCard(
-          label: d.balance < 0 ? t.leftOver : t.leftToSpend,
-          value: formatMoney(d.balance),
-          valueNumber: d.balance,
+          // The hero answers the one question he opens the app with: is there
+          // money left, and if not, how far over. A bare negative number under
+          // "left over" said neither, so the label and the line under it now
+          // carry the meaning: what he is over, or what a day still has.
+          label: d.balance < 0 ? t.overBy : t.leftToSpend,
+          value: formatMoney(d.balance.abs()),
+          valueNumber: d.balance.abs(),
           currency: t.currency,
-          contextLine: '${t.daily} ${formatMoney(perDay.roundToDouble())} ${t.currency} · ${t.daysLeft(daysLeft)}',
+          contextLine: d.balance < 0
+              ? t.ofIncome('${formatMoney(d.income)} ${t.currency}')
+              : t.perDayLeft('${formatMoney(perDayLeft.roundToDouble())} ${t.currency}', daysLeft),
           cells: <MapEntry<String, String>>[
             MapEntry<String, String>(t.income, formatMoney(d.income)),
             MapEntry<String, String>(t.spent, formatMoney(d.spent)),

@@ -145,6 +145,16 @@ class MoneyStrings {
   String get budgeted => ar ? 'الميزانية' : 'Budgeted';
   String get noLimit => ar ? 'مفيش حد متحدد' : 'No limit set';
   String get overBy => ar ? 'زيادة' : 'Over by';
+  /// Under an overspent hero: what the overspend is measured against.
+  String ofIncome(String income) => ar ? 'من دخل $income' : 'of $income income';
+  /// Under a hero with money left: what is actually left, spread over the days
+  /// that are left. Not the average spent so far - that is a different number
+  /// and reads as advice.
+  String perDayLeft(String amount, int days) => ar
+      ? 'حوالي $amount في اليوم لآخر $days يوم'
+      : 'about $amount a day for the last $days ${days == 1 ? 'day' : 'days'}';
+  /// A spent-per-day figure, named so it cannot be mistaken for a budget.
+  String get spentPerDaySoFar => ar ? 'اتصرف في اليوم لحد دلوقتي' : 'Spent a day so far';
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
   String get leftInCat => ar ? 'فاضل' : 'left';
