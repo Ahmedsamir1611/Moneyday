@@ -509,20 +509,49 @@ String _merchantOf(String text) {
     RegExp(
       r'\b(?:to|from)\s+([A-Z][^,.;\n]{2,40}?)(?=\s+(?:on|with|using|for|\.|,|$))',
     ),
+    // Arabic, merchant markers first: "لدى طلبات", "عند كارفور". These name a
+    // merchant and nothing else, so they are read before the من/في rule below.
     RegExp(
-      r'(?:لدى|عند|من|في)\s+([\u0600-\u06FFA-Za-z][^,.;\n]{1,30}?)'
-      r'(?=\s*(?:\d|بمبلغ|مبلغ|يوم|بتاريخ|على|[.,;]|$))',
+      r'(?:لدى|عند)\s+([\u0600-\u06FFA-Za-z][^,.;\n]{1,30}?)'
+      r'(?=\s*(?:\d|بمبلغ|مبلغ|يوم|بتاريخ|على|(?:من|في|لدى|عند)\s|[.,;]|$))',
+    ),
+    // من and في come after that, because من introduces his own account far more
+    // often than it introduces a merchant: "من حسابك المنتهي 4417". Whatever
+    // they capture is checked against the account wording and dropped when it
+    // is an account, which lets the same rule read "من كارت 4368 لدى طلبات"
+    // (the لدى rule takes that one) and "في كارفور" (this one).
+    RegExp(
+      r'(?:من|في)\s+([\u0600-\u06FFA-Za-z][^,.;\n]{1,30}?)'
+      r'(?=\s*(?:\d|بمبلغ|مبلغ|يوم|بتاريخ|على|(?:من|في|لدى|عند)\s|[.,;]|$))',
     ),
   ];
   for (final RegExp r in rules) {
-    final Match? m = r.firstMatch(text);
-    if (m != null) {
+    // Every match, not just the first: when the first thing a marker catches is
+    // his account phrase, the merchant further along the message still counts.
+    for (final Match m in r.allMatches(text)) {
       final String v = _squeeze(m.group(1)!)
           .replaceAll(RegExp(r'^[-\s]+|[-\s]+$'), '');
-      if (v.isNotEmpty && !_notMerchants.contains(v.toLowerCase())) return v;
+      if (v.isEmpty) continue;
+      if (_notMerchants.contains(v.toLowerCase())) continue;
+      if (_looksLikeAccount(v)) continue;
+      return v;
     }
   }
   return '';
+}
+
+/// True when what a marker caught is his own account or card rather than a
+/// shop: "حسابك المنتهي", "كارت 4368", "card ending 4417". These are never a
+/// merchant, and taking one cost the row its category.
+bool _looksLikeAccount(String v) {
+  final String s = v.toLowerCase();
+  if (RegExp(
+    r'حساب|كارت|بطاق|المنتهي|المنتهية|account|acct|card|ending',
+  ).hasMatch(s)) {
+    return true;
+  }
+  // Bare digits, or a value that is only its last four, is an account number.
+  return RegExp(r'^[\d\s*•x-]+$').hasMatch(s);
 }
 
 String _last4Of(String text) {

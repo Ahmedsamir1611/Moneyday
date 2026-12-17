@@ -264,6 +264,10 @@ class MoneyStrings {
 
   /// What a screen reader says for the round back button, in both languages.
   String get backLabel => ar ? 'رجوع' : 'Back';
+  /// The month arrows on Activity and Home. They moved the period but said
+  /// nothing to a screen reader, so they are named for what they do.
+  String get prevMonthLabel => ar ? 'الشهر السابق' : 'Previous month';
+  String get nextMonthLabel => ar ? 'الشهر اللي بعده' : 'Next month';
   String get editTitle => ar ? 'عدّل الحركة' : 'Edit entry';
   String get transferTitle => ar ? 'تحويل' : 'Transfer';
   String get confirmDeleteEntry =>
