@@ -9,6 +9,7 @@ import '../data/period.dart';
 import '../data/store.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
+import '../data/bank_tints.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
 import 'entry_page.dart';
@@ -631,6 +632,8 @@ class HomeScreenB extends StatelessWidget {
               t: t,
               ar: ar,
               onOpen: () => onSelectTab(5),
+              bankOf: store.bankIdOfAccount,
+              dark: !store.lightTheme,
             ),
           ),
         // Goals last: it is the least time-sensitive block on the screen and
@@ -1046,6 +1049,41 @@ class _GoalBlock extends StatelessWidget {
   }
 }
 
+/// A bank's colour is its logo's colour, read from the picture the app ships
+/// (`tools/bank_tints.py`). Cash is green. Two things are done to it here and
+/// nowhere else:
+///
+/// - Dark theme lifts the lightness, so a navy or a dark green logo does not
+///   disappear into the background. The hue stays the bank's own, so it is the
+///   same account in both themes.
+/// - Two logos whose colours land too close to tell apart on a ring are
+///   separated by hue, and the pair is named here so the change is visible
+///   rather than silent: HSBC and Vodafone Cash both read red.
+Color accountTint(String bankId, int index, {required bool dark}) {
+  Color base;
+  if (bankId.isEmpty) {
+    base = const Color(0xFF4FA85C); // cash is green
+  } else {
+    final int? tint = kBankTints[bankId];
+    base = tint == null
+        ? kCategoryPalette[index % kCategoryPalette.length]
+        : Color(tint);
+    // Too close to tell apart on a ring: HSBC and Vodafone Cash are both red,
+    // so Vodafone Cash is moved to its own orange-red.
+    if (bankId == 'vodafonecash') {
+      base = const Color(0xFFE06010);
+    }
+  }
+  final HSVColor hsv = HSVColor.fromColor(base);
+  if (dark) {
+    return hsv
+        .withValue(hsv.value < 0.78 ? 0.82 : hsv.value)
+        .withSaturation(hsv.saturation < 0.45 ? 0.55 : hsv.saturation)
+        .toColor();
+  }
+  return hsv.withValue(hsv.value > 0.72 ? 0.72 : hsv.value).toColor();
+}
+
 /// The accounts block: one donut, one list, and nothing printed twice.
 ///
 /// The total lives in the hole of the donut, so there is no separate figure
@@ -1060,6 +1098,8 @@ class _BalancesBlock extends StatefulWidget {
     required this.t,
     required this.ar,
     required this.onOpen,
+    required this.bankOf,
+    required this.dark,
   });
 
   final MoneyData d;
@@ -1067,6 +1107,8 @@ class _BalancesBlock extends StatefulWidget {
   final MoneyStrings t;
   final bool ar;
   final VoidCallback onOpen;
+  final String Function(String accountId) bankOf;
+  final bool dark;
 
   @override
   State<_BalancesBlock> createState() => _BalancesBlockState();
@@ -1152,12 +1194,26 @@ class _BalancesBlockState extends State<_BalancesBlock>
       0,
       (double a, double b) => a + b,
     );
-    final List<Account> holding = accounts
+    // Largest balance first, an account holding nothing at the bottom, and the
+    // ring follows the same order so the donut and the list read the same way
+    // round.
+    final List<Account> ordered = List<Account>.from(accounts)
+      ..sort((Account a, Account b) {
+        final double ba = money[a.id] ?? 0;
+        final double bb = money[b.id] ?? 0;
+        if (ba != bb) return bb.compareTo(ba);
+        return accounts.indexOf(a).compareTo(accounts.indexOf(b));
+      });
+    final List<Account> holding = ordered
         .where((Account a) => (money[a.id] ?? 0) > 0)
         .toList();
     final Map<String, Color> tint = <String, Color>{
       for (int i = 0; i < accounts.length; i++)
-        accounts[i].id: kCategoryPalette[i % kCategoryPalette.length],
+        accounts[i].id: accountTint(
+          widget.bankOf(accounts[i].id),
+          i,
+          dark: widget.dark,
+        ),
     };
     final Account? chosen = _selected != null && _selected! < holding.length
         ? holding[_selected!]
@@ -1258,16 +1314,16 @@ class _BalancesBlockState extends State<_BalancesBlock>
           ),
         ),
         const SizedBox(height: 22),
-        for (int i = 0; i < accounts.length; i++)
+        for (int i = 0; i < ordered.length; i++)
           _row(
             p,
             t,
             d,
-            accounts[i],
+            ordered[i],
             tint,
             money,
             total,
-            holding.indexOf(accounts[i]),
+            holding.indexOf(ordered[i]),
           ),
       ],
     );
