@@ -26,8 +26,8 @@ class Bank {
 const List<Bank> kBanks = <Bank>[
   // Wallets first in the list, so the picker can take the wallets it finds and
   // keep the banks in the order below.
-  Bank('telda', 'Telda', 'تيلدا', wallet: true),
-  Bank('vodafonecash', 'Vodafone Cash', 'فودافون كاش', wallet: true),
+  Bank('telda', 'Telda', 'تيلدا', asset: 'assets/banks/telda.png', wallet: true),
+  Bank('vodafonecash', 'Vodafone Cash', 'فودافون كاش', asset: 'assets/banks/vodafonecash.png', wallet: true),
   Bank('cib', 'CIB', 'بنك CIB', asset: 'assets/banks/cib.png'),
   Bank('nbe', 'National Bank of Egypt', 'البنك الأهلي المصري', asset: 'assets/banks/nbe.png'),
   Bank('banquemisr', 'Banque Misr', 'بنك مصر', asset: 'assets/banks/banquemisr.png'),
@@ -43,7 +43,7 @@ const List<Bank> kBanks = <Bank>[
   Bank('barclays', 'Barclays', 'باركليز', asset: 'assets/banks/barclays.png'),
   Bank('bofa', 'Bank of America', 'بنك أوف أمريكا', asset: 'assets/banks/bofa.png'),
   Bank('citi', 'Citi', 'سيتي بنك', asset: 'assets/banks/citi.png'),
-  Bank('sc', 'Standard Chartered', 'ستاندرد تشارترد'),
+  Bank('sc', 'Standard Chartered', 'ستاندرد تشارترد', asset: 'assets/banks/sc.png'),
   Bank('deutsche', 'Deutsche Bank', 'دويتشه بنك', asset: 'assets/banks/deutsche.png'),
   Bank('chase', 'Chase', 'تشيس', asset: 'assets/banks/chase.png'),
   Bank('revolut', 'Revolut', 'ريفولت'),

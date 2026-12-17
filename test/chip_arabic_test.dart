@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/automation.dart';
-import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:moneyday/screens/automation_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
