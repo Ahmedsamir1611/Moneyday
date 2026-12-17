@@ -18,6 +18,7 @@ import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
 import 'automation_page.dart';
+import 'profile_page.dart';
 import 'category_tree_page.dart';
 import '../design/theme.dart';
 import 'lock_setup.dart';
@@ -54,6 +55,7 @@ class SettingsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PillButton(
       icon: Icons.settings_rounded,
+      semanticLabel: MoneyStrings(store.uiLang).optionsTitle,
       onTap: () => showSettingsPage(context, store: store),
     );
   }
@@ -69,6 +71,7 @@ class AutomationButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PillButton(
       icon: Icons.bolt_rounded,
+      semanticLabel: MoneyStrings(store.uiLang).autoTitle,
       onTap: () => showAutomationPage(context, store: store),
     );
   }
@@ -674,19 +677,27 @@ class _SettingsPageState extends State<_SettingsPage>
       children: staggerList(<Widget>[
         Row(
           children: <Widget>[
-            GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.ring),
+            Semantics(
+              button: true,
+              label: t.backLabel,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 18,
+                    color: p.ink2,
+                  ),
                 ),
-                child: Icon(Icons.arrow_back_rounded, size: 18, color: p.ink2),
               ),
             ),
             const SizedBox(width: 10),
@@ -1146,18 +1157,6 @@ class _SettingsPageState extends State<_SettingsPage>
         const SizedBox(height: 10),
         _accountPanel(p, t),
         const SizedBox(height: 22),
-        Divider(color: p.ring, height: 1),
-        const SizedBox(height: 12),
-        Text(
-          t.closingLine,
-          style: MoneyText.base(
-            p,
-            size: 11.5,
-            color: p.ink3,
-            height: 1.45,
-            tracking: 0,
-          ),
-        ),
       ]),
     );
   }
@@ -1364,9 +1363,184 @@ class _SettingsPageState extends State<_SettingsPage>
               ),
             ),
           ),
+          if (store.signedIn) ...<Widget>[
+            const SizedBox(height: 8),
+            // The three things an account needs and this screen did not have.
+            _accountAction(
+              p,
+              t,
+              t.editProfile,
+              () => showProfilePage(context, store: store),
+            ),
+            _accountAction(p, t, t.changePassword, _changePassword),
+            _accountAction(p, t, t.signOut, _signOut, danger: true),
+          ],
         ],
       ),
     );
+  }
+
+  Widget _accountAction(
+    Palette p,
+    MoneyStrings t,
+    String label,
+    Future<void> Function() onTap, {
+    bool danger = false,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 44,
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          label,
+          style: MoneyText.base(
+            p,
+            size: 12.5,
+            w: FontWeight.w600,
+            color: danger ? p.neg : p.accentText,
+            height: 1.2,
+            tracking: 0,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Signing out keeps nothing on the phone: the account is the ledger, and the
+  /// next sign-in reads it back.
+  Future<void> _signOut() async {
+    final Palette p = store.lightTheme ? Palette.light : Palette.dark;
+    final MoneyStrings t = MoneyStrings(store.uiLang);
+    final bool ok = await _confirm(
+      p,
+      t,
+      title: t.signOut,
+      body: t.signOutBody,
+      confirm: t.signOut,
+    );
+    if (!ok) return;
+    await store.signOut();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// The app has no way to set a password inside a session, so this sends the
+  /// reset link the account already knows how to send, and says so.
+  Future<void> _changePassword() async {
+    final String? bad = await store.requestPasswordReset();
+    if (!mounted) return;
+    final MoneyStrings t = MoneyStrings(store.uiLang);
+    store.showToast(bad ?? t.resetSent);
+  }
+
+  Future<bool> _confirm(
+    Palette p,
+    MoneyStrings t, {
+    required String title,
+    required String body,
+    required String confirm,
+    bool danger = false,
+  }) async {
+    final bool? yes = await showModalBottomSheet<bool>(
+      useSafeArea: true,
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            18,
+            Space.page,
+            18 + bottomInset(ctx),
+          ),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            border: Border.all(color: p.ring),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                title,
+                style: MoneyText.base(
+                  p,
+                  size: 16,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                body,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: () => Navigator.of(ctx).pop(true),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: danger ? p.neg : kAccent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    confirm,
+                    style: MoneyText.base(
+                      p,
+                      size: 13.5,
+                      w: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => Navigator.of(ctx).pop(false),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Text(
+                    t.cancel,
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w600,
+                      color: p.ink2,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return yes ?? false;
   }
 
   /// Reminders say what is true rather than what we hope: whether the

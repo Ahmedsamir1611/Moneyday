@@ -80,19 +80,27 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
       children: <Widget>[
         Row(
           children: <Widget>[
-            GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.ring),
+            Semantics(
+              button: true,
+              label: t.backLabel,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 18,
+                    color: p.ink2,
+                  ),
                 ),
-                child: Icon(Icons.arrow_back_rounded, size: 18, color: p.ink2),
               ),
             ),
             const SizedBox(width: 10),

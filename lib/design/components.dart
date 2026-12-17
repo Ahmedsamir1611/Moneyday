@@ -210,15 +210,25 @@ class ProfileButton extends StatelessWidget {
 
 /// A 42px round action button, the topbar's pill.
 class PillButton extends StatelessWidget {
-  const PillButton({super.key, required this.icon, this.onTap, this.label});
+  const PillButton({
+    super.key,
+    required this.icon,
+    this.onTap,
+    this.label,
+    this.semanticLabel,
+  });
   final IconData icon;
   final VoidCallback? onTap;
   final String? label;
 
+  /// What a screen reader says. An icon with no words of its own announces as
+  /// an empty button, which is a control nobody can find without seeing it.
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
-    return GestureDetector(
+    final Widget button = GestureDetector(
       onTap: onTap,
       child: Container(
         width: 42,
@@ -241,6 +251,12 @@ class PillButton extends StatelessWidget {
               )
             : Icon(icon, size: 19, color: p.ink),
       ),
+    );
+    if (semanticLabel == null) return button;
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: ExcludeSemantics(child: button),
     );
   }
 }

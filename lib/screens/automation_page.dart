@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/automation.dart';
@@ -150,10 +151,16 @@ class _AutomationPageState extends State<_AutomationPage> {
   int _importStep = 0;
   bool _importDemo = false;
 
+  /// Asks for the permission and says what came back. A button that changes
+  /// nothing and says nothing is a button that looks broken.
   Future<void> _allow() async {
-    await SmsInbox.ask();
+    final MoneyStrings t = MoneyStrings(widget.store.uiLang);
+    final bool ok = await SmsInbox.ask();
     if (!mounted) return;
     setState(() {});
+    widget.store.showToast(
+      ok ? t.autoAllowedNow : (kIsWeb ? t.autoWebNoReading : t.autoNotAllowed),
+    );
   }
 
   @override
@@ -197,19 +204,27 @@ class _AutomationPageState extends State<_AutomationPage> {
       children: staggerList(<Widget>[
         Row(
           children: <Widget>[
-            GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.ring),
+            Semantics(
+              button: true,
+              label: t.backLabel,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 18,
+                    color: p.ink2,
+                  ),
                 ),
-                child: Icon(Icons.arrow_back_rounded, size: 18, color: p.ink2),
               ),
             ),
             const SizedBox(width: 10),

@@ -225,7 +225,7 @@ class HomeScreenB extends StatelessWidget {
       // The add button floats above the dock, so the last block has to be able
       // to scroll clear of the button as well as of the dock. 212 cleared the
       // dock and left the last row of the accounts block behind the button.
-      padding: EdgeInsets.only(bottom: 348 + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: 430 + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.home,

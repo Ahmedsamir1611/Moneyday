@@ -246,12 +246,42 @@ class MoneyStrings {
 
   String get addEntry => ar ? 'أضف حركة' : 'Add entry';
   String get addTitle => ar ? 'حركة جديدة' : 'New entry';
+
+  /// What a screen reader says for the round back button, in both languages.
+  String get backLabel => ar ? 'رجوع' : 'Back';
   String get editTitle => ar ? 'عدّل الحركة' : 'Edit entry';
   String get transferTitle => ar ? 'تحويل' : 'Transfer';
   String get confirmDeleteEntry =>
       ar ? 'تمسح الحركة دي؟' : 'Delete this entry?';
   String get deletedToast => ar ? 'اتمسحت' : 'Deleted';
   String get deleteAccount => ar ? 'امسح الحساب' : 'Delete account';
+  String get autoAllowedNow =>
+      ar ? 'قراءة الرسائل اتفتحت' : 'Reading messages is on';
+  String get autoNotAllowed => ar
+      ? 'القراءة لسه مقفولة. تقدر تفتحها من إعدادات الموبايل.'
+      : 'Reading is still off. You can turn it on in the phone settings.';
+  String get autoWebNoReading => ar
+      ? 'قراءة رسائل البنك بتحصل على الموبايل، مش على الويب.'
+      : 'Bank messages are read on the phone, not on the web.';
+  String get continueGuest =>
+      ar ? 'كمّل من غير حساب' : 'Continue without an account';
+  String get editProfile => ar ? 'عدّل اسمك ورقمك' : 'Edit your name and phone';
+  String get changePassword => ar ? 'غيّر كلمة السر' : 'Change password';
+  String get resetSent => ar
+      ? 'بعتنالك لينك تغيير كلمة السر على إيميلك.'
+      : 'A password reset link is on its way to your email.';
+  String get newPasswordHint => ar ? 'كلمة السر الجديدة' : 'New password';
+  String get passwordChanged => ar ? 'كلمة السر اتغيرت' : 'Password changed';
+  String get passwordTooShort => ar
+      ? 'كلمة السر لازم 8 حروف على الأقل'
+      : 'A password needs at least 8 characters';
+  String get signOut => ar ? 'اخرج من الحساب' : 'Sign out';
+  String get signOutBody => ar
+      ? 'هتخرج من الحساب على الجهاز ده. بياناتك على الحساب زي ما هي، وأول ما تدخل تاني هتتلاقاها.'
+      : 'You will sign out on this device. Your data stays on the account and comes back the next time you sign in.';
+  String get deleteAccountBody => ar
+      ? 'ده بيمسح الحساب وكل اللي فيه، ومش ممكن ترجع بعده. متأكد؟'
+      : 'This deletes the account and everything in it, and it cannot be undone. Are you sure?';
   String get selectAll => ar ? 'اختر الكل' : 'Select all';
   String selectedCount(int n) => ar ? '$n متحددين' : '$n selected';
   String get editEntryLabel => ar ? 'عدّل الحركة' : 'Edit entry';
@@ -1471,7 +1501,9 @@ class MoneyStrings {
   String get noEntries =>
       ar ? 'مفيش حركات في الشهر ده.' : 'No entries in this month.';
   String get noEntriesHint =>
-      ar ? 'دوس ضيف عشان تسجل أول حركة.' : 'Tap Add to log your first one.';
+      // The control is a round + at the bottom of the screen; "Add" named
+      // nothing he could see.
+      ar ? 'دوس + تحت عشان تسجل أول حركة.' : 'Tap + to log your first one.';
 
   /// Arabic counts the noun by the number: 3 to 10 take the plural, 11 to 99
   /// and 100+ take the singular, and 1 and 2 have their own words.

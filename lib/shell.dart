@@ -189,32 +189,36 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                       // Nothing at the bottom but the bar itself while it is
                                       // up: the button is removed, not moved and not dimmed.
                                       if (barUp) return const SizedBox.shrink();
-                                      return GestureDetector(
-                                        onTap: () => showEntryPage(
-                                          c,
-                                          store: widget.store,
-                                        ),
-                                        behavior: HitTestBehavior.opaque,
-                                        child: Container(
-                                          width: 56,
-                                          height: 56,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: kAccent,
-                                            shape: BoxShape.circle,
-                                            boxShadow: <BoxShadow>[
-                                              BoxShadow(
-                                                color: palette.accentBloom,
-                                                blurRadius: 24,
-                                                spreadRadius: -6,
-                                                offset: const Offset(0, 8),
-                                              ),
-                                            ],
+                                      return Semantics(
+                                        button: true,
+                                        label: t.addTitle,
+                                        child: GestureDetector(
+                                          onTap: () => showEntryPage(
+                                            c,
+                                            store: widget.store,
                                           ),
-                                          child: const Icon(
-                                            Icons.add_rounded,
-                                            size: 26,
-                                            color: Colors.white,
+                                          behavior: HitTestBehavior.opaque,
+                                          child: Container(
+                                            width: 56,
+                                            height: 56,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: kAccent,
+                                              shape: BoxShape.circle,
+                                              boxShadow: <BoxShadow>[
+                                                BoxShadow(
+                                                  color: palette.accentBloom,
+                                                  blurRadius: 24,
+                                                  spreadRadius: -6,
+                                                  offset: const Offset(0, 8),
+                                                ),
+                                              ],
+                                            ),
+                                            child: const Icon(
+                                              Icons.add_rounded,
+                                              size: 26,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
                                       );

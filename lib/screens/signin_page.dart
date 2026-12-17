@@ -140,9 +140,11 @@ class _SignInPageState extends State<SignInPage> {
           final String m = (created.message ?? '').toLowerCase();
           _error = created.unreachable
               ? t.authNet
-              : (m.contains('user') || m.contains('taken') || m.contains('exists'))
-                  ? t.authNameTaken
-                  : (created.message ?? t.authBad);
+              : (m.contains('user') ||
+                    m.contains('taken') ||
+                    m.contains('exists'))
+              ? t.authNameTaken
+              : (created.message ?? t.authBad);
         });
         return;
       }
@@ -164,8 +166,8 @@ class _SignInPageState extends State<SignInPage> {
         _error = r.unreachable
             ? t.authNet
             : m.contains('too many') || m.contains('429')
-                ? t.authLim
-                : t.authBad;
+            ? t.authLim
+            : t.authBad;
       });
       return;
     }
@@ -212,7 +214,6 @@ class _SignInPageState extends State<SignInPage> {
   /// for the password again.
   Future<void> _retryLoad() => _openAccount();
 
-
   @override
   Widget build(BuildContext context) {
     final MoneyScope scope = MoneyScope.of(context);
@@ -230,16 +231,39 @@ class _SignInPageState extends State<SignInPage> {
         body: CanvasBackground(
           spec: p.canvasSpec,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 40, Space.page, 28 + bottomInset(context)),
+            padding: EdgeInsets.fromLTRB(
+              Space.page,
+              MediaQuery.of(context).padding.top + 40,
+              Space.page,
+              28 + bottomInset(context),
+            ),
             children: <Widget>[
               const Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: BrandMark(size: 54),
               ),
               const SizedBox(height: 22),
-              Text(title, style: MoneyText.base(p, size: 26, w: FontWeight.w700, height: 1.15, tracking: -0.02)),
+              Text(
+                title,
+                style: MoneyText.base(
+                  p,
+                  size: 26,
+                  w: FontWeight.w700,
+                  height: 1.15,
+                  tracking: -0.02,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text(sub, style: MoneyText.base(p, size: 13, color: p.ink3, height: 1.45, tracking: 0)),
+              Text(
+                sub,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+              ),
               const SizedBox(height: 24),
               _field(p, t.emailLabel, _identity, false),
               if (_mode == 'up') ...<Widget>[
@@ -254,8 +278,18 @@ class _SignInPageState extends State<SignInPage> {
               ],
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
-                Text(_error, style: MoneyText.base(p, size: 12, color: p.neg, height: 1.4, tracking: 0)),
-                if (widget.store.accountToken.isNotEmpty && _mode == 'in') ...<Widget>[
+                Text(
+                  _error,
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.neg,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                ),
+                if (widget.store.accountToken.isNotEmpty &&
+                    _mode == 'in') ...<Widget>[
                   const SizedBox(height: 10),
                   GestureDetector(
                     onTap: _busy ? null : _retryLoad,
@@ -263,15 +297,36 @@ class _SignInPageState extends State<SignInPage> {
                     child: Container(
                       height: 44,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                      child: Text(t.tryAgain, style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.ring),
+                      ),
+                      child: Text(
+                        t.tryAgain,
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w600,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ],
               if (_info.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
-                Text(_info, style: MoneyText.base(p, size: 12, color: p.pos, height: 1.4, tracking: 0)),
+                Text(
+                  _info,
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.pos,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                ),
               ],
               const SizedBox(height: 18),
               GestureDetector(
@@ -280,13 +335,42 @@ class _SignInPageState extends State<SignInPage> {
                 child: Container(
                   height: 52,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
-                  child: Text(_busy ? t.authWait : primary, style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                  decoration: BoxDecoration(
+                    color: kAccent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    _busy ? t.authWait : primary,
+                    style: MoneyText.base(
+                      p,
+                      size: 14,
+                      w: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
+              // The gate offers a way in without an account, which the screen
+              // documented and did not have: the app works on the phone, and
+              // the account is what makes it travel.
+              if (widget.gate) ...<Widget>[
+                _link(t.continueGuest, _enterGuest, p),
+                const SizedBox(height: 6),
+              ],
               if (_mode == 'in') ...<Widget>[
-                Text(t.signInNote, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+                Text(
+                  t.signInNote,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 16,
@@ -295,7 +379,12 @@ class _SignInPageState extends State<SignInPage> {
                     _link(t.authNewHere, () => _switch('up'), p),
                     _link(t.authForgot, () async {
                       final MoneyScope scope = MoneyScope.of(context);
-                      await showPasswordReset(context, palette: scope.palette, strings: scope.strings, mode: ResetMode.password);
+                      await showPasswordReset(
+                        context,
+                        palette: scope.palette,
+                        strings: scope.strings,
+                        mode: ResetMode.password,
+                      );
                     }, p),
                   ],
                 ),
@@ -308,13 +397,29 @@ class _SignInPageState extends State<SignInPage> {
     );
   }
 
+  /// Guest: the app opens with what is on this phone and nothing on an account.
+  /// The session is remembered so the gate does not come back on every launch.
+  Future<void> _enterGuest() async {
+    await widget.store.enterGuest();
+  }
+
   Widget _link(String label, VoidCallback onTap, Palette p) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(label, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.accentText, height: 1.3, tracking: 0)),
+        child: Text(
+          label,
+          style: MoneyText.base(
+            p,
+            size: 12.5,
+            w: FontWeight.w600,
+            color: p.accentText,
+            height: 1.3,
+            tracking: 0,
+          ),
+        ),
       ),
     );
   }
@@ -328,18 +433,33 @@ class _SignInPageState extends State<SignInPage> {
         Container(
           height: 50,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface2,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.ring),
+          ),
           child: Row(
             children: <Widget>[
               Expanded(
                 child: TextField(
                   controller: c,
                   obscureText: secret,
-                  keyboardType: secret ? TextInputType.text : TextInputType.emailAddress,
+                  keyboardType: secret
+                      ? TextInputType.text
+                      : TextInputType.emailAddress,
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.left,
-                  style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.2, tracking: 0),
-                  decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none),
+                  style: MoneyText.base(
+                    p,
+                    size: 14,
+                    w: FontWeight.w600,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                  ),
                 ),
               ),
             ],

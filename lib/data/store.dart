@@ -1370,6 +1370,26 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// Forgets the session and returns to the gate.
+  /// Asks the account to send a password reset to his address. The app has no
+  /// endpoint that sets a password for a signed-in session, so this is the
+  /// route that exists: the same one the sign-in screen's "forgot" uses.
+  Future<String?> requestPasswordReset() async {
+    final String email = accountEmail;
+    if (email.isEmpty) return 'no account';
+    try {
+      return await const MoneyApiClient().askReset(email);
+    } catch (_) {
+      return 'Could not reach the account.';
+    }
+  }
+
+  /// Opens the app without an account: what is on this phone is the ledger.
+  Future<void> enterGuest() async {
+    session = 'local';
+    await persistIdentity();
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(kToken);
@@ -2497,10 +2517,12 @@ class MoneyStore extends ChangeNotifier {
                   (e.amount - amount).abs() < 0.005 &&
                   e.type == (outgoing ? 'out' : 'in') &&
                   e.accountId == accountId &&
-                  // The same amount on the same day at the same card is only
-                  // the same purchase when it names the same merchant: two
-                  // shops, two purchases, even at the same price.
+                  // Two rows are the same purchase when their merchants are
+                  // compatible: equal, or one of them empty. A row he typed
+                  // without a merchant meets the bank's message naming the shop
+                  // and they are one purchase; two different shops are two.
                   (r.merchant.isEmpty ||
+                      e.merchant.trim().isEmpty ||
                       e.merchant.trim().toLowerCase() ==
                           r.merchant.trim().toLowerCase()) &&
                   // Two messages that each carry a reference are only the same
@@ -2511,6 +2533,14 @@ class MoneyStore extends ChangeNotifier {
               orElse: () => null,
             );
       if (twin != null) {
+        // The row he typed had no merchant and the message names one: the row
+        // takes the name rather than staying anonymous.
+        if (twin.merchant.trim().isEmpty && r.merchant.isNotEmpty) {
+          final int at = data.entries.indexWhere((Entry e) => e.id == twin.id);
+          if (at >= 0) {
+            data.entries[at] = twin.copyWith(merchant: r.merchant);
+          }
+        }
         sms.written[dk] = twin.id;
         if (ref.isNotEmpty) {
           sms.refs[ref] = twin.id;

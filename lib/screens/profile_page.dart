@@ -191,22 +191,26 @@ class _ProfilePageState extends State<_ProfilePage> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: Icon(
-                        Icons.arrow_back_rounded,
-                        size: 18,
-                        color: p.ink2,
+                  Semantics(
+                    button: true,
+                    label: t.backLabel,
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.ring),
+                        ),
+                        child: Icon(
+                          Icons.arrow_back_rounded,
+                          size: 18,
+                          color: p.ink2,
+                        ),
                       ),
                     ),
                   ),
@@ -240,17 +244,6 @@ class _ProfilePageState extends State<_ProfilePage> {
               ],
               const SizedBox(height: 14),
               _usageCard(p, t),
-              const SizedBox(height: 16),
-              Text(
-                t.closingLine,
-                style: MoneyText.base(
-                  p,
-                  size: 11.5,
-                  color: p.ink3,
-                  height: 1.45,
-                  tracking: 0,
-                ),
-              ),
             ],
           ),
         ),
