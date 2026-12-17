@@ -179,6 +179,12 @@ class MoneyStrings {
   String get transferTitle => ar ? 'تحويل' : 'Transfer';
   String get confirmDeleteEntry => ar ? 'تمسح الحركة دي؟' : 'Delete this entry?';
   String get deletedToast => ar ? 'اتمسحت' : 'Deleted';
+  String get deleteAccount => ar ? 'امسح الحساب' : 'Delete account';
+  /// The line the confirmation shows before anything is removed. It names the
+  /// account and says exactly what goes with it.
+  String deleteAccountConfirm(String name, int entries) => ar
+      ? 'امسح $name؟ هيتمسح معاه $entries ${entries == 1 ? 'حركة' : 'حركة'} من سجلك، والحساب مش هيرجع.'
+      : 'Delete $name? Its $entries ${entries == 1 ? 'entry' : 'entries'} go with it, and the account cannot be brought back.';
   String get typeLabel => ar ? 'النوع' : 'Type';
   String get category => ar ? 'التصنيف' : 'Category';
   String get fromAccount => ar ? 'من' : 'From';

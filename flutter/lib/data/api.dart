@@ -31,6 +31,21 @@ class SignInResult {
   bool get ok => token != null;
 }
 
+/// What GET /api/auth/me answered: the account's own record, which is where
+/// the verified badge comes from. [hasVerified] is false when the server's
+/// record does not carry the field at all, so a build can say so instead of
+/// reading a missing field as "not verified".
+class MeResult {
+  const MeResult({this.ok = false, this.email = '', this.username = '', this.verified = false, this.hasVerified = false, this.unreachable = false, this.deadToken = false});
+  final bool ok;
+  final String email;
+  final String username;
+  final bool verified;
+  final bool hasVerified;
+  final bool unreachable;
+  final bool deadToken;
+}
+
 /// What GET /api/data answered. A 200 carries the same seven keys the local
 /// store uses, each as a JSON string, plus the base the server had when it
 /// answered.
@@ -235,6 +250,33 @@ class MoneyApiClient {
 
   /// Reads the account's data. Read-only: nothing is written back, so a load
   /// can never change what is on the server.
+  /// Reads the account's own record. The badge on the profile comes from here
+  /// and nowhere else: the ledger's settings are his data, not the server's
+  /// word about his address.
+  Future<MeResult> fetchMe(String token) async {
+    try {
+      final http.Response r = await http.get(
+        Uri.parse('$apiOrigin/api/auth/me'),
+        headers: <String, String>{'authorization': 'Bearer $token', 'accept': 'application/json'},
+      ).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) {
+        final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
+        final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+        return MeResult(
+          ok: true,
+          email: j['email'] is String ? j['email'] as String : '',
+          username: j['username'] is String ? j['username'] as String : '',
+          verified: j['verified'] == true,
+          hasVerified: j.containsKey('verified'),
+        );
+      }
+      if (r.statusCode == 401) return const MeResult(deadToken: true);
+      return const MeResult(unreachable: true);
+    } catch (_) {
+      return const MeResult(unreachable: true);
+    }
+  }
+
   Future<DataResult> fetchData(String token) async {
     try {
       final http.Response r = await http.get(

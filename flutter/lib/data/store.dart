@@ -70,8 +70,12 @@ class MoneyStore extends ChangeNotifier {
   /// threading a parameter through every screen.
   static MoneyStore? active;
 
-  MoneyData data = demoData();
-  bool usingDemoData = true;
+  /// The store starts with nothing in it. The sample ledger is not a starting
+  /// value: a store that began on the seed could carry it into an account
+  /// through the sign-in merge, and one build did exactly that. [loadDemo] is
+  /// the only way the seed is ever built, and only the review path calls it.
+  MoneyData data = emptyData();
+  bool usingDemoData = false;
   bool loaded = false;
   String syncState = 'local';
 
@@ -110,6 +114,57 @@ class MoneyStore extends ChangeNotifier {
 
   bool get signedIn => accountToken.isNotEmpty;
 
+  /// Puts the sample ledger in, for looking at the screens without data.
+  ///
+  /// Nothing but the design-review path calls this. A store holding the seed
+  /// refuses to send any of it: [loadFromAccount] drops it before the merge and
+  /// [pushToAccount] returns early while it is in place.
+  void loadDemo() {
+    data = demoData();
+    usingDemoData = true;
+    loaded = true;
+    notifyListeners();
+  }
+
+  /// Review only: draws a document read from the account without a sign-in, so
+  /// the read can be checked against real rows. Nothing calls this on a phone;
+  /// the URL that triggers it is a review hook in main.dart.
+  void applyAccountDocument(Map<String, dynamic> raw) {
+    final dynamic inner = raw['data'];
+    final Map<String, dynamic> decoded = decodePayload(inner is Map<String, dynamic> ? inner : raw);
+    noteAccountCopy(decoded);
+    data = fromPayload(decoded);
+    usingDemoData = false;
+    loaded = true;
+    session = 'account';
+    notifyListeners();
+  }
+
+  /// Reads the account's own record and takes the verified badge from it.
+  ///
+  /// Verification is the server's to state. The device keeps a cache so the
+  /// badge survives a launch with no network, but the cache can only ever agree
+  /// with the server: a record that says verified turns it on, a record that
+  /// says otherwise turns it off, and a record that does not carry the field at
+  /// all leaves the cache alone. A ledger payload never touches it.
+  Future<void> refreshAccountRecord() async {
+    if (accountToken.isEmpty) return;
+    final MeResult me = await const MoneyApiClient().fetchMe(accountToken);
+    if (!me.ok) return;
+    if (me.hasVerified) {
+      accountVerified = me.verified;
+      await persistIdentity();
+    }
+    if (me.email.isNotEmpty && me.email != accountEmail) {
+      accountEmail = me.email;
+      await persistIdentity();
+    }
+    if (data.settings.emailVerified != accountVerified) {
+      data.settings = data.settings.copyWith(emailVerified: accountVerified);
+      notifyListeners();
+    }
+  }
+
   /// Reads the account's data and makes it this device's data. Read-only: it
   /// never writes to the account, so a load cannot change what is on the
   /// server. Returns null when the account answered, or what went wrong.
@@ -118,6 +173,15 @@ class MoneyStore extends ChangeNotifier {
     // to send, so this returns before a request is built; the only way a token
     // exists is a sign-in he just completed.
     if (accountToken.isEmpty) return guest ? null : 'Not signed in.';
+    // A device that has never held his data must not contribute a row to the
+    // merge below. The sample seed is ours, and a sign-in is the one moment it
+    // could travel up into his account, so it is dropped here, before anything
+    // is read. A read that then fails leaves an empty screen rather than
+    // numbers that are not his.
+    if (usingDemoData) {
+      data = emptyData();
+      usingDemoData = false;
+    }
     final DataResult r = await const MoneyApiClient().fetchData(accountToken);
     if (!r.ok) {
       if (r.deadToken) {
@@ -148,24 +212,17 @@ class MoneyStore extends ChangeNotifier {
         }
       });
     }
-    final bool wasVerified = data.settings.emailVerified;
-    final String wasEmail = data.settings.email;
+    noteAccountCopy(decoded);
     // The account's copy is merged with this device's, never laid over it.
     // What he typed here and the account does not have yet is kept, and then
     // pushed below, so a sign-in can no longer lose a row he can see.
-    final Map<String, dynamic> merged = mergePayload(_localPayload(), decoded);
+    final Map<String, dynamic> merged = mergePayload(localPayloadForAccount(), decoded);
     data = fromPayload(merged);
     serverRev = r.rev;
-    // The badge is a proof that already happened on this phone. An account
-    // payload that simply does not carry the field must not undo it.
-    if (wasVerified && !data.settings.emailVerified) {
-      data.settings = data.settings.copyWith(
-        emailVerified: true,
-        email: data.settings.email.isEmpty ? wasEmail : data.settings.email,
-      );
-    }
-    // The badge and the address travel with the session, not with the payload.
-    if (data.settings.emailVerified) accountVerified = true;
+    // The badge is the account's own record, never the ledger's settings: a
+    // payload cannot grant it and cannot take it away. What the server last
+    // said is mirrored here so the profile draws one field.
+    data.settings = data.settings.copyWith(emailVerified: accountVerified);
     if (accountEmail.isEmpty && data.settings.email.isNotEmpty) {
       accountEmail = data.settings.email;
     }
@@ -185,16 +242,50 @@ class MoneyStore extends ChangeNotifier {
     return pushError;
   }
 
+  /// The account's copy as it was last read, in its own shapes. It is what
+  /// says whether a row belongs to the web app and must be left exactly as it
+  /// is: this app can read those rows now, but writing them back in its own
+  /// shape would change a file the web app owns. A row is only ever written by
+  /// the app that made it.
+  Map<String, dynamic> _lastRemote = <String, dynamic>{};
+
+  /// Remembers the account's copy as it was read, so [localPayloadForAccount]
+  /// can tell which rows belong to the web app and leave them alone.
+  void noteAccountCopy(Map<String, dynamic> decoded) => _lastRemote = decoded;
+
+  /// True when the account holds [id] under [key] as one of the web app's array
+  /// rows. Such a row is shown and counted here, and left untouched on a save.
+  bool _webRow(String key, String id) {
+    final dynamic list = _lastRemote[key];
+    if (list is! List) return false;
+    for (final dynamic row in list) {
+      if (row is List && row.isNotEmpty && '${row[0]}' == id) return true;
+    }
+    return false;
+  }
+
   /// The ledger in the shape the account stores it, so it can be merged and
   /// sent.
-  Map<String, dynamic> _localPayload() => <String, dynamic>{
+  Map<String, dynamic> localPayloadForAccount() => <String, dynamic>{
         'settings': data.settings.toJson(),
-        'entries': <Map<String, dynamic>>[for (final Entry e in data.entries) e.toJson()],
-        'accounts': <Map<String, dynamic>>[for (final Account a in data.accounts) a.toJson()],
+        'entries': <Map<String, dynamic>>[
+          for (final Entry e in data.entries)
+            if (!_webRow('entries', '${e.id}')) e.toJson()
+        ],
+        'accounts': <Map<String, dynamic>>[
+          for (final Account a in data.accounts)
+            if (!_webRow('accounts', a.id)) a.toJson()
+        ],
         'categories': <Map<String, dynamic>>[for (final Category c in data.categories) c.toJson()],
         'budgets': data.budgets,
-        'goals': <Map<String, dynamic>>[for (final Goal g in data.goals) g.toJson()],
-        'bills': <Map<String, dynamic>>[for (final Bill b in data.bills) b.toJson()],
+        'goals': <Map<String, dynamic>>[
+          for (final Goal g in data.goals)
+            if (!_webRow('goals', g.id)) g.toJson()
+        ],
+        'bills': <Map<String, dynamic>>[
+          for (final Bill b in data.bills)
+            if (!_webRow('bills', b.id)) b.toJson()
+        ],
       };
 
   /// The revision this device last read or wrote. A write names the revision it
@@ -207,17 +298,21 @@ class MoneyStore extends ChangeNotifier {
   /// the merge is redone against it and sent again.
   Future<String?> pushToAccount([Map<String, dynamic>? alreadyRead]) async {
     if (accountToken.isEmpty) return null;
-    if (usingDemoData) return null; // sample rows are never sent to an account
+    // Sample rows are never sent to an account, whatever the session says. A
+    // seed that somehow reached this point is dropped rather than uploaded.
+    if (usingDemoData) return null;
     Map<String, dynamic> remote = alreadyRead ?? <String, dynamic>{};
+    if (alreadyRead != null) noteAccountCopy(alreadyRead);
     int base = serverRev;
     if (alreadyRead == null) {
       final DataResult read = await const MoneyApiClient().fetchData(accountToken);
       if (!read.ok) return read.unreachable ? 'Could not reach the account.' : (read.message ?? 'Could not read the account.');
       remote = decodePayload((read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{});
+      noteAccountCopy(remote);
       base = read.rev;
       serverRev = read.rev;
     }
-    Map<String, dynamic> merged = mergePayload(_localPayload(), remote);
+    Map<String, dynamic> merged = mergePayload(localPayloadForAccount(), remote);
     if (!payloadDiffers(merged, remote)) return null;
     Map<String, dynamic> encoded = encodePayload(merged);
     // The account refuses anything over four million characters; saying so here
@@ -228,7 +323,7 @@ class MoneyStore extends ChangeNotifier {
     DataResult wrote = await const MoneyApiClient().putData(accountToken, base: base, data: encoded);
     if (wrote.conflict) {
       final Map<String, dynamic> theirs = decodePayload(wrote.conflictData ?? <String, dynamic>{});
-      merged = mergePayload(_localPayload(), theirs);
+      merged = mergePayload(localPayloadForAccount(), theirs);
       encoded = encodePayload(merged);
       if (payloadChars(encoded) > kMaxPayloadChars) {
         return 'This ledger is too large for the account (over 4 million characters).';
@@ -976,6 +1071,106 @@ class MoneyStore extends ChangeNotifier {
     data.entries.removeWhere((Entry e) => e.id == id);
     notifyListeners();
     await persist();
+  }
+
+  /// How many entries an account holds, so the sheet can say what goes with it.
+  int entriesInAccount(String id) => data.entries.where((Entry e) => e.accountId == id || e.toAccountId == id).length;
+
+  /// Deletes an account and every entry filed under it, on this device and in
+  /// the account's copy. An account without its entries, or entries without
+  /// their account, would leave the balances on two screens disagreeing, which
+  /// is the defect this round is about.
+  Future<String?> deleteAccountEverywhere(String id) async {
+    final int at = data.accounts.indexWhere((Account a) => a.id == id);
+    if (at < 0) return null;
+    final Account account = data.accounts.removeAt(at);
+    final List<Entry> going = data.entries.where((Entry e) => e.accountId == id || e.toAccountId == id).toList();
+    data.entries.removeWhere((Entry e) => e.accountId == id || e.toAccountId == id);
+    notifyListeners();
+    await persist();
+    if (accountToken.isEmpty) return null;
+    String? error = await removeFromAccount('accounts', id);
+    for (final Entry e in going) {
+      error = await removeFromAccount('entries', '${e.id}') ?? error;
+    }
+    if (error != null) {
+      // Put it all back: an account that did not go is not gone.
+      data.accounts.insert(at.clamp(0, data.accounts.length), account);
+      data.entries.addAll(going);
+      notifyListeners();
+      await persist();
+    }
+    return error;
+  }
+
+  /// Deletes an entry and makes the account agree, or puts it back.
+  ///
+  /// A delete used to be a local hide: the row left this device's list, the
+  /// account kept it, and the next read brought it back, so one screen said the
+  /// entry was gone and another still counted it. A deletion is a change to the
+  /// account's copy, so it is written there, and if the write does not land the
+  /// row returns and the screen says so rather than showing a balance it cannot
+  /// stand behind.
+  Future<String?> deleteEntryEverywhere(int id) async {
+    final int at = data.entries.indexWhere((Entry e) => e.id == id);
+    if (at < 0) return null;
+    final Entry removed = data.entries.removeAt(at);
+    notifyListeners();
+    await persist();
+    if (accountToken.isEmpty) return null;
+    final String? error = await removeFromAccount('entries', '$id');
+    if (error != null) {
+      data.entries.insert(at.clamp(0, data.entries.length), removed);
+      notifyListeners();
+      await persist();
+    }
+    return error;
+  }
+
+  /// True when a row in either shape carries [id].
+  bool _rowHasId(dynamic row, String id) {
+    if (row is List && row.isNotEmpty) return '${row[0]}' == id;
+    if (row is Map) return '${row['id']}' == id;
+    return false;
+  }
+
+  /// Takes one row out of the account's own copy and writes it back, on the
+  /// revision it was read at. Nothing else in the copy is touched: the payload
+  /// sent is the account's, minus that row, so a removal cannot re-add anything.
+  Future<String?> removeFromAccount(String key, String id) async {
+    if (accountToken.isEmpty) return null;
+    final DataResult read = await const MoneyApiClient().fetchData(accountToken);
+    if (!read.ok) {
+      return read.unreachable ? 'Could not reach the account.' : (read.message ?? 'Could not read the account.');
+    }
+    Map<String, dynamic> remote = decodePayload((read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{});
+    final dynamic list = remote[key];
+    if (list is! List) return null;
+    final List<dynamic> kept = <dynamic>[
+      for (final dynamic row in list)
+        if (!_rowHasId(row, id)) row,
+    ];
+    if (kept.length == list.length) return null; // already gone on the account
+    remote[key] = kept;
+    noteAccountCopy(remote);
+    DataResult wrote = await const MoneyApiClient().putData(accountToken, base: read.rev, data: encodePayload(remote));
+    if (wrote.conflict) {
+      remote = decodePayload(wrote.conflictData ?? <String, dynamic>{});
+      final dynamic theirs = remote[key];
+      if (theirs is List) {
+        remote[key] = <dynamic>[
+          for (final dynamic row in theirs)
+            if (!_rowHasId(row, id)) row,
+        ];
+      }
+      noteAccountCopy(remote);
+      wrote = await const MoneyApiClient().putData(accountToken, base: wrote.conflictRev, data: encodePayload(remote));
+    }
+    if (!wrote.ok) {
+      return wrote.unreachable ? 'Could not reach the account.' : (wrote.message ?? 'The account did not accept the change.');
+    }
+    serverRev = wrote.rev;
+    return null;
   }
 
   @override
@@ -1872,6 +2067,37 @@ class MoneyStore extends ChangeNotifier {
     return got.isEmpty ? treeCategories() : got;
   }
 
+  /// Reads one list of rows, whichever shape it is in.
+  ///
+  /// The web app stores its rows as arrays in the account document and this app
+  /// stores objects. Reading only objects made every row he made on the web
+  /// invisible here, which is how a signed-in phone came to draw nothing but
+  /// our sample ledger. Both shapes are read now, and a row neither shape
+  /// understands is dropped rather than guessed at.
+  static List<T> _rows<T>(dynamic raw, T? Function(Map<String, dynamic>) fromMap, T? Function(List<dynamic>) fromRow) {
+    if (raw is! List) return <T>[];
+    final List<T> out = <T>[];
+    for (final dynamic row in raw) {
+      T? made;
+      if (row is Map<String, dynamic>) {
+        made = fromMap(row);
+      } else if (row is List) {
+        made = fromRow(row);
+      }
+      if (made != null) out.add(made);
+    }
+    return out;
+  }
+
+  /// The account's money is in piasters only where the web app wrote it, and
+  /// the web app writes its rows as arrays: an amount is stored as
+  /// `Math.round(value * 100)` and formatted back by dividing by 100 (the web's
+  /// own `W()` formatter, `(i.a/100).toFixed(2)` in its CSV export, and
+  /// `Math.round(C*100)` on its entry form). So every array row is read into
+  /// pounds by the row parsers in models.dart. The object rows are this app's
+  /// own and are already in pounds, which is why they are read as they are.
+  static const double kMinorPerUnit = 100;
+
   static MoneyData fromPayload(Map<String, dynamic> p) {
     final dynamic settingsRaw = p['settings'];
     final dynamic entriesRaw = p['entries'];
@@ -1882,27 +2108,20 @@ class MoneyStore extends ChangeNotifier {
     final dynamic billsRaw = p['bills'];
     final Settings settings =
         settingsRaw is Map<String, dynamic> ? Settings.fromJson(settingsRaw) : Settings();
+    // A payload with no categories is not "he has no categories": it is an
+    // account that never carried them. The standard set is the floor, so
+    // signing in can never leave him with an empty category sheet.
+    final List<Category> cats = _categoriesOrTree(categoriesRaw);
     return MoneyData(
       settings: settings,
-      entries: entriesRaw is List
-          ? entriesRaw.whereType<Map<String, dynamic>>().map(Entry.fromJson).toList()
-          : <Entry>[],
-      accounts: accountsRaw is List
-          ? accountsRaw.whereType<Map<String, dynamic>>().map(Account.fromJson).toList()
-          : <Account>[],
-      // A payload with no categories is not "he has no categories": it is an
-      // account that never carried them. The standard set is the floor, so
-      // signing in can never leave him with an empty category sheet.
-      categories: _categoriesOrTree(categoriesRaw),
+      entries: _rows<Entry>(entriesRaw, Entry.fromJson, (List<dynamic> r) => Entry.fromRow(r, cats)),
+      accounts: _rows<Account>(accountsRaw, Account.fromJson, Account.fromRow),
+      categories: cats,
       budgets: budgetsRaw is Map
           ? budgetsRaw.map((dynamic k, dynamic v) => MapEntry<String, double>('$k', (v is num) ? v.toDouble() : 0))
           : <String, double>{},
-      goals: goalsRaw is List
-          ? goalsRaw.whereType<Map<String, dynamic>>().map(Goal.fromJson).toList()
-          : <Goal>[],
-      bills: billsRaw is List
-          ? billsRaw.whereType<Map<String, dynamic>>().map(Bill.fromJson).toList()
-          : <Bill>[],
+      goals: _rows<Goal>(goalsRaw, Goal.fromJson, Goal.fromRow),
+      bills: _rows<Bill>(billsRaw, Bill.fromJson, Bill.fromRow),
       month: periodKeyOf(DateTime.now(), settings.monthStart),
     );
   }
