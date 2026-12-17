@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -220,7 +221,10 @@ class HomeScreenB extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: 212 + bottomInset(context)),
+      // The add button floats above the dock, so the last block has to be able
+      // to scroll clear of the button as well as of the dock. 212 cleared the
+      // dock and left the last row of the accounts block behind the button.
+      padding: EdgeInsets.only(bottom: 292 + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.home,
@@ -1077,7 +1081,29 @@ class _BalancesBlockState extends State<_BalancesBlock>
     duration: kCount,
   )..forward();
 
+  /// Review hook only: `?pieanim=1` replays the draw-in every couple of
+  /// seconds so it can be recorded from a headless browser. A release build has
+  /// no query string, so this never runs on his phone.
+  void _replayForReview() {
+    if (!reviewPieAnim) return;
+    Timer.periodic(const Duration(milliseconds: 2200), (Timer t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      _draw
+        ..reset()
+        ..forward();
+    });
+  }
+
   int? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _replayForReview();
+  }
 
   @override
   void dispose() {

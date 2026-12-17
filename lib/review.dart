@@ -51,6 +51,10 @@ bool reviewAutomation = false;
 /// the only thing that turns it on.
 bool reviewBalances = false;
 
+/// Review hook: `?pieanim=1` replays the accounts pie's draw-in every couple of
+/// seconds, so the animation can be recorded. Review only; never on a phone.
+bool reviewPieAnim = false;
+
 /// Fills the Automation page's unread queue, so both of its states can be
 /// captured. The queue itself is the device side's to supply.
 bool reviewQueue = false;

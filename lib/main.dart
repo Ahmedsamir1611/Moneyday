@@ -91,6 +91,7 @@ Future<void> main() async {
   reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
   reviewImport = q['import'] ?? '';
   reviewBalances = q['balances'] == '1';
+  reviewPieAnim = q['pieanim'] == '1';
   reviewImportRange = int.tryParse(q['importRange'] ?? '') ?? -1;
   // Review hook: open the Link and add sheet for the first held message, so a
   // capture can show the sheet itself rather than a tap that has to find it.
