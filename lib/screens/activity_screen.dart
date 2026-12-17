@@ -36,6 +36,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
   /// Rows ticked for a multi-delete. Empty means he is not selecting.
   final Set<int> _selected = <int>{};
 
+  /// Rows the ledger has already dropped, kept for the length of their exit
+  /// animation and nothing more. They are copies held in memory: the list is
+  /// built from the ledger, so if this map were never emptied the screen would
+  /// still be right, it would only lose a fade.
+  final Map<int, Entry> _gone = <int, Entry>{};
+
   bool get _selecting => _selected.isNotEmpty;
   /// The account the list is filtered to, by id rather than by position: an
   /// index moves when an account is added or deleted, and the filter would then
@@ -87,6 +93,21 @@ class _ActivityScreenState extends State<ActivityScreen> {
         if (byTime != 0) return byTime;
         return b.id.compareTo(a.id);
       });
+    // Rows on their way out are drawn in the place they were, until their exit
+    // finishes. They are never in the ledger at this point.
+    for (final Entry e in _gone.values) {
+      if (rows.any((Entry r) => r.id == e.id)) continue;
+      rows.add(e);
+    }
+    if (_gone.isNotEmpty) {
+      rows.sort((Entry a, Entry b) {
+        final int byDate = b.date.compareTo(a.date);
+        if (byDate != 0) return byDate;
+        final int byTime = b.time.compareTo(a.time);
+        if (byTime != 0) return byTime;
+        return b.id.compareTo(a.id);
+      });
+    }
 
     // group by date
     final List<String> days = <String>[];
@@ -230,7 +251,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
         if (rows.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 14, Space.page, 6),
-            child: Column(
+            child: FadeIn(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
@@ -245,6 +267,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ),
                 ],
               ],
+              ),
             ),
           ),
         for (final String day in days)
@@ -271,7 +294,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ),
                 ),
                 for (int i = 0; i < byDay[day]!.length; i++)
-                  MoneyRow(
+                  _LeavingRow(
+                    leaving: _gone.containsKey(byDay[day]![i].id),
+                    child: MoneyRow(
                     title: _rowTitle(d, byDay[day]![i], ar, t),
                     sub: <String>[
                       byDay[day]![i].merchant,
@@ -310,6 +335,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       await showEntryPage(context, store: widget.store, entry: byDay[day]![i]);
                       if (mounted) setState(() {});
                     },
+                  ),
                   ),
               ],
             ),
@@ -450,10 +476,35 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Future<void> _deleteSelected(Palette p, MoneyStrings t) async {
     final int count = _selected.length;
     final List<int> ids = _selected.toList();
+    // The rows as they looked a moment ago, so the exit has something to draw.
+    // The delete below is what actually removes them; this is only a picture.
+    final List<Entry> leaving = <Entry>[
+      for (final Entry e in widget.store.data.entries)
+        if (ids.contains(e.id)) e,
+    ];
+    setState(() {
+      for (final Entry e in leaving) {
+        _gone[e.id] = e;
+      }
+    });
     final String? error = await widget.store.deleteEntriesEverywhere(ids);
     if (!mounted) return;
     setState(_selected.clear);
     widget.store.showToast(error ?? t.deletedMany(count));
+    _releaseGone(ids);
+  }
+
+  /// Lets the exit finish, then forgets the copies. A failure here leaves the
+  /// ledger untouched and only costs the fade.
+  void _releaseGone(List<int> ids) {
+    Future<void>.delayed(const Duration(milliseconds: 260), () {
+      if (!mounted) return;
+      setState(() {
+        for (final int id in ids) {
+          _gone.remove(id);
+        }
+      });
+    });
   }
 
   /// What the account picker shows: the chosen account, or all of them.
@@ -541,5 +592,64 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final int d = int.parse(parts[2]);
     final String name = (t.ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
     return '$d $name';
+  }
+}
+
+
+/// A row that is leaving: it collapses and fades where it stood. The ledger has
+/// already dropped the row before this runs, so nothing here can bring it back
+/// or keep it: when the animation is over the copy is forgotten.
+class _LeavingRow extends StatefulWidget {
+  const _LeavingRow({required this.leaving, required this.child});
+
+  final bool leaving;
+  final Widget child;
+
+  @override
+  State<_LeavingRow> createState() => _LeavingRowState();
+}
+
+class _LeavingRowState extends State<_LeavingRow> with SingleTickerProviderStateMixin {
+  // Zero means "standing at full height": the exit animates from 0 to 1, so a
+  // row that is not leaving must sit at 0 or it would be drawn collapsed.
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.leaving) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(_LeavingRow old) {
+    super.didUpdateWidget(old);
+    if (widget.leaving && !old.leaving) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (BuildContext c, Widget? child) {
+        final double v = Curves.easeOutCubic.transform(_c.value);
+        return ClipRect(
+          child: Align(
+            heightFactor: 1 - v,
+            alignment: Alignment.topCenter,
+            child: Opacity(opacity: 1 - v, child: child),
+          ),
+        );
+      },
+      child: widget.child,
+    );
   }
 }
