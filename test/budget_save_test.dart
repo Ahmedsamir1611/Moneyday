@@ -49,6 +49,7 @@ void main() {
       newRows: s.newRows,
       categoriesChanged: s.categoriesDirty,
       settingsChanged: s.settingsChanged,
+      budgetsChanged: s.budgetsDirty,
     );
     final Map<String, dynamic> written = jsonDecode(
       out['money-tracker.budgets.v1'] as String,
@@ -62,5 +63,46 @@ void main() {
     expect(after, 5000);
     expect(written['groceries'], 5000, reason: 'the account copy carries it');
     expect(afterReopen, 5000, reason: 'and it survives a reopen');
+  });
+
+  test('a budget he erases stays erased', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      MoneyStore.kSession: 'account',
+    });
+    final MoneyStore s = MoneyStore();
+    await s.load();
+    final Map<String, dynamic> raw = _accountCopy();
+    final Map<String, dynamic> decoded = decodePayload(raw);
+    s.noteAccountCopy(decoded);
+    s.data = MoneyStore.fromPayload(decoded);
+    expect(s.data.budgets['groceries'], 3000);
+
+    // He clears the field and saves: the category is gone from the map.
+    await s.saveBudgets(<String, double>{});
+
+    final Map<String, dynamic> out = payloadForWrite(
+      rawRemote: raw,
+      decodedRemote: decoded,
+      local: s.localPayloadForAccount(),
+      newRows: s.newRows,
+      categoriesChanged: s.categoriesDirty,
+      settingsChanged: s.settingsChanged,
+      budgetsChanged: s.budgetsDirty,
+    );
+    final Map<String, dynamic> written = jsonDecode(
+      out['money-tracker.budgets.v1'] as String,
+    ) as Map<String, dynamic>;
+    final MoneyData reopened = MoneyStore.fromPayload(decodePayload(out));
+
+    expect(
+      written.containsKey('groceries'),
+      isFalse,
+      reason: 'the removed budget must not be written back',
+    );
+    expect(
+      reopened.budgets.containsKey('groceries'),
+      isFalse,
+      reason: 'and it must not come back on the next read',
+    );
   });
 }

@@ -283,6 +283,7 @@ class MoneyStore extends ChangeNotifier {
       localPayloadForAccount(),
       decoded,
       settingsChanged: settingsChanged,
+      budgetsChanged: budgetsDirty,
     );
     // The period he is looking at belongs to the screen, not to the payload. A
     // re-read that reset it to today's period would throw him out of the month
@@ -419,6 +420,7 @@ class MoneyStore extends ChangeNotifier {
         local,
         remote,
         settingsChanged: settingsChanged,
+        budgetsChanged: budgetsDirty,
       );
       final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
       final String? refused = shrinkRefusal(
@@ -438,6 +440,7 @@ class MoneyStore extends ChangeNotifier {
         settingsChanged: settingsChanged,
         newRows: newRows,
         categoriesChanged: categoriesDirty,
+        budgetsChanged: budgetsDirty,
       );
       // The guard, per key that is actually being written: nothing goes up that
       // would remove a row the account holds, or change a setting he did not
@@ -474,6 +477,7 @@ class MoneyStore extends ChangeNotifier {
         local,
         theirs,
         settingsChanged: settingsChanged,
+        budgetsChanged: budgetsDirty,
       );
       final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
       final String? refusedAfter = shrinkRefusal(
@@ -504,6 +508,7 @@ class MoneyStore extends ChangeNotifier {
     newRows.clear();
     editedRows.clear();
     categoriesDirty = false;
+    budgetsDirty = false;
     return null;
   }
 
@@ -1458,7 +1463,13 @@ class MoneyStore extends ChangeNotifier {
     await persistIdentity();
   }
 
+  /// True when he changed a budget on this device. A budget he erased is a key
+  /// that is absent here and still on the account, and a merge that unions keys
+  /// brings it back; while this is set, the device's map is written whole.
+  bool budgetsDirty = false;
+
   Future<void> saveBudgets(Map<String, double> next) async {
+    budgetsDirty = true;
     data.budgets
       ..clear()
       ..addAll(next);
