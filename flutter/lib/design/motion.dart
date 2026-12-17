@@ -218,6 +218,13 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
 /// a list fills in rather than switching on. The stagger is capped at eight
 /// rows and 26ms apart, so a long list is fully in within a fifth of a second
 /// and never still filling while he scrolls.
+/// Wraps a list so each child arrives just after the one above it. The long
+/// static screens (Settings, Automation) use it so nothing on them appears all
+/// at once.
+List<Widget> staggerList(List<Widget> children) => <Widget>[
+      for (int i = 0; i < children.length; i++) StaggerIn(index: i, child: children[i]),
+    ];
+
 class StaggerIn extends StatefulWidget {
   const StaggerIn({super.key, required this.index, required this.child});
   final int index;
@@ -257,6 +264,49 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
         );
       },
       child: widget.child,
+    );
+  }
+}
+
+
+/// A row or a button that answers the finger: it dips a little while it is
+/// held and comes back on release, so a tap is felt before anything changes on
+/// screen. It never delays the tap itself - the callback fires exactly as a
+/// plain GestureDetector's would.
+class Pressable extends StatefulWidget {
+  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = 0.985});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double scale;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _set(true),
+      onTapCancel: () => _set(false),
+      onTapUp: (_) => _set(false),
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
     );
   }
 }

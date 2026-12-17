@@ -883,8 +883,7 @@ class _AccountSheetState extends State<_AccountSheet> {
             20,
             16 + MediaQuery.of(context).padding.bottom,
           ),
-          child: SingleChildScrollView(
-            child: Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -901,6 +900,14 @@ class _AccountSheetState extends State<_AccountSheet> {
                 style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01),
               ),
               const SizedBox(height: 16),
+              // The fields scroll. The buttons do not: Save and Cancel sit in
+              // their final place on the sheet's first frame and stay above the
+              // keyboard, so a command is never scrolled for.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
               // The bank picks the name and the mark. "Other" leaves the name
               // to him, so a bank that is not in the list is never a dead end.
               Text(t.bankLabel.toUpperCase(), style: MoneyText.label(p)),
@@ -1026,7 +1033,11 @@ class _AccountSheetState extends State<_AccountSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               Row(
                 children: <Widget>[
                   Expanded(
@@ -1061,7 +1072,6 @@ class _AccountSheetState extends State<_AccountSheet> {
               ),
             ],
           ),
-            ),
         ),
       ),
     );

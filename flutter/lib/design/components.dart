@@ -241,11 +241,14 @@ class HeroCard extends StatelessWidget {
     required this.value,
     required this.currency,
     required this.cells,
-    required this.footLabel,
-    required this.footValue,
+    this.footLabel = '',
+    this.footValue = '',
     this.negative = false,
     this.contextLine,
     this.valueNumber,
+    this.progressLabel,
+    this.progress,
+    this.warningLine,
   });
 
   final String label;
@@ -263,6 +266,16 @@ class HeroCard extends StatelessWidget {
   /// counts up to it as the page opens, so the screen arrives with its number
   /// rather than already holding it.
   final double? valueNumber;
+
+  /// "Day 23 of 30", with [progress] drawing the bar under it. The old card had
+  /// this and he reads it: it says where in the cycle he is without arithmetic.
+  final String? progressLabel;
+  final double? progress;
+
+  /// A small line in the warning colour under the progress: what he is over for
+  /// the cycle, and what that is measured against. The big number stays what he
+  /// has; the bad news is here rather than in the hero.
+  final String? warningLine;
 
   @override
   Widget build(BuildContext context) {
@@ -344,17 +357,49 @@ class HeroCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 13),
-          Row(
-            children: <Widget>[
-              Text(footLabel.toUpperCase(), style: MoneyText.label(p, color: Colors.white.withValues(alpha: 0.70))),
-              const Spacer(),
-              Text(
-                '$footValue $currency',
-                style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.1, tracking: 0),
+          if (progressLabel != null && progress != null) ...<Widget>[
+            const SizedBox(height: 11),
+            Text(
+              progressLabel!,
+              style: MoneyText.base(p, size: 11, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.74), height: 1.2, tracking: 0),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: Container(
+                height: 5,
+                color: Colors.white.withValues(alpha: 0.18),
+                child: FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: progress!.clamp(0.0, 1.0),
+                  child: Container(color: Colors.white.withValues(alpha: 0.85)),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
+          if (warningLine != null) ...<Widget>[
+            const SizedBox(height: 9),
+            Text(
+              warningLine!,
+              style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: const Color(0xFFFFD9D9), height: 1.2, tracking: 0),
+            ),
+          ],
+          // The foot row only exists when it carries something the card does
+          // not already say. With the balance in the hero, repeating it here
+          // would print the same number twice on one card.
+          if (footLabel.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 13),
+            Row(
+              children: <Widget>[
+                Text(footLabel.toUpperCase(), style: MoneyText.label(p, color: Colors.white.withValues(alpha: 0.70))),
+                const Spacer(),
+                Text(
+                  '$footValue $currency',
+                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.1, tracking: 0),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -854,12 +899,8 @@ class MoneyRow extends StatelessWidget {
       ),
     );
     if (onTap == null && onLongPress == null) return row;
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: row,
-    );
+    // Every list row answers the finger the same way, whichever screen it is on.
+    return Pressable(onTap: onTap, onLongPress: onLongPress, child: row);
   }
 }
 

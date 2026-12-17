@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
-import '../data/models.dart';
 import '../data/store.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
@@ -177,15 +176,13 @@ class _SignInPageState extends State<SignInPage> {
   /// it. The account is read before the app opens, so the seed is never on
   /// screen beside his numbers.
   Future<void> _afterToken(SignInResult r) async {
-    final bool wasGuest = widget.store.guest;
-    final List<Entry> guestEntries = wasGuest ? List<Entry>.of(widget.store.data.entries) : <Entry>[];
     widget.store.accountToken = r.token!;
     widget.store.accountEmail = r.email ?? _identity.text.trim();
     widget.store.accountVerified = r.verified;
-    await _openAccount(wasGuest: wasGuest, guestEntries: guestEntries);
+    await _openAccount();
   }
 
-  Future<void> _openAccount({required bool wasGuest, required List<Entry> guestEntries}) async {
+  Future<void> _openAccount() async {
     setState(() {
       _busy = true;
       _error = '';
@@ -194,7 +191,6 @@ class _SignInPageState extends State<SignInPage> {
     // Guest mode is a trial: what he typed is offered once, in memory, and the
     // read below replaces the store. Nothing is copied anywhere unless he says
     // yes to that one question afterwards.
-    final List<Entry> offer = wasGuest ? List<Entry>.of(guestEntries) : <Entry>[];
     final String? loadError = await widget.store.loadFromAccount();
     if (!mounted) return;
     if (loadError != null) {
@@ -208,22 +204,14 @@ class _SignInPageState extends State<SignInPage> {
     await widget.store.enterAccount();
     if (!mounted) return;
     setState(() => _busy = false);
-    if (offer.isNotEmpty) widget.store.offerGuestEntries(offer);
     widget.store.showToast(t.signedInToast);
     if (!widget.gate) Navigator.of(context).pop();
   }
 
   /// The token is already in memory after a failed load, so a retry does not ask
   /// for the password again.
-  Future<void> _retryLoad() => _openAccount(wasGuest: widget.store.guest, guestEntries: widget.store.guestOffer);
+  Future<void> _retryLoad() => _openAccount();
 
-  Future<void> _continueAsGuest() async {
-    setState(() => _busy = true);
-    await widget.store.enterGuest();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!widget.gate) Navigator.of(context).pop();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -313,32 +301,6 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ] else
                 _link(t.authHave, () => _switch('in'), p),
-              if (widget.gate && _mode == 'in') ...<Widget>[
-                const SizedBox(height: 26),
-                Row(
-                  children: <Widget>[
-                    Expanded(child: Divider(color: p.ring, height: 1)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(t.orLabel, style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.2, tracking: 0.04)),
-                    ),
-                    Expanded(child: Divider(color: p.ring, height: 1)),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                GestureDetector(
-                  onTap: _busy ? null : _continueAsGuest,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
-                    child: Text(t.guestEnter, style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: p.ink, height: 1.2, tracking: 0)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(t.guestEnterBody, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
-              ],
             ],
           ),
         ),

@@ -53,8 +53,14 @@ class HomeScreenB extends StatelessWidget {
     // calendar month: a period that starts on the 25th is on its 20th day on
     // the 13th, and a finished one has had all of its days.
     final int day = math.max(d.daysElapsed, 1);
-    final double perDay = d.spent / day;
+    // What is left to spend a day for the rest of the period. The bare spent-
+    // per-day average is gone from this card: it was a number with no question
+    // behind it, and he read it as advice.
     final int daysLeft = d.daysLeft;
+    // What a day of the rest of the cycle can spend: what he HAS (across every
+    // account) over the days left, which is the number the old card showed.
+    final double perDayLeft = daysLeft <= 0 ? d.totalBalance : d.totalBalance / daysLeft;
+    final int periodDays = periodLength(d.month, d.settings.monthStart);
 
     final List<MapEntry<String, double>> ring =
         d.ringRows(ar: ar, otherLabel: t.otherLabel, max: 5);
@@ -186,18 +192,28 @@ class HomeScreenB extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         HeroCard(
-          label: d.balance < 0 ? t.leftOver : t.leftToSpend,
-          value: formatMoney(d.balance),
-          valueNumber: d.balance,
+          // The hero is what he has, and what a day of the rest of the cycle can
+          // spend, the way the old card read it. The bad news - how far over the
+          // cycle is - sits below in small warning text, not in the big number:
+          // a large negative under "left over" told him nothing he could act on.
+          label: t.balance,
+          value: formatMoney(d.totalBalance),
+          valueNumber: d.totalBalance,
           currency: t.currency,
-          contextLine: '${t.daily} ${formatMoney(perDay.roundToDouble())} ${t.currency} · ${t.daysLeft(daysLeft)}',
+          contextLine: t.daysLeftCycle(
+            '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
+            daysLeft,
+          ),
+          progressLabel: t.dayOfCycle(math.min(d.daysElapsed, periodDays), periodDays),
+          progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
+          warningLine: d.balance < 0
+              ? '${t.overBy} ${formatMoney(d.balance.abs())} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}'
+              : null,
           cells: <MapEntry<String, String>>[
             MapEntry<String, String>(t.income, formatMoney(d.income)),
             MapEntry<String, String>(t.spent, formatMoney(d.spent)),
           ],
-          footLabel: t.balance,
-          footValue: formatMoney(d.totalBalance),
-          negative: d.balance < 0,
+          negative: false,
         ),
         const SizedBox(height: 4),
         _Actions(
@@ -240,30 +256,38 @@ class HomeScreenB extends StatelessWidget {
             ],
           ),
         ),
-        CanvasSection(
-          label: t.insights,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: _Insight(
-                  label: t.vsLast,
-                  value: vsDelta == null ? '—' : '${vsDelta > 0 ? '+' : ''}$vsDelta%',
-                  color: vsDelta == null ? null : (vsDelta > 0 ? p.neg : p.pos),
-                  sub: lastSame > 0 ? '${t.lastMonthNote} ${formatMoney(lastSame)}' : null,
-                ),
-              ),
-              Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
-              Expanded(
-                child: _Insight(
-                  label: t.anSavings,
-                  value: savingsRate == null ? '—' : '$savingsRate%',
-                  sub: t.anOfIncome,
-                ),
-              ),
-            ],
+        // Insights only says something it actually knows. A comparison needs a
+        // prior period to compare against, and a savings rate needs income; a
+        // bare dash in either place reads as a broken screen, so the cell is
+        // dropped and, when neither has anything to say, so is the section.
+        if (vsDelta != null || savingsRate != null)
+          CanvasSection(
+            label: t.insights,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (vsDelta != null) ...<Widget>[
+                  Expanded(
+                    child: _Insight(
+                      label: t.vsLast,
+                      value: '${vsDelta > 0 ? '+' : ''}$vsDelta%',
+                      color: vsDelta > 0 ? p.neg : p.pos,
+                      sub: '${t.lastMonthNote} ${formatMoney(lastSame)}',
+                    ),
+                  ),
+                  Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
+                ],
+                if (savingsRate != null)
+                  Expanded(
+                    child: _Insight(
+                      label: t.anSavings,
+                      value: '$savingsRate%',
+                      sub: t.anOfIncome,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
         CanvasSection(
           label: t.comingUp,
           trailing: t.bills,

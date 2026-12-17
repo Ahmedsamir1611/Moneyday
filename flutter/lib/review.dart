@@ -105,3 +105,8 @@ bool reviewMultiCurrency = false;
 /// Review only: opens the edit sheet for the account with this id, so the
 /// delete action can be looked at without tapping through the list.
 String reviewEditAccount = '';
+
+/// Review only: builds the Home hero for a design check. 'over' is his own
+/// numbers - 149.15 across accounts, over by 2,782.46 of 10,092.00 income, day
+/// 23 of 30 - and 'left' is the same accounts in a period that has money left.
+String reviewHero = '';

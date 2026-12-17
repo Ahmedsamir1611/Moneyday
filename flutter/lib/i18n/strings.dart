@@ -145,6 +145,31 @@ class MoneyStrings {
   String get budgeted => ar ? 'الميزانية' : 'Budgeted';
   String get noLimit => ar ? 'مفيش حد متحدد' : 'No limit set';
   String get overBy => ar ? 'زيادة' : 'Over by';
+  /// Under an overspent hero: what the overspend is measured against.
+  String ofIncome(String income) => ar ? 'من دخل $income' : 'of $income income';
+  /// Under a hero with money left: what is actually left, spread over the days
+  /// that are left. Not the average spent so far - that is a different number
+  /// and reads as advice.
+  String perDayLeft(String amount, int days) => ar
+      ? 'حوالي $amount في اليوم لآخر $days يوم'
+      : 'about $amount a day for the last $days ${days == 1 ? 'day' : 'days'}';
+  /// A spent-per-day figure, named so it cannot be mistaken for a budget.
+  String get spentPerDaySoFar => ar ? 'اتصرف في اليوم لحد دلوقتي' : 'Spent a day so far';
+  /// Under the balance: what a day of the rest of the cycle can spend.
+  String daysLeftCycle(String perDay, int days) {
+    if (ar) {
+      // Arabic counts in three bands: one, two, then the plural for 3 to 10,
+      // and the singular again from 11. "7 يوم" is wrong; it is "7 أيام".
+      if (days == 1) return 'يوم واحد فاضل في الدورة، $perDay في اليوم';
+      if (days == 2) return 'يومين فاضلين في الدورة، $perDay في اليوم';
+      final int rest = days % 100;
+      final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
+      return '$days $unit فاضلة في الدورة، $perDay في اليوم';
+    }
+    return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day';
+  }
+  /// Where he is in his cycle, the way the old card said it.
+  String dayOfCycle(int day, int total) => ar ? 'يوم $day من $total' : 'Day $day of $total';
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
   String get leftInCat => ar ? 'فاضل' : 'left';
@@ -1039,6 +1064,37 @@ class MoneyStrings {
 
   /// Arabic counts the noun by the number: 3 to 10 take the plural, 11 to 99
   /// and 100+ take the singular, and 1 and 2 have their own words.
+  // ---- Entries the automation added on its own ----
+  String autoAddedTitle(int n) {
+    if (ar) {
+      if (n == 1) return 'حركة واحدة ضافها الأوتوميشن';
+      if (n == 2) return 'حركتين ضافهم الأوتوميشن';
+      final int rest = n % 100;
+      return rest >= 3 && rest <= 10 ? '$n حركات ضافها الأوتوميشن' : '$n حركة ضافها الأوتوميشن';
+    }
+    return n == 1 ? '1 entry the automation added' : '$n entries the automation added';
+  }
+
+  String get autoAddedBody => ar
+      ? 'دي حركات اتكتبت من رسايل البنك لوحدها قبل ما التطبيق يبطّل يعمل كده. امسحهم لو مش بتوعك.'
+      : 'These were written from bank messages on their own, before the app stopped doing that. Remove them if they are not yours.';
+
+  String get autoAddedKeep => ar ? 'سيبهم' : 'Keep them';
+
+  String get autoAddedRemove => ar ? 'امسحهم' : 'Remove them';
+
+  String autoAddedRemoveTitle(int n) => ar
+      ? (n == 1 ? 'مسح الحركة اللي ضافها الأوتوميشن؟' : 'مسح $n حركة ضافها الأوتوميشن؟')
+      : (n == 1 ? 'Remove the entry the automation added?' : 'Remove the $n entries the automation added?');
+
+  String autoAddedRemoveBody(String accounts) => ar
+      ? 'هيتشالوا من الحساب كمان، من: $accounts. مفيش رجوع بعد كده.'
+      : 'They are removed from the account too, on: $accounts. This cannot be undone.';
+
+  String autoAddedDone(int n) => ar
+      ? (n == 1 ? 'اتشالت حركة واحدة' : 'اتشالوا $n حركة')
+      : (n == 1 ? '1 entry removed' : '$n entries removed');
+
   String entriesCount(int n) {
     if (ar) {
       if (n == 0) return 'لا حركات';
