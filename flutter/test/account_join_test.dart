@@ -58,8 +58,12 @@ void main() {
       ],
     };
     final MoneyData d = MoneyStore.fromPayload(mergePayload(local, remote));
-    expect(d.entries.single.amount, 40.0,
-        reason: 'two rows cannot share an id, and the account is the shared truth');
+    // One row per id, in the account's own shape, carrying what he changed here.
+    // It used to keep the account's amount and drop his edit, which is how a
+    // batch of categorising came back as if he had done nothing.
+    expect(d.entries.single.amount, 25.0, reason: 'his edit is the change; the row is the same row');
+    expect(d.entries.single.merchant, 'Edited here');
+    expect(d.entries.single.categoryId, 'groceries', reason: 'the account slot it did not touch is kept');
   });
 
   test('an account with entries never renders its opening sum', () {

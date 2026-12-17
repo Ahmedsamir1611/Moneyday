@@ -206,11 +206,12 @@ List<dynamic> _unionRows(
       continue; // the account already holds this row; nothing to add
     }
     if (theirs is List && row is Map) {
-      // The account holds a row at this id in his own web-era shape, and the
-      // device holds one in this app's shape. Two rows cannot share an id in
-      // one ledger, and his row is the shared truth: it stays, and the device
-      // copy of it goes. A device row the account does not have was already
-      // kept above, which is the case that matters - a row he typed offline.
+      // The account holds this row in his own web-era shape and the device
+      // holds the same transaction in the app's shape. It used to keep the
+      // account's row and throw the device's away - which is how a batch of
+      // categorising came back as if he had done nothing. The row keeps the
+      // account's shape, with the fields he can change here written into it.
+      byId[id] = _applyEdit(theirs, Map<String, dynamic>.from(row), accounts);
       continue;
     }
     if (accounts != null) {
@@ -401,4 +402,81 @@ String _rowIdOf(dynamic row) {
   if (row is Map && row['id'] != null) return '${row['id']}';
   if (row is List && row.isNotEmpty) return '${row[0]}';
   return '';
+}
+
+/// One of his rows in the web app's own shape, with the fields he changed in
+/// this app written into the slots the web app reads.
+///
+/// The array is [id, yyyymmdd, direction, piastres, category, account,
+/// description, to, merchant, time, tags]. Only the slots the app owns are
+/// touched; anything else the account's row carries - tags, a transfer target,
+/// a reference - stays exactly as it was.
+List<dynamic> _applyEdit(
+  List<dynamic> theirs,
+  Map<String, dynamic> row,
+  Set<String>? accounts,
+) {
+  final List<dynamic> out = <dynamic>[...theirs];
+  while (out.length < 10) {
+    out.add('');
+  }
+  final String date = '${row['d'] ?? ''}'.replaceAll('-', '');
+  if (date.length == 8) out[1] = int.tryParse(date) ?? out[1];
+  final double amount = _numish(row['a']);
+  if (amount != 0) out[3] = (amount * 100).round();
+  final String cat = '${row['c'] ?? ''}';
+  if (cat.isNotEmpty) out[4] = cat;
+  final String acct = '${row['ac'] ?? ''}';
+  // An account that no longer exists on either side is not an edit: writing it
+  // back would leave the row pointing at nothing, which is the defect that made
+  // Accounts show opening balances.
+  if (acct.isNotEmpty && (accounts == null || accounts.contains(acct))) {
+    out[5] = acct;
+  }
+  final String note = '${row['note'] ?? ''}';
+  if (note.isNotEmpty) out[6] = note;
+  final String merchant = '${row['m'] ?? ''}';
+  if (merchant.isNotEmpty) out[8] = merchant;
+  final String time = '${row['tm'] ?? ''}';
+  if (time.isNotEmpty) out[9] = time;
+  return out;
+}
+
+/// The payload for one save: every key the app did not touch goes back exactly
+/// as the account sent it, and only a key whose content actually changed is
+/// rebuilt from the merge.
+///
+/// This is the fix for the save that rewrote his whole document: before it, all
+/// seven keys were re-encoded from the app's own partial picture every time, so
+/// goals it had never read, bills it did not know about and categories he had
+/// edited were replaced or dropped on every keystroke.
+Map<String, dynamic> payloadForWrite({
+  required Map<String, dynamic> rawRemote,
+  required Map<String, dynamic> decodedRemote,
+  required Map<String, dynamic> local,
+  Map<String, Set<String>> removed = const <String, Set<String>>{},
+  Set<String> settingsChanged = const <String>{},
+}) {
+  final Map<String, dynamic> out = <String, dynamic>{...rawRemote};
+  for (final String key in local.keys) {
+    final dynamic mine = local[key];
+    final dynamic theirs = decodedRemote[key];
+    final bool differs = jsonEncode(mine) != jsonEncode(theirs);
+    final bool hasRemoval = (removed[key] ?? const <String>{}).isNotEmpty;
+    if (!differs && !hasRemoval)
+      continue; // untouched: the account's own value goes back
+    Map<String, dynamic> one = mergePayload(
+      <String, dynamic>{key: mine},
+      <String, dynamic>{key: theirs},
+      settingsChanged: settingsChanged,
+    );
+    one = applyRemovals(one, <String, Set<String>>{
+      key: removed[key] ?? const <String>{},
+    });
+    final String serverKey = kServerKeys[key] ?? key;
+    out[serverKey] = jsonEncode(
+      one[key] ?? (key == 'settings' ? <String, dynamic>{} : <dynamic>[]),
+    );
+  }
+  return out;
 }

@@ -374,20 +374,25 @@ class MoneyStore extends ChangeNotifier {
   /// the merge is redone against it and sent again.
   Future<String?> pushToAccount([Map<String, dynamic>? alreadyRead]) async {
     if (accountToken.isEmpty) return null;
-    // Sample rows are never sent to an account, whatever the session says. A
-    // seed that somehow reached this point is dropped rather than uploaded.
+    // Sample rows are never sent to an account, whatever the session says.
     if (usingDemoData) return null;
-    Map<String, dynamic> remote = alreadyRead ?? <String, dynamic>{};
-    if (alreadyRead != null) noteAccountCopy(alreadyRead);
+    Map<String, dynamic> rawRemote = <String, dynamic>{};
+    Map<String, dynamic> remote = <String, dynamic>{};
     int base = serverRev;
-    if (alreadyRead == null) {
+    if (alreadyRead != null) {
+      remote = decodePayload(alreadyRead);
+      rawRemote = <String, dynamic>{};
+      noteAccountCopy(alreadyRead);
+    } else {
       final DataResult read = await const MoneyApiClient().fetchData(
         accountToken,
       );
-      if (!read.ok)
+      if (!read.ok) {
         return read.unreachable
             ? 'Could not reach the account.'
             : (read.message ?? 'Could not read the account.');
+      }
+      rawRemote = <String, dynamic>{...read.payload!};
       remote = decodePayload(
         (read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{},
       );
@@ -397,76 +402,102 @@ class MoneyStore extends ChangeNotifier {
     }
     // An account that answers with nothing is an account that could not be
     // read, not an account that is empty. Writing then is how 0.1.27 replaced
-    // his ledger with a device copy: the read came back empty, the merge had
-    // nothing to unite with, and the device's rows went up on their own.
-    final Map<String, dynamic> baseline = remote.isEmpty ? _lastRemote : remote;
-    if (remote.isEmpty && baseline.isNotEmpty) {
+    // his ledger with a device copy.
+    if (remote.isEmpty && _lastRemote.isNotEmpty) {
       return 'The account could not be read, so nothing was saved.';
     }
-    Map<String, dynamic> merged = mergePayload(
-      localPayloadForAccount(),
-      baseline,
-      settingsChanged: settingsChanged,
-    );
-    // His own deletions travel with the save: the rows he removed here are
-    // dropped from the payload, and the guard is told about them so it does not
-    // mistake his deletion for a stale copy.
-    merged = applyRemovals(merged, removedRows);
-    final String? refused = shrinkRefusal(
-      merged,
-      baseline,
-      settingsChanged: settingsChanged,
-      removed: removedRows,
-    );
-    if (refused != null) return refused;
-    if (!payloadDiffers(merged, remote)) return null;
-    Map<String, dynamic> encoded = encodePayload(merged);
-    // The account refuses anything over four million characters; saying so here
-    // is better than a 413 the screen would show as a mystery.
-    if (payloadChars(encoded) > kMaxPayloadChars) {
+    final Map<String, dynamic> local = localPayloadForAccount();
+    // Only the keys that changed here are rebuilt. Everything else goes back
+    // exactly as the account sent it, so a save of one entry can never touch
+    // his bills, goals or settings.
+    Map<String, dynamic> outgoing;
+    if (rawRemote.isEmpty) {
+      // A caller that handed us a decoded copy: rebuild all seven from the
+      // merge, as before, because there is no raw text to preserve.
+      final Map<String, dynamic> merged = mergePayload(
+        local,
+        remote,
+        settingsChanged: settingsChanged,
+      );
+      final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
+      final String? refused = shrinkRefusal(
+        cleaned,
+        remote,
+        settingsChanged: settingsChanged,
+        removed: removedRows,
+      );
+      if (refused != null) return refused;
+      outgoing = encodePayload(cleaned);
+    } else {
+      outgoing = payloadForWrite(
+        rawRemote: rawRemote,
+        decodedRemote: remote,
+        local: local,
+        removed: removedRows,
+        settingsChanged: settingsChanged,
+      );
+      // The guard, per key that is actually being written: nothing goes up that
+      // would remove a row the account holds, or change a setting he did not
+      // change here.
+      for (final String key in local.keys) {
+        final String serverKey = kServerKeys[key] ?? key;
+        final String? sent = outgoing[serverKey] as String?;
+        final String? theirs = rawRemote[serverKey] as String?;
+        if (sent == null || theirs == null || sent == theirs) continue;
+        final String? refused = shrinkRefusal(
+          <String, dynamic>{key: jsonDecode(sent)},
+          <String, dynamic>{key: jsonDecode(theirs)},
+          settingsChanged: settingsChanged,
+          removed: removedRows,
+        );
+        if (refused != null) return refused;
+      }
+      if (!payloadDiffers(outgoing, rawRemote)) return null;
+    }
+    if (payloadChars(outgoing) > kMaxPayloadChars) {
       return 'This ledger is too large for the account (over 4 million characters).';
     }
     DataResult wrote = await const MoneyApiClient().putData(
       accountToken,
       base: base,
-      data: encoded,
+      data: outgoing,
     );
     if (wrote.conflict) {
-      final Map<String, dynamic> theirs = decodePayload(
-        wrote.conflictData ?? <String, dynamic>{},
-      );
-      merged = mergePayload(
-        localPayloadForAccount(),
+      final Map<String, dynamic> theirsRaw = <String, dynamic>{
+        ...?wrote.conflictData,
+      };
+      final Map<String, dynamic> theirs = decodePayload(theirsRaw);
+      final Map<String, dynamic> merged = mergePayload(
+        local,
         theirs,
         settingsChanged: settingsChanged,
       );
-      merged = applyRemovals(merged, removedRows);
+      final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
       final String? refusedAfter = shrinkRefusal(
-        merged,
+        cleaned,
         theirs,
         settingsChanged: settingsChanged,
         removed: removedRows,
       );
       if (refusedAfter != null) return refusedAfter;
-      encoded = encodePayload(merged);
-      if (payloadChars(encoded) > kMaxPayloadChars) {
+      outgoing = encodePayload(cleaned);
+      if (payloadChars(outgoing) > kMaxPayloadChars) {
         return 'This ledger is too large for the account (over 4 million characters).';
       }
       wrote = await const MoneyApiClient().putData(
         accountToken,
         base: wrote.conflictRev,
-        data: encoded,
+        data: outgoing,
       );
     }
-    if (!wrote.ok)
+    if (!wrote.ok) {
       return wrote.unreachable
           ? 'Could not reach the account.'
           : (wrote.message ?? 'The account did not accept the save.');
+    }
     serverRev = wrote.rev;
     settingsChanged.clear();
     removedRows.clear();
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(kRev, serverRev);
     return null;
   }
 
