@@ -130,8 +130,14 @@ class Entry {
     }
     final String date = '${compact.substring(0, 4)}-${compact.substring(4, 6)}-${compact.substring(6)}';
     final int type = _num(r[2]).toInt();
-    final String acct = _num(r[5]).toInt() > 0 ? '${_num(r[5]).toInt()}' : '';
-    final int to = r.length > 7 ? _num(r[7]).toInt() : 0;
+    // The account is whatever the row names, read as text. It used to be parsed
+    // as a number, which was right while accounts were numbered 1 to 8 and
+    // silently wrong the moment they became a1 to a7: every row came back with
+    // no account at all, so Accounts could not find a single entry and showed
+    // opening balances, while Home (which adds every entry without joining)
+    // still looked right.
+    final String acct = '${r[5] ?? ''}'.trim();
+    final String to = r.length > 7 ? '${r[7] ?? ''}'.trim() : '';
     final String tagsRaw = r.length > 10 ? '${r[10]}' : '';
     return Entry(
       id: _num(r[0]).toInt(),
@@ -140,7 +146,7 @@ class Entry {
       type: type == 1 ? 'in' : (type == 2 ? 'xfer' : 'out'),
       categoryId: cat,
       accountId: acct,
-      toAccountId: to > 0 ? '$to' : '',
+      toAccountId: to,
       merchant: r.length > 8 ? '${r[8]}' : '',
       description: r.length > 6 ? '${r[6]}' : '',
       month: date.substring(0, 7),

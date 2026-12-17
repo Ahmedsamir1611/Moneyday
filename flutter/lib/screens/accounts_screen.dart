@@ -189,7 +189,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
         if (accounts.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),
-            child: Text(t.noAccounts, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.4, tracking: 0)),
+            child: FadeIn(
+              child: Text(t.noAccounts, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.4, tracking: 0)),
+            ),
           )
         else
           Padding(

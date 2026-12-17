@@ -190,9 +190,11 @@ class _BillsScreenState extends State<BillsScreen> {
               if (sorted.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    t.noBills,
-                    style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0),
+                  child: FadeIn(
+                    child: Text(
+                      t.noBills,
+                      style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0),
+                    ),
                   ),
                 )
               else

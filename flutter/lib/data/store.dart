@@ -2278,19 +2278,53 @@ class MoneyStore extends ChangeNotifier {
     // A payload with no categories is not "he has no categories": it is an
     // account that never carried them. The standard set is the floor, so
     // signing in can never leave him with an empty category sheet.
-    final List<Category> cats = _categoriesOrTree(categoriesRaw);
+    // One category per name and type. His document carries nine rows called
+    // Uncategorized and four called Transfer, each with its own id, and the
+    // picker drew every one of them. Folding them here is the safety net: the
+    // document is cleaned too, but a payload from anywhere else cannot put the
+    // duplicates back on his screen.
+    final _CategoryFold fold = _foldCategories(_categoriesOrTree(categoriesRaw));
+    final List<Category> cats = fold.categories;
+    final List<Entry> parsedEntries =
+        _rows<Entry>(entriesRaw, Entry.fromJson, (List<dynamic> r) => Entry.fromRow(r, cats)).map(fold.apply).toList();
+    // If anything fell back to the Uncategorized row and the document has no
+    // row by that id, it is added here so the entry is shown under a real
+    // category rather than under nothing.
+    if (parsedEntries.any((Entry e) => e.categoryId == _CategoryFold.uncategorizedId) &&
+        !cats.any((Category c) => c.id == _CategoryFold.uncategorizedId)) {
+      cats.add(Category(id: _CategoryFold.uncategorizedId, en: 'Uncategorized', ar: 'غير مصنف', group: 'life', icon: 'tag'));
+    }
     return MoneyData(
       settings: settings,
-      entries: _rows<Entry>(entriesRaw, Entry.fromJson, (List<dynamic> r) => Entry.fromRow(r, cats)),
+      entries: parsedEntries,
       accounts: _rows<Account>(accountsRaw, Account.fromJson, Account.fromRow),
       categories: cats,
-      budgets: budgetsRaw is Map
-          ? budgetsRaw.map((dynamic k, dynamic v) => MapEntry<String, double>('$k', (v is num) ? v.toDouble() : 0))
-          : <String, double>{},
+      budgets: fold.budgets(budgetsRaw),
       goals: _rows<Goal>(goalsRaw, Goal.fromJson, Goal.fromRow),
       bills: _rows<Bill>(billsRaw, Bill.fromJson, Bill.fromRow),
       month: periodKeyOf(DateTime.now(), settings.monthStart),
     );
+  }
+
+  /// Categories collapsed by name and type, with the id each duplicate folded
+  /// into, so an entry that pointed at a duplicate points at the survivor.
+  static _CategoryFold _foldCategories(List<Category> cats) {
+    final Map<String, String> survivor = <String, String>{};
+    final Map<String, String> remap = <String, String>{};
+    final List<Category> out = <Category>[];
+    for (final Category c in cats) {
+      final bool income = c.id == 'income' || c.group == 'income';
+      final String key = '${c.en.trim().toLowerCase()}|${c.ar.trim()}|${income ? 'in' : 'out'}|${c.group}';
+      final String? have = survivor[key];
+      if (have == null) {
+        survivor[key] = c.id;
+        out.add(c);
+        remap[c.id] = c.id;
+      } else {
+        remap[c.id] = have;
+      }
+    }
+    return _CategoryFold(out, remap);
   }
 
   static String currentMonth() {
@@ -2391,4 +2425,38 @@ MoneyData emptyData() {
     goals: <Goal>[],
     bills: <Bill>[],
   );
+}
+
+
+/// The result of folding duplicate categories: the list to show, the map from
+/// every old id to the one that survived, and the two helpers that apply it.
+class _CategoryFold {
+  _CategoryFold(this.categories, this.remap);
+
+  final List<Category> categories;
+  final Map<String, String> remap;
+
+  Entry apply(Entry e) {
+    if (e.categoryId.isEmpty) return e;
+    final String? to = remap[e.categoryId];
+    if (to == null) {
+      // An id no row carries: the entry still needs a category it can be shown
+      // under, so it goes to the one Uncategorized row rather than nowhere.
+      return e.withCategory(uncategorizedId);
+    }
+    if (to == e.categoryId) return e;
+    return e.withCategory(to);
+  }
+
+  static const String uncategorizedId = 'uncategorized';
+
+  Map<String, double> budgets(dynamic raw) {
+    if (raw is! Map) return <String, double>{};
+    final Map<String, double> out = <String, double>{};
+    raw.forEach((dynamic k, dynamic v) {
+      final String id = remap['$k'] ?? '$k';
+      out[id] = (out[id] ?? 0) + ((v is num) ? v.toDouble() : 0);
+    });
+    return out;
+  }
 }

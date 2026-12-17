@@ -310,3 +310,46 @@ class _PressableState extends State<Pressable> {
     );
   }
 }
+
+
+/// A plain fade for a line of text that appears rather than arrives: an empty
+/// state, a hint. No height factor, so it is safe anywhere in a scroll view.
+class FadeIn extends StatefulWidget {
+  const FadeIn({super.key, required this.child, this.delay = Duration.zero});
+  final Widget child;
+  final Duration delay;
+
+  @override
+  State<FadeIn> createState() => _FadeInState();
+}
+
+class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Future<void>.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: CurvedAnimation(parent: _c, curve: Curves.easeOut),
+        child: widget.child,
+      );
+}

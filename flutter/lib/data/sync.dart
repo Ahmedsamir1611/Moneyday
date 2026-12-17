@@ -82,7 +82,7 @@ Map<String, dynamic> mergePayload(Map<String, dynamic> local, Map<String, dynami
       continue;
     }
     if (l is List && r is List) {
-      out[k] = _unionRows(l, r);
+      out[k] = _unionRows(l, r, accounts: k == 'entries' ? _accountIds(local['accounts'], remote['accounts']) : null);
     } else if (l is Map && r is Map) {
       out[k] = <String, dynamic>{...r.cast<String, dynamic>(), ...l.cast<String, dynamic>()};
     } else {
@@ -92,13 +92,41 @@ Map<String, dynamic> mergePayload(Map<String, dynamic> local, Map<String, dynami
   return out;
 }
 
+/// Every account id on either side, in both row shapes. Used to tell a row that
+/// still points at an account from one whose account no longer exists.
+Set<String> _accountIds(dynamic local, dynamic remote) {
+  final Set<String> ids = <String>{};
+  for (final dynamic side in <dynamic>[local, remote]) {
+    if (side is! List) continue;
+    for (final dynamic row in side) {
+      if (row is Map && row['id'] != null) ids.add('${row['id']}');
+      if (row is List && row.isNotEmpty) ids.add('${row[0]}');
+    }
+  }
+  return ids;
+}
+
+/// Which account a row names, whichever shape it is in.
+String _accountOf(dynamic row) {
+  if (row is Map) return '${row['ac'] ?? ''}';
+  if (row is List && row.length > 5) return '${row[5]}';
+  return '';
+}
+
 /// Rows from both sides, keyed by `id`, the local copy winning on a clash. A row
 /// with no id is kept as it is rather than merged into another.
-List<dynamic> _unionRows(List<dynamic> local, List<dynamic> remote) {
+///
+/// One exception, and it cost him a screen of opening balances: when the device's
+/// row names an account that no longer exists and the account's row of the same
+/// id names one that does, the account's row is the one kept. That is not an
+/// unsaved edit, it is a row left over from before the accounts were rebuilt,
+/// and letting it win pointed every entry at nothing - so Accounts showed
+/// openings and the account detail showed no transactions at all.
+List<dynamic> _unionRows(List<dynamic> local, List<dynamic> remote, {Set<String>? accounts}) {
   final Map<String, dynamic> byId = <String, dynamic>{};
   final List<dynamic> loose = <dynamic>[];
   for (final dynamic row in remote) {
-    final String id = _idOf(row);
+    final String id = _idAny(row);
     if (id.isEmpty) {
       loose.add(row);
     } else {
@@ -109,9 +137,47 @@ List<dynamic> _unionRows(List<dynamic> local, List<dynamic> remote) {
     final String id = _idOf(row);
     if (id.isEmpty) {
       loose.add(row);
-    } else {
-      byId[id] = row; // the device's copy wins
+      continue;
     }
+    dynamic theirs = byId[id];
+    if (theirs == null) {
+      // The account may hold the same row in the other shape, where the id
+      // lives in a different place. Only a row that is the same transaction is
+      // taken as the same row; an id that merely collides is a different
+      // purchase and is kept.
+      final String shape = _shape(row);
+      for (final MapEntry<String, dynamic> e in byId.entries.toList()) {
+        if (_idAny(e.value) != id) continue;
+        if (_shape(e.value) == shape) {
+          theirs = e.value;
+          break;
+        }
+      }
+      if (theirs == null) {
+        byId[id] = row; // a row the account does not have: kept as it is
+        continue;
+      }
+      // The same transaction in the other shape: the account's row is the one
+      // kept when it is his own web-era row, so a device copy of it cannot
+      // replace it or add a second one.
+      if (theirs is List) continue;
+    }
+    if (theirs is List && row is Map) {
+      // The account holds a row at this id in his own web-era shape, and the
+      // device holds one in this app's shape. Two rows cannot share an id in
+      // one ledger, and his row is the shared truth: it stays, and the device
+      // copy of it goes. A device row the account does not have was already
+      // kept above, which is the case that matters - a row he typed offline.
+      continue;
+    }
+    if (accounts != null) {
+      final String mine = _accountOf(row);
+      final String kept = _accountOf(theirs);
+      if (mine.isNotEmpty && !accounts.contains(mine) && accounts.contains(kept)) {
+        continue; // the account's copy is the one that still points at an account
+      }
+    }
+    byId[id] = row; // the device's copy wins
   }
   return <dynamic>[...byId.values, ...loose];
 }
@@ -121,6 +187,32 @@ String _idOf(dynamic row) {
     final dynamic id = row['id'];
     if (id != null) return '$id';
   }
+  return '';
+}
+
+/// The same transaction, described by the two shapes. Two rows that agree on
+/// day, direction and amount are one purchase stored twice; two rows that share
+/// an id and nothing else are two different purchases that happen to collide.
+String _shape(dynamic row) {
+  if (row is Map) return '${row['d']}|${row['t']}|${_numish(row['a'])}';
+  if (row is List && row.length > 3) {
+    final String compact = '${row[1]}';
+    final String day = compact.length == 8
+        ? '${compact.substring(0, 4)}-${compact.substring(4, 6)}-${compact.substring(6)}'
+        : compact;
+    final int t = _numish(row[2]).toInt();
+    return '$day|${t == 1 ? 'in' : (t == 2 ? 'xfer' : 'out')}|${_numish(row[3]) / 100}';
+  }
+  return '';
+}
+
+double _numish(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+
+/// A row's id in whichever shape it is written: the first cell of an array row,
+/// or the id field of an object row.
+String _idAny(dynamic row) {
+  if (row is Map && row['id'] != null) return '${row['id']}';
+  if (row is List && row.isNotEmpty) return '${row[0]}';
   return '';
 }
 
