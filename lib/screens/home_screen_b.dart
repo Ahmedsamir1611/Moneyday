@@ -386,15 +386,21 @@ class HomeScreenB extends StatelessWidget {
                   ),
                 )
               else ...<Widget>[
-                CategoryBar(
-                  values: ring
-                      .map((MapEntry<String, double> e) => e.value)
-                      .toList(),
-                  total: ringTotal,
-                  colors: <Color>[
-                    for (final MapEntry<String, double> e in ring)
-                      categoryColor(e.key),
-                  ],
+                // The floating + lives over this corner of the screen. The bar
+                // stops short of it so no segment is ever hidden behind a
+                // button.
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: 78),
+                  child: CategoryBar(
+                    values: ring
+                        .map((MapEntry<String, double> e) => e.value)
+                        .toList(),
+                    total: ringTotal,
+                    colors: <Color>[
+                      for (final MapEntry<String, double> e in ring)
+                        categoryColor(e.key),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 for (int i = 0; i < ring.length; i++)
@@ -552,7 +558,15 @@ class HomeScreenB extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              DayStrip(days: strip, dueDays: dueDays, today: todayKey, ar: ar),
+              Padding(
+                padding: EdgeInsetsDirectional.only(end: 78),
+                child: DayStrip(
+                  days: strip,
+                  dueDays: dueDays,
+                  today: todayKey,
+                  ar: ar,
+                ),
+              ),
               if (upcoming.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
