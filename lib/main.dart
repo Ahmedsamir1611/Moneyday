@@ -211,7 +211,7 @@ class _MoneydayAppState extends State<MoneydayApp>
     final Map<String, String> q = Uri.base.queryParameters;
     final bool askedLang = q.containsKey('lang');
     final bool askedTheme = q.containsKey('theme');
-    Reminders.init();
+    Reminders.init(lang: _store.uiLang);
     // The automation's own notice goes out on the same permission.
     AutoNotice.sink = Reminders.postAuto;
     SharedPreferences.getInstance().then((SharedPreferences prefs) {

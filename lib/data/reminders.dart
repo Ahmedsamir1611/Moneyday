@@ -73,7 +73,17 @@ class Reminders {
   /// Called once at startup. Nothing here can take the app down: every step is
   /// guarded, and a failure leaves [lastError] set for the page to show rather
   /// than throwing into the widget tree.
-  static Future<void> init() async {
+  /// The daily nudge, in the language the app is in. Notification text is the
+  /// one place he meets the app without its own screens, so it follows the
+  /// same language as everything else.
+  static String dailyTitle(String lang) =>
+      lang == 'ar' ? 'موني داي' : 'Moneyday';
+
+  static String dailyBody(String lang) => lang == 'ar'
+      ? 'سجّل مصاريف النهاردة وهي لسه في دماغك.'
+      : 'Log today\'s spending while it is fresh.';
+
+  static Future<void> init({String lang = 'en'}) async {
     if (kIsWeb) return;
     try {
       tzdata.initializeTimeZones();
@@ -97,7 +107,7 @@ class Reminders {
       lastError = 'init: $e';
     }
     await refresh();
-    if (granted) await scheduleAll();
+    if (granted) await scheduleAll(lang: lang);
   }
 
   /// The zone to schedule in. A name the database knows is used as it is; a
@@ -176,12 +186,12 @@ class Reminders {
 
   /// The permission prompt, asked when he turns reminders on rather than at
   /// launch. Returns whether it is granted afterwards.
-  static Future<bool> ask() async {
+  static Future<bool> ask({String lang = 'en'}) async {
     if (kIsWeb) return false;
     // A failed initialisation used to end here with no prompt and no message,
     // which is a button that does nothing. Try once more, then ask anyway: if
     // the channel is broken the error is kept and shown on the page.
-    if (!_ready) await init();
+    if (!_ready) await init(lang: lang);
     lastError = '';
     try {
       await _android?.requestNotificationsPermission();
@@ -189,19 +199,19 @@ class Reminders {
       lastError = 'permission: $e';
     }
     await refresh();
-    if (granted) await scheduleAll();
+    if (granted) await scheduleAll(lang: lang);
     return granted;
   }
 
-  static Future<void> scheduleAll() async {
+  static Future<void> scheduleAll({String lang = 'en'}) async {
     if (kIsWeb || !_ready) return;
     for (int i = 0; i < hours.length; i++) {
       final tz.TZDateTime when = nextTz(hours[i]);
       try {
         await _plugin.zonedSchedule(
           id: _baseId + i,
-          title: 'Moneyday',
-          body: 'Log today\'s spending while it is fresh.',
+          title: dailyTitle(lang),
+          body: dailyBody(lang),
           scheduledDate: when,
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(

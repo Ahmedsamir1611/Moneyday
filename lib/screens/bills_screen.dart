@@ -689,7 +689,7 @@ Future<void> showBillNoticeCheck(
             GestureDetector(
               onTap: () async {
                 Navigator.of(ctx).pop();
-                final bool ok = await Reminders.ask();
+                final bool ok = await Reminders.ask(lang: store.uiLang);
                 store.showToast(ok ? t.billNotifOnBody : t.remindersOffBody);
               },
               behavior: HitTestBehavior.opaque,

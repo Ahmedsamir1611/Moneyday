@@ -4,33 +4,61 @@ import 'period.dart';
 /// grouping with tabular figures (no currency symbol: the app prints the
 /// currency code separately, in a smaller span).
 String formatMoney(num value, {bool signed = false}) {
-  final num abs = value.abs();
-  final bool whole = abs == abs.roundToDouble();
-  final String digits = whole
-      ? abs.round().toString()
-      : abs.toStringAsFixed(2);
-  final int dot = digits.indexOf('.');
-  final String intPart = dot == -1 ? digits : digits.substring(0, dot);
-  final String frac = dot == -1 ? '' : digits.substring(dot);
+  // Rounding happens on the decimal digits, not on the binary value. Adding
+  // doubles lands a hair above or below the true number - a hundred 0.07 rows
+  // come to 7.000000000000001, and 2.675 is stored as 2.67499999999999982 -
+  // and rounding the binary value prints 7.00 where it should print 7, and
+  // 2.67 where money rounds to 2.68.
+  final bool neg = value < 0;
+  final String six = value.abs().toDouble().toStringAsFixed(6);
+  final int dot = six.indexOf('.');
+  final String wholeStr = six.substring(0, dot);
+  final String frac = six.substring(dot + 1);
+  int cents = int.parse(wholeStr) * 100 + int.parse(frac.substring(0, 2));
+  if (frac.length > 2 && int.parse(frac[2]) >= 5) cents += 1;
+  final String digits = (cents ~/ 100).toString();
+  final int fracPart = cents % 100;
   final StringBuffer out = StringBuffer();
-  for (int i = 0; i < intPart.length; i++) {
-    if (i > 0 && (intPart.length - i) % 3 == 0) out.write(',');
-    out.write(intPart[i]);
+  for (int i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
   }
-  final String body = '$out$frac';
-  if (value < 0) return '-$body';
-  if (signed) return '+$body';
+  final String body = fracPart == 0
+      ? out.toString()
+      : '$out.${fracPart.toString().padLeft(2, '0')}';
+  if (neg && cents != 0) return '-$body';
+  if (signed && cents != 0) return '+$body';
   return body;
 }
 
 const List<String> kMonthNames = <String>[
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 const List<String> kMonthNamesAr = <String>[
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
 ];
 
 String monthLabel(String ym, {required bool ar}) {
@@ -57,8 +85,24 @@ String periodLabel(String month, int startDay, {required bool ar}) {
 
 /// Weekday names, short, exactly as the served bundle carries them
 /// (`km` in the app: Egyptian Arabic, not the MSA forms).
-const List<String> kWeekdaysEn = <String>['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const List<String> kWeekdaysAr = <String>['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+const List<String> kWeekdaysEn = <String>[
+  'Sun',
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+];
+const List<String> kWeekdaysAr = <String>[
+  'الأحد',
+  'الاتنين',
+  'التلات',
+  'الأربع',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+];
 
 /// "18 Dec" / "18 ديسمبر" for a `yyyy-MM-dd` date.
 String shortDate(String ymd, {required bool ar}) {
@@ -73,9 +117,30 @@ String shortDate(String ymd, {required bool ar}) {
 /// The currencies the app offers, with the Arabic name where one is needed.
 /// Not the whole ISO list: the ones he is likely to hold, and the major ones.
 const List<String> kCurrencies = <String>[
-  'EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR',
-  'JOD', 'MAD', 'TND', 'DZD', 'LYB', 'SDG', 'TRY', 'INR', 'CAD', 'AUD',
-  'JPY', 'CNY', 'CHF', 'SEK',
+  'EGP',
+  'USD',
+  'EUR',
+  'GBP',
+  'SAR',
+  'AED',
+  'KWD',
+  'QAR',
+  'BHD',
+  'OMR',
+  'JOD',
+  'MAD',
+  'TND',
+  'DZD',
+  'LYB',
+  'SDG',
+  'TRY',
+  'INR',
+  'CAD',
+  'AUD',
+  'JPY',
+  'CNY',
+  'CHF',
+  'SEK',
 ];
 
 /// The currency's label next to an amount: the Arabic pound sign for EGP in

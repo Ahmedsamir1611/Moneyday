@@ -41,7 +41,8 @@ class ReminderAsk {
   /// The whole decision, in one place so it can be tested without a phone:
   /// ask only if he has not been asked and the phone has not already allowed
   /// notifications.
-  static bool shouldAsk({required bool asked, required bool granted}) => !asked && !granted;
+  static bool shouldAsk({required bool asked, required bool granted}) =>
+      !asked && !granted;
 }
 
 /// The card itself: what it is for, the one button that asks the phone, and a
@@ -52,7 +53,11 @@ Future<void> showReminderAsk(
   required MoneyStrings t,
 }) async {
   await Reminders.refresh();
-  if (!ReminderAsk.shouldAsk(asked: await ReminderAsk.seen(), granted: Reminders.granted)) return;
+  if (!ReminderAsk.shouldAsk(
+    asked: await ReminderAsk.seen(),
+    granted: Reminders.granted,
+  ))
+    return;
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     useSafeArea: true,
@@ -74,31 +79,64 @@ Future<void> showReminderAsk(
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(Icons.notifications_active_rounded, size: 19, color: kAccent),
+                Icon(
+                  Icons.notifications_active_rounded,
+                  size: 19,
+                  color: kAccent,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
-                  child: Text(t.remindAskTitle,
-                      style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                  child: Text(
+                    t.remindAskTitle,
+                    style: MoneyText.base(
+                      p,
+                      size: 17,
+                      w: FontWeight.w700,
+                      height: 1.2,
+                      tracking: -0.01,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(t.remindAskBody, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0)),
+            Text(
+              t.remindAskBody,
+              style: MoneyText.base(
+                p,
+                size: 12.5,
+                color: p.ink3,
+                height: 1.45,
+                tracking: 0,
+              ),
+            ),
             const SizedBox(height: 16),
             GestureDetector(
               onTap: () async {
                 await ReminderAsk.markSeen();
                 if (!ctx.mounted) return;
                 Navigator.of(ctx).pop();
-                await Reminders.ask();
+                await Reminders.ask(lang: t.ar ? 'ar' : 'en');
               },
               behavior: HitTestBehavior.opaque,
               child: Container(
                 height: 48,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
-                child: Text(t.remindAllow,
-                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                decoration: BoxDecoration(
+                  color: kAccent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  t.remindAllow,
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -112,9 +150,21 @@ Future<void> showReminderAsk(
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                child: Text(t.remindNotNow,
-                    style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Text(
+                  t.remindNotNow,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w600,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
           ],
