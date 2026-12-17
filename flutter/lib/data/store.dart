@@ -283,7 +283,7 @@ class MoneyStore extends ChangeNotifier {
       localPayloadForAccount(),
       decoded,
       settingsChanged: settingsChanged,
-      budgetsChanged: budgetsDirty,
+      removedBudgets: budgetsRemoved,
     );
     // The period he is looking at belongs to the screen, not to the payload. A
     // re-read that reset it to today's period would throw him out of the month
@@ -420,7 +420,7 @@ class MoneyStore extends ChangeNotifier {
         local,
         remote,
         settingsChanged: settingsChanged,
-        budgetsChanged: budgetsDirty,
+        removedBudgets: budgetsRemoved,
       );
       final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
       final String? refused = shrinkRefusal(
@@ -440,7 +440,8 @@ class MoneyStore extends ChangeNotifier {
         settingsChanged: settingsChanged,
         newRows: newRows,
         categoriesChanged: categoriesDirty,
-        budgetsChanged: budgetsDirty,
+        removedBudgets: budgetsRemoved,
+        touchedBudgets: budgetsTouched,
       );
       // The guard, per key that is actually being written: nothing goes up that
       // would remove a row the account holds, or change a setting he did not
@@ -473,13 +474,24 @@ class MoneyStore extends ChangeNotifier {
         ...?wrote.conflictData,
       };
       final Map<String, dynamic> theirs = decodePayload(theirsRaw);
-      final Map<String, dynamic> merged = mergePayload(
-        local,
-        theirs,
-        settingsChanged: settingsChanged,
-        budgetsChanged: budgetsDirty,
+      // The retry is built the same way the first write was: onto the account's
+      // newer copy, with only the keys he touched here. A plain merge of the
+      // two device pictures would put this phone's older budget, bill or entry
+      // back over what the other writer just saved.
+      final Map<String, dynamic> merged = decodePayload(
+        payloadForWrite(
+          rawRemote: theirsRaw,
+          decodedRemote: theirs,
+          local: local,
+          removed: removedRows,
+          settingsChanged: settingsChanged,
+          newRows: newRows,
+          categoriesChanged: categoriesDirty,
+          removedBudgets: budgetsRemoved,
+          touchedBudgets: budgetsTouched,
+        ),
       );
-      final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
+      final Map<String, dynamic> cleaned = merged;
       final String? refusedAfter = shrinkRefusal(
         cleaned,
         theirs,
@@ -508,7 +520,8 @@ class MoneyStore extends ChangeNotifier {
     newRows.clear();
     editedRows.clear();
     categoriesDirty = false;
-    budgetsDirty = false;
+    budgetsRemoved.clear();
+    budgetsTouched.clear();
     return null;
   }
 
@@ -1463,13 +1476,29 @@ class MoneyStore extends ChangeNotifier {
     await persistIdentity();
   }
 
-  /// True when he changed a budget on this device. A budget he erased is a key
-  /// that is absent here and still on the account, and a merge that unions keys
-  /// brings it back; while this is set, the device's map is written whole.
-  bool budgetsDirty = false;
+  /// The budgets he erased here and that the account has not been told about
+  /// yet. A budget he erased is a key absent from this device and still on the
+  /// account, and a merge that unions the two maps brings it back. Writing the
+  /// whole device map instead would delete a budget he changed on the web in
+  /// the meantime, so the removal is carried as its own list of keys: the merge
+  /// still takes the newest of both sides, and then drops these.
+  final Set<String> budgetsRemoved = <String>{};
+
+  /// The budgets he set or changed here, so only those keys are written: a
+  /// budget he never touched keeps whatever the account holds, including a
+  /// change made on the web while this phone was offline.
+  final Set<String> budgetsTouched = <String>{};
 
   Future<void> saveBudgets(Map<String, double> next) async {
-    budgetsDirty = true;
+    for (final String id in data.budgets.keys) {
+      if (!next.containsKey(id)) budgetsRemoved.add(id);
+    }
+    for (final String id in next.keys) {
+      budgetsRemoved.remove(id);
+      final double? was = data.budgets[id];
+      if (was == null || (was - next[id]!).abs() > 0.0001)
+        budgetsTouched.add(id);
+    }
     data.budgets
       ..clear()
       ..addAll(next);

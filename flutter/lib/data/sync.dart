@@ -77,7 +77,7 @@ Map<String, dynamic> mergePayload(
   Map<String, dynamic> local,
   Map<String, dynamic> remote, {
   Set<String> settingsChanged = const <String>{},
-  bool budgetsChanged = false,
+  Set<String> removedBudgets = const <String>{},
 }) {
   final Map<String, dynamic> out = <String, dynamic>{};
   final Set<String> keys = <String>{...local.keys, ...remote.keys};
@@ -108,18 +108,19 @@ Map<String, dynamic> mergePayload(
             : null,
       );
     } else if (l is Map && r is Map) {
-      // Budgets are a set of keys he chose. Unioning them puts back a budget he
-      // erased: the key is gone here, still on the account, and the union keeps
-      // the account's. When he changed one here, this device's map is the whole
-      // truth and goes up as it is.
-      if (k == 'budgets' && budgetsChanged) {
-        out[k] = l;
-        continue;
-      }
       final Map<String, dynamic> both = <String, dynamic>{
         ...r.cast<String, dynamic>(),
         ...l.cast<String, dynamic>(),
       };
+      // Budgets are a set of keys he chose: a budget he erased is absent here
+      // and still on the account, and the union above would put it back. The
+      // erased keys are carried as their own list and dropped here, so a budget
+      // he changed on the web in the meantime still survives.
+      if (k == 'budgets' && removedBudgets.isNotEmpty) {
+        both.removeWhere(
+          (String key, dynamic _) => removedBudgets.contains(key),
+        );
+      }
       if (k == 'settings') {
         // A setting the account already holds belongs to the account unless he
         // changed it on this device. Otherwise a phone that started from
@@ -467,7 +468,8 @@ Map<String, dynamic> payloadForWrite({
   Set<String> settingsChanged = const <String>{},
   Map<String, Set<String>> newRows = const <String, Set<String>>{},
   bool categoriesChanged = false,
-  bool budgetsChanged = false,
+  Set<String> removedBudgets = const <String>{},
+  Set<String> touchedBudgets = const <String>{},
 }) {
   final Map<String, dynamic> out = <String, dynamic>{...rawRemote};
   for (final String key in local.keys) {
@@ -476,9 +478,25 @@ Map<String, dynamic> payloadForWrite({
     // account is what replaced his ids with the app's canonical slugs and left
     // 69 entries pointing at a category that no longer existed.
     if (key == 'categories' && !categoriesChanged) continue;
-    final dynamic mine = local[key];
+    dynamic mine = local[key];
     final dynamic theirs = decodedRemote[key];
-    final Set<String> gone = removed[key] ?? const <String>{};
+    Set<String> gone = removed[key] ?? const <String>{};
+    // A budget is one key in a map, and only the keys he touched here travel.
+    // Sending the whole map would overwrite a budget he changed on the web in
+    // the meantime with this device's older copy; sending none of it would let
+    // the union put back one he erased. So: his changed keys, and his erased
+    // keys as removals.
+    if (key == 'budgets') {
+      if (touchedBudgets.isEmpty && removedBudgets.isEmpty) continue;
+      final Map<String, dynamic> picked = <String, dynamic>{};
+      if (mine is Map) {
+        for (final String id in touchedBudgets) {
+          if (mine.containsKey(id)) picked[id] = mine[id];
+        }
+      }
+      mine = picked;
+      gone = <String>{...gone, ...removedBudgets};
+    }
     // Only what he changed here travels. The device store is a display cache:
     // a row it holds that the account does not have, and that he did not touch,
     // is not a change and is not sent.
@@ -528,7 +546,7 @@ Map<String, dynamic> payloadForWrite({
       <String, dynamic>{key: onlyHisChanges},
       <String, dynamic>{key: theirs},
       settingsChanged: settingsChanged,
-      budgetsChanged: budgetsChanged,
+      removedBudgets: removedBudgets,
     );
     one = applyRemovals(one, <String, Set<String>>{key: gone});
     out[serverKey] = jsonEncode(

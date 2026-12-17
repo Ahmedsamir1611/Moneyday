@@ -49,7 +49,8 @@ void main() {
       newRows: s.newRows,
       categoriesChanged: s.categoriesDirty,
       settingsChanged: s.settingsChanged,
-      budgetsChanged: s.budgetsDirty,
+      removedBudgets: s.budgetsRemoved,
+      touchedBudgets: s.budgetsTouched,
     );
     final Map<String, dynamic> written = jsonDecode(
       out['money-tracker.budgets.v1'] as String,
@@ -63,6 +64,61 @@ void main() {
     expect(after, 5000);
     expect(written['groceries'], 5000, reason: 'the account copy carries it');
     expect(afterReopen, 5000, reason: 'and it survives a reopen');
+  });
+
+  test('erasing one budget and a concurrent web change both survive', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      MoneyStore.kSession: 'account',
+    });
+    final MoneyStore s = MoneyStore();
+    await s.load();
+    // The account as the phone last read it: A and B.
+    final Map<String, dynamic> base = <String, dynamic>{
+      'money-tracker.budgets.v1': jsonEncode(<String, dynamic>{
+        'groceries': 3000.0,
+        'restaurants': 2000.0,
+      }),
+    };
+    final Map<String, dynamic> decodedBase = decodePayload(base);
+    s.noteAccountCopy(decodedBase);
+    s.data = MoneyStore.fromPayload(decodedBase);
+
+    // He erases groceries on the phone.
+    await s.saveBudgets(<String, double>{'restaurants': 2000});
+
+    // Meanwhile the web changes restaurants and adds coffee.
+    final Map<String, dynamic> theirs = <String, dynamic>{
+      'money-tracker.budgets.v1': jsonEncode(<String, dynamic>{
+        'groceries': 3000.0,
+        'restaurants': 2500.0,
+        'coffee': 800.0,
+      }),
+    };
+    final Map<String, dynamic> out = payloadForWrite(
+      rawRemote: theirs,
+      decodedRemote: decodePayload(theirs),
+      local: s.localPayloadForAccount(),
+      newRows: s.newRows,
+      categoriesChanged: s.categoriesDirty,
+      settingsChanged: s.settingsChanged,
+      removedBudgets: s.budgetsRemoved,
+      touchedBudgets: s.budgetsTouched,
+    );
+    final Map<String, dynamic> written = jsonDecode(
+      out['money-tracker.budgets.v1'] as String,
+    ) as Map<String, dynamic>;
+
+    expect(
+      written.containsKey('groceries'),
+      isFalse,
+      reason: 'the budget he erased stays erased',
+    );
+    expect(
+      written['restaurants'],
+      2500,
+      reason: 'the web change is kept, not overwritten by the stale copy',
+    );
+    expect(written['coffee'], 800, reason: 'the web addition survives');
   });
 
   test('a budget he erases stays erased', () async {
@@ -87,7 +143,8 @@ void main() {
       newRows: s.newRows,
       categoriesChanged: s.categoriesDirty,
       settingsChanged: s.settingsChanged,
-      budgetsChanged: s.budgetsDirty,
+      removedBudgets: s.budgetsRemoved,
+      touchedBudgets: s.budgetsTouched,
     );
     final Map<String, dynamic> written = jsonDecode(
       out['money-tracker.budgets.v1'] as String,
