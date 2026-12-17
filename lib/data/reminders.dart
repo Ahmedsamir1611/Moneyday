@@ -267,7 +267,10 @@ class Reminders {
       String title;
       String body;
       final String amount = money(b.amount);
-      if (dueAt.isAfter(now)) {
+      // At exactly the bill hour the notice is still due today: opening the app
+      // at 09:00 must not turn today's notice into tomorrow's "was due
+      // yesterday".
+      if (!dueAt.isBefore(now)) {
         when = dueAt;
         title = ar ? 'فاتورة مستحقة النهاردة' : 'Bill due today';
         body = ar

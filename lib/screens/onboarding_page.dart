@@ -63,7 +63,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
             child: Column(
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.page, 8, Space.page, 0),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.page,
+                    8,
+                    Space.page,
+                    0,
+                  ),
                   child: Row(
                     children: <Widget>[
                       const BrandMark(),
@@ -72,9 +77,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         onTap: () => widget.onDone(false),
                         behavior: HitTestBehavior.opaque,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                          child: Text(t.onbSkip,
-                              style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            t.onbSkip,
+                            style: MoneyText.base(
+                              p,
+                              size: 12.5,
+                              w: FontWeight.w600,
+                              color: p.ink3,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -86,32 +103,62 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     itemCount: slides.length,
                     onPageChanged: (int i) => setState(() => _at = i),
                     itemBuilder: (BuildContext context, int i) => LayoutBuilder(
-                      builder: (BuildContext context, BoxConstraints box) => SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(Space.page, 8, Space.page, 8),
-                        // The group sits in the middle of the page rather than
-                        // hanging from the top with a hole under it.
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: box.maxHeight - 16),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              slides[i].art,
-                              const SizedBox(height: 26),
-                              Text(slides[i].title,
-                                  style: MoneyText.base(p, size: 25, w: FontWeight.w800, height: 1.2, tracking: -0.02)),
-                              const SizedBox(height: 10),
-                              Text(slides[i].body,
-                                  style: MoneyText.base(p, size: 14, w: FontWeight.w500, color: p.ink2, height: 1.5, tracking: 0)),
-                            ],
+                      builder: (BuildContext context, BoxConstraints box) =>
+                          SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(
+                              Space.page,
+                              8,
+                              Space.page,
+                              8,
+                            ),
+                            // The group sits in the middle of the page rather than
+                            // hanging from the top with a hole under it.
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: box.maxHeight - 16,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  slides[i].art,
+                                  const SizedBox(height: 26),
+                                  Text(
+                                    slides[i].title,
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 25,
+                                      w: FontWeight.w800,
+                                      height: 1.2,
+                                      tracking: -0.02,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    slides[i].body,
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 14,
+                                      w: FontWeight.w500,
+                                      color: p.ink2,
+                                      height: 1.5,
+                                      tracking: 0,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.page, 4, Space.page, 12),
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.page,
+                    4,
+                    Space.page,
+                    12,
+                  ),
                   child: Column(
                     children: <Widget>[
                       Row(
@@ -136,16 +183,31 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           if (last) {
                             widget.onDone(true);
                           } else {
-                            _pages.nextPage(duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+                            _pages.nextPage(
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeOut,
+                            );
                           }
                         },
                         behavior: HitTestBehavior.opaque,
                         child: Container(
                           height: 50,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
-                          child: Text(last ? t.onbStart : t.onbNext,
-                              style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                          decoration: BoxDecoration(
+                            color: kAccent,
+                            borderRadius: BorderRadius.circular(Radii.control),
+                          ),
+                          child: Text(
+                            last ? t.onbStart : t.onbNext,
+                            style: MoneyText.base(
+                              p,
+                              size: 14,
+                              w: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -170,22 +232,84 @@ class _OnboardingPageState extends State<OnboardingPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(t.onbLeftToSpend,
-              style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.2, tracking: 0)),
+          Row(
+            children: <Widget>[
+              Text(
+                t.onbLeftToSpend,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  w: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(width: 8),
+              // The numbers on this card are made up for the tour, and the card
+              // says so. A new account has logged nothing yet.
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  t.onbExample,
+                  style: MoneyText.base(
+                    p,
+                    size: 9.5,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                    tracking: 0.04,
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              Text('29,029.50',
-                  style: MoneyText.base(p, size: 34, w: FontWeight.w800, color: Colors.white, height: 1.1, tracking: -0.02)),
+              Text(
+                '29,029.50',
+                style: MoneyText.base(
+                  p,
+                  size: 34,
+                  w: FontWeight.w800,
+                  color: Colors.white,
+                  height: 1.1,
+                  tracking: -0.02,
+                ),
+              ),
               const SizedBox(width: 6),
-              Text('EGP', style: MoneyText.base(p, size: 14, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.82), height: 1.1, tracking: 0)),
+              Text(
+                'EGP',
+                style: MoneyText.base(
+                  p,
+                  size: 14,
+                  w: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.82),
+                  height: 1.1,
+                  tracking: 0,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(t.onbHeroFoot,
-              style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.85), height: 1.35, tracking: 0)),
+          Text(
+            t.onbHeroFoot,
+            style: MoneyText.base(
+              p,
+              size: 12,
+              w: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.85),
+              height: 1.35,
+              tracking: 0,
+            ),
+          ),
           const SizedBox(height: 14),
           Row(
             children: <Widget>[
@@ -210,9 +334,29 @@ class _OnboardingPageState extends State<OnboardingPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(value, style: MoneyText.base(p, size: 15, w: FontWeight.w800, color: Colors.white, height: 1.15, tracking: 0)),
+          Text(
+            value,
+            style: MoneyText.base(
+              p,
+              size: 15,
+              w: FontWeight.w800,
+              color: Colors.white,
+              height: 1.15,
+              tracking: 0,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(label, style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.2, tracking: 0)),
+          Text(
+            label,
+            style: MoneyText.base(
+              p,
+              size: 10.5,
+              w: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.78),
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
         ],
       ),
     );
@@ -224,14 +368,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
       children: <Widget>[
         Container(
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(Radii.panel),
+            border: Border.all(color: p.ring),
+          ),
           child: Row(
             children: <Widget>[
               _round(p, Icons.chevron_left_rounded),
               Expanded(
-                child: Text(monthLabel('2026-12', ar: t.ar),
-                    textAlign: TextAlign.center,
-                    style: MoneyText.base(p, size: 14.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                child: Text(
+                  monthLabel('2026-12', ar: t.ar),
+                  textAlign: TextAlign.center,
+                  style: MoneyText.base(
+                    p,
+                    size: 14.5,
+                    w: FontWeight.w600,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
               _round(p, Icons.chevron_right_rounded),
             ],
@@ -240,22 +396,53 @@ class _OnboardingPageState extends State<OnboardingPage> {
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(Radii.panel),
+            border: Border.all(color: p.ring),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(t.monthStartLabel,
-                        style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                    child: Text(
+                      t.monthStartLabel,
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ),
-                  Text(t.dayOfMonth(25), style: MoneyText.base(p, size: 13, w: FontWeight.w800, color: p.accentText, height: 1.2, tracking: 0)),
+                  Text(
+                    t.dayOfMonth(25),
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w800,
+                      color: p.accentText,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(t.onbMonthRange,
-                  style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0)),
+              Text(
+                t.onbMonthRange,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: p.ink3,
+                  height: 1.3,
+                  tracking: 0,
+                ),
+              ),
             ],
           ),
         ),
@@ -268,7 +455,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
       width: 34,
       height: 34,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: p.surface2, shape: BoxShape.circle, border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface2,
+        shape: BoxShape.circle,
+        border: Border.all(color: p.ring),
+      ),
       child: Icon(icon, size: 17, color: p.ink2),
     );
   }
@@ -280,14 +471,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
       children: <Widget>[
         Container(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface2,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.ring),
+          ),
           child: Row(
             children: <Widget>[
               Icon(Icons.sms_rounded, size: 16, color: p.ink3),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(t.onbSms,
-                    style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink2, height: 1.35, tracking: 0)),
+                child: Text(
+                  t.onbSms,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w500,
+                    color: p.ink2,
+                    height: 1.35,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ],
           ),
@@ -297,7 +501,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.ring),
+          ),
           child: Row(
             children: <Widget>[
               Icon(Icons.check_circle_rounded, size: 16, color: p.pos),
@@ -306,17 +514,42 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(t.onbEntryTitle,
-                        style: MoneyText.base(p, size: 13, w: FontWeight.w700, height: 1.2, tracking: 0)),
+                    Text(
+                      t.onbEntryTitle,
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w700,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(t.onbEntrySub,
-                        style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                    Text(
+                      t.onbEntrySub,
+                      style: MoneyText.base(
+                        p,
+                        size: 11,
+                        w: FontWeight.w500,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Text('-486.50',
-                  textDirection: TextDirection.ltr,
-                  style: MoneyText.base(p, size: 13, w: FontWeight.w700, height: 1.2, tracking: 0)),
+              Text(
+                '-486.50',
+                textDirection: TextDirection.ltr,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
             ],
           ),
         ),
@@ -337,21 +570,59 @@ class _OnboardingPageState extends State<OnboardingPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(t.cardDue,
-                  style: MoneyText.base(p, size: 12, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.2, tracking: 0)),
+              Text(
+                t.cardDue,
+                style: MoneyText.base(
+                  p,
+                  size: 12,
+                  w: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
               const SizedBox(height: 2),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  Text('1,390', style: MoneyText.base(p, size: 30, w: FontWeight.w800, color: Colors.white, height: 1.1, tracking: -0.02)),
+                  Text(
+                    '1,390',
+                    style: MoneyText.base(
+                      p,
+                      size: 30,
+                      w: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1.1,
+                      tracking: -0.02,
+                    ),
+                  ),
                   const SizedBox(width: 6),
-                  Text('EGP', style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.82), height: 1.1, tracking: 0)),
+                  Text(
+                    'EGP',
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.82),
+                      height: 1.1,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(t.cardDueOn(shortDate('2027-01-27', ar: t.ar)),
-                  style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.85), height: 1.3, tracking: 0)),
+              Text(
+                t.cardDueOn(shortDate('2027-01-27', ar: t.ar)),
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.85),
+                  height: 1.3,
+                  tracking: 0,
+                ),
+              ),
             ],
           ),
         ),
@@ -370,13 +641,37 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _tile(Palette p, String value, String label, Color color) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.ring),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(value, style: MoneyText.base(p, size: 16, w: FontWeight.w800, color: color, height: 1.15, tracking: -0.01)),
+          Text(
+            value,
+            style: MoneyText.base(
+              p,
+              size: 16,
+              w: FontWeight.w800,
+              color: color,
+              height: 1.15,
+              tracking: -0.01,
+            ),
+          ),
           const SizedBox(height: 3),
-          Text(label, style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+          Text(
+            label,
+            style: MoneyText.base(
+              p,
+              size: 10.5,
+              w: FontWeight.w600,
+              color: p.ink3,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
         ],
       ),
     );

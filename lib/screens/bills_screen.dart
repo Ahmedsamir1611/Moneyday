@@ -776,8 +776,11 @@ class _BillSheetState extends State<_BillSheet> {
               ? widget.bill!.amount.toStringAsFixed(0)
               : widget.bill!.amount.toString()),
   );
+  // A new bill starts with an empty day field rather than a 1, so typing 25
+  // does not make 125 - which used to save as day 31 and schedule the wrong
+  // reminder.
   late final TextEditingController _day = TextEditingController(
-    text: '${widget.bill?.day ?? 1}',
+    text: widget.bill == null ? '' : '${widget.bill!.day}',
   );
   late bool _sub = widget.bill?.sub ?? false;
   late bool _paused = widget.bill?.paused ?? false;
@@ -829,7 +832,11 @@ class _BillSheetState extends State<_BillSheet> {
       setState(() => _error = widget.t.errAmount);
       return;
     }
-    final int day = (int.tryParse(_day.text.trim()) ?? 1).clamp(1, 31);
+    final int? day = parseDueDay(_day.text);
+    if (day == null) {
+      setState(() => _error = widget.t.errDueDay);
+      return;
+    }
     final Bill bill = Bill(
       id: widget.bill?.id ?? widget.store.nextBillId(),
       name: name,
@@ -1314,6 +1321,7 @@ class _BillSheetState extends State<_BillSheet> {
                   type == TextInputType.number
               ? <TextInputFormatter>[
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  LengthLimitingTextInputFormatter(3),
                 ]
               : null,
           style: MoneyText.base(

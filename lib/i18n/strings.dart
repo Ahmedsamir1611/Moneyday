@@ -168,6 +168,12 @@ class MoneyStrings {
   String get noLimit => ar ? 'مفيش حد متحدد' : 'No limit set';
   String get overBy => ar ? 'زيادة' : 'Over by';
 
+  /// The overrun line when nothing has been recorded as income: there is no
+  /// denominator to be a share of, and saying "of 0 income" is nonsense.
+  String overNoIncome(String amount) => ar
+      ? 'زيادة $amount ومفيش دخل متسجل الشهر ده'
+      : 'Over by $amount with no income recorded this month';
+
   /// Under an overspent hero: what the overspend is measured against.
   String ofIncome(String income) => ar ? 'من دخل $income' : 'of $income income';
 
@@ -203,6 +209,10 @@ class MoneyStrings {
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
   String get leftInCat => ar ? 'فاضل' : 'left';
   String get saveBudgets => ar ? 'احفظ الميزانية' : 'Save budgets';
+  String get budgetsEmpty => ar
+      ? 'مفيش ميزانية لسه. حدد مبلغ لأي تصنيف تبدأ تتابعه.'
+      : 'No budgets yet. Set a limit on a category to start following it.';
+  String get addBudget => ar ? 'حدد ميزانية' : 'Add a budget';
   String get editBudgets => ar ? 'عدّل' : 'Edit';
   String get budgetSearch => ar ? 'دوّر على تصنيف' : 'Find a category';
   String get addBill => ar ? 'أضف فاتورة' : 'Add bill';
@@ -226,6 +236,9 @@ class MoneyStrings {
       ar ? 'تمسح الفاتورة دي؟' : 'Delete this bill?';
   String get keep => ar ? 'سيبها' : 'Keep';
   String get errName => ar ? 'اكتب اسم الفاتورة.' : 'Give the bill a name.';
+  String get errDueDay => ar
+      ? 'يوم الاستحقاق لازم يكون من 1 لـ 31'
+      : 'The due day has to be between 1 and 31';
   String get errAmount => ar ? 'اكتب مبلغ صحيح.' : 'Enter an amount.';
   String get noBills => ar
       ? 'لسه مفيش فواتير. ضيف الإيجار أو الإنترنت أو اشتراك عشان تشوف اللي جاي.'
@@ -1429,6 +1442,7 @@ class MoneyStrings {
   String get onbBody4 => ar
       ? 'الكارت بيوريك المستحق وتاريخه والمتاح من الحد، وكل عملية لها تاريخ استحقاقها، والسداد بيتخصم من الأقدم.'
       : 'The card shows what is due and when, and what is left of the limit. Every charge carries its own due date, and a repayment clears the oldest first.';
+  String get onbExample => ar ? 'مثال' : 'Example';
   String get onbLeftToSpend => ar ? 'المتبقي للصرف' : 'Left to spend';
   String get onbHeroFoot => ar
       ? 'متوسط يومي 198 ج.م · باقي 15 يوم'

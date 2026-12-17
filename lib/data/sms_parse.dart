@@ -440,7 +440,7 @@ _Amount? _amountOf(String text) {
     final String mark = RegExp.escape(c.key);
     // after: 450.00 EGP
     final RegExp after = RegExp(
-      '(\\d{1,3}(?:[,\\s]?\\d{3})*(?:\\.\\d{1,2})?)\\s*$mark',
+      '(\\d{1,3}(?:[.,\\s]?\\d{3})*(?:[.,]\\d{1,2})?)\\s*$mark',
       caseSensitive: false,
     );
     final Match? a = after.firstMatch(text);
@@ -450,7 +450,7 @@ _Amount? _amountOf(String text) {
     }
     // before: EGP 450.00
     final RegExp before = RegExp(
-      '$mark\\s*(\\d{1,3}(?:[,\\s]?\\d{3})*(?:\\.\\d{1,2})?)',
+      '$mark\\s*(\\d{1,3}(?:[.,\\s]?\\d{3})*(?:[.,]\\d{1,2})?)',
       caseSensitive: false,
     );
     final Match? b = before.firstMatch(text);
@@ -463,11 +463,28 @@ _Amount? _amountOf(String text) {
 }
 
 double? _toDouble(String s) {
-  final String cleaned = s.replaceAll(RegExp(r'[,\s]'), '');
+  String cleaned = s.replaceAll(RegExp(r'\s'), '');
+  // 1.234,56 is a thousand and a bit with a comma for the decimals: the dot
+  // groups thousands there, so it is not a decimal point. Reading it the other
+  // way gave 56.00 for one thousand two hundred and thirty four.
+  final bool european = RegExp(r'^\d{1,3}(\.\d{3})+(,\d{1,2})?$')
+      .hasMatch(cleaned);
+  if (european) {
+    cleaned = cleaned.replaceAll('.', '').replaceAll(',', '.');
+  } else {
+    cleaned = cleaned.replaceAll(',', '');
+  }
   final double? v = double.tryParse(cleaned);
   if (v == null || v <= 0) return null;
+  // An amount no one pays is a misread, not a purchase: it is refused here so
+  // the message is held for him to look at rather than written into the ledger.
+  if (v > kMaxSmsAmount) return null;
   return v;
 }
+
+/// The largest amount a bank message is believed to carry. Above this it is a
+/// misread number - a reference, a card number, a chain of digits.
+const double kMaxSmsAmount = 100000000;
 
 const Set<String> _notMerchants = <String>{
   'حسابك',
@@ -538,7 +555,7 @@ DateTime? _dateOf(String text, DateTime now) {
   ];
   final Match? a = rules[0].firstMatch(text);
   if (a != null) {
-    return _date(
+    return _dateEither(
       int.parse(a.group(1)!),
       int.parse(a.group(2)!),
       int.parse(a.group(3)!),
@@ -546,7 +563,7 @@ DateTime? _dateOf(String text, DateTime now) {
   }
   final Match? b = rules[1].firstMatch(text);
   if (b != null) {
-    return _date(
+    return _dateEither(
       int.parse(b.group(1)!),
       int.parse(b.group(2)!),
       2000 + int.parse(b.group(3)!),
@@ -573,6 +590,14 @@ DateTime? _dateOf(String text, DateTime now) {
     return _date(int.parse(c.group(1)!), m, y);
   }
   return null;
+}
+
+/// A two-number date read in whichever order the numbers allow. 05/13/2026 can
+/// only be May 13th, and 31/02/2026 is not a date at all.
+DateTime? _dateEither(int first, int second, int y) {
+  if (first > 12 && second <= 12) return _date(first, second, y); // day first
+  if (second > 12 && first <= 12) return _date(second, first, y); // month first
+  return _date(first, second, y); // both could be days: the day comes first
 }
 
 DateTime? _date(int d, int m, int y) {

@@ -304,9 +304,22 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ),
                 ),
               ] else
-                GestureDetector(
-                  onTap: _startEdit,
-                  child: Text(t.editBudgets, style: MoneyText.link(p)),
+                // A real target: a word with no padding and no button semantics
+                // is a control that answers to nothing.
+                Semantics(
+                  button: true,
+                  label: t.editBudgets,
+                  child: GestureDetector(
+                    onTap: _startEdit,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Text(t.editBudgets, style: MoneyText.link(p)),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -324,6 +337,57 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
           ),
         ),
+        if (total <= 0 && !_editing)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, 14, Space.page, 0),
+            child: GestureDetector(
+              onTap: _startEdit,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      t.budgetsEmpty,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        color: p.ink2,
+                        height: 1.45,
+                        tracking: 0,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kAccent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        t.addBudget,
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         if (_editing)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 12, Space.page, 0),

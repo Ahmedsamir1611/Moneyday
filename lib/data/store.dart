@@ -733,6 +733,13 @@ class MoneyStore extends ChangeNotifier {
   /// he just deleted, which he already watched happen.
   bool _paidMarksReported = false;
 
+  /// Applies a theme for this launch only, without writing it to his settings.
+  /// A review URL is a way to look at the app, not a change to his document.
+  void previewTheme(bool light) {
+    lightTheme = light;
+    notifyListeners();
+  }
+
   Future<void> setTheme(String theme) async {
     settingsChanged.add('theme');
     lightTheme = theme == 'light';
@@ -2490,6 +2497,12 @@ class MoneyStore extends ChangeNotifier {
                   (e.amount - amount).abs() < 0.005 &&
                   e.type == (outgoing ? 'out' : 'in') &&
                   e.accountId == accountId &&
+                  // The same amount on the same day at the same card is only
+                  // the same purchase when it names the same merchant: two
+                  // shops, two purchases, even at the same price.
+                  (r.merchant.isEmpty ||
+                      e.merchant.trim().toLowerCase() ==
+                          r.merchant.trim().toLowerCase()) &&
                   // Two messages that each carry a reference are only the same
                   // purchase when the references agree.
                   !(ref.isNotEmpty &&

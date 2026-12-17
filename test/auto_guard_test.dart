@@ -70,7 +70,8 @@ void main() {
     expect(s.data.entries.single.amount, 300);
   });
 
-  test('a transaction already in the ledger is not written a second time', () async {
+  test('a row he typed at another merchant is not treated as the same purchase',
+      () async {
     final MoneyStore s = await ready();
     // A row that is already his, in the app's own shape: same day, amount,
     // direction and account as the message below, different merchant.
@@ -87,9 +88,11 @@ void main() {
     final SmsIngestReport r = await s.ingestSms(<SmsMessage>[
       msg('HSBC', 'HSBC: Purchase of EGP 300.00 at AMAZON.', at: DateTime(2026, 12, 17, 12, 5)),
     ]);
-    expect(r.written, 0);
-    expect(r.collapsed, 1);
-    expect(s.data.entries.length, 1, reason: 'one purchase, one row, whichever shape it came in');
+    // The merchant is part of a purchase's identity: a row he typed at another
+    // merchant is not this message's row. The trade is that a hand-typed row
+    // for the same purchase now sits beside the message's row.
+    expect(r.written, 1);
+    expect(s.data.entries.length, 2);
   });
 
   test('a row the automation writes says where it came from', () async {

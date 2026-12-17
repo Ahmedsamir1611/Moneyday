@@ -458,6 +458,17 @@ class Goal {
   };
 }
 
+/// The due day a bill form was given, or null when it is not a day of a month.
+/// An empty field means the first, which is what the form's hint says; a value
+/// outside 1..31 is refused rather than quietly clamped to 31.
+int? parseDueDay(String text) {
+  final String t = text.trim();
+  if (t.isEmpty) return 1;
+  final int? n = int.tryParse(t);
+  if (n == null || n < 1 || n > 31) return null;
+  return n;
+}
+
 class Bill {
   Bill({
     required this.id,

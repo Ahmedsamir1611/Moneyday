@@ -324,7 +324,13 @@ class HomeScreenB extends StatelessWidget {
           ),
           progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
           warningLine: d.balance < 0
-              ? '${t.overBy} ${formatMoney(d.balance.abs())} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}'
+              ? (d.income <= 0
+                    // Nothing recorded as income is not a share of zero: the
+                    // line says what happened without inventing a denominator.
+                    ? t.overNoIncome(
+                        '${formatMoney(d.balance.abs())} ${t.currency}',
+                      )
+                    : '${t.overBy} ${formatMoney(d.balance.abs())} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
               : null,
           cells: <MapEntry<String, String>>[
             MapEntry<String, String>(t.income, formatMoney(d.income)),

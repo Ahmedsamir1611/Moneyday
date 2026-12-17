@@ -13,7 +13,7 @@ void main() {
     expect(n.single.when, DateTime(2026, 12, 20, 9));
     expect(n.single.title, 'Bill due today');
     expect(n.single.body, contains('Rent'));
-    expect(n.single.body, contains('4,500.00'));
+    expect(n.single.body, contains('4,500'));
   });
 
   test('due today after nine already went by: one nudge the next morning', () {

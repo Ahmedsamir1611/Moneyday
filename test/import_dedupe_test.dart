@@ -59,7 +59,7 @@ void main() {
     expect(got.length, 2);
   });
 
-  test('two shops, same day, same amount, same account are one transaction to the web key', () async {
+  test('two shops, same day, same amount, same sender are two purchases', () async {
     // The web's identity for a transaction is date + direction + amount +
     // account, with the merchant out of it: the parent ruled that this is the
     // key that has been in his hands, and that the reference number is what
@@ -71,7 +71,8 @@ void main() {
       SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 250.00 at SPINNEYS on 14/12/2026.', date: now, isOtpOnly: false),
       SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 250.00 at CARREFOUR on 14/12/2026.', date: now, isOtpOnly: false),
     ]);
-    expect(store.data.entries.length, 1);
+    expect(store.data.entries.length, 2,
+        reason: 'two shops are two purchases, even at the same price');
   });
 
   test('a reference number tells two same-shaped purchases apart', () async {

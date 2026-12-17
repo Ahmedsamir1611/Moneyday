@@ -255,8 +255,11 @@ class _MoneydayAppState extends State<MoneydayApp>
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
       // Review hook: ?theme=light|dark, so a screen can be looked at in the
       // theme it will be seen in rather than only the harness default.
-      if (rq['theme'] == 'light' || rq['theme'] == 'dark')
-        _store.setTheme(rq['theme']!);
+      if (rq['theme'] == 'light' || rq['theme'] == 'dark') {
+        // A URL is a way to look at the app, not a change to his settings: the
+        // theme is applied for this launch and not written to his document.
+        _store.previewTheme(rq['theme'] == 'light');
+      }
       // A build before this one wrote bank messages into the ledger on its own.
       // The list of what it wrote is offered once, on the first launch that can
       // show it, so he does not have to hunt for rows he recognises.
@@ -589,17 +592,6 @@ class _MoneydayAppState extends State<MoneydayApp>
                     await showReminderAsk(askCtx, p: askP, t: askT);
                   },
                 ),
-              );
-            }
-            // The gate: until he signs in or chooses guest, the app does not open.
-            if (!_store.loaded || _store.atGate) {
-              final MoneyStrings t = MoneyStrings(_store.uiLang);
-              return MoneyScope(
-                palette: _store.lightTheme ? Palette.light : Palette.dark,
-                strings: t,
-                rtl: t.ar,
-                store: _store,
-                child: SignInPage(store: _store, gate: true),
               );
             }
             // The gate: until he signs in or chooses guest, the app does not open.
