@@ -344,11 +344,12 @@ class MoneyStore extends ChangeNotifier {
     'settings': data.settings.toJson(),
     'entries': <Map<String, dynamic>>[
       for (final Entry e in data.entries)
-        if (!_webRow('entries', '${e.id}')) e.toJson(),
+        if (!_webRow('entries', '${e.id}') || _edited('entries', '${e.id}'))
+          e.toJson(),
     ],
     'accounts': <Map<String, dynamic>>[
       for (final Account a in data.accounts)
-        if (!_webRow('accounts', a.id)) a.toJson(),
+        if (!_webRow('accounts', a.id) || _edited('accounts', a.id)) a.toJson(),
     ],
     'categories': <Map<String, dynamic>>[
       for (final Category c in data.categories) c.toJson(),
@@ -501,6 +502,7 @@ class MoneyStore extends ChangeNotifier {
     settingsChanged.clear();
     removedRows.clear();
     newRows.clear();
+    editedRows.clear();
     categoriesDirty = false;
     return null;
   }
@@ -1378,6 +1380,19 @@ class MoneyStore extends ChangeNotifier {
   /// writes over his own.
   bool categoriesDirty = false;
 
+  /// Rows he edited on this device that the account holds in its own web shape.
+  /// Those rows are normally left alone on a save - they are the web app's own
+  /// - but once he changes one here, his change is the reason to write it, and
+  /// without this it never left the phone at all.
+  final Map<String, Set<String>> editedRows = <String, Set<String>>{};
+
+  void noteEdit(String key, String id) {
+    editedRows.putIfAbsent(key, () => <String>{}).add(id);
+  }
+
+  bool _edited(String key, String id) =>
+      (editedRows[key] ?? const <String>{}).contains(id);
+
   void noteNewRow(String key, String id) {
     newRows.putIfAbsent(key, () => <String>{}).add(id);
   }
@@ -1693,6 +1708,7 @@ class MoneyStore extends ChangeNotifier {
     final bool isNew = i < 0;
     if (!isNew) {
       data.entries[i] = entry;
+      noteEdit('entries', '${entry.id}');
     } else {
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
@@ -1751,6 +1767,7 @@ class MoneyStore extends ChangeNotifier {
     final int i = data.accounts.indexWhere((Account a) => a.id == account.id);
     if (i >= 0) {
       data.accounts[i] = account;
+      noteEdit('accounts', account.id);
     } else {
       data.accounts.add(account);
       noteNewRow('accounts', account.id);
@@ -1763,6 +1780,7 @@ class MoneyStore extends ChangeNotifier {
     final int i = data.goals.indexWhere((Goal g) => g.id == goal.id);
     if (i >= 0) {
       data.goals[i] = goal;
+      noteEdit('goals', goal.id);
     } else {
       data.goals.add(goal);
       noteNewRow('goals', goal.id);
