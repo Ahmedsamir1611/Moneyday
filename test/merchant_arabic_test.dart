@@ -62,4 +62,17 @@ void main() {
     );
     expect(b.merchant, 'UBER');
   });
+
+  test('his own balance is not a merchant', () {
+    // The tester's next two guesses: the account phrase is not the only one
+    // that names his own money.
+    final SmsReading a = parse('بنك مصر: تم خصم مبلغ 250.00 ج.م من رصيدك');
+    expect(a.merchant, isEmpty);
+    final SmsReading b = parse('بنك مصر: تم خصم مبلغ 250.00 ج.م من بطاقتك');
+    expect(b.merchant, isEmpty);
+    final SmsReading c = parse(
+      'بنك مصر: تم خصم مبلغ 250.00 ج.م من رصيدك لدى طلبات',
+    );
+    expect(c.merchant, 'طلبات', reason: 'the shop after it is still the shop');
+  });
 }
