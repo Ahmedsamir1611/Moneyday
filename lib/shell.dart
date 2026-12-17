@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+
 import 'data/store.dart';
 import 'design/components.dart';
 import 'design/theme.dart';
+import 'design/docked_bar.dart';
 import 'design/tokens.dart';
 import 'i18n/strings.dart';
 import 'screens/accounts_screen.dart';
@@ -14,7 +16,13 @@ import 'screens/home_screen_b.dart';
 
 /// The app shell: canvas, the six-tab dock, and the screens behind it.
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.store, required this.palette, required this.strings, this.initialTab = 0});
+  const Shell({
+    super.key,
+    required this.store,
+    required this.palette,
+    required this.strings,
+    this.initialTab = 0,
+  });
   final MoneyStore store;
   final Palette palette;
   final MoneyStrings strings;
@@ -59,7 +67,9 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 
   Widget _build(BuildContext context) {
-    final Palette palette = widget.store.lightTheme ? Palette.light : Palette.dark;
+    final Palette palette = widget.store.lightTheme
+        ? Palette.light
+        : Palette.dark;
     final MoneyStrings t = MoneyStrings(widget.store.uiLang);
     return MoneyScope(
       palette: palette,
@@ -78,100 +88,141 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                 // rather than floating over one of its rows.
                 Expanded(
                   child: Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  child: FadeTransition(
-                    opacity: CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic),
-                    child: SlideTransition(
-                      position: Tween<Offset>(begin: const Offset(0, 0.018), end: Offset.zero)
-                          .animate(CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic)),
-                      child: IndexedStack(
-                    index: _tab,
                     children: <Widget>[
-                      HomeScreenB(
-                        store: widget.store,
-                        onOpenActivity: () => _goTo(1),
-                        onSelectTab: _goTo,
-                      ),
-                      ActivityScreen(store: widget.store),
-                      AnalysisScreen(store: widget.store),
-                      BillsScreen(store: widget.store),
-                      BudgetScreen(store: widget.store),
-                      AccountsScreen(store: widget.store),
-                    ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 156,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: <Color>[
-                            palette.canvas,
-                            palette.canvas.withValues(alpha: 0.62),
-                            palette.canvas.withValues(alpha: 0),
-                          ],
-                          stops: const <double>[0, 0.42, 1],
+                      Positioned.fill(
+                        child: FadeTransition(
+                          opacity: CurvedAnimation(
+                            parent: _tabIn,
+                            curve: Curves.easeOutCubic,
+                          ),
+                          child: SlideTransition(
+                            position:
+                                Tween<Offset>(
+                                  begin: const Offset(0, 0.018),
+                                  end: Offset.zero,
+                                ).animate(
+                                  CurvedAnimation(
+                                    parent: _tabIn,
+                                    curve: Curves.easeOutCubic,
+                                  ),
+                                ),
+                            child: IndexedStack(
+                              index: _tab,
+                              children: <Widget>[
+                                HomeScreenB(
+                                  store: widget.store,
+                                  onOpenActivity: () => _goTo(1),
+                                  onSelectTab: _goTo,
+                                ),
+                                ActivityScreen(store: widget.store),
+                                AnalysisScreen(store: widget.store),
+                                BillsScreen(store: widget.store),
+                                BudgetScreen(store: widget.store),
+                                AccountsScreen(store: widget.store),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-                // Add lives above the dock on the trailing edge, so it mirrors
-                // in Arabic and no screen needs its own add button.
-                PositionedDirectional(
-                  end: 18,
-                  bottom: 90 + bottomInset(context),
-                  // The Builder puts the tap handler under the scope the Shell
-                  // itself provides; the Shell's own context sits above it.
-                  child: Builder(
-                    builder: (BuildContext c) => GestureDetector(
-                    onTap: () => showEntryPage(c, store: widget.store),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: kAccent,
-                        shape: BoxShape.circle,
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(color: palette.accentBloom, blurRadius: 24, spreadRadius: -6, offset: const Offset(0, 8)),
-                        ],
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 156,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: <Color>[
+                                  palette.canvas,
+                                  palette.canvas.withValues(alpha: 0.62),
+                                  palette.canvas.withValues(alpha: 0),
+                                ],
+                                stops: const <double>[0, 0.42, 1],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      child: const Icon(Icons.add_rounded, size: 26, color: Colors.white),
-                    ),
-                    ),
-                  ),
-                ),
-                Dock(
-                  labels: <String>[t.home, t.activity, t.analysis, t.bills, t.budgets, t.accounts],
-                  icons: const <IconData>[
-                    Icons.home_rounded,
-                    Icons.receipt_long_rounded,
-                    Icons.insights_rounded,
-                    Icons.calendar_month_rounded,
-                    Icons.savings_rounded,
-                    Icons.account_balance_wallet_rounded,
-                  ],
-                  index: _tab,
-                  onChanged: _goTo,
-                ),
-                Positioned.fill(
-                  child: AnimatedBuilder(
-                    animation: widget.store,
-                    builder: (BuildContext c, Widget? _) => ToastPill(message: widget.store.toast),
-                  ),
-                ),
-              ],
+                      // Add lives above the dock on the trailing edge, so it mirrors
+                      // in Arabic and no screen needs its own add button.
+                      PositionedDirectional(
+                        end: 18,
+                        bottom: 90 + bottomInset(context),
+                        // The Builder puts the tap handler under the scope the Shell
+                        // itself provides; the Shell's own context sits above it.
+                        child: Builder(
+                          builder: (BuildContext c) =>
+                              ValueListenableBuilder<bool>(
+                                valueListenable: dockedBarVisible,
+                                builder:
+                                    (BuildContext c, bool barUp, Widget? _) {
+                                      // Nothing at the bottom but the bar itself while it is
+                                      // up: the button is removed, not moved and not dimmed.
+                                      if (barUp) return const SizedBox.shrink();
+                                      return GestureDetector(
+                                        onTap: () => showEntryPage(
+                                          c,
+                                          store: widget.store,
+                                        ),
+                                        behavior: HitTestBehavior.opaque,
+                                        child: Container(
+                                          width: 56,
+                                          height: 56,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: kAccent,
+                                            shape: BoxShape.circle,
+                                            boxShadow: <BoxShadow>[
+                                              BoxShadow(
+                                                color: palette.accentBloom,
+                                                blurRadius: 24,
+                                                spreadRadius: -6,
+                                                offset: const Offset(0, 8),
+                                              ),
+                                            ],
+                                          ),
+                                          child: const Icon(
+                                            Icons.add_rounded,
+                                            size: 26,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              ),
+                        ),
+                      ),
+                      Dock(
+                        labels: <String>[
+                          t.home,
+                          t.activity,
+                          t.analysis,
+                          t.bills,
+                          t.budgets,
+                          t.accounts,
+                        ],
+                        icons: const <IconData>[
+                          Icons.home_rounded,
+                          Icons.receipt_long_rounded,
+                          Icons.insights_rounded,
+                          Icons.calendar_month_rounded,
+                          Icons.savings_rounded,
+                          Icons.account_balance_wallet_rounded,
+                        ],
+                        index: _tab,
+                        onChanged: _goTo,
+                      ),
+                      Positioned.fill(
+                        child: AnimatedBuilder(
+                          animation: widget.store,
+                          builder: (BuildContext c, Widget? _) =>
+                              ToastPill(message: widget.store.toast),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

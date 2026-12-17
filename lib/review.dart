@@ -111,6 +111,10 @@ bool reviewMultiCurrency = false;
 /// entry form first.
 String reviewCatManage = '';
 
+/// Review only: ticks the first row on Activity, so the selection bar and what
+/// sits at the bottom with it can be captured.
+bool reviewSelectFirst = false;
+
 /// Review only: opens the custom bank sheet (name he types, logo he picks) on
 /// the Accounts screen, so it can be captured without tapping the picker first.
 bool reviewCustomBank = false;

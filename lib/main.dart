@@ -99,6 +99,7 @@ Future<void> main() async {
   reviewCatManage = q['catmanage'] ?? '';
   reviewCatEdit = q['catedit'] ?? '';
   reviewCustomBank = q['custombank'] == '1';
+  reviewSelectFirst = q['select'] == '1';
   reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
   runApp(MoneydayApp(
