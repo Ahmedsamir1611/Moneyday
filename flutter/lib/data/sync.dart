@@ -457,32 +457,69 @@ Map<String, dynamic> payloadForWrite({
   Map<String, Set<String>> removed = const <String, Set<String>>{},
   Set<String> settingsChanged = const <String>{},
   Map<String, Set<String>> newRows = const <String, Set<String>>{},
+  bool categoriesChanged = false,
 }) {
   final Map<String, dynamic> out = <String, dynamic>{...rawRemote};
   for (final String key in local.keys) {
+    // Categories are written only when he changed one here. The app carries a
+    // built-in tree of its own, and sending it whenever it differs from the
+    // account is what replaced his ids with the app's canonical slugs and left
+    // 69 entries pointing at a category that no longer existed.
+    if (key == 'categories' && !categoriesChanged) continue;
     final dynamic mine = local[key];
     final dynamic theirs = decodedRemote[key];
-    final bool differs = jsonEncode(mine) != jsonEncode(theirs);
-    final bool hasRemoval = (removed[key] ?? const <String>{}).isNotEmpty;
-    if (!differs && !hasRemoval)
-      continue; // untouched: the account's own value goes back
+    final Set<String> gone = removed[key] ?? const <String>{};
     // Only what he changed here travels. The device store is a display cache:
     // a row it holds that the account does not have, and that he did not touch,
-    // is not a change and is not sent. That is the difference between "the
-    // phone's picture merged with the account" and "the account's copy plus his
-    // change", and it is what keeps a stale phone from adding rows back.
+    // is not a change and is not sent.
+    //
+    // Categories go up whole when he changed one, because a category list with
+    // rows missing is a list that deletes them on the account.
     final dynamic onlyHisChanges = mine is List && theirs is List
-        ? _changedRows(mine, theirs, newRows[key] ?? const <String>{})
+        ? (key == 'categories'
+              ? mine
+              : (key == 'entries'
+                    ? _changedRows(
+                        mine,
+                        theirs,
+                        newRows[key] ?? const <String>{},
+                      )
+                    : _changedRowsRaw(
+                        mine,
+                        theirs,
+                        newRows[key] ?? const <String>{},
+                      )))
         : mine;
+    // The key is written only when something in it changed. Comparing the two
+    // encodings instead said "changed" for every key the two shapes spell
+    // differently, which is how a save that changed nothing rewrote the entries
+    // key and dropped twelve rows on his document.
+    final bool changed = onlyHisChanges is List
+        ? onlyHisChanges.isNotEmpty
+        : jsonEncode(onlyHisChanges) != jsonEncode(theirs);
+    if (!changed && gone.isEmpty) continue;
+    final String serverKey = kServerKeys[key] ?? key;
+    if (mine is List && theirs is List) {
+      // His changes are written onto the account's own list, in place: same
+      // rows, same order, same count. A union was used before, and a union
+      // silently collapsed the twelve duplicate-id rows his document carries
+      // and shifted every row after them, on a save about one category cell.
+      final List<dynamic> rows = _applyChangesOnto(
+        theirs,
+        onlyHisChanges as List<dynamic>,
+      );
+      out[serverKey] = jsonEncode(<dynamic>[
+        for (final dynamic row in rows)
+          if (!gone.contains(_idAny(row))) row,
+      ]);
+      continue;
+    }
     Map<String, dynamic> one = mergePayload(
       <String, dynamic>{key: onlyHisChanges},
       <String, dynamic>{key: theirs},
       settingsChanged: settingsChanged,
     );
-    one = applyRemovals(one, <String, Set<String>>{
-      key: removed[key] ?? const <String>{},
-    });
-    final String serverKey = kServerKeys[key] ?? key;
+    one = applyRemovals(one, <String, Set<String>>{key: gone});
     out[serverKey] = jsonEncode(
       one[key] ?? (key == 'settings' ? <String, dynamic>{} : <dynamic>[]),
     );
@@ -524,6 +561,32 @@ List<dynamic> _changedRows(
   return out;
 }
 
+/// The same for rows that are not entries: compared as they are, so a renamed
+/// category counts as a change and an untouched one does not.
+List<dynamic> _changedRowsRaw(
+  List<dynamic> mine,
+  List<dynamic> theirs,
+  Set<String> madeHere,
+) {
+  final Map<String, dynamic> byId = <String, dynamic>{};
+  for (final dynamic row in theirs) {
+    final String id = _idAny(row);
+    if (id.isNotEmpty) byId[id] = row;
+  }
+  final List<dynamic> out = <dynamic>[];
+  for (final dynamic row in mine) {
+    final String id = _idAny(row);
+    if (id.isEmpty) continue;
+    final dynamic have = byId[id];
+    if (have == null) {
+      if (madeHere.contains(id)) out.add(row);
+      continue;
+    }
+    if (jsonEncode(row) != jsonEncode(have)) out.add(row);
+  }
+  return out;
+}
+
 /// A row reduced to what the two shapes agree on, so a web row and an app row
 /// for the same purchase are not counted as a change just because they are
 /// stored differently.
@@ -552,4 +615,41 @@ Map<String, dynamic> _normalise(dynamic row) {
     };
   }
   return <String, dynamic>{};
+}
+
+/// The account's own list with his changes written onto it, in place.
+///
+/// Every row the account holds stays where it is, including rows that share an
+/// id - his document has twelve of those, and a union collapses them and shifts
+/// everything after them. A change replaces the first row with that id; a row
+/// he made is appended.
+List<dynamic> _applyChangesOnto(List<dynamic> theirs, List<dynamic> changes) {
+  final Map<String, dynamic> byId = <String, dynamic>{};
+  for (final dynamic row in changes) {
+    final String id = _idAny(row);
+    if (id.isNotEmpty) byId.putIfAbsent(id, () => row);
+  }
+  final Set<String> applied = <String>{};
+  final List<dynamic> out = <dynamic>[];
+  for (final dynamic row in theirs) {
+    final String id = _idAny(row);
+    final dynamic change = byId[id];
+    if (change == null || applied.contains(id)) {
+      out.add(row);
+      continue;
+    }
+    applied.add(id);
+    if (row is List && change is Map) {
+      out.add(_applyEdit(row, Map<String, dynamic>.from(change), null));
+    } else {
+      out.add(change);
+    }
+  }
+  for (final dynamic row in changes) {
+    final String id = _idAny(row);
+    if (id.isEmpty || applied.contains(id)) continue;
+    out.add(row); // a row he made here
+    applied.add(id);
+  }
+  return out;
 }

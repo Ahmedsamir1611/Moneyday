@@ -344,11 +344,12 @@ class MoneyStore extends ChangeNotifier {
     'settings': data.settings.toJson(),
     'entries': <Map<String, dynamic>>[
       for (final Entry e in data.entries)
-        if (!_webRow('entries', '${e.id}')) e.toJson(),
+        if (!_webRow('entries', '${e.id}') || _edited('entries', '${e.id}'))
+          e.toJson(),
     ],
     'accounts': <Map<String, dynamic>>[
       for (final Account a in data.accounts)
-        if (!_webRow('accounts', a.id)) a.toJson(),
+        if (!_webRow('accounts', a.id) || _edited('accounts', a.id)) a.toJson(),
     ],
     'categories': <Map<String, dynamic>>[
       for (final Category c in data.categories) c.toJson(),
@@ -436,6 +437,7 @@ class MoneyStore extends ChangeNotifier {
         removed: removedRows,
         settingsChanged: settingsChanged,
         newRows: newRows,
+        categoriesChanged: categoriesDirty,
       );
       // The guard, per key that is actually being written: nothing goes up that
       // would remove a row the account holds, or change a setting he did not
@@ -500,6 +502,8 @@ class MoneyStore extends ChangeNotifier {
     settingsChanged.clear();
     removedRows.clear();
     newRows.clear();
+    editedRows.clear();
+    categoriesDirty = false;
     return null;
   }
 
@@ -959,6 +963,7 @@ class MoneyStore extends ChangeNotifier {
     String parent = '',
     String icon = '',
   }) async {
+    categoriesDirty = true;
     final String clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (clean.isEmpty) return null;
     // A new category always belongs somewhere in the tree: it is a
@@ -1024,6 +1029,7 @@ class MoneyStore extends ChangeNotifier {
     required String emoji,
     bool ar = false,
   }) async {
+    categoriesDirty = true;
     final int i = data.categories.indexWhere((Category c) => c.id == id);
     if (i < 0) return false;
     final Category c = data.categories[i];
@@ -1051,6 +1057,7 @@ class MoneyStore extends ChangeNotifier {
   /// an empty key. Only the key is written, so the document never grows by an
   /// image.
   Future<bool> setCategoryPicture(String id, String key) async {
+    categoriesDirty = true;
     final int i = data.categories.indexWhere((Category c) => c.id == id);
     if (i < 0) return false;
     final Category c = data.categories[i];
@@ -1072,6 +1079,7 @@ class MoneyStore extends ChangeNotifier {
   /// siblings. Entries keep pointing at the same id, so nothing he recorded
   /// changes; only the order and the group it is drawn under.
   Future<bool> moveCategory(String id, {String? group, int? index}) async {
+    categoriesDirty = true;
     final int i = data.categories.indexWhere((Category c) => c.id == id);
     if (i < 0) return false;
     final Category c = data.categories[i];
@@ -1149,6 +1157,7 @@ class MoneyStore extends ChangeNotifier {
   /// -1 and changes nothing, so backing out halfway leaves the ledger as it
   /// was. Returns how many entries moved.
   Future<int> reassignAndDelete(String id, Map<int, String> moves) async {
+    categoriesDirty = true;
     final int i = data.categories.indexWhere((Category c) => c.id == id);
     if (i < 0) return -1;
     final Category c = data.categories[i];
@@ -1365,6 +1374,25 @@ class MoneyStore extends ChangeNotifier {
   /// are additions the save may carry: everything else on the phone is a cache.
   final Map<String, Set<String>> newRows = <String, Set<String>>{};
 
+  /// True once he adds, renames, moves, re-pictures or deletes a category on
+  /// this device. Categories reach the account only after that: the app's
+  /// built-in tree is a starting point for an empty ledger, never something it
+  /// writes over his own.
+  bool categoriesDirty = false;
+
+  /// Rows he edited on this device that the account holds in its own web shape.
+  /// Those rows are normally left alone on a save - they are the web app's own
+  /// - but once he changes one here, his change is the reason to write it, and
+  /// without this it never left the phone at all.
+  final Map<String, Set<String>> editedRows = <String, Set<String>>{};
+
+  void noteEdit(String key, String id) {
+    editedRows.putIfAbsent(key, () => <String>{}).add(id);
+  }
+
+  bool _edited(String key, String id) =>
+      (editedRows[key] ?? const <String>{}).contains(id);
+
   void noteNewRow(String key, String id) {
     newRows.putIfAbsent(key, () => <String>{}).add(id);
   }
@@ -1378,6 +1406,10 @@ class MoneyStore extends ChangeNotifier {
     _pushTimer?.cancel();
     _pushTimer = Timer(const Duration(seconds: 2), () async {
       lastSyncError = await pushToAccount() ?? '';
+      // A save that did not happen has to say so. He cannot tell a silent
+      // refusal from a save that worked, and from where he sits they look the
+      // same until the data is gone.
+      if (lastSyncError.isNotEmpty) showToast(lastSyncError);
       notifyListeners();
     });
   }
@@ -1676,6 +1708,7 @@ class MoneyStore extends ChangeNotifier {
     final bool isNew = i < 0;
     if (!isNew) {
       data.entries[i] = entry;
+      noteEdit('entries', '${entry.id}');
     } else {
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
@@ -1734,6 +1767,7 @@ class MoneyStore extends ChangeNotifier {
     final int i = data.accounts.indexWhere((Account a) => a.id == account.id);
     if (i >= 0) {
       data.accounts[i] = account;
+      noteEdit('accounts', account.id);
     } else {
       data.accounts.add(account);
       noteNewRow('accounts', account.id);
@@ -1746,6 +1780,7 @@ class MoneyStore extends ChangeNotifier {
     final int i = data.goals.indexWhere((Goal g) => g.id == goal.id);
     if (i >= 0) {
       data.goals[i] = goal;
+      noteEdit('goals', goal.id);
     } else {
       data.goals.add(goal);
       noteNewRow('goals', goal.id);

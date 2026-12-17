@@ -202,6 +202,42 @@ void main() {
     expect('${row is List ? row[4] : (row as Map)['c']}', 'groceries');
   });
 
+  test('the app never writes its own canonical categories over his', () {
+    final Map<String, dynamic> raw = rawAccount();
+    // The device carries the app's built-in tree - canonical slugs, not his.
+    final Map<String, dynamic> local = appAfterCategorising()
+      ..['categories'] = <dynamic>[
+        <String, dynamic>{'id': 'appliances', 'en': 'Appliances', 'ar': 'أجهزة'},
+        <String, dynamic>{'id': 'bakery', 'en': 'Bakery', 'ar': 'فرن', 'g': 'food'},
+        <String, dynamic>{'id': 'uncategorized', 'en': 'Uncategorized', 'ar': 'غير مصنف'},
+      ];
+    final Map<String, dynamic> sent = payloadForWrite(
+      rawRemote: raw,
+      decodedRemote: decodedOf(raw),
+      local: local,
+    );
+    expect(sent['money-tracker.categories.v1'], raw['money-tracker.categories.v1'],
+        reason: 'his category rows are the only ones that may travel; the built-in tree is a starting point, not a write');
+  });
+
+  test('a category he changed here does go up', () {
+    final Map<String, dynamic> raw = rawAccount();
+    final Map<String, dynamic> local = appAfterCategorising()
+      ..['categories'] = <dynamic>[
+        <String, dynamic>{'id': 'life', 'en': 'Life', 'ar': 'معيشة'},
+        <String, dynamic>{'id': 'groceries', 'en': 'Groceries at home', 'ar': 'بقالة', 'g': 'life'},
+      ];
+    final Map<String, dynamic> sent = payloadForWrite(
+      rawRemote: raw,
+      decodedRemote: decodedOf(raw),
+      local: local,
+      categoriesChanged: true,
+    );
+    final List<dynamic> cats = jsonDecode(sent['money-tracker.categories.v1'] as String) as List<dynamic>;
+    expect(cats.length, 2, reason: 'his two rows, one renamed');
+    expect((cats[1] as Map<String, dynamic>)['en'], 'Groceries at home');
+  });
+
   test('a save that changes nothing sends the account its own document back', () {
     final Map<String, dynamic> raw = rawAccount();
     final Map<String, dynamic> sent = payloadForWrite(
