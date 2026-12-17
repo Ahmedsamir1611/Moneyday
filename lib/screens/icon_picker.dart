@@ -318,7 +318,7 @@ List<String> _search(String raw) {
   if (q.isEmpty) {
     return <String>[
       ...kCategoryIcons,
-      for (final String name in kMaterialIcons.keys) 'md:$name',
+      for (final String name in kIconSet.keys) 'md:$name',
     ];
   }
   final List<String> words = <String>[q];
@@ -338,7 +338,7 @@ List<String> _search(String raw) {
       if (seen.add(id)) out.add(id);
     }
   }
-  for (final String name in kMaterialIcons.keys) {
+  for (final String name in kIconSet.keys) {
     final String id = 'md:$name';
     if (hit(id)) {
       if (seen.add(id)) out.add(id);
