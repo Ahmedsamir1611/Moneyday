@@ -789,7 +789,7 @@ class MoneyStrings {
   String get rename => ar ? 'غيّر الاسم' : 'Rename';
   String get editCategoryTitle => ar ? 'عدّل التصنيف' : 'Edit category';
   String get emojiLabel => ar ? 'إيموجي' : 'Emoji';
-  String get emojiHint => '😀';
+  String get emojiHint => ar ? 'اختياري' : 'optional';
   String get pictureLabel => ar ? 'صورة من تليفونك' : 'Picture from your phone';
   String get pictureSaved => ar ? 'صورة متحفظة' : 'Picture saved';
   String get pictureRemove => ar ? 'شيل الصورة' : 'Remove the picture';
