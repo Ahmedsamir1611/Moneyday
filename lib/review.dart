@@ -53,6 +53,11 @@ bool reviewQueue = false;
 /// Opens the import sheet on the Automation page at this step: '' for none,
 /// 'period' or 'senders'.
 String reviewImport = '';
+
+/// Review hook: which FROM WHEN range the import sheet opens on, as the index
+/// the chips use (0 all, 1 week, 2 month, 3 quarter, 4 year). It lets the same
+/// screen be captured at two ranges, which is how the counts are checked.
+int reviewImportRange = -1;
 bool reviewLinkHeld = false;
 
 /// Review hook: `?ignoreheld=1` drops the first waiting message's sender, the
