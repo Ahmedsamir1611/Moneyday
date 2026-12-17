@@ -271,11 +271,12 @@ class MonthBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
+    final MoneyStrings t = MoneyScope.of(context).strings;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.page),
       child: Row(
         children: <Widget>[
-          _nav(context, Icons.chevron_left_rounded, onPrev, p),
+          _nav(context, Icons.chevron_left_rounded, onPrev, p, t.prevMonthLabel),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -293,7 +294,7 @@ class MonthBar extends StatelessWidget {
               ),
             ),
           ),
-          _nav(context, Icons.chevron_right_rounded, onNext, p),
+          _nav(context, Icons.chevron_right_rounded, onNext, p, t.nextMonthLabel),
         ],
       ),
     );
@@ -304,10 +305,14 @@ class MonthBar extends StatelessWidget {
     IconData icon,
     VoidCallback? onTap,
     Palette p,
+    String label,
   ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
         width: 40,
         height: 40,
         decoration: BoxDecoration(
@@ -316,7 +321,8 @@ class MonthBar extends StatelessWidget {
           border: Border.all(color: p.ring),
         ),
         alignment: Alignment.center,
-        child: Icon(icon, size: 20, color: p.ink2),
+          child: Icon(icon, size: 20, color: p.ink2),
+        ),
       ),
     );
   }
