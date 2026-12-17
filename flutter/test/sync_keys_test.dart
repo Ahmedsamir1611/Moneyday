@@ -145,6 +145,63 @@ void main() {
     expect(goals, isEmpty);
   });
 
+  test('a stale row the device holds and he never touched never travels', () {
+    final Map<String, dynamic> raw = rawAccount();
+    final Map<String, dynamic> local = appAfterCategorising();
+    // The cache also holds a row from an old copy of the ledger - the shape that
+    // used to travel up and add itself back.
+    (local['entries'] as List<dynamic>).add(
+      <String, dynamic>{'id': 999, 'd': '2026-11-29', 'a': 10.0, 't': 'out', 'c': 'other', 'ac': '1', 'm': 'old copy'},
+    );
+    final Map<String, dynamic> sent = payloadForWrite(
+      rawRemote: raw,
+      decodedRemote: decodedOf(raw),
+      local: local,
+      newRows: <String, Set<String>>{
+        'entries': <String>{'7'},
+      },
+    );
+    final List<dynamic> entries = jsonDecode(sent['money-tracker.entries.v1'] as String) as List<dynamic>;
+    final Set<String> ids = <String>{
+      for (final dynamic row in entries) '${row is List ? row[0] : (row as Map)['id']}',
+    };
+    expect(ids.contains('999'), isFalse, reason: 'the device copy is a cache; it is not a change');
+    expect(ids.contains('7'), isTrue, reason: 'the account row is still there');
+  });
+
+  test('a row he made here does travel', () {
+    final Map<String, dynamic> raw = rawAccount();
+    final Map<String, dynamic> local = appAfterCategorising();
+    (local['entries'] as List<dynamic>).add(
+      <String, dynamic>{'id': 8, 'd': '2026-12-17', 'a': 12.0, 't': 'out', 'c': 'groceries', 'ac': '1', 'm': 'Seated'},
+    );
+    final Map<String, dynamic> sent = payloadForWrite(
+      rawRemote: raw,
+      decodedRemote: decodedOf(raw),
+      local: local,
+      newRows: <String, Set<String>>{
+        'entries': <String>{'7', '8'},
+      },
+    );
+    final List<dynamic> entries = jsonDecode(sent['money-tracker.entries.v1'] as String) as List<dynamic>;
+    final Set<String> ids = <String>{
+      for (final dynamic row in entries) '${row is List ? row[0] : (row as Map)['id']}',
+    };
+    expect(ids.contains('8'), isTrue, reason: 'a row he typed here is a change and goes up');
+  });
+
+  test('a row he edited here does travel', () {
+    final Map<String, dynamic> raw = rawAccount();
+    final Map<String, dynamic> sent = payloadForWrite(
+      rawRemote: raw,
+      decodedRemote: decodedOf(raw),
+      local: appAfterCategorising(),
+    );
+    final List<dynamic> entries = jsonDecode(sent['money-tracker.entries.v1'] as String) as List<dynamic>;
+    final dynamic row = entries.firstWhere((dynamic r) => '${r is List ? r[0] : (r as Map)['id']}' == '7');
+    expect('${row is List ? row[4] : (row as Map)['c']}', 'groceries');
+  });
+
   test('a save that changes nothing sends the account its own document back', () {
     final Map<String, dynamic> raw = rawAccount();
     final Map<String, dynamic> sent = payloadForWrite(

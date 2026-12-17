@@ -164,6 +164,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
             const SizedBox(height: 4),
             MonthBar(
               label: periodLabel(d.month, d.settings.monthStart, ar: ar),
+              // The arrows move the period, the same call Home's do. They were
+              // drawn without a handler here, so they looked live and did
+              // nothing.
+              onPrev: () => widget.store.shiftMonth(-1),
+              onNext: () => widget.store.shiftMonth(1),
             ),
             // Nothing here repeats the count or the actions while rows are
             // ticked: the docked bar is the only place that says how many and
