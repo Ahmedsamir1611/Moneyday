@@ -780,15 +780,34 @@ class MoneyData {
 
   int get daysLeft => daysInPeriod - daysElapsed;
 
+  /// The categories a budget can belong to: the leaves of the tree. A parent
+  /// is a heading on the Budget screen, so giving one a limit as well would
+  /// count the same money under the parent and under its children.
+  List<Category> get leafCategories {
+    final Set<String> parents = <String>{
+      for (final Category c in categories)
+        if (c.group.isNotEmpty) c.group,
+    };
+    return <Category>[
+      for (final Category c in categories)
+        if (c.id != 'income' && !parents.contains(c.id)) c,
+    ];
+  }
+
   /// The limits he set for this cycle, and what has gone against them. Both
   /// count only categories that exist and only money in the default currency,
   /// the same rules every other total on these screens uses, so the figure the
   /// Insights cell prints is the figure the Budget screen prints.
   double get budgetTotal {
+    // Leaves only, so a limit left on a parent is not added on top of the
+    // limits of its own children.
+    final Set<String> leaves = <String>{
+      for (final Category c in leafCategories) c.id,
+    };
     double total = 0;
     budgets.forEach((String id, double limit) {
       if (limit <= 0) return;
-      if (categoryOf(id) == null) return;
+      if (!leaves.contains(id)) return;
       total += limit;
     });
     return total;

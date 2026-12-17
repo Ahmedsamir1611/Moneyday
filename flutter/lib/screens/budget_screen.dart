@@ -31,16 +31,29 @@ class _BudgetScreenState extends State<BudgetScreen> {
   final Map<String, TextEditingController> _draft =
       <String, TextEditingController>{};
 
-  /// The sub-categories that can carry a limit, in the tree's order. A main
-  /// category is a heading on this screen, not a row with a limit of its own.
-  List<Category> get _cats {
-    final MoneyData d = widget.store.data;
-    final List<Category> out = <Category>[];
-    for (final Category m in d.categories) {
-      if (!m.isMain || m.id == 'income') continue;
-      out.addAll(d.childrenOf(m.id));
+  /// The categories that can carry a limit: the leaves of the tree, in his
+  /// order. A parent is a heading here, never a row with a limit of its own -
+  /// which is what made Transport and its own Taxi child both show 900.
+  ///
+  /// This used to be built by walking the main categories and taking their
+  /// children, so a sub-category whose parent was missing from the list was
+  /// dropped and the whole screen could come up empty under a live header.
+  /// Every leaf is here whatever its parent looks like.
+  List<Category> get _cats => widget.store.data.leafCategories;
+
+  /// The limit for one category as the screen should read it right now: what he
+  /// has typed while editing, what is stored otherwise. The header, the group
+  /// heads and the rows all read this one function, so they cannot disagree
+  /// with each other or lag behind his typing.
+  double _limitOf(String id) {
+    if (_editing) {
+      final TextEditingController? c = _draft[id];
+      if (c != null) {
+        final double? v = double.tryParse(c.text.trim().replaceAll(',', ''));
+        return v == null || v < 0 ? 0 : v;
+      }
     }
-    return out;
+    return widget.store.data.budgets[id] ?? 0;
   }
 
   double _spentFor(String id) {
@@ -55,7 +68,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
     _draft.clear();
     for (final Category c in _cats) {
       final double v = widget.store.data.budgets[c.id] ?? 0;
-      _draft[c.id] = TextEditingController(text: v > 0 ? formatMoney(v) : '');
+      final TextEditingController ctl = TextEditingController(
+        text: v > 0 ? formatMoney(v) : '',
+      );
+      // The header and the group heads follow his typing, not only the save:
+      // stale totals while he types is exactly what he read as a bug.
+      ctl.addListener(() {
+        if (mounted && _editing) setState(() {});
+      });
+      _draft[c.id] = ctl;
     }
     setState(() {
       _editing = true;
@@ -104,7 +125,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     double spent = 0;
     for (final Category c in _cats) {
       if (c.group != mainId) continue;
-      final double l = d.budgets[c.id] ?? 0;
+      final double l = _limitOf(c.id);
       if (l <= 0) continue;
       limit += l;
       spent += _spentFor(c.id);
@@ -132,7 +153,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           double spent = 0;
           for (final Category k in list) {
             if (k.group != c.group) continue;
-            limit += d.budgets[k.id] ?? 0;
+            limit += _limitOf(k.id);
             spent += _spentFor(k.id);
           }
           rows.add(
@@ -159,7 +180,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             : _BudgetRow(
                 category: c,
                 spent: _spentFor(c.id),
-                limit: d.budgets[c.id] ?? 0,
+                limit: _limitOf(c.id),
                 p: p,
                 t: t,
                 ar: ar,
@@ -191,9 +212,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     // Out of edit mode the list is the categories that actually carry a limit,
     // closest to the limit first, the way the live app orders them.
-    double ratioOf(Category c) => _spentFor(c.id) / (d.budgets[c.id] ?? 1);
+    double ratioOf(Category c) =>
+        _spentFor(c.id) / ((_limitOf(c.id) == 0 ? 1 : _limitOf(c.id)));
     final List<Category> budgeted =
-        cats.where((Category c) => (d.budgets[c.id] ?? 0) > 0).toList()
+        cats.where((Category c) => (_limitOf(c.id)) > 0).toList()
           ..sort((Category a, Category b) {
             // Groups first, so each main category keeps its rows together: the
             // group closest to its limit leads, then the rows inside it.
@@ -211,7 +233,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     double total = 0;
     double spentInBudgeted = 0;
     for (final Category c in cats) {
-      final double limit = d.budgets[c.id] ?? 0;
+      final double limit = _limitOf(c.id);
       if (limit <= 0) continue;
       total += limit;
       spentInBudgeted += _spentFor(c.id);
