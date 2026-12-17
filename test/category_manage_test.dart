@@ -159,6 +159,18 @@ void main() {
     expect(byId(s, 'coffee').toJson().containsKey('pic'), isFalse);
   });
 
+  test('a bank he added carries its logo as a key, the same way a category does', () async {
+    final Account a = Account(id: 'a9', name: 'Vodafone Wallet', kind: 'bank', pic: 'pabc123456789');
+    final Map<String, dynamic> row = a.toJson();
+    expect(row['pic'], 'pabc123456789');
+    expect(row.containsKey('icon'), isFalse);
+    final Account back = Account.fromJson(row);
+    expect(back.pic, 'pabc123456789');
+    expect(back.name, 'Vodafone Wallet');
+    expect(back.withKey('1234').pic, 'pabc123456789', reason: 'adding a way to name it keeps the logo');
+    expect(back.withoutKey('1234').pic, 'pabc123456789');
+  });
+
   test('a move reorders inside its group and keeps the entries', () async {
     final MoneyStore s = await fresh();
     expect(kids(s, 'life'), <String>['food', 'coffee']);

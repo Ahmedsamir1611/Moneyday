@@ -47,6 +47,8 @@ class MoneyStrings {
   String get bankLabel => ar ? 'البنك' : 'Bank';
   String get chooseBank => ar ? 'اختار بنك' : 'Choose a bank';
   String get otherBank => ar ? 'بنك تاني' : 'Another bank';
+  String get newBankNameHint =>
+      ar ? 'اسم البنك أو التطبيق' : 'The bank or app name';
 
   /// The label over the country picker.
   String get countryLabel => ar ? 'البلد' : 'Country';

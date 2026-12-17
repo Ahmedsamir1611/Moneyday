@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../design/motion.dart';
+
 import 'package:flutter/services.dart';
+
 import '../data/format.dart';
 import '../data/banks.dart';
+import '../data/attachments.dart';
 import '../data/models.dart';
 import '../data/sms_inbox.dart';
 import '../data/store.dart';
@@ -10,6 +14,7 @@ import 'account_detail_page.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import '../design/category_pic.dart';
 import '../i18n/strings.dart';
 import '../review.dart';
 import 'entry_page.dart';
@@ -135,7 +140,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
     return ListView(
       padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
       children: <Widget>[
-        TopBar(title: t.accounts, subtitle: t.subAccounts, actions: <Widget>[SettingsButton(store: widget.store)]),
+        TopBar(
+          title: t.accounts,
+          subtitle: t.subAccounts,
+          actions: <Widget>[SettingsButton(store: widget.store)],
+        ),
         const SizedBox(height: 4),
         _AccountsHero(
           label: t.totalAcross,
@@ -153,7 +162,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
             padding: const EdgeInsets.fromLTRB(Space.page, 12, Space.page, 2),
             child: Row(
               children: <Widget>[
-                Text('${t.alsoHeld}  ', style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                Text(
+                  '${t.alsoHeld}  ',
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w500,
+                    color: p.ink3,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
                 Expanded(
                   child: Wrap(
                     spacing: 12,
@@ -164,7 +183,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           textDirection: TextDirection.ltr,
                           child: Text(
                             '${formatMoney(_d.balanceByCurrency[cur] ?? 0)} ${currencyLabel(cur, ar)}',
-                            style: MoneyText.base(p, size: 12, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0),
+                            style: MoneyText.base(
+                              p,
+                              size: 12,
+                              w: FontWeight.w600,
+                              color: p.ink2,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
                           ),
                         ),
                     ],
@@ -177,7 +203,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
           padding: const EdgeInsets.fromLTRB(Space.page, 6, Space.page, 0),
           child: Row(
             children: <Widget>[
-              Expanded(child: Text(t.accounts.toUpperCase(), style: MoneyText.label(p))),
+              Expanded(
+                child: Text(
+                  t.accounts.toUpperCase(),
+                  style: MoneyText.label(p),
+                ),
+              ),
               GestureDetector(
                 onTap: () => _openAccount(null),
                 child: Text(t.addAccount, style: MoneyText.link(p)),
@@ -190,7 +221,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),
             child: FadeIn(
-              child: Text(t.noAccounts, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.4, tracking: 0)),
+              child: Text(
+                t.noAccounts,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  color: p.ink3,
+                  height: 1.4,
+                  tracking: 0,
+                ),
+              ),
             ),
           )
         else
@@ -210,10 +250,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         : '',
                     dueLabel: a.kind == 'card'
                         ? (_d.cardNextDue(a) == null
-                            ? t.cardDueNow
-                            : t.cardDueOn(shortDate(_ymd(_d.cardNextDue(a)!), ar: ar)))
+                              ? t.cardDueNow
+                              : t.cardDueOn(
+                                  shortDate(_ymd(_d.cardNextDue(a)!), ar: ar),
+                                ))
                         : '',
-                    currency: (a.currency.isEmpty || a.currency == _d.defaultCurrency)
+                    currency:
+                        (a.currency.isEmpty || a.currency == _d.defaultCurrency)
                         ? ''
                         : currencyLabel(a.currency, ar),
                     p: p,
@@ -222,7 +265,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     // Tap looks, long press edits. A card's tap opens the
                     // breakdown; every other account opens the same read-only
                     // page without the card's numbers.
-                    onTap: () => showAccountDetail(context, store: widget.store, account: a),
+                    onTap: () => showAccountDetail(
+                      context,
+                      store: widget.store,
+                      account: a,
+                    ),
                     onLongPress: () => _openAccount(a),
                   ),
               ],
@@ -232,17 +279,32 @@ class _AccountsScreenState extends State<AccountsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 16, Space.page, 0),
             child: GestureDetector(
-              onTap: () => showEntryPage(context, store: widget.store, type: 'xfer'),
+              onTap: () =>
+                  showEntryPage(context, store: widget.store, type: 'xfer'),
               child: Container(
                 height: 48,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.ring),
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
                     Icon(Icons.swap_horiz_rounded, size: 18, color: p.ink2),
                     const SizedBox(width: 8),
-                    Text(t.transfer, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                    Text(
+                      t.transfer,
+                      style: MoneyText.base(
+                        p,
+                        size: 13.5,
+                        w: FontWeight.w600,
+                        color: p.ink2,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -253,7 +315,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: Space.page),
           child: Row(
             children: <Widget>[
-              Expanded(child: Text(t.goal.toUpperCase(), style: MoneyText.label(p))),
+              Expanded(
+                child: Text(t.goal.toUpperCase(), style: MoneyText.label(p)),
+              ),
               GestureDetector(
                 onTap: () => _openGoal(null),
                 child: Text(t.addGoal, style: MoneyText.link(p)),
@@ -265,7 +329,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
         if (_d.goals.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),
-            child: Text(t.noGoals, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.4, tracking: 0)),
+            child: Text(
+              t.noGoals,
+              style: MoneyText.base(
+                p,
+                size: 12.5,
+                color: p.ink3,
+                height: 1.4,
+                tracking: 0,
+              ),
+            ),
           )
         else
           Padding(
@@ -273,7 +346,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
             child: Column(
               children: <Widget>[
                 for (final Goal g in _d.goals)
-                  _GoalRow(goal: g, p: p, t: t, ar: ar, onTap: () => _openGoal(g)),
+                  _GoalRow(
+                    goal: g,
+                    p: p,
+                    t: t,
+                    ar: ar,
+                    onTap: () => _openGoal(g),
+                  ),
               ],
             ),
           ),
@@ -343,15 +422,25 @@ class _AccountsHero extends StatelessWidget {
           colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
           stops: const <double>[0, 0.55, 1],
         ),
-        border: p.bright ? null : Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        border: p.bright
+            ? null
+            : Border.all(color: Colors.white.withValues(alpha: 0.10)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: p.heroShadow, blurRadius: 40, spreadRadius: -18, offset: const Offset(0, 18)),
+          BoxShadow(
+            color: p.heroShadow,
+            blurRadius: 40,
+            spreadRadius: -18,
+            offset: const Offset(0, 18),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(ar ? label : label.toUpperCase(), style: MoneyText.heroLabel(p, color: Colors.white)),
+          Text(
+            ar ? label : label.toUpperCase(),
+            style: MoneyText.heroLabel(p, color: Colors.white),
+          ),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -366,27 +455,58 @@ class _AccountsHero extends StatelessWidget {
                     child: valueNumber == null
                         ? Text(
                             value,
-                            style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
+                            style: MoneyText.base(
+                              p,
+                              size: 34,
+                              w: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1.05,
+                              tracking: -0.02,
+                            ),
                           )
                         : AnimatedAmount(
                             value: valueNumber!,
                             fromZeroOnFirst: true,
                             builder: (BuildContext ctx, double v) => Text(
                               formatMoney(v),
-                              style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
+                              style: MoneyText.base(
+                                p,
+                                size: 34,
+                                w: FontWeight.w700,
+                                color: Colors.white,
+                                height: 1.05,
+                                tracking: -0.02,
+                              ),
                             ),
                           ),
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              Text(currency, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8), height: 1.1, tracking: 0.02)),
+              Text(
+                currency,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.8),
+                  height: 1.1,
+                  tracking: 0.02,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             note,
-            style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.35, tracking: 0),
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              w: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.82),
+              height: 1.35,
+              tracking: 0,
+            ),
           ),
         ],
       ),
@@ -444,7 +564,9 @@ class _AccountRow extends StatelessWidget {
       onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.ring))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.ring)),
+        ),
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: <Widget>[
@@ -458,14 +580,33 @@ class _AccountRow extends StatelessWidget {
               // this; the list and the picker now do it too, so a mark is legible
               // in both themes without a variant of every asset.
               decoration: BoxDecoration(
-                color: account.icon.startsWith('assets/') ? Colors.white : p.surface2,
+                color:
+                    account.pic.isNotEmpty || account.icon.startsWith('assets/')
+                    ? Colors.white
+                    : p.surface2,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: p.ring),
               ),
-              child: account.icon.startsWith('assets/')
+              // A logo he chose from his own device comes first, then a bank's
+              // own mark, then the account's icon.
+              child: account.pic.isNotEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: StoredPicture(
+                        picKey: account.pic,
+                        size: 30,
+                        radius: 8,
+                      ),
+                    )
+                  : account.icon.startsWith('assets/')
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: Image.asset(account.icon, width: 26, height: 26, fit: BoxFit.contain),
+                      child: Image.asset(
+                        account.icon,
+                        width: 26,
+                        height: 26,
+                        fit: BoxFit.contain,
+                      ),
                     )
                   : Icon(icon, size: 19, color: p.ink2),
             ),
@@ -481,26 +622,56 @@ class _AccountRow extends StatelessWidget {
                           account.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.25, tracking: -0.01),
+                          style: MoneyText.base(
+                            p,
+                            size: 14,
+                            w: FontWeight.w600,
+                            height: 1.25,
+                            tracking: -0.01,
+                          ),
                         ),
                       ),
                       if (fromMessages) ...<Widget>[
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: p.accentWash, borderRadius: BorderRadius.circular(6)),
-                          child: Text(t.fromMessages,
-                              style: MoneyText.base(p, size: 9.5, w: FontWeight.w700, color: p.accentText, height: 1.1, tracking: 0)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.accentWash,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            t.fromMessages,
+                            style: MoneyText.base(
+                              p,
+                              size: 9.5,
+                              w: FontWeight.w700,
+                              color: p.accentText,
+                              height: 1.1,
+                              tracking: 0,
+                            ),
+                          ),
                         ),
                       ],
                     ],
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    subtitle.isNotEmpty ? subtitle : '$kindLabel · ${t.openingBalance} ${formatMoney(account.opening)}',
+                    subtitle.isNotEmpty
+                        ? subtitle
+                        : '$kindLabel · ${t.openingBalance} ${formatMoney(account.opening)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0),
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      w: FontWeight.w500,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
                   ),
                 ],
               ),
@@ -513,12 +684,31 @@ class _AccountRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    currency.isEmpty ? formatMoney(balance) : '${formatMoney(balance)} $currency',
-                    style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: balance < 0 ? p.neg : p.ink, height: 1.2, tracking: 0),
+                    currency.isEmpty
+                        ? formatMoney(balance)
+                        : '${formatMoney(balance)} $currency',
+                    style: MoneyText.base(
+                      p,
+                      size: 14,
+                      w: FontWeight.w700,
+                      color: balance < 0 ? p.neg : p.ink,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
                   ),
                   if (dueLabel.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 2),
-                    Text(dueLabel, style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                    Text(
+                      dueLabel,
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        w: FontWeight.w600,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -552,14 +742,29 @@ class _BankTile extends StatelessWidget {
       child: bank.asset.isEmpty
           ? Text(
               bank.initial,
-              style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 14,
+                w: FontWeight.w700,
+                color: p.ink2,
+                height: 1.1,
+                tracking: 0,
+              ),
             )
           : Container(
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(7)),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(7),
+              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(5),
-                child: Image.asset(bank.asset, width: 26, height: 26, fit: BoxFit.contain),
+                child: Image.asset(
+                  bank.asset,
+                  width: 26,
+                  height: 26,
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
     );
@@ -567,7 +772,13 @@ class _BankTile extends StatelessWidget {
 }
 
 class _AccountSheet extends StatefulWidget {
-  const _AccountSheet({required this.store, required this.account, required this.p, required this.t, required this.ar});
+  const _AccountSheet({
+    required this.store,
+    required this.account,
+    required this.p,
+    required this.t,
+    required this.ar,
+  });
 
   final MoneyStore store;
   final Account? account;
@@ -580,27 +791,43 @@ class _AccountSheet extends StatefulWidget {
 }
 
 class _AccountSheetState extends State<_AccountSheet> {
-  late final TextEditingController _name = TextEditingController(text: widget.account?.name ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.account?.name ?? '',
+  );
   late final TextEditingController _keyInput = TextEditingController();
-  late List<String> _keys = List<String>.from(widget.account?.keys ?? const <String>[]);
+  late List<String> _keys = List<String>.from(
+    widget.account?.keys ?? const <String>[],
+  );
   // A new account has no grace period yet, and reading one off it here threw
   // before the sheet could save: the card fields are only touched when Save
   // runs, so the throw landed after the name check and the button did nothing.
   late final TextEditingController _days = TextEditingController(
-      text: '${(widget.account?.graceDays ?? 0) == 0 ? MoneyData.cardGraceDays : widget.account!.graceDays}');
+    text:
+        '${(widget.account?.graceDays ?? 0) == 0 ? MoneyData.cardGraceDays : widget.account!.graceDays}',
+  );
   late final TextEditingController _limit = TextEditingController(
-      text: (widget.account?.limit ?? 0) == 0 ? '' : formatMoney(widget.account!.limit).replaceAll(',', ''));
+    text: (widget.account?.limit ?? 0) == 0
+        ? ''
+        : formatMoney(widget.account!.limit).replaceAll(',', ''),
+  );
   late final TextEditingController _opening = TextEditingController(
-    text: widget.account == null || widget.account!.opening == 0 ? '' : formatMoney(widget.account!.opening),
+    text: widget.account == null || widget.account!.opening == 0
+        ? ''
+        : formatMoney(widget.account!.opening),
   );
   late String _kind = widget.account?.kind ?? 'cash';
+
   /// The chosen bank's logo, when it has one. Empty means a monogram or the
   /// kind's own icon, which is what an account typed by hand gets.
-  late String _bankAsset = (widget.account?.icon ?? '').startsWith('assets/') ? widget.account!.icon : '';
+  late String _bankAsset = (widget.account?.icon ?? '').startsWith('assets/')
+      ? widget.account!.icon
+      : '';
+
   /// A saved account already knows its bank through the logo it carries, so the
   /// field shows that bank instead of a placeholder on an account that plainly
   /// has one.
   late String _bankName = _savedBankName(widget.account?.icon ?? '');
+  late String _bankPic = widget.account?.pic ?? '';
   late String _currency = (widget.account?.currency.isNotEmpty ?? false)
       ? widget.account!.currency
       : widget.store.data.defaultCurrency;
@@ -616,6 +843,234 @@ class _AccountSheetState extends State<_AccountSheet> {
     super.dispose();
   }
 
+  /// A bank that is not in the list: he types the name and, if he wants, picks
+  /// its logo from his own device. It is stored like any other account - the
+  /// picture lives in the attachment store, the account keeps the key - so a
+  /// bank he adds is not a second-class row: he can rename it, change its logo
+  /// or delete it exactly like the built-in ones.
+  Future<_CustomBank?> _customBankSheet(Palette p, MoneyStrings t, bool ar) {
+    final TextEditingController name = TextEditingController(
+      text: _bankName == t.otherBank ? '' : _bankName,
+    );
+    String pic = _bankPic;
+    return showModalBottomSheet<_CustomBank>(
+      useSafeArea: true,
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      sheetAnimationStyle: kSheetStyle,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, void Function(void Function()) setSheet) =>
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: Directionality(
+                textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(
+                    Space.page,
+                    14,
+                    Space.page,
+                    14 + bottomInset(context),
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.sheet,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(Radii.panel),
+                    ),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        t.otherBank,
+                        style: MoneyText.base(
+                          p,
+                          size: 15,
+                          w: FontWeight.w700,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.ring),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: TextField(
+                                controller: name,
+                                autofocus: true,
+                                style: MoneyText.base(
+                                  p,
+                                  size: 14,
+                                  w: FontWeight.w600,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
+                                decoration: InputDecoration(
+                                  isCollapsed: true,
+                                  border: InputBorder.none,
+                                  hintText: t.newBankNameHint,
+                                  hintStyle: MoneyText.base(
+                                    p,
+                                    size: 13,
+                                    color: p.ink3,
+                                    height: 1.2,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      GestureDetector(
+                        onTap: () async {
+                          if (!canPickPicture) return;
+                          final PickedPicture got = await pickPicture();
+                          if (!got.ok) return;
+                          if (ctx.mounted) setSheet(() => pic = got.key);
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: p.surface2,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.ring),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              if (pic.isNotEmpty)
+                                StoredPicture(picKey: pic, size: 24, radius: 6)
+                              else
+                                Icon(
+                                  canPickPicture
+                                      ? Icons.image_outlined
+                                      : Icons.info_outline_rounded,
+                                  size: 18,
+                                  color: p.ink3,
+                                ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  !canPickPicture
+                                      ? t.pictureWebOnly
+                                      : (pic.isEmpty
+                                            ? t.pictureLabel
+                                            : t.pictureSaved),
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 12.5,
+                                    w: FontWeight.w600,
+                                    color: !canPickPicture
+                                        ? p.ink3
+                                        : (pic.isEmpty ? p.ink : p.accentText),
+                                    height: 1.25,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                              if (pic.isNotEmpty && canPickPicture)
+                                GestureDetector(
+                                  onTap: () => setSheet(() => pic = ''),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      t.pictureRemove,
+                                      style: MoneyText.base(
+                                        p,
+                                        size: 11.5,
+                                        w: FontWeight.w600,
+                                        color: p.neg,
+                                        height: 1.2,
+                                        tracking: 0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      GestureDetector(
+                        onTap: () {
+                          final String clean = name.text.trim();
+                          if (clean.isEmpty) return;
+                          Navigator.of(ctx).pop(_CustomBank(clean, pic));
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: kAccent,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            t.save,
+                            style: MoneyText.base(
+                              p,
+                              size: 14,
+                              w: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop(),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: p.surface2,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: p.ring),
+                          ),
+                          child: Text(
+                            t.cancel,
+                            style: MoneyText.base(
+                              p,
+                              size: 13.5,
+                              w: FontWeight.w700,
+                              color: p.ink2,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+      ),
+    );
+  }
+
   /// The banks as a list of tiles: the bank's own mark where it has one, its
   /// initial where it does not, and "Another bank" at the end so a bank that is
   /// not in the list is never a dead end.
@@ -626,7 +1081,11 @@ class _AccountSheetState extends State<_AccountSheet> {
     void jump(GlobalKey key) {
       final BuildContext? c = key.currentContext;
       if (c == null) return;
-      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 260), alignment: 0.02);
+      Scrollable.ensureVisible(
+        c,
+        duration: const Duration(milliseconds: 260),
+        alignment: 0.02,
+      );
     }
 
     return showModalBottomSheet<Bank>(
@@ -643,107 +1102,168 @@ class _AccountSheetState extends State<_AccountSheet> {
         child: Directionality(
           textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
           child: Container(
-            padding: EdgeInsets.fromLTRB(Space.page, 14, Space.page, 14 + bottomInset(context)),
+            padding: EdgeInsets.fromLTRB(
+              Space.page,
+              14,
+              Space.page,
+              14 + bottomInset(context),
+            ),
             decoration: BoxDecoration(
               color: p.sheet,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(Radii.panel),
+              ),
               border: Border.all(color: p.ring),
             ),
             // One scrollable, with a ceiling: the old sheet put a shrink-wrapped
             // list inside a scroll view, so the end of the list sat past the
             // bottom of the sheet and the last banks could not be reached.
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.74),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.74,
+              ),
               child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(t.bankLabel, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
-                const SizedBox(height: 10),
-                // Tabs, because a list of twenty is a hunt: each one takes him
-                // straight to its section instead of scrolling to find it.
-                Row(
-                  children: <Widget>[
-                    if (kBanks.any((Bank b) => b.wallet))
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: _tab(p, t.walletsLabel, () => jump(walletsKey)),
-                      ),
-                    _tab(p, t.banksLabel, () => jump(banksKey)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: ListView(
-                    controller: list,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    t.bankLabel,
+                    style: MoneyText.base(
+                      p,
+                      size: 15,
+                      w: FontWeight.w700,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Tabs, because a list of twenty is a hunt: each one takes him
+                  // straight to its section instead of scrolling to find it.
+                  Row(
                     children: <Widget>[
-                      // Two sections, because a wallet is not a bank and Telda
-                      // is what he looks for first.
-                      if (kBanks.any((Bank b) => b.wallet)) ...<Widget>[
+                      if (kBanks.any((Bank b) => b.wallet))
                         Padding(
-                          key: walletsKey,
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(t.walletsLabel.toUpperCase(), style: MoneyText.label(p)),
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _tab(
+                            p,
+                            t.walletsLabel,
+                            () => jump(walletsKey),
+                          ),
                         ),
-                        for (final Bank b in kBanks.where((Bank b) => b.wallet))
-                          _bankRow(ctx, b, p, ar),
-                        const SizedBox(height: 10),
-                      ],
-                      Padding(
-                        key: banksKey,
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(t.banksLabel.toUpperCase(), style: MoneyText.label(p)),
-                      ),
-                      for (final Bank b in kBanks.where((Bank b) => !b.wallet))
+                      _tab(p, t.banksLabel, () => jump(banksKey)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Flexible(
+                    child: ListView(
+                      controller: list,
+                      children: <Widget>[
+                        // Two sections, because a wallet is not a bank and Telda
+                        // is what he looks for first.
+                        if (kBanks.any((Bank b) => b.wallet)) ...<Widget>[
+                          Padding(
+                            key: walletsKey,
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(
+                              t.walletsLabel.toUpperCase(),
+                              style: MoneyText.label(p),
+                            ),
+                          ),
+                          for (final Bank b in kBanks.where(
+                            (Bank b) => b.wallet,
+                          ))
+                            _bankRow(ctx, b, p, ar),
+                          const SizedBox(height: 10),
+                        ],
+                        Padding(
+                          key: banksKey,
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            t.banksLabel.toUpperCase(),
+                            style: MoneyText.label(p),
+                          ),
+                        ),
+                        for (final Bank b in kBanks.where(
+                          (Bank b) => !b.wallet,
+                        ))
+                          GestureDetector(
+                            onTap: () => Navigator.of(ctx).pop(b),
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              height: 52,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  _BankTile(bank: b, p: p),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      b.name(ar),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MoneyText.base(
+                                        p,
+                                        size: 13.5,
+                                        w: FontWeight.w600,
+                                        height: 1.2,
+                                        tracking: 0,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 6),
                         GestureDetector(
-                          onTap: () => Navigator.of(ctx).pop(b),
+                          onTap: () =>
+                              Navigator.of(ctx)
+                                  .pop(const Bank('other', '', '')),
                           behavior: HitTestBehavior.opaque,
                           child: Container(
                             height: 52,
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                             child: Row(
                               children: <Widget>[
-                                _BankTile(bank: b, p: p),
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: p.surface2,
+                                    borderRadius: BorderRadius.circular(9),
+                                    border: Border.all(color: p.ring),
+                                  ),
+                                  child: Icon(
+                                    Icons.add_rounded,
+                                    size: 18,
+                                    color: p.accentText,
+                                  ),
+                                ),
                                 const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    b.name(ar),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+                                Text(
+                                  t.otherBank,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 13.5,
+                                    w: FontWeight.w700,
+                                    color: p.accentText,
+                                    height: 1.2,
+                                    tracking: 0,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: () => Navigator.of(ctx).pop(const Bank('other', '', '')),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          height: 52,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Row(
-                            children: <Widget>[
-                              Container(
-                                width: 34,
-                                height: 34,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(9), border: Border.all(color: p.ring)),
-                                child: Icon(Icons.add_rounded, size: 18, color: p.accentText),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(t.otherBank, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: p.accentText, height: 1.2, tracking: 0)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            )),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -762,8 +1282,17 @@ class _AccountSheetState extends State<_AccountSheet> {
           borderRadius: BorderRadius.circular(Radii.control),
           border: Border.all(color: p.ring),
         ),
-        child: Text(label,
-            style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink2, height: 1.1, tracking: 0)),
+        child: Text(
+          label,
+          style: MoneyText.base(
+            p,
+            size: 11.5,
+            w: FontWeight.w600,
+            color: p.ink2,
+            height: 1.1,
+            tracking: 0,
+          ),
+        ),
       ),
     );
   }
@@ -786,7 +1315,13 @@ class _AccountSheetState extends State<_AccountSheet> {
                 b.name(ar),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 13.5,
+                  w: FontWeight.w600,
+                  height: 1.2,
+                  tracking: 0,
+                ),
               ),
             ),
           ],
@@ -810,7 +1345,9 @@ class _AccountSheetState extends State<_AccountSheet> {
       return;
     }
     final String raw = _opening.text.trim().replaceAll(',', '');
-    final double opening = raw.isEmpty ? 0 : (double.tryParse(raw) ?? double.nan);
+    final double opening = raw.isEmpty
+        ? 0
+        : (double.tryParse(raw) ?? double.nan);
     if (opening.isNaN) {
       setState(() => _error = widget.t.errAmount);
       return;
@@ -818,22 +1355,30 @@ class _AccountSheetState extends State<_AccountSheet> {
     // Saving an existing account is him naming it: the automation must not
     // rename it again from a later message.
     final String rawLimit = _limit.text.trim().replaceAll(',', '');
-    final double limit = rawLimit.isEmpty ? 0 : (double.tryParse(rawLimit) ?? 0);
+    final double limit = rawLimit.isEmpty
+        ? 0
+        : (double.tryParse(rawLimit) ?? 0);
     final int days = int.tryParse(_days.text.trim()) ?? MoneyData.cardGraceDays;
     // A save that fails must say so in the sheet. Silence here read as the
     // button doing nothing at all, which is the worst way to lose an account.
     try {
-      await widget.store.saveAccount(Account(
-        id: widget.account?.id ?? widget.store.nextAccountId(),
-        name: name,
-        kind: _kind,
-        opening: opening,
-        limit: _kind == 'card' ? limit : 0,
-        keys: _keys,
-        graceDays: _kind == 'card' ? (days < 1 ? MoneyData.cardGraceDays : days) : 0,
-        currency: _currency,
-        icon: _bankAsset,
-      ), namedByUser: widget.account != null);
+      await widget.store.saveAccount(
+        Account(
+          id: widget.account?.id ?? widget.store.nextAccountId(),
+          name: name,
+          kind: _kind,
+          opening: opening,
+          limit: _kind == 'card' ? limit : 0,
+          keys: _keys,
+          graceDays: _kind == 'card'
+              ? (days < 1 ? MoneyData.cardGraceDays : days)
+              : 0,
+          currency: _currency,
+          icon: _bankAsset,
+          pic: _bankPic,
+        ),
+        namedByUser: widget.account != null,
+      );
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
       return;
@@ -849,24 +1394,52 @@ class _AccountSheetState extends State<_AccountSheet> {
     final Account? account = widget.account;
     if (account == null) return;
     final int count = widget.store.entriesInAccount(account.id);
-    final bool go = await showDialog<bool>(
+    final bool go =
+        await showDialog<bool>(
           context: context,
           builder: (BuildContext ctx) => Directionality(
             textDirection: widget.ar ? TextDirection.rtl : TextDirection.ltr,
             child: AlertDialog(
               backgroundColor: p.sheet,
-              title: Text(t.deleteAccount, style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.3, tracking: 0)),
-              content: Text(t.deleteAccountConfirm(account.name, count), style: MoneyText.base(p, size: 13.5, w: FontWeight.w500, color: p.ink2, height: 1.4, tracking: 0)),
+              title: Text(
+                t.deleteAccount,
+                style: MoneyText.base(
+                  p,
+                  size: 16,
+                  w: FontWeight.w700,
+                  height: 1.3,
+                  tracking: 0,
+                ),
+              ),
+              content: Text(
+                t.deleteAccountConfirm(account.name, count),
+                style: MoneyText.base(
+                  p,
+                  size: 13.5,
+                  w: FontWeight.w500,
+                  color: p.ink2,
+                  height: 1.4,
+                  tracking: 0,
+                ),
+              ),
               actions: <Widget>[
-                TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(t.cancel)),
-                TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(t.delete, style: TextStyle(color: p.neg))),
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text(t.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: Text(t.delete, style: TextStyle(color: p.neg)),
+                ),
               ],
             ),
           ),
         ) ??
         false;
     if (!go) return;
-    final String? error = await widget.store.deleteAccountEverywhere(account.id);
+    final String? error = await widget.store.deleteAccountEverywhere(
+      account.id,
+    );
     if (!mounted) return;
     Navigator.of(context).pop();
     widget.store.showToast(error ?? t.deletedToast);
@@ -906,13 +1479,22 @@ class _AccountSheetState extends State<_AccountSheet> {
                 child: Container(
                   width: 36,
                   height: 4,
-                  decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(
+                    color: p.ring,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
               Text(
                 widget.account == null ? t.addAccount : t.editAccount,
-                style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01),
+                style: MoneyText.base(
+                  p,
+                  size: 17,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
               ),
               const SizedBox(height: 16),
               // The fields scroll. The buttons do not: Save and Cancel sit in
@@ -923,131 +1505,254 @@ class _AccountSheetState extends State<_AccountSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-              // The bank picks the name and the mark. "Other" leaves the name
-              // to him, so a bank that is not in the list is never a dead end.
-              Text(t.bankLabel.toUpperCase(), style: MoneyText.label(p)),
-              const SizedBox(height: 8),
-              PickerField(
-                palette: p,
-                value: _bankName.isEmpty ? t.chooseBank : _bankName,
-                muted: _bankName.isEmpty,
-                icon: Icons.account_balance_rounded,
-                onTap: () async {
-                  final Bank? b = await _showBankPicker(p, t, ar);
-                  if (b == null) return;
-                  if (b.id == 'other') {
-                    setState(() {
-                      _bankName = t.otherBank;
-                      _bankAsset = '';
-                    });
-                    return;
-                  }
-                  setState(() {
-                    _bankName = b.name(ar);
-                    _bankAsset = b.asset;
-                    _name.text = b.en;
-                    _kind = 'bank';
-                    // The name is filled now, so an earlier complaint about a
-                    // missing name is no longer true.
-                    _error = '';
-                  });
-                },
-              ),
-              const SizedBox(height: 14),
-              _field(p, t.accountName, _name, TextInputType.text, t.accountNamePlaceholder,
-                  onChanged: (_) => _clearError()),
-              const SizedBox(height: 14),
-              Text(t.accountKind.toUpperCase(), style: MoneyText.label(p)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final String k in <String>['cash', 'bank', 'wallet', 'card'])
-                    _kindChip(p, _kindLabel(t, k), _kind == k, () => setState(() => _kind = k)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _matchKeys(p, t),
-              const SizedBox(height: 6),
-              Text(t.matchKeysHint, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.35, tracking: 0)),
-              if (widget.account != null) ...<Widget>[
-                const SizedBox(height: 14),
-                Text(t.linkSenderLabel.toUpperCase(), style: MoneyText.label(p)),
-                const SizedBox(height: 6),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        _linkedSenders.isEmpty ? t.linkSenderNone : _linkedSenders.join(', '),
-                        style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: _linkedSenders.isEmpty ? p.ink3 : p.ink2, height: 1.3, tracking: 0),
+                      // The bank picks the name and the mark. "Other" leaves the name
+                      // to him, so a bank that is not in the list is never a dead end.
+                      Text(
+                        t.bankLabel.toUpperCase(),
+                        style: MoneyText.label(p),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: _linkSender,
-                      child: Container(
-                        height: 36,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.ring)),
-                        child: Text(t.linkSenderAction, style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0)),
+                      const SizedBox(height: 8),
+                      PickerField(
+                        palette: p,
+                        value: _bankName.isEmpty ? t.chooseBank : _bankName,
+                        muted: _bankName.isEmpty,
+                        icon: Icons.account_balance_rounded,
+                        onTap: () async {
+                          final Bank? b = await _showBankPicker(p, t, ar);
+                          if (b == null) return;
+                          if (b.id == 'other') {
+                            final _CustomBank? made = await _customBankSheet(
+                              p,
+                              t,
+                              ar,
+                            );
+                            if (made == null) return;
+                            setState(() {
+                              _bankName = made.name;
+                              _name.text = made.name;
+                              _kind = 'bank';
+                              _bankAsset = '';
+                              _bankPic = made.pic;
+                              _error = '';
+                            });
+                            return;
+                          }
+                          setState(() {
+                            _bankName = b.name(ar);
+                            _bankAsset = b.asset;
+                            _name.text = b.en;
+                            _kind = 'bank';
+                            // The name is filled now, so an earlier complaint about a
+                            // missing name is no longer true.
+                            _error = '';
+                          });
+                        },
                       ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
-              Text(t.currencyLabel.toUpperCase(), style: MoneyText.label(p)),
-              const SizedBox(height: 8),
-              PickerField(
-                palette: p,
-                value: _currency,
-                icon: Icons.payments_rounded,
-                onTap: () async {
-                  final int? picked = await showPickerList(
-                    context,
-                    title: t.currencyLabel,
-                    options: kCurrencies,
-                    selected: kCurrencies.indexOf(_currency).clamp(0, kCurrencies.length - 1),
-                    p: p,
-                    t: t,
-                    ar: ar,
-                    store: widget.store,
-                  );
-                  if (picked != null) setState(() => _currency = kCurrencies[picked]);
-                },
-              ),
-              const SizedBox(height: 14),
-              _field(p, t.openingBalance, _opening, const TextInputType.numberWithOptions(decimal: true), '0',
-                  onChanged: (_) => _clearError()),
-              if (_kind == 'card') ...<Widget>[
-                const SizedBox(height: 14),
-                _field(p, t.cardLimitLabel, _limit, const TextInputType.numberWithOptions(decimal: true), '0'),
-                const SizedBox(height: 14),
-                _field(p, t.cardDaysLabel, _days, TextInputType.number, '55'),
-                const SizedBox(height: 6),
-                Text(t.cardDaysHint, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.35, tracking: 0)),
-              ],
-              if (_error.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 8),
-                Text(_error, style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.neg, height: 1.3, tracking: 0)),
-              ],
-              if (widget.account != null) ...<Widget>[
-                const SizedBox(height: 10),
-                GestureDetector(
-                  onTap: () => _deleteAccount(p, t),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    child: Text(
-                      t.deleteAccount,
-                      style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0),
-                    ),
-                  ),
-                ),
-              ],
+                      const SizedBox(height: 14),
+                      _field(
+                        p,
+                        t.accountName,
+                        _name,
+                        TextInputType.text,
+                        t.accountNamePlaceholder,
+                        onChanged: (_) => _clearError(),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        t.accountKind.toUpperCase(),
+                        style: MoneyText.label(p),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          for (final String k in <String>[
+                            'cash',
+                            'bank',
+                            'wallet',
+                            'card',
+                          ])
+                            _kindChip(
+                              p,
+                              _kindLabel(t, k),
+                              _kind == k,
+                              () => setState(() => _kind = k),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _matchKeys(p, t),
+                      const SizedBox(height: 6),
+                      Text(
+                        t.matchKeysHint,
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w500,
+                          color: p.ink3,
+                          height: 1.35,
+                          tracking: 0,
+                        ),
+                      ),
+                      if (widget.account != null) ...<Widget>[
+                        const SizedBox(height: 14),
+                        Text(
+                          t.linkSenderLabel.toUpperCase(),
+                          style: MoneyText.label(p),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                _linkedSenders.isEmpty
+                                    ? t.linkSenderNone
+                                    : _linkedSenders.join(', '),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 12,
+                                  w: FontWeight.w500,
+                                  color: _linkedSenders.isEmpty
+                                      ? p.ink3
+                                      : p.ink2,
+                                  height: 1.3,
+                                  tracking: 0,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: _linkSender,
+                              child: Container(
+                                height: 36,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: p.surface2,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: p.ring),
+                                ),
+                                child: Text(
+                                  t.linkSenderAction,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 11.5,
+                                    w: FontWeight.w700,
+                                    color: p.ink2,
+                                    height: 1.1,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Text(
+                        t.currencyLabel.toUpperCase(),
+                        style: MoneyText.label(p),
+                      ),
+                      const SizedBox(height: 8),
+                      PickerField(
+                        palette: p,
+                        value: _currency,
+                        icon: Icons.payments_rounded,
+                        onTap: () async {
+                          final int? picked = await showPickerList(
+                            context,
+                            title: t.currencyLabel,
+                            options: kCurrencies,
+                            selected: kCurrencies
+                                .indexOf(_currency)
+                                .clamp(0, kCurrencies.length - 1),
+                            p: p,
+                            t: t,
+                            ar: ar,
+                            store: widget.store,
+                          );
+                          if (picked != null)
+                            setState(() => _currency = kCurrencies[picked]);
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      _field(
+                        p,
+                        t.openingBalance,
+                        _opening,
+                        const TextInputType.numberWithOptions(decimal: true),
+                        '0',
+                        onChanged: (_) => _clearError(),
+                      ),
+                      if (_kind == 'card') ...<Widget>[
+                        const SizedBox(height: 14),
+                        _field(
+                          p,
+                          t.cardLimitLabel,
+                          _limit,
+                          const TextInputType.numberWithOptions(decimal: true),
+                          '0',
+                        ),
+                        const SizedBox(height: 14),
+                        _field(
+                          p,
+                          t.cardDaysLabel,
+                          _days,
+                          TextInputType.number,
+                          '55',
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          t.cardDaysHint,
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            w: FontWeight.w500,
+                            color: p.ink3,
+                            height: 1.35,
+                            tracking: 0,
+                          ),
+                        ),
+                      ],
+                      if (_error.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Text(
+                          _error,
+                          style: MoneyText.base(
+                            p,
+                            size: 12,
+                            w: FontWeight.w500,
+                            color: p.neg,
+                            height: 1.3,
+                            tracking: 0,
+                          ),
+                        ),
+                      ],
+                      if (widget.account != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        GestureDetector(
+                          onTap: () => _deleteAccount(p, t),
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            height: 44,
+                            alignment: Alignment.center,
+                            child: Text(
+                              t.deleteAccount,
+                              style: MoneyText.base(
+                                p,
+                                size: 13,
+                                w: FontWeight.w600,
+                                color: p.neg,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1066,7 +1771,17 @@ class _AccountSheetState extends State<_AccountSheet> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: p.ring),
                         ),
-                        child: Text(t.cancel, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                        child: Text(
+                          t.cancel,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w600,
+                            color: p.ink2,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1078,8 +1793,21 @@ class _AccountSheetState extends State<_AccountSheet> {
                       child: Container(
                         height: 46,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
-                        child: Text(t.save, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                        decoration: BoxDecoration(
+                          color: kAccent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          t.save,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1104,14 +1832,22 @@ class _AccountSheetState extends State<_AccountSheet> {
         ),
         child: Text(
           label,
-          style: MoneyText.base(p, size: 12.5, w: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.accentText : p.ink2, height: 1.2, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 12.5,
+            w: on ? FontWeight.w700 : FontWeight.w600,
+            color: on ? p.accentText : p.ink2,
+            height: 1.2,
+            tracking: 0,
+          ),
         ),
       ),
     );
   }
 
-  List<String> get _linkedSenders =>
-      widget.account == null ? const <String>[] : widget.store.sendersFor(widget.account!.id);
+  List<String> get _linkedSenders => widget.account == null
+      ? const <String>[]
+      : widget.store.sendersFor(widget.account!.id);
 
   /// The account end of the join: pick one of the senders the phone actually
   /// holds and attach it here, instead of waiting for a message to make a
@@ -1120,7 +1856,9 @@ class _AccountSheetState extends State<_AccountSheet> {
     final Palette p = widget.p;
     final MoneyStrings t = widget.t;
     await SmsInbox.refreshPermission();
-    final List<SmsSenderCount> found = SmsInbox.granted ? await SmsInbox.scanSenders() : const <SmsSenderCount>[];
+    final List<SmsSenderCount> found = SmsInbox.granted
+        ? await SmsInbox.scanSenders()
+        : const <SmsSenderCount>[];
     if (!mounted) return;
     if (found.isEmpty) {
       setState(() => _error = t.linkSenderNoMessages);
@@ -1129,7 +1867,9 @@ class _AccountSheetState extends State<_AccountSheet> {
     final int? picked = await showPickerList(
       context,
       title: t.linkSenderAction,
-      options: <String>[for (final SmsSenderCount s in found) '${s.address} · ${s.count}'],
+      options: <String>[
+        for (final SmsSenderCount s in found) '${s.address} · ${s.count}',
+      ],
       selected: 0,
       p: p,
       t: t,
@@ -1157,14 +1897,29 @@ class _AccountSheetState extends State<_AccountSheet> {
             children: <Widget>[
               for (final String key in _keys)
                 GestureDetector(
-                  onTap: () => setState(() => _keys = _keys.where((String k) => k != key).toList()),
+                  onTap: () => setState(
+                    () => _keys = _keys.where((String k) => k != key).toList(),
+                  ),
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
-                    decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(9), border: Border.all(color: p.ring)),
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: p.ring),
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Text(key, style: MoneyText.base(p, size: 12, w: FontWeight.w600, height: 1.1, tracking: 0)),
+                        Text(
+                          key,
+                          style: MoneyText.base(
+                            p,
+                            size: 12,
+                            w: FontWeight.w600,
+                            height: 1.1,
+                            tracking: 0,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         Icon(Icons.close_rounded, size: 13, color: p.ink3),
                       ],
@@ -1177,7 +1932,15 @@ class _AccountSheetState extends State<_AccountSheet> {
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
-            Expanded(child: _field(p, '', _keyInput, TextInputType.text, t.matchKeyPlaceholder)),
+            Expanded(
+              child: _field(
+                p,
+                '',
+                _keyInput,
+                TextInputType.text,
+                t.matchKeyPlaceholder,
+              ),
+            ),
             const SizedBox(width: 8),
             GestureDetector(
               onTap: () {
@@ -1192,8 +1955,22 @@ class _AccountSheetState extends State<_AccountSheet> {
                 height: 44,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                child: Text(t.matchKeyAdd, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Text(
+                  t.matchKeyAdd,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w700,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
           ],
@@ -1202,9 +1979,17 @@ class _AccountSheetState extends State<_AccountSheet> {
     );
   }
 
-  Widget _field(Palette p, String label, TextEditingController c, TextInputType type, String hint,
-      {ValueChanged<String>? onChanged}) {
-    final bool numeric = type == TextInputType.number || type == const TextInputType.numberWithOptions(decimal: true);
+  Widget _field(
+    Palette p,
+    String label,
+    TextEditingController c,
+    TextInputType type,
+    String hint, {
+    ValueChanged<String>? onChanged,
+  }) {
+    final bool numeric =
+        type == TextInputType.number ||
+        type == const TextInputType.numberWithOptions(decimal: true);
     final bool ar = widget.t.ar;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1212,26 +1997,52 @@ class _AccountSheetState extends State<_AccountSheet> {
         Text(label.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 6),
         Directionality(
-          textDirection: numeric ? TextDirection.ltr : (ar ? TextDirection.rtl : TextDirection.ltr),
+          textDirection: numeric
+              ? TextDirection.ltr
+              : (ar ? TextDirection.rtl : TextDirection.ltr),
           child: Stack(
             children: <Widget>[
               TextField(
                 controller: c,
                 onChanged: onChanged,
                 keyboardType: type,
-                textDirection: numeric ? TextDirection.ltr : (ar ? TextDirection.rtl : TextDirection.ltr),
+                textDirection: numeric
+                    ? TextDirection.ltr
+                    : (ar ? TextDirection.rtl : TextDirection.ltr),
                 textAlign: numeric || ar ? TextAlign.right : TextAlign.left,
-                inputFormatters: numeric ? <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))] : null,
-                style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.3, tracking: 0),
+                inputFormatters: numeric
+                    ? <TextInputFormatter>[
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ]
+                    : null,
+                style: MoneyText.base(
+                  p,
+                  size: 14,
+                  w: FontWeight.w600,
+                  height: 1.3,
+                  tracking: 0,
+                ),
                 decoration: InputDecoration(
                   isDense: true,
                   counterText: '',
                   filled: true,
                   fillColor: p.surface2,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: kAccent, width: 1.4)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: kAccent, width: 1.4),
+                  ),
                 ),
               ),
               if (hint.isNotEmpty)
@@ -1239,16 +2050,31 @@ class _AccountSheetState extends State<_AccountSheet> {
                   child: IgnorePointer(
                     child: ValueListenableBuilder<TextEditingValue>(
                       valueListenable: c,
-                      builder: (BuildContext ctx, TextEditingValue v, Widget? _) {
-                        if (v.text.isNotEmpty) return const SizedBox.shrink();
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Align(
-                            alignment: numeric || ar ? Alignment.centerRight : Alignment.centerLeft,
-                            child: Text(hint, style: MoneyText.base(p, size: 13, color: p.ink3, height: 1.3, tracking: 0)),
-                          ),
-                        );
-                      },
+                      builder:
+                          (BuildContext ctx, TextEditingValue v, Widget? _) {
+                            if (v.text.isNotEmpty)
+                              return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Align(
+                                alignment: numeric || ar
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: Text(
+                                  hint,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 13,
+                                    color: p.ink3,
+                                    height: 1.3,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -1263,7 +2089,13 @@ class _AccountSheetState extends State<_AccountSheet> {
 /// One goal: what it is, what is saved against what it needs, and how far
 /// along it is. Tapping opens it for editing.
 class _GoalRow extends StatelessWidget {
-  const _GoalRow({required this.goal, required this.p, required this.t, required this.ar, required this.onTap});
+  const _GoalRow({
+    required this.goal,
+    required this.p,
+    required this.t,
+    required this.ar,
+    required this.onTap,
+  });
 
   final Goal goal;
   final Palette p;
@@ -1279,7 +2111,9 @@ class _GoalRow extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.ring))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.ring)),
+        ),
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1291,7 +2125,13 @@ class _GoalRow extends StatelessWidget {
                     goal.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.25, tracking: -0.01),
+                    style: MoneyText.base(
+                      p,
+                      size: 14,
+                      w: FontWeight.w600,
+                      height: 1.25,
+                      tracking: -0.01,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1301,9 +2141,37 @@ class _GoalRow extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(formatMoney(goal.saved), style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0)),
-                    Text(' ${t.ofLabel} ', style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.2, tracking: 0)),
-                    Text(formatMoney(goal.target), style: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                    Text(
+                      formatMoney(goal.saved),
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                    Text(
+                      ' ${t.ofLabel} ',
+                      style: MoneyText.base(
+                        p,
+                        size: 12,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                    Text(
+                      formatMoney(goal.target),
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w500,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -1313,7 +2181,14 @@ class _GoalRow extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               done ? t.goalDone : '${(ratio * 100).round()}%',
-              style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: done ? p.pos : p.ink3, height: 1.2, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                w: FontWeight.w500,
+                color: done ? p.pos : p.ink3,
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ],
         ),
@@ -1323,7 +2198,13 @@ class _GoalRow extends StatelessWidget {
 }
 
 class _GoalSheet extends StatefulWidget {
-  const _GoalSheet({required this.store, required this.goal, required this.p, required this.t, required this.ar});
+  const _GoalSheet({
+    required this.store,
+    required this.goal,
+    required this.p,
+    required this.t,
+    required this.ar,
+  });
 
   final MoneyStore store;
   final Goal? goal;
@@ -1336,12 +2217,16 @@ class _GoalSheet extends StatefulWidget {
 }
 
 class _GoalSheetState extends State<_GoalSheet> {
-  late final TextEditingController _name = TextEditingController(text: widget.goal?.name ?? '');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.goal?.name ?? '',
+  );
   late final TextEditingController _target = TextEditingController(
     text: widget.goal == null ? '' : formatMoney(widget.goal!.target),
   );
   late final TextEditingController _saved = TextEditingController(
-    text: widget.goal == null || widget.goal!.saved == 0 ? '' : formatMoney(widget.goal!.saved),
+    text: widget.goal == null || widget.goal!.saved == 0
+        ? ''
+        : formatMoney(widget.goal!.saved),
   );
   String _error = '';
   bool _confirmDelete = false;
@@ -1361,23 +2246,29 @@ class _GoalSheetState extends State<_GoalSheet> {
       return;
     }
     final String rawTarget = _target.text.trim().replaceAll(',', '');
-    final double target = rawTarget.isEmpty ? double.nan : (double.tryParse(rawTarget) ?? double.nan);
+    final double target = rawTarget.isEmpty
+        ? double.nan
+        : (double.tryParse(rawTarget) ?? double.nan);
     if (target.isNaN || target <= 0) {
       setState(() => _error = widget.t.errAmount);
       return;
     }
     final String rawSaved = _saved.text.trim().replaceAll(',', '');
-    final double saved = rawSaved.isEmpty ? 0 : (double.tryParse(rawSaved) ?? double.nan);
+    final double saved = rawSaved.isEmpty
+        ? 0
+        : (double.tryParse(rawSaved) ?? double.nan);
     if (saved.isNaN || saved < 0) {
       setState(() => _error = widget.t.errAmount);
       return;
     }
-    await widget.store.saveGoal(Goal(
-      id: widget.goal?.id ?? widget.store.nextGoalId(),
-      name: name,
-      saved: saved,
-      target: target,
-    ));
+    await widget.store.saveGoal(
+      Goal(
+        id: widget.goal?.id ?? widget.store.nextGoalId(),
+        name: name,
+        saved: saved,
+        target: target,
+      ),
+    );
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -1412,32 +2303,70 @@ class _GoalSheetState extends State<_GoalSheet> {
                 child: Container(
                   width: 36,
                   height: 4,
-                  decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(
+                    color: p.ring,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
               Text(
                 widget.goal == null ? t.addGoal : t.editGoal,
-                style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01),
+                style: MoneyText.base(
+                  p,
+                  size: 17,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
               ),
               const SizedBox(height: 16),
-              _goalField(p, t.goalName, _name, TextInputType.text, t.goalNamePlaceholder, maxLength: 28),
+              _goalField(
+                p,
+                t.goalName,
+                _name,
+                TextInputType.text,
+                t.goalNamePlaceholder,
+                maxLength: 28,
+              ),
               const SizedBox(height: 14),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
-                    child: _goalField(p, '${t.goalTarget} (${t.currency})', _target, const TextInputType.numberWithOptions(decimal: true), '0'),
+                    child: _goalField(
+                      p,
+                      '${t.goalTarget} (${t.currency})',
+                      _target,
+                      const TextInputType.numberWithOptions(decimal: true),
+                      '0',
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _goalField(p, t.goalSaved, _saved, const TextInputType.numberWithOptions(decimal: true), '0'),
+                    child: _goalField(
+                      p,
+                      t.goalSaved,
+                      _saved,
+                      const TextInputType.numberWithOptions(decimal: true),
+                      '0',
+                    ),
                   ),
                 ],
               ),
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
-                Text(_error, style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.neg, height: 1.3, tracking: 0)),
+                Text(
+                  _error,
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    w: FontWeight.w500,
+                    color: p.neg,
+                    height: 1.3,
+                    tracking: 0,
+                  ),
+                ),
               ],
               const SizedBox(height: 18),
               Row(
@@ -1453,7 +2382,17 @@ class _GoalSheetState extends State<_GoalSheet> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: p.ring),
                         ),
-                        child: Text(t.cancel, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                        child: Text(
+                          t.cancel,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w600,
+                            color: p.ink2,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1465,8 +2404,21 @@ class _GoalSheetState extends State<_GoalSheet> {
                       child: Container(
                         height: 46,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(14)),
-                        child: Text(t.save, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                        decoration: BoxDecoration(
+                          color: kAccent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          t.save,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1478,11 +2430,37 @@ class _GoalSheetState extends State<_GoalSheet> {
                   Row(
                     children: <Widget>[
                       Expanded(
-                        child: Text(t.confirmDeleteGoal, style: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink2, height: 1.3, tracking: 0)),
+                        child: Text(
+                          t.confirmDeleteGoal,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w500,
+                            color: p.ink2,
+                            height: 1.3,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
-                      GestureDetector(onTap: _delete, child: Text(t.confirmYes, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.neg, height: 1.2, tracking: 0))),
+                      GestureDetector(
+                        onTap: _delete,
+                        child: Text(
+                          t.confirmYes,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w700,
+                            color: p.neg,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 16),
-                      GestureDetector(onTap: () => setState(() => _confirmDelete = false), child: Text(t.confirmNo, style: MoneyText.link(p))),
+                      GestureDetector(
+                        onTap: () => setState(() => _confirmDelete = false),
+                        child: Text(t.confirmNo, style: MoneyText.link(p)),
+                      ),
                     ],
                   )
                 else
@@ -1490,7 +2468,17 @@ class _GoalSheetState extends State<_GoalSheet> {
                     alignment: AlignmentDirectional.centerStart,
                     child: GestureDetector(
                       onTap: () => setState(() => _confirmDelete = true),
-                      child: Text(t.delete, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+                      child: Text(
+                        t.delete,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          w: FontWeight.w600,
+                          color: p.neg,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -1501,8 +2489,17 @@ class _GoalSheetState extends State<_GoalSheet> {
     );
   }
 
-  Widget _goalField(Palette p, String label, TextEditingController c, TextInputType type, String hint, {int? maxLength}) {
-    final bool numeric = type == TextInputType.number || type == const TextInputType.numberWithOptions(decimal: true);
+  Widget _goalField(
+    Palette p,
+    String label,
+    TextEditingController c,
+    TextInputType type,
+    String hint, {
+    int? maxLength,
+  }) {
+    final bool numeric =
+        type == TextInputType.number ||
+        type == const TextInputType.numberWithOptions(decimal: true);
     final bool ar = widget.ar;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1510,25 +2507,51 @@ class _GoalSheetState extends State<_GoalSheet> {
         Text(label.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 6),
         Directionality(
-          textDirection: numeric ? TextDirection.ltr : (ar ? TextDirection.rtl : TextDirection.ltr),
+          textDirection: numeric
+              ? TextDirection.ltr
+              : (ar ? TextDirection.rtl : TextDirection.ltr),
           child: Stack(
             children: <Widget>[
               TextField(
                 controller: c,
                 keyboardType: type,
-                textDirection: numeric ? TextDirection.ltr : (ar ? TextDirection.rtl : TextDirection.ltr),
+                textDirection: numeric
+                    ? TextDirection.ltr
+                    : (ar ? TextDirection.rtl : TextDirection.ltr),
                 textAlign: numeric || ar ? TextAlign.right : TextAlign.left,
-                inputFormatters: numeric ? <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))] : null,
+                inputFormatters: numeric
+                    ? <TextInputFormatter>[
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ]
+                    : null,
                 maxLength: maxLength,
-                style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.3, tracking: 0),
+                style: MoneyText.base(
+                  p,
+                  size: 14,
+                  w: FontWeight.w600,
+                  height: 1.3,
+                  tracking: 0,
+                ),
                 decoration: InputDecoration(
                   isDense: true,
                   filled: true,
                   fillColor: p.surface2,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: kAccent, width: 1.4)),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: kAccent, width: 1.4),
+                  ),
                 ),
               ),
               if (hint.isNotEmpty)
@@ -1536,16 +2559,31 @@ class _GoalSheetState extends State<_GoalSheet> {
                   child: IgnorePointer(
                     child: ValueListenableBuilder<TextEditingValue>(
                       valueListenable: c,
-                      builder: (BuildContext ctx, TextEditingValue v, Widget? _) {
-                        if (v.text.isNotEmpty) return const SizedBox.shrink();
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Align(
-                            alignment: numeric || ar ? Alignment.centerRight : Alignment.centerLeft,
-                            child: Text(hint, style: MoneyText.base(p, size: 13, color: p.ink3, height: 1.3, tracking: 0)),
-                          ),
-                        );
-                      },
+                      builder:
+                          (BuildContext ctx, TextEditingValue v, Widget? _) {
+                            if (v.text.isNotEmpty)
+                              return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Align(
+                                alignment: numeric || ar
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: Text(
+                                  hint,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 13,
+                                    color: p.ink3,
+                                    height: 1.3,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -1568,4 +2606,12 @@ String _savedBankName(String asset) {
     if (b.asset == asset) return b.en;
   }
   return '';
+}
+
+/// What the custom bank sheet came back with: the name he typed and the key of
+/// the logo he picked, if he picked one.
+class _CustomBank {
+  const _CustomBank(this.name, this.pic);
+  final String name;
+  final String pic;
 }

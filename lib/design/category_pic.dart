@@ -6,6 +6,50 @@ import '../data/attachments.dart';
 import '../data/models.dart';
 import 'tokens.dart';
 
+/// A picture from the attachment store, drawn at a size. A key that cannot be
+/// read draws nothing and lets the caller fall back, so a missing file never
+/// leaves an empty box on a row.
+class StoredPicture extends StatelessWidget {
+  const StoredPicture({
+    super.key,
+    required this.picKey,
+    required this.size,
+    this.radius = 6,
+    this.fit = BoxFit.cover,
+  });
+
+  final String picKey;
+  final double size;
+  final double radius;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    if (picKey.isEmpty) return const SizedBox.shrink();
+    return FutureBuilder<Uint8List?>(
+      future: readPicture(picKey),
+      builder: (BuildContext context, AsyncSnapshot<Uint8List?> snap) {
+        final Uint8List? bytes = snap.data;
+        if (bytes == null) return SizedBox(width: size, height: size);
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: fit,
+            gaplessPlayback: true,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A picture from the attachment store, drawn at a size. A key that cannot be
+/// read draws nothing and lets the caller fall back, so a missing file never
+/// leaves an empty box on a row.
+
 /// The mark a category is drawn with: the picture he chose if there is one,
 /// then an emoji he typed, then the built-in icon. A picture that cannot be
 /// read falls back to the icon rather than leaving an empty box, so a store
@@ -54,6 +98,10 @@ class CategoryMark extends StatelessWidget {
       );
     }
     final String name = category.icon.isNotEmpty ? category.icon : category.id;
-    return Icon(iconFor?.call(name) ?? categoryIcon(name), size: size, color: color);
+    return Icon(
+      iconFor?.call(name) ?? categoryIcon(name),
+      size: size,
+      color: color,
+    );
   }
 }

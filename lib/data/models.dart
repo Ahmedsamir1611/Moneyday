@@ -208,6 +208,7 @@ class Account {
     this.limit = 0,
     this.graceDays = 0,
     this.keys = const <String>[],
+    this.pic = '',
   });
   final String id;
   final String name;
@@ -228,6 +229,11 @@ class Account {
   /// field, because one bank can print a card number in one message and a
   /// wallet name in the next.
   final List<String> keys;
+
+  /// The key of a logo he chose from his own device, if any - a key and nothing
+  /// else. The picture lives in the attachment store, never in the document, and
+  /// a bank he added is drawn from it exactly like a built-in one.
+  final String pic;
 
   /// This account's own currency. Empty on an account made before currencies
   /// existed, which means the default currency in Settings.
@@ -261,6 +267,7 @@ class Account {
     opening: _num(j['opening'] ?? j['ob'] ?? j['o']).toDouble(),
     kind: _str(j['kind'] ?? j['k'], 'cash'),
     icon: _str(j['icon']),
+    pic: _str(j['pic']),
     limit: _num(j['limit']).toDouble(),
     graceDays: _num(j['days']).round(),
     keys: j['keys'] is List
@@ -282,6 +289,7 @@ class Account {
     limit: limit,
     graceDays: graceDays,
     keys: <String>[...keys, key],
+    pic: pic,
   );
 
   Account withoutKey(String key) => Account(
@@ -294,6 +302,7 @@ class Account {
     limit: limit,
     graceDays: graceDays,
     keys: keys.where((String k) => k != key).toList(),
+    pic: pic,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -306,6 +315,7 @@ class Account {
     if (keys.isNotEmpty) 'keys': keys,
     if (currency.isNotEmpty) 'cur': currency,
     if (icon.isNotEmpty) 'icon': icon,
+    if (pic.isNotEmpty) 'pic': pic,
   };
 }
 
