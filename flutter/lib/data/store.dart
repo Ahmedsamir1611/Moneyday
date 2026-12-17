@@ -282,6 +282,7 @@ class MoneyStore extends ChangeNotifier {
     final Map<String, dynamic> merged = mergePayload(
       localPayloadForAccount(),
       decoded,
+      settingsChanged: settingsChanged,
     );
     // The period he is looking at belongs to the screen, not to the payload. A
     // re-read that reset it to today's period would throw him out of the month
@@ -394,10 +395,27 @@ class MoneyStore extends ChangeNotifier {
       base = read.rev;
       serverRev = read.rev;
     }
+    // An account that answers with nothing is an account that could not be
+    // read, not an account that is empty. Writing then is how 0.1.27 replaced
+    // his ledger with a device copy: the read came back empty, the merge had
+    // nothing to unite with, and the device's rows went up on their own.
+    final Map<String, dynamic> baseline = remote.isEmpty ? _lastRemote : remote;
+    if (remote.isEmpty && baseline.isNotEmpty) {
+      return 'The account could not be read, so nothing was saved.';
+    }
     Map<String, dynamic> merged = mergePayload(
       localPayloadForAccount(),
-      remote,
+      baseline,
+      settingsChanged: settingsChanged,
     );
+    // The guard 0.1.27 did not have. Nothing is sent that would remove a row
+    // the account holds or change a setting he did not change here.
+    final String? refused = shrinkRefusal(
+      merged,
+      baseline,
+      settingsChanged: settingsChanged,
+    );
+    if (refused != null) return refused;
     if (!payloadDiffers(merged, remote)) return null;
     Map<String, dynamic> encoded = encodePayload(merged);
     // The account refuses anything over four million characters; saying so here
@@ -414,7 +432,17 @@ class MoneyStore extends ChangeNotifier {
       final Map<String, dynamic> theirs = decodePayload(
         wrote.conflictData ?? <String, dynamic>{},
       );
-      merged = mergePayload(localPayloadForAccount(), theirs);
+      merged = mergePayload(
+        localPayloadForAccount(),
+        theirs,
+        settingsChanged: settingsChanged,
+      );
+      final String? refusedAfter = shrinkRefusal(
+        merged,
+        theirs,
+        settingsChanged: settingsChanged,
+      );
+      if (refusedAfter != null) return refusedAfter;
       encoded = encodePayload(merged);
       if (payloadChars(encoded) > kMaxPayloadChars) {
         return 'This ledger is too large for the account (over 4 million characters).';
@@ -430,6 +458,7 @@ class MoneyStore extends ChangeNotifier {
           ? 'Could not reach the account.'
           : (wrote.message ?? 'The account did not accept the save.');
     serverRev = wrote.rev;
+    settingsChanged.clear();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setInt(kRev, serverRev);
     return null;
@@ -641,6 +670,7 @@ class MoneyStore extends ChangeNotifier {
   bool _paidMarksReported = false;
 
   Future<void> setTheme(String theme) async {
+    settingsChanged.add('theme');
     lightTheme = theme == 'light';
     data.settings = data.settings.copyWith(theme: theme);
     notifyListeners();
@@ -650,6 +680,7 @@ class MoneyStore extends ChangeNotifier {
   /// The default currency for new accounts and entries. It never rewrites an
   /// amount already recorded, and it never relabels an existing account.
   Future<void> setCurrency(String code) async {
+    settingsChanged.add('cur');
     data.settings = data.settings.copyWith(currency: code);
     notifyListeners();
     await persist();
@@ -714,6 +745,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> setMonthStart(int day) async {
+    settingsChanged.add('monthStart');
     final int clamped = day < 1 ? 1 : (day > 28 ? 28 : day);
     data.settings = data.settings.copyWith(monthStart: clamped);
     data.month = periodKeyOf(DateTime.now(), clamped);
@@ -1277,6 +1309,12 @@ class MoneyStore extends ChangeNotifier {
   /// and a failed push is retried by the next save or the next sign-in.
   Timer? _pushTimer;
   String lastSyncError = '';
+
+  /// Settings he changed on this device since the account was last read. Only
+  /// these may differ from the account's own values; every other setting
+  /// belongs to the account, so a phone that started from defaults cannot
+  /// rewrite his period or his name.
+  final Set<String> settingsChanged = <String>{};
 
   void _schedulePush() {
     if (!signedIn || usingDemoData) return;

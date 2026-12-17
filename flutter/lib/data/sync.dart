@@ -14,7 +14,13 @@ library;
 import 'dart:convert';
 
 /// The collections the account stores, as the web app names them locally.
-const List<String> kSyncedLists = <String>['entries', 'accounts', 'categories', 'bills', 'goals'];
+const List<String> kSyncedLists = <String>[
+  'entries',
+  'accounts',
+  'categories',
+  'bills',
+  'goals',
+];
 
 /// The keys the account's own store uses on the wire. Not the short names: the
 /// server keeps exactly these, with the prefix and the version, and drops any
@@ -67,7 +73,11 @@ Map<String, dynamic> decodePayload(Map<String, dynamic> data) {
 /// does not is kept and will be pushed. Maps (budgets, settings) take the
 /// device's value for each key it has. A conflict is never resolved by dropping
 /// the local side.
-Map<String, dynamic> mergePayload(Map<String, dynamic> local, Map<String, dynamic> remote) {
+Map<String, dynamic> mergePayload(
+  Map<String, dynamic> local,
+  Map<String, dynamic> remote, {
+  Set<String> settingsChanged = const <String>{},
+}) {
   final Map<String, dynamic> out = <String, dynamic>{};
   final Set<String> keys = <String>{...local.keys, ...remote.keys};
   for (final String k in keys) {
@@ -81,10 +91,36 @@ Map<String, dynamic> mergePayload(Map<String, dynamic> local, Map<String, dynami
       out[k] = l;
       continue;
     }
+    if (k == 'categories' && l is List && l.isNotEmpty) {
+      // He manages his own categories now, so a rename, a move or a delete has
+      // to reach the account. An empty list means this device never had them,
+      // and must not wipe the account's.
+      out[k] = l;
+      continue;
+    }
     if (l is List && r is List) {
-      out[k] = _unionRows(l, r, accounts: k == 'entries' ? _accountIds(local['accounts'], remote['accounts']) : null);
+      out[k] = _unionRows(
+        l,
+        r,
+        accounts: k == 'entries'
+            ? _accountIds(local['accounts'], remote['accounts'])
+            : null,
+      );
     } else if (l is Map && r is Map) {
-      out[k] = <String, dynamic>{...r.cast<String, dynamic>(), ...l.cast<String, dynamic>()};
+      final Map<String, dynamic> both = <String, dynamic>{
+        ...r.cast<String, dynamic>(),
+        ...l.cast<String, dynamic>(),
+      };
+      if (k == 'settings') {
+        // A setting the account already holds belongs to the account unless he
+        // changed it on this device. Otherwise a phone that started from
+        // defaults silently rewrites his period, his name and his currency.
+        for (final String key in r.keys) {
+          if (settingsChanged.contains(key)) continue;
+          both[key] = (r as Map<String, dynamic>)[key];
+        }
+      }
+      out[k] = both;
     } else {
       out[k] = l;
     }
@@ -122,7 +158,11 @@ String _accountOf(dynamic row) {
 /// unsaved edit, it is a row left over from before the accounts were rebuilt,
 /// and letting it win pointed every entry at nothing - so Accounts showed
 /// openings and the account detail showed no transactions at all.
-List<dynamic> _unionRows(List<dynamic> local, List<dynamic> remote, {Set<String>? accounts}) {
+List<dynamic> _unionRows(
+  List<dynamic> local,
+  List<dynamic> remote, {
+  Set<String>? accounts,
+}) {
   final Map<String, dynamic> byId = <String, dynamic>{};
   final List<dynamic> loose = <dynamic>[];
   for (final dynamic row in remote) {
@@ -173,7 +213,9 @@ List<dynamic> _unionRows(List<dynamic> local, List<dynamic> remote, {Set<String>
     if (accounts != null) {
       final String mine = _accountOf(row);
       final String kept = _accountOf(theirs);
-      if (mine.isNotEmpty && !accounts.contains(mine) && accounts.contains(kept)) {
+      if (mine.isNotEmpty &&
+          !accounts.contains(mine) &&
+          accounts.contains(kept)) {
         continue; // the account's copy is the one that still points at an account
       }
     }
@@ -206,7 +248,8 @@ String _shape(dynamic row) {
   return '';
 }
 
-double _numish(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+double _numish(dynamic v) =>
+    v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 
 /// A row's id in whichever shape it is written: the first cell of an array row,
 /// or the id field of an object row.
@@ -259,4 +302,63 @@ bool payloadDiffers(Map<String, dynamic> merged, Map<String, dynamic> remote) {
     if (!merged.containsKey(k)) return true;
   }
   return false;
+}
+
+/// Every id a list of rows carries, whichever shape the rows are in: the app's
+/// own maps and the web app's arrays both name a row by its first field or by
+/// `id`.
+Set<String> _idsOf(dynamic rows) {
+  final Set<String> out = <String>{};
+  if (rows is! List) return out;
+  for (final dynamic row in rows) {
+    if (row is Map && row['id'] != null) {
+      out.add('${row['id']}');
+    } else if (row is List && row.isNotEmpty) {
+      out.add('${row[0]}');
+    }
+  }
+  return out;
+}
+
+/// What a save would destroy, said plainly, or null when it is safe.
+///
+/// This is the guard that 0.1.27 did not have: it took a device copy with one
+/// account and ten entries and wrote it over an account holding seven accounts
+/// and seventy-one entries. A device copy may add rows the account does not
+/// have. It may never remove an account, an entry, a goal or a bill, and it may
+/// never change a setting the account already holds unless that setting was
+/// changed on this device.
+String? shrinkRefusal(
+  Map<String, dynamic> merged,
+  Map<String, dynamic> remote, {
+  Set<String> settingsChanged = const <String>{},
+}) {
+  const Map<String, String> rowKeys = <String, String>{
+    'accounts': 'account',
+    'entries': 'entry',
+    'goals': 'goal',
+    'bills': 'bill',
+  };
+  for (final MapEntry<String, String> e in rowKeys.entries) {
+    final Set<String> onServer = _idsOf(remote[e.key]);
+    if (onServer.isEmpty) continue;
+    final Set<String> sending = _idsOf(merged[e.key]);
+    final int missing = onServer
+        .where((String id) => !sending.contains(id))
+        .length;
+    if (missing > 0) {
+      return 'This save would have removed $missing ${e.value}${missing == 1 ? '' : 's'} the account holds, so it was not sent.';
+    }
+  }
+  final dynamic rs = remote['settings'];
+  final dynamic ms = merged['settings'];
+  if (rs is Map && ms is Map) {
+    for (final dynamic key in rs.keys) {
+      if (settingsChanged.contains(key)) continue;
+      if (ms.containsKey(key) && '${ms[key]}' != '${rs[key]}') {
+        return 'This save would have changed "$key" on the account, so it was not sent.';
+      }
+    }
+  }
+  return null;
 }
