@@ -31,10 +31,15 @@ class SmsReading {
     this.when,
     this.receivedAt,
     this.reason = '',
+    this.bodyKey = '',
   });
 
   final String sender;
   final String raw;
+
+  /// The message's own words, folded: its identity. Two deliveries of one
+  /// message share it; two different purchases do not.
+  final String bodyKey;
   final bool ok;
 
   /// A code, not a transaction. Never stored, never listed, never shown.
@@ -70,9 +75,14 @@ class SmsReading {
   /// minute are enough: two different payments of the same amount on the same
   /// card in the same minute do not happen.
   String get dedupeKey {
-    final DateTime t = when ?? receivedAt ?? DateTime(1970);
-    final String m = '${t.year}-${t.month}-${t.day}-${t.hour}-${t.minute}';
-    return '$amount|${outgoing ? 'out' : 'in'}|$last4|$m';
+    // The message's own identity, not the moment it was read: the same text
+    // delivered twice is one message whatever the clock says, and two different
+    // purchases stay two even when they share an amount, a card and a day -
+    // their words differ, and the words are the identity.
+    final String day = when == null
+        ? ''
+        : '${when!.year}-${when!.month}-${when!.day}';
+    return '$amount|${outgoing ? 'out' : 'in'}|$last4|$day|$bodyKey';
   }
 }
 
@@ -269,6 +279,7 @@ String _squeeze(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 /// text, [now] the clock used when a message carries no date.
 SmsReading parseSms(String sender, String body, {DateTime? now}) {
   final String raw = _squeeze(body);
+  final String bodyKey = _bodyKeyOf(raw);
   final String text = _latinDigits(raw);
   final DateTime clock = now ?? DateTime.now();
 
@@ -292,6 +303,7 @@ SmsReading parseSms(String sender, String body, {DateTime? now}) {
       raw: raw,
       bankName: bankName,
       reason: 'no amount',
+      bodyKey: bodyKey,
     );
   }
 
@@ -306,6 +318,7 @@ SmsReading parseSms(String sender, String body, {DateTime? now}) {
       amount: amount.value,
       currency: amount.currency,
       reason: 'no direction',
+      bodyKey: bodyKey,
     );
   }
 
@@ -323,16 +336,83 @@ SmsReading parseSms(String sender, String body, {DateTime? now}) {
     // A message that says both - "payment received" on a card statement, say -
     // is read by which word comes first, because that is the sentence's own
     // order of events.
-    outgoing: out == 0
-        ? false
-        : (into == 0
-              ? true
-              : _firstOf(text, _outWords) < _firstOf(text, _inWords)),
+    outgoing:
+        _directionOf(text) ??
+        (out == 0
+            ? false
+            : (into == 0
+                  ? true
+                  : _firstOf(text, _outWords) < _firstOf(text, _inWords))),
     merchant: merchant,
     last4: last4,
     bankName: bankName,
     when: when,
+    bodyKey: bodyKey,
   );
+}
+
+/// The words of a message, folded to the part that identifies it: case and
+/// spacing do not make a new message.
+String _bodyKeyOf(String raw) =>
+    raw.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// One phrase that settles the direction: the verb together with what follows
+/// it. Order matters - "payment received" is checked before "payment to".
+class _DirRule {
+  const _DirRule(this.pattern, this.outgoing);
+  final RegExp pattern;
+  final bool outgoing;
+}
+
+final List<_DirRule> _dirRules = <_DirRule>[
+  _DirRule(
+    RegExp(r'\breceived\b[^.]{0,40}?\bfrom\b', caseSensitive: false),
+    false,
+  ),
+  _DirRule(
+    RegExp(r'\bpayment\s+(?:received|from)\b', caseSensitive: false),
+    false,
+  ),
+  _DirRule(
+    RegExp(
+      r'\b(?:credited|deposited|refunded|reversal)\b',
+      caseSensitive: false,
+    ),
+    false,
+  ),
+  _DirRule(
+    RegExp(
+      r'\b(?:cash\s+in|transfer\s+in|incoming\s+transfer)\b',
+      caseSensitive: false,
+    ),
+    false,
+  ),
+  _DirRule(RegExp(r'\bsalary\b', caseSensitive: false), false),
+  _DirRule(RegExp(r'\bpayment\s+(?:to|at|for)\b', caseSensitive: false), true),
+  _DirRule(RegExp(r'\b(?:paid|pay)\s+(?:to|at)\b', caseSensitive: false), true),
+  _DirRule(
+    RegExp(
+      r'\b(?:purchase|withdrew|withdrawal|debit(?:ed)?|charged|spent|pos|atm)\b',
+      caseSensitive: false,
+    ),
+    true,
+  ),
+  _DirRule(RegExp(r'\b(?:transfer\s+out|sent)\b', caseSensitive: false), true),
+  _DirRule(
+    RegExp(
+      r'(وارد\s+من|استلمت\s+من|إيداع|ايداع|أضيف|اضيف|إضافة|راتب|دائن|مرتجع)',
+    ),
+    false,
+  ),
+  _DirRule(RegExp(r'(خصم|سحب|دفع|مشتريات|تحويل\s+صادر|حوالة\s+صادرة)'), true),
+];
+
+/// The direction the sentence names, or null when it names none.
+bool? _directionOf(String text) {
+  for (final _DirRule r in _dirRules) {
+    if (r.pattern.hasMatch(text)) return r.outgoing;
+  }
+  return null;
 }
 
 int _firstOf(String text, List<RegExp> rules) {
@@ -413,7 +493,8 @@ String _merchantOf(String text) {
       r'\b(?:to|from)\s+([A-Z][^,.;\n]{2,40}?)(?=\s+(?:on|with|using|for|\.|,|$))',
     ),
     RegExp(
-      r'(?:لدى|عند|في)\s+([^,.;\n]{2,40}?)(?=\s+(?:يوم|بتاريخ|على|\.|,|$))',
+      r'(?:لدى|عند|من|في)\s+([\u0600-\u06FFA-Za-z][^,.;\n]{1,30}?)'
+      r'(?=\s*(?:\d|بمبلغ|مبلغ|يوم|بتاريخ|على|[.,;]|$))',
     ),
   ];
   for (final RegExp r in rules) {

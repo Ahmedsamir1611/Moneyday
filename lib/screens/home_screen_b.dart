@@ -229,11 +229,11 @@ class HomeScreenB extends StatelessWidget {
       children: <Widget>[
         TopBar(
           title: t.home,
-          // A signed-in account never carries the demo note: there are no
-          // demo numbers behind it.
-          subtitle: store.usingDemoData && store.session != 'account'
-              ? t.demoNote
-              : t.balance,
+          // The demo note is on whenever the ledger in front of him is the
+          // seed rather than his own: the seed is loaded only by the review
+          // hook, so a real account never shows it, and a screen that is
+          // showing made-up numbers says so.
+          subtitle: store.usingDemoData ? t.demoNote : t.balance,
           actions: <Widget>[
             AutomationButton(store: store),
             SettingsButton(store: store),

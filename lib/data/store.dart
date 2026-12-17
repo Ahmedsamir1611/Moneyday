@@ -2132,7 +2132,13 @@ class MoneyStore extends ChangeNotifier {
                 e.date == date &&
                 (e.amount - r.amount).abs() < 0.005 &&
                 e.type == (r.outgoing ? 'out' : 'in') &&
-                (accountId.isEmpty || e.accountId == accountId),
+                (accountId.isEmpty || e.accountId == accountId) &&
+                // Two purchases of the same amount on the same day at the same
+                // card are still two purchases when the merchant differs. Only
+                // the same transaction is a duplicate.
+                (r.merchant.isEmpty ||
+                    e.merchant.trim().toLowerCase() ==
+                        r.merchant.trim().toLowerCase()),
           );
       out.add(
         ImportCandidate(
@@ -2162,6 +2168,9 @@ class MoneyStore extends ChangeNotifier {
       final bool already = data.entries.any(
         (Entry e) =>
             e.date == c.date &&
+            (c.merchant.isEmpty ||
+                e.merchant.trim().toLowerCase() ==
+                    c.merchant.trim().toLowerCase()) &&
             (e.amount - c.amount).abs() < 0.005 &&
             e.type == (c.outgoing ? 'out' : 'in') &&
             e.accountId == c.accountId,

@@ -5,6 +5,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'format.dart';
 import 'models.dart';
 
 /// The daily logging nudge. Three fires inside his waking window, eleven in the
@@ -341,18 +342,9 @@ class Reminders {
     }
   }
 
-  /// 1234.5 -> "1,234.50", and 900 -> "900". The notice reads like the screen.
-  static String money(double v) {
-    final String fixed = v.toStringAsFixed(2);
-    final List<String> parts = fixed.split('.');
-    final String whole = parts.first;
-    final StringBuffer out = StringBuffer();
-    for (int i = 0; i < whole.length; i++) {
-      if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
-      out.write(whole[i]);
-    }
-    return '${out.toString()}.${parts.last}';
-  }
+  /// 1234.5 -> "1,234.50", and 900 -> "900". One formatter for the whole app:
+  /// a number reads the same in a notice as it does on the screen.
+  static String money(double v) => formatMoney(v);
 
   /// One notice, now, on the same permission the reminders use. Called by the
   /// automation after it writes an entry; the batching happens before this, so
