@@ -486,20 +486,24 @@ class _EntryPageState extends State<EntryPage> {
     final double amount = _amountValue;
     if (amount <= 0) {
       setState(() => _error = widget.t.errAmount);
+      widget.store.showToast(widget.t.errAmount);
       return;
     }
     final String date = _dateStr();
     if (widget.store.data.accounts.isEmpty || _accountId.isEmpty) {
       setState(() => _error = widget.t.errAccount);
+      widget.store.showToast(widget.t.errAccount);
       return;
     }
     if (_type == 'xfer' &&
         (_toAccountId.isEmpty || _toAccountId == _accountId)) {
       setState(() => _error = widget.t.errSameAccount);
+      widget.store.showToast(widget.t.errSameAccount);
       return;
     }
     if (_type != 'xfer' && _effectiveCategoryId.isEmpty) {
       setState(() => _error = widget.t.errCategory);
+      widget.store.showToast(widget.t.errCategory);
       return;
     }
     final Entry entry = Entry(
@@ -1317,12 +1321,22 @@ class _EntryPageState extends State<EntryPage> {
         decoration: BoxDecoration(
           color: p.surface2,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: showSuggestion ? p.accentLine : p.ring),
+          // The one field a save can be refused for says so, in the field.
+          border: Border.all(
+            color: _missingCategory
+                ? p.neg
+                : (showSuggestion ? p.accentLine : p.ring),
+            width: _missingCategory ? 1.6 : 1,
+          ),
         ),
         child: Row(
           children: <Widget>[
             shown == null
-                ? Icon(Icons.category_rounded, size: 19, color: p.ink3)
+                ? Icon(
+                    Icons.category_rounded,
+                    size: 19,
+                    color: _missingCategory ? p.neg : p.ink3,
+                  )
                 : _catGlyph(p, shown),
             const SizedBox(width: 10),
             Expanded(
@@ -1335,7 +1349,9 @@ class _EntryPageState extends State<EntryPage> {
                     const SizedBox(height: 2),
                   ],
                   Text(
-                    shown == null ? t.chooseCategory : shown.name(ar),
+                    shown == null
+                        ? (_missingCategory ? t.errCategory : t.chooseCategory)
+                        : shown.name(ar),
                     style: MoneyText.base(
                       p,
                       size: 14,
@@ -1356,6 +1372,10 @@ class _EntryPageState extends State<EntryPage> {
       ),
     );
   }
+
+  /// True while the last save was refused because no category was chosen.
+  bool get _missingCategory =>
+      _error.isNotEmpty && _error == widget.t.errCategory;
 
   Widget _catGlyph(Palette p, Category c, {double size = 19, Color? color}) {
     // A picture he chose, then an emoji, then the built-in icon.

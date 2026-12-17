@@ -309,6 +309,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 Semantics(
                   button: true,
                   label: t.editBudgets,
+                  // The label is the whole story: without this the inner word
+                  // is read a second time and the button announces twice.
+                  excludeSemantics: true,
                   child: GestureDetector(
                     onTap: _startEdit,
                     behavior: HitTestBehavior.opaque,

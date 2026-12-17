@@ -63,11 +63,15 @@ class HomeScreenB extends StatelessWidget {
     // per-day average is gone from this card: it was a number with no question
     // behind it, and he read it as advice.
     final int daysLeft = d.daysLeft;
-    // What a day of the rest of the cycle can spend: what he HAS (across every
-    // account) over the days left, which is the number the old card showed.
+    // One idea per line. The big number is his balance, across every account,
+    // all time. This line is the cycle: what this period's income has left
+    // after this period's spending, over the days the period has left. Dividing
+    // an all-time balance by the days left in a month was a third number with
+    // no name.
+    final double periodLeft = d.income - d.spent;
     final double perDayLeft = daysLeft <= 0
-        ? d.totalBalance
-        : d.totalBalance / daysLeft;
+        ? periodLeft
+        : periodLeft / daysLeft;
     final int periodDays = periodLength(d.month, d.settings.monthStart);
 
     final List<MapEntry<String, double>> ring = d.ringRows(
@@ -314,23 +318,31 @@ class HomeScreenB extends StatelessWidget {
           value: formatMoney(d.totalBalance),
           valueNumber: d.totalBalance,
           currency: t.currency,
-          contextLine: t.daysLeftCycle(
-            '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
-            daysLeft,
-          ),
+          // Says which money it is: what this cycle has left, a day at a time -
+          // and when the cycle has nothing left, it says only how many days are
+          // left rather than printing a negative daily figure.
+          contextLine: periodLeft <= 0
+              ? t.daysLeftOnly(daysLeft)
+              : t.daysLeftCycle(
+                  '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
+                  daysLeft,
+                ),
           progressLabel: t.dayOfCycle(
             math.min(d.daysElapsed, periodDays),
             periodDays,
           ),
           progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
-          warningLine: d.balance < 0
+          // The warning is about the period it sits on, not about the balance
+          // the card shows: spending out of money he already had is not an
+          // overrun. It speaks only when this period's spending is past this
+          // period's income, and it names that difference.
+          warningLine: d.spent > d.income
               ? (d.income <= 0
-                    // Nothing recorded as income is not a share of zero: the
-                    // line says what happened without inventing a denominator.
+                    // Nothing recorded as income is not a share of zero.
                     ? t.overNoIncome(
-                        '${formatMoney(d.balance.abs())} ${t.currency}',
+                        '${formatMoney(d.spent - d.income)} ${t.currency}',
                       )
-                    : '${t.overBy} ${formatMoney(d.balance.abs())} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
+                    : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
               : null,
           cells: <MapEntry<String, String>>[
             MapEntry<String, String>(t.income, formatMoney(d.income)),

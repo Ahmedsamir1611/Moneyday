@@ -166,7 +166,9 @@ class MoneyStrings {
   String get noBudget => ar ? 'مفيش ميزانية' : 'No budget';
   String get budgeted => ar ? 'الميزانية' : 'Budgeted';
   String get noLimit => ar ? 'مفيش حد متحدد' : 'No limit set';
-  String get overBy => ar ? 'زيادة' : 'Over by';
+  // "زيادة" on its own reads as "an increase"; this says the spending went
+  // past the income.
+  String get overBy => ar ? 'أكتر من الدخل بـ' : 'Over by';
 
   /// The overrun line when nothing has been recorded as income: there is no
   /// denominator to be a share of, and saying "of 0 income" is nonsense.
@@ -193,16 +195,29 @@ class MoneyStrings {
     if (ar) {
       // Arabic counts in three bands: one, two, then the plural for 3 to 10,
       // and the singular again from 11. "7 يوم" is wrong; it is "7 أيام".
-      if (days == 1) return 'يوم واحد فاضل في الدورة، $perDay في اليوم';
+      if (days == 1) return 'فاضل في الدورة يوم واحد، $perDay في اليوم';
       if (days == 2) return 'يومين فاضلين في الدورة، $perDay في اليوم';
       final int rest = days % 100;
       final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
       return '$days $unit فاضلة في الدورة، $perDay في اليوم';
     }
-    return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day';
+    return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day of it';
   }
 
   /// Where he is in his cycle, the way the old card said it.
+  /// Days left in the cycle with no per-day figure: there is nothing left to
+  /// spread, and a negative daily number is not advice.
+  String daysLeftOnly(int days) {
+    if (ar) {
+      if (days == 1) return 'فاضل في الدورة يوم واحد';
+      if (days == 2) return 'فاضلين في الدورة يومين';
+      final int rest = days % 100;
+      final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
+      return 'فاضلة في الدورة $days $unit';
+    }
+    return '$days ${days == 1 ? 'day' : 'days'} left this cycle';
+  }
+
   String dayOfCycle(int day, int total) =>
       ar ? 'يوم $day من $total' : 'Day $day of $total';
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';

@@ -500,13 +500,25 @@ class HeroCard extends StatelessWidget {
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
+              // The track is dark enough to read as a track, and the fill is
+              // solid white: at a glance the two must not look like one bar.
               child: Container(
-                height: 5,
-                color: Colors.white.withValues(alpha: 0.18),
-                child: FractionallySizedBox(
+                height: 6,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  widthFactor: progress!.clamp(0.0, 1.0),
-                  child: Container(color: Colors.white.withValues(alpha: 0.85)),
+                  child: FractionallySizedBox(
+                    widthFactor: progress!.clamp(0.0, 1.0),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
