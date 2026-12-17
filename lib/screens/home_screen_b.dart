@@ -621,7 +621,7 @@ class HomeScreenB extends StatelessWidget {
         // Account balances in the slot the Activity list used to hold, drawn
         // as a reading rather than a list of numbers: the total leads, one bar
         // splits it by account, and each account carries its share under it.
-        if (reviewBalances && d.balanceAccounts.isNotEmpty)
+        if (d.balanceAccounts.isNotEmpty)
           CanvasSection(
             label: t.balancesTitle,
             trailing: t.accounts,
@@ -1062,22 +1062,39 @@ class _GoalBlock extends StatelessWidget {
 Color accountTint(String bankId, int index, {required bool dark}) {
   Color base;
   if (bankId.isEmpty) {
-    base = const Color(0xFF4FA85C); // cash is green
+    // Cash is a deep green, the one he asked for by name. It is kept deep in
+    // dark theme too - the lift below would otherwise turn it back into the
+    // bright green he rejected - but never so deep that the slice reads as a
+    // hole in the ring.
+    base = const Color(0xFF1B7A4B);
   } else {
     final int? tint = kBankTints[bankId];
     base = tint == null
         ? kCategoryPalette[index % kCategoryPalette.length]
         : Color(tint);
-    // Too close to tell apart on a ring: HSBC and Vodafone Cash are both red,
-    // so Vodafone Cash is moved to its own orange-red.
+    // Three pairs read as one colour on a ring. In each, the account that keeps
+    // its own colour is the one that holds money or the one he named, and the
+    // other moves:
+    // - HSBC and Vodafone Cash are both red: Vodafone Cash moves to orange-red.
+    // - Cash and National Bank of Egypt are both green: Cash is the one he asked
+    //   for by name, so NBE moves to teal.
+    // - QNB and CIB are both blue, and he looked at them and kept them: QNB
+    //   navy, CIB light blue. Nothing moves there.
     if (bankId == 'vodafonecash') {
       base = const Color(0xFFE06010);
+    } else if (bankId == 'nbe') {
+      base = const Color(0xFF12A08C);
     }
   }
   final HSVColor hsv = HSVColor.fromColor(base);
   if (dark) {
+    // A deep colour is lifted only as far as it needs to be to read against the
+    // dark canvas: enough to be a slice, not so much that it becomes a
+    // different colour from the one he chose.
+    final bool cash = bankId.isEmpty;
+    final double floor = cash ? 0.52 : 0.78;
     return hsv
-        .withValue(hsv.value < 0.78 ? 0.82 : hsv.value)
+        .withValue(hsv.value < floor ? floor : hsv.value)
         .withSaturation(hsv.saturation < 0.45 ? 0.55 : hsv.saturation)
         .toColor();
   }
@@ -1402,12 +1419,15 @@ class _BalancesBlockState extends State<_BalancesBlock>
                 ),
               ),
             ] else
+              // An empty account reads 0, in the same place and the same style
+              // as every other amount. It still takes no slice: the ring is
+              // shares of money that exists.
               Text(
-                t.nothingInItYet,
+                '0',
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
-                  w: FontWeight.w500,
+                  size: 13,
+                  w: FontWeight.w600,
                   color: p.ink3,
                   height: 1.2,
                   tracking: 0,
