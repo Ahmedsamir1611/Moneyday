@@ -1236,6 +1236,20 @@ class MoneyStore extends ChangeNotifier {
     for (final Entry e in data.entries) {
       if (e.id > max) max = e.id;
     }
+    // A row's id is not unique across the two shapes: an array row and an
+    // object row can carry the same number, and one can delete the other when
+    // they meet. So the account's own copy is counted too, in both shapes,
+    // whether or not this device parsed it - a new id can never collide with a
+    // row that exists in either.
+    final dynamic rows = _lastRemote['entries'];
+    if (rows is List) {
+      for (final dynamic row in rows) {
+        int id = 0;
+        if (row is List && row.isNotEmpty) id = int.tryParse('${row[0]}') ?? 0;
+        if (row is Map) id = int.tryParse('${row['id']}') ?? 0;
+        if (id > max) max = id;
+      }
+    }
     return max + 1;
   }
 

@@ -3,6 +3,8 @@
 /// The bug these cover: opening the Automation page read the whole message
 /// store and wrote it into the ledger, with no cutoff, no duplicate check
 /// against the ledger and nothing marking the rows it made.
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/automation.dart';
 import 'package:moneyday/data/models.dart';
@@ -125,6 +127,22 @@ void main() {
     expect(removed, 2);
     expect(s.data.entries, isEmpty);
     expect(s.autoWrittenEntries, isEmpty);
+  });
+
+  test('a new id clears both shapes, including rows this device has not parsed', () async {
+    final MoneyStore s = await freshStore();
+    // His rows in the web's array shape, ids up to 71, and one object row at
+    // 90: the account's copy holds both, and a new id must clear both.
+    s.applyAccountDocument(<String, dynamic>{
+      'rev': 221,
+      'data': <String, dynamic>{
+        'money-tracker.entries.v1': jsonEncode(<dynamic>[
+          <dynamic>[71, 20261216, 0, 4600, '4', '5', 'Coda-Payments'],
+          <String, dynamic>{'id': 90, 'd': '2026-12-05', 'a': 2000.0, 't': 'in', 'ac': 'a2', 'm': 'InstaPay'},
+        ]),
+      },
+    });
+    expect(s.nextEntryId(), 91, reason: 'above the highest id in either shape');
   });
 
   test('two different references are two purchases, not one', () async {

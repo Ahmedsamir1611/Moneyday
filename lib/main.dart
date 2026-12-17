@@ -70,6 +70,7 @@ Future<void> main() async {
   reviewBudgetEdit = q['budgetedit'] == '1';
   reviewAccountSheet = q['accountsheet'] == '1';
   reviewEditAccount = q['editaccount'] ?? '';
+  reviewHero = q['hero'] ?? '';
   reviewPayRent = q['payrent'] == '1';
   reviewMonthStart = int.tryParse(q['monthstart'] ?? '') ?? 0;
   reviewPending = int.tryParse(q['pending'] ?? '') ?? 0;
