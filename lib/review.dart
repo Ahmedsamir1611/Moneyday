@@ -111,6 +111,10 @@ bool reviewMultiCurrency = false;
 /// entry form first.
 String reviewCatManage = '';
 
+/// Review only: opens the custom bank sheet (name he types, logo he picks) on
+/// the Accounts screen, so it can be captured without tapping the picker first.
+bool reviewCustomBank = false;
+
 /// Review only: opens the category edit sheet (name, emoji, picture) for this
 /// category id.
 String reviewCatEdit = '';
