@@ -451,6 +451,39 @@ class MoneyStrings {
       ? (read == 0 ? 'مفيش رسايل اتقريت' : 'مفيش جديد في اللي قريته')
       : (read == 0 ? 'No messages were read' : 'Nothing new in what I read');
 
+  /// An account he has not used yet: said plainly, never as a zero.
+  /// An account holding nothing: said plainly, never as a zero. One treatment
+  /// for both cases - no entries at all, and entries that cancel out - because
+  /// two labels for two empty accounts read as two different states.
+  String get noBalanceYet => ar ? 'لسه مفيهوش حاجة' : 'Nothing in it yet';
+  String get nothingInItYet => noBalanceYet;
+  String get balancesTitle => ar ? 'أرصدة الحسابات' : 'Account balances';
+
+  /// The bar splits the accounts that hold money; one that holds none is a
+  /// line, not a slice, and the line says why it is not in the bar.
+  String get insightNoBalanceShare => ar
+      ? 'الحسابات اللي لسه مفيش فيها فلوس مش في الدايرة'
+      : 'Accounts with no money yet are not in the pie';
+
+  /// Insights that say something he cannot already see.
+  String get insightBudgetLeft => ar ? 'فاضل من الميزانية' : 'Budget left';
+  String insightDaysLeft(int n) {
+    if (ar) {
+      if (n == 0) return 'خلصت الأيام';
+      if (n == 1) return 'يوم واحد فاضل';
+      if (n == 2) return 'يومين فاضلين';
+      if (n >= 3 && n <= 10) return '$n أيام فاضلة';
+      return '$n يوم فاضل';
+    }
+    if (n == 0) return 'No days left';
+    return n == 1 ? '1 day left' : '$n days left';
+  }
+
+  String get insightBiggest => ar ? 'أكبر مصاريف' : 'Biggest payments';
+  String get insightNoComparison => ar
+      ? 'مفيش صرف الشهر اللي فات للمقارنة'
+      : 'Nothing last month to compare with';
+
   /// When the screen last matched the account, said plainly.
   String syncedAt(DateTime? at) {
     if (at == null) return ar ? 'لسه متزامنش' : 'Not synced yet';
