@@ -224,7 +224,7 @@ class HomeScreenB extends StatelessWidget {
       // The add button floats above the dock, so the last block has to be able
       // to scroll clear of the button as well as of the dock. 212 cleared the
       // dock and left the last row of the accounts block behind the button.
-      padding: EdgeInsets.only(bottom: 292 + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: 348 + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.home,
@@ -1164,6 +1164,14 @@ class _BalancesBlockState extends State<_BalancesBlock>
     final Account? chosen = _selected != null && _selected! < holding.length
         ? holding[_selected!]
         : null;
+    // A colour per account, taken by its place in his list rather than hashed
+    // from its id: hashing gave Cash and Vodafone Cash the same green, and two
+    // slices of one colour cannot be told apart. The order is his account
+    // order, so an account keeps its colour between screens and sessions.
+    final Map<String, Color> tint = <String, Color>{
+      for (int i = 0; i < accounts.length; i++)
+        accounts[i].id: kCategoryPalette[i % kCategoryPalette.length],
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1301,7 +1309,7 @@ class _BalancesBlockState extends State<_BalancesBlock>
                               width: 10,
                               height: 10,
                               decoration: BoxDecoration(
-                                color: categoryColor(holding[i].id),
+                                color: tint[holding[i].id]!,
                                 borderRadius: BorderRadius.circular(3),
                               ),
                             ),
@@ -1345,22 +1353,22 @@ class _BalancesBlockState extends State<_BalancesBlock>
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
         for (final Account a in accounts)
           GestureDetector(
             onTap: widget.onOpen,
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: <Widget>[
                   Container(
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: d.balanceOfAccount(a) == null
+                      color: (d.balanceOfAccount(a) ?? 0) == 0
                           ? p.track
-                          : categoryColor(a.id),
+                          : tint[a.id]!,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -1380,14 +1388,14 @@ class _BalancesBlockState extends State<_BalancesBlock>
                     ),
                   ),
                   Text(
-                    d.balanceOfAccount(a) == null
-                        ? t.noBalanceYet
+                    (d.balanceOfAccount(a) ?? 0) == 0
+                        ? t.nothingInItYet
                         : formatMoney(d.balanceOfAccount(a)!),
                     style: MoneyText.base(
                       p,
                       size: 12.5,
                       w: FontWeight.w600,
-                      color: d.balanceOfAccount(a) == null ? p.ink3 : p.ink,
+                      color: (d.balanceOfAccount(a) ?? 0) == 0 ? p.ink3 : p.ink,
                       height: 1.2,
                       tracking: 0,
                     ),
@@ -1396,19 +1404,6 @@ class _BalancesBlockState extends State<_BalancesBlock>
               ),
             ),
           ),
-        if (holding.length < accounts.length && total > 0) ...<Widget>[
-          const SizedBox(height: 6),
-          Text(
-            t.insightNoBalanceShare,
-            style: MoneyText.base(
-              p,
-              size: 11,
-              color: p.ink3,
-              height: 1.3,
-              tracking: 0,
-            ),
-          ),
-        ],
       ],
     );
   }

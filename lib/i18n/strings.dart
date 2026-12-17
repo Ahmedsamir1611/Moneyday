@@ -452,14 +452,18 @@ class MoneyStrings {
       : (read == 0 ? 'No messages were read' : 'Nothing new in what I read');
 
   /// An account he has not used yet: said plainly, never as a zero.
-  String get noBalanceYet => ar ? 'لسه مفيش حركة' : 'No entries yet';
+  /// An account holding nothing: said plainly, never as a zero. One treatment
+  /// for both cases - no entries at all, and entries that cancel out - because
+  /// two labels for two empty accounts read as two different states.
+  String get noBalanceYet => ar ? 'لسه مفيهوش حاجة' : 'Nothing in it yet';
+  String get nothingInItYet => noBalanceYet;
   String get balancesTitle => ar ? 'أرصدة الحسابات' : 'Account balances';
 
   /// The bar splits the accounts that hold money; one that holds none is a
   /// line, not a slice, and the line says why it is not in the bar.
   String get insightNoBalanceShare => ar
-      ? 'الحسابات اللي لسه مفيش فيها حركة مش في الشريط'
-      : 'Accounts with no money yet are not in the bar';
+      ? 'الحسابات اللي لسه مفيش فيها فلوس مش في الدايرة'
+      : 'Accounts with no money yet are not in the pie';
 
   /// Insights that say something he cannot already see.
   String get insightBudgetLeft => ar ? 'فاضل من الميزانية' : 'Budget left';
