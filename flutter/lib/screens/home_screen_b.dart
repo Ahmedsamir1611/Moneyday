@@ -188,6 +188,7 @@ class HomeScreenB extends StatelessWidget {
         HeroCard(
           label: d.balance < 0 ? t.leftOver : t.leftToSpend,
           value: formatMoney(d.balance),
+          valueNumber: d.balance,
           currency: t.currency,
           contextLine: '${t.daily} ${formatMoney(perDay.roundToDouble())} ${t.currency} · ${t.daysLeft(daysLeft)}',
           cells: <MapEntry<String, String>>[

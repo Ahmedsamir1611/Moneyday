@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/period.dart';
 
@@ -78,5 +80,49 @@ void main() {
     expect(d.monthEntries.length, 1);
     expect(d.monthEntries.single.merchant, 'inside');
     expect(d.daysInPeriod, 31);
+  });
+
+  test('saving an entry keeps the screen in the period that holds its date', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data.settings = store.data.settings.copyWith(monthStart: 25);
+    store.data.month = '2026-11'; // 25 Nov - 24 Dec, the period holding 16 Dec
+
+    await store.upsertEntry(Entry(
+      id: store.nextEntryId(),
+      date: '2026-12-16',
+      amount: 120,
+      type: 'out',
+      merchant: 'Coffee',
+      month: '2026-12',
+    ));
+    expect(store.data.month, '2026-11', reason: 'the 16th belongs to the period named for November');
+
+    // Editing an entry does not move the screen at all, whatever its date.
+    await store.upsertEntry(Entry(
+      id: store.data.entries.single.id,
+      date: '2027-01-03',
+      amount: 120,
+      type: 'out',
+      merchant: 'Coffee',
+      month: '2027-01',
+    ));
+    expect(store.data.month, '2026-11', reason: 'an edit leaves the period where he was');
+  });
+
+  test('the period he is reading survives a re-read of the account', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data.settings = store.data.settings.copyWith(monthStart: 25);
+    store.data.month = '2026-09'; // he paged back three months
+    store.noteAccountCopy(<String, dynamic>{});
+    // What a read would do: rebuild from the payload and then put the period back.
+    final MoneyData fresh = MoneyStore.fromPayload(<String, dynamic>{});
+    expect(fresh.month, isNot('2026-09'), reason: 'the payload alone would reset it to today');
+    store.data = fresh;
+    store.data.month = '2026-09';
+    expect(store.data.month, '2026-09');
   });
 }

@@ -3,6 +3,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../design/components.dart';
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import 'entry_page.dart';
@@ -31,7 +32,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
   }
 
   int _filter = 0; // 0 all, 1 out, 2 in, 3 xfer
-  int _account = 0; // 0 = all accounts
+
+  /// Rows ticked for a multi-delete. Empty means he is not selecting.
+  final Set<int> _selected = <int>{};
+
+  bool get _selecting => _selected.isNotEmpty;
+  /// The account the list is filtered to, by id rather than by position: an
+  /// index moves when an account is added or deleted, and the filter would then
+  /// quietly point at a different account.
+  String _accountId = ''; // empty = all accounts
   String _query = '';
 
   static const List<String> _types = <String>['all', 'out', 'in', 'xfer'];
@@ -47,9 +56,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final List<Entry> rows = d.entries.where((Entry e) {
       if (!d.inPeriod(d.month, e)) return false;
       if (_types[_filter] != 'all' && e.type != _types[_filter]) return false;
-      if (_account != 0) {
-        final Account acc = d.accounts[_account - 1];
-        if (e.accountId != acc.id && e.toAccountId != acc.id) return false;
+      if (_accountId.isNotEmpty) {
+        if (e.accountId != _accountId && e.toAccountId != _accountId) return false;
       }
       if (_query.isNotEmpty) {
         // Same haystack the web app searches: the category in both languages,
@@ -97,6 +105,51 @@ class _ActivityScreenState extends State<ActivityScreen> {
         TopBar(title: t.activity, subtitle: t.entriesCount(rows.length), actions: <Widget>[SettingsButton(store: widget.store)]),
         const SizedBox(height: 4),
         MonthBar(label: periodLabel(d.month, d.settings.monthStart, ar: ar)),
+        if (_selecting) ...<Widget>[
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    t.selectedCount(_selected.length),
+                    style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: p.ink, height: 1.2, tracking: 0),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() {
+                    if (_selected.length == rows.length) {
+                      _selected.clear();
+                    } else {
+                      _selected
+                        ..clear()
+                        ..addAll(rows.map((Entry e) => e.id));
+                    }
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text(t.selectAll, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.accentText, height: 1.2, tracking: 0)),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: _selected.isEmpty ? null : () => _deleteSelected(p, t),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Icon(Icons.delete_outline_rounded, size: 20, color: p.neg),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(_selected.clear),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    child: Icon(Icons.close_rounded, size: 18, color: p.ink3),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page),
@@ -117,7 +170,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 child: PickerField(
                   palette: p,
                   value: _accountLabel(d, t),
-                  muted: _account == 0,
+                  muted: _accountId.isEmpty,
                   icon: Icons.account_balance_wallet_rounded,
                   onTap: () async {
                     final int? picked = await showPickerList(
@@ -127,14 +180,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         t.allAccounts,
                         for (final Account a in d.accounts) a.name,
                       ],
-                      selected: _account,
+                      selected: _accountIndex(d),
                       p: p,
                       t: t,
                       ar: ar,
                       store: widget.store,
                     );
                     if (picked != null && mounted) {
-                      setState(() => _account = picked);
+                      setState(() => _accountId = picked <= 0 || picked > d.accounts.length ? '' : d.accounts[picked - 1].id);
                     }
                   },
                 ),
@@ -219,7 +272,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   MoneyRow(
                     title: _rowTitle(d, byDay[day]![i], ar, t),
                     sub: <String>[
-                      d.categoryOf(byDay[day]![i].categoryId)?.name(ar) ?? '',
+                      byDay[day]![i].merchant,
                       _accountName(d, byDay[day]![i].accountId),
                       byDay[day]![i].time,
                     ].where((String s) => s.isNotEmpty).join(' · '),
@@ -242,7 +295,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         ? null
                         : categoryColor(byDay[day]![i].categoryId),
                     showTop: i > 0,
+                    selected: _selected.contains(byDay[day]![i].id),
+                    onLongPress: () => _rowMenu(p, t, byDay[day]![i]),
                     onTap: () async {
+                      if (_selecting) {
+                        setState(() {
+                          final int id = byDay[day]![i].id;
+                          if (!_selected.remove(id)) _selected.add(id);
+                        });
+                        return;
+                      }
                       await showEntryPage(context, store: widget.store, entry: byDay[day]![i]);
                       if (mounted) setState(() {});
                     },
@@ -254,10 +316,76 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
+  /// A press and hold on a row: edit it, delete it, or start picking several.
+  Future<void> _rowMenu(Palette p, MoneyStrings t, Entry entry) async {
+    if (_selecting) {
+      setState(() {
+        if (!_selected.remove(entry.id)) _selected.add(entry.id);
+      });
+      return;
+    }
+    final String? pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: p.sheet,
+      sheetAnimationStyle: kSheetStyle,
+      builder: (BuildContext ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              leading: Icon(Icons.edit_rounded, color: p.ink2),
+              title: Text(t.editEntryLabel, style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.2, tracking: 0)),
+              onTap: () => Navigator.of(ctx).pop('edit'),
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline_rounded, color: p.neg),
+              title: Text(t.delete, style: MoneyText.base(p, size: 14, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+              onTap: () => Navigator.of(ctx).pop('delete'),
+            ),
+            ListTile(
+              leading: Icon(Icons.checklist_rounded, color: p.ink2),
+              title: Text(t.selectAll, style: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.2, tracking: 0)),
+              onTap: () => Navigator.of(ctx).pop('select'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    if (pick == 'edit') {
+      await showEntryPage(context, store: widget.store, entry: entry);
+      if (mounted) setState(() {});
+    } else if (pick == 'delete') {
+      final String? error = await widget.store.deleteEntryEverywhere(entry.id);
+      if (!mounted) return;
+      setState(() {});
+      widget.store.showToast(error ?? t.deletedToast);
+    } else if (pick == 'select') {
+      setState(() => _selected.add(entry.id));
+    }
+  }
+
+  /// Deletes every ticked row in one write, and says what went.
+  Future<void> _deleteSelected(Palette p, MoneyStrings t) async {
+    final int count = _selected.length;
+    final List<int> ids = _selected.toList();
+    final String? error = await widget.store.deleteEntriesEverywhere(ids);
+    if (!mounted) return;
+    setState(_selected.clear);
+    widget.store.showToast(error ?? t.deletedMany(count));
+  }
+
   /// What the account picker shows: the chosen account, or all of them.
+  int _accountIndex(MoneyData d) {
+    if (_accountId.isEmpty) return 0;
+    final int i = d.accounts.indexWhere((Account a) => a.id == _accountId);
+    return i < 0 ? 0 : i + 1;
+  }
+
   String _accountLabel(MoneyData d, MoneyStrings t) {
-    if (_account <= 0 || _account > d.accounts.length) return t.allAccounts;
-    return d.accounts[_account - 1].name;
+    final int at = _accountIndex(d);
+    if (at <= 0) return t.allAccounts;
+    return d.accounts[at - 1].name;
   }
 
   /// What the type picker shows: All, Expenses, Incomes or Transfers.
@@ -282,8 +410,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
       final Account? to = d.accountOf(e.toAccountId);
       if (to != null && to.kind == 'card') return t.cardRepayment;
     }
+    // The category names the row, the way he reads his own list: "Groceries",
+    // then "Carrefour · CIB · 19:40" underneath. The merchant is a detail, not
+    // the title, and a row with no merchant still has its category to be called
+    // by.
+    final Category? cat = d.categoryOf(e.categoryId);
+    if (cat != null && cat.name(ar).isNotEmpty) return cat.name(ar);
     if (e.merchant.isNotEmpty) return e.merchant;
-    return d.categoryOf(e.categoryId)?.name(ar) ?? '';
+    if (e.description.isNotEmpty) return e.description;
+    if (e.isTransfer) return t.transfer;
+    if (e.isIncome) return t.income;
+    return t.expense;
   }
 
   /// The due line for a charge made on a credit card: its own date plus the
@@ -308,7 +445,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   /// True when a search or a filter is on, so the empty state can say which of
   /// the two left nothing to show.
-  bool get _filtered => _query.trim().isNotEmpty || _filter > 0 || _account > 0;
+  bool get _filtered => _query.trim().isNotEmpty || _filter > 0 || _accountId.isNotEmpty;
 
   /// A day header: "Yesterday" for the day before today, otherwise the day and
   /// the month in the reader's own language.

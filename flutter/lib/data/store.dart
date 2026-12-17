@@ -217,7 +217,13 @@ class MoneyStore extends ChangeNotifier {
     // What he typed here and the account does not have yet is kept, and then
     // pushed below, so a sign-in can no longer lose a row he can see.
     final Map<String, dynamic> merged = mergePayload(localPayloadForAccount(), decoded);
+    // The period he is looking at belongs to the screen, not to the payload. A
+    // re-read that reset it to today's period would throw him out of the month
+    // he was reading every time the app synced.
+    final String keptPeriod = data.month;
+    final bool wasLoaded = loaded;
     data = fromPayload(merged);
+    if (wasLoaded && keptPeriod.isNotEmpty) data.month = keptPeriod;
     serverRev = r.rev;
     // The badge is the account's own record, never the ledger's settings: a
     // payload cannot grant it and cannot take it away. What the server last
@@ -1127,6 +1133,30 @@ class MoneyStore extends ChangeNotifier {
     return error;
   }
 
+  /// Deletes several entries and makes the account agree, in one write.
+  ///
+  /// Selecting a page of rows and removing them one at a time would mean one
+  /// round trip per row and a half-finished list if the network gave up in the
+  /// middle. This removes them all from the account's copy in a single write,
+  /// and puts every one of them back if that write does not land.
+  Future<String?> deleteEntriesEverywhere(List<int> ids) async {
+    if (ids.isEmpty) return null;
+    final Set<int> going = ids.toSet();
+    final List<Entry> removed = data.entries.where((Entry e) => going.contains(e.id)).toList();
+    if (removed.isEmpty) return null;
+    data.entries.removeWhere((Entry e) => going.contains(e.id));
+    notifyListeners();
+    await persist();
+    if (accountToken.isEmpty) return null;
+    final String? error = await removeFromAccount('entries', null, ids: going.map((int i) => '$i').toSet());
+    if (error != null) {
+      data.entries.addAll(removed);
+      notifyListeners();
+      await persist();
+    }
+    return error;
+  }
+
   /// True when a row in either shape carries [id].
   bool _rowHasId(dynamic row, String id) {
     if (row is List && row.isNotEmpty) return '${row[0]}' == id;
@@ -1137,7 +1167,9 @@ class MoneyStore extends ChangeNotifier {
   /// Takes one row out of the account's own copy and writes it back, on the
   /// revision it was read at. Nothing else in the copy is touched: the payload
   /// sent is the account's, minus that row, so a removal cannot re-add anything.
-  Future<String?> removeFromAccount(String key, String id) async {
+  Future<String?> removeFromAccount(String key, String? id, {Set<String>? ids}) async {
+    final Set<String> going = ids ?? <String>{if (id != null) id};
+    if (going.isEmpty) return null;
     if (accountToken.isEmpty) return null;
     final DataResult read = await const MoneyApiClient().fetchData(accountToken);
     if (!read.ok) {
@@ -1148,7 +1180,7 @@ class MoneyStore extends ChangeNotifier {
     if (list is! List) return null;
     final List<dynamic> kept = <dynamic>[
       for (final dynamic row in list)
-        if (!_rowHasId(row, id)) row,
+        if (!going.any((String one) => _rowHasId(row, one))) row,
     ];
     if (kept.length == list.length) return null; // already gone on the account
     remote[key] = kept;
@@ -1160,7 +1192,7 @@ class MoneyStore extends ChangeNotifier {
       if (theirs is List) {
         remote[key] = <dynamic>[
           for (final dynamic row in theirs)
-            if (!_rowHasId(row, id)) row,
+            if (!going.any((String one) => _rowHasId(row, one))) row,
         ];
       }
       noteAccountCopy(remote);
@@ -1181,12 +1213,22 @@ class MoneyStore extends ChangeNotifier {
 
   Future<void> upsertEntry(Entry entry) async {
     final int i = data.entries.indexWhere((Entry e) => e.id == entry.id);
-    if (i >= 0) {
+    final bool isNew = i < 0;
+    if (!isNew) {
       data.entries[i] = entry;
     } else {
       data.entries.add(entry);
     }
-    if (entry.month.isNotEmpty) data.month = entry.month;
+    // Adding an entry takes him to the period he just wrote into; editing one
+    // leaves the screen where it was. And the period is the one that CONTAINS
+    // the date, not the calendar month it falls in: with a month that starts on
+    // the 25th, an entry dated the 16th belongs to the period named for
+    // November, and using the date's own month moved the whole screen forward
+    // into an empty period the moment anything was saved.
+    if (isNew && entry.date.length >= 10) {
+      final String period = periodKeyOfDate(entry.date, data.settings.monthStart);
+      if (period.isNotEmpty) data.month = period;
+    }
     notifyListeners();
     await persist();
   }

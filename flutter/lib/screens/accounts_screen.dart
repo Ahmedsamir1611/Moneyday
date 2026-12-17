@@ -140,6 +140,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         _AccountsHero(
           label: t.totalAcross,
           value: formatMoney(total),
+          valueNumber: total,
           currency: currencyLabel(_d.defaultCurrency, ar),
           note: t.accountsHint,
           negative: total < 0,
@@ -313,10 +314,14 @@ class _AccountsHero extends StatelessWidget {
     required this.note,
     required this.negative,
     required this.ar,
+    this.valueNumber,
   });
 
   final String label;
   final String value;
+
+  /// The total as a number, so the card counts up to it as the page opens.
+  final double? valueNumber;
   final String currency;
   final String note;
   final bool negative;
@@ -356,10 +361,19 @@ class _AccountsHero extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Directionality(
                     textDirection: TextDirection.ltr,
-                    child: Text(
-                      value,
-                      style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
-                    ),
+                    child: valueNumber == null
+                        ? Text(
+                            value,
+                            style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
+                          )
+                        : AnimatedAmount(
+                            value: valueNumber!,
+                            fromZeroOnFirst: true,
+                            builder: (BuildContext ctx, double v) => Text(
+                              formatMoney(v),
+                              style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
+                            ),
+                          ),
                   ),
                 ),
               ),

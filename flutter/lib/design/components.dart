@@ -245,6 +245,7 @@ class HeroCard extends StatelessWidget {
     required this.footValue,
     this.negative = false,
     this.contextLine,
+    this.valueNumber,
   });
 
   final String label;
@@ -257,6 +258,11 @@ class HeroCard extends StatelessWidget {
 
   /// A second line under the big number, so it never stands alone.
   final String? contextLine;
+
+  /// The same figure [value] shows, as a number. When it is here the card
+  /// counts up to it as the page opens, so the screen arrives with its number
+  /// rather than already holding it.
+  final double? valueNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +310,17 @@ class HeroCard extends StatelessWidget {
                         child: kid,
                       ),
                     ),
-                    child: Text(value, key: ValueKey<String>(value), style: MoneyText.hero(p)),
+                    child: valueNumber == null
+                        ? Text(value, key: ValueKey<String>(value), style: MoneyText.hero(p))
+                        : AnimatedAmount(
+                            value: valueNumber!,
+                            fromZeroOnFirst: true,
+                            builder: (BuildContext ctx, double v) => Text(
+                              formatMoney(v),
+                              key: ValueKey<String>(formatMoney(v)),
+                              style: MoneyText.hero(p),
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -755,7 +771,7 @@ class SectionHead extends StatelessWidget {
 
 /// One transaction row: plain glyph, title, sub, amount.
 class MoneyRow extends StatelessWidget {
-  const MoneyRow({super.key, required this.title, required this.sub, required this.amount, required this.isIncome, this.icon, this.iconColor, this.showTop = true, this.onTap, this.note = ''});
+  const MoneyRow({super.key, required this.title, required this.sub, required this.amount, required this.isIncome, this.icon, this.iconColor, this.showTop = true, this.onTap, this.onLongPress, this.selected = false, this.note = ''});
   final String title;
   final String sub;
   final String amount;
@@ -767,6 +783,13 @@ class MoneyRow extends StatelessWidget {
   final bool showTop;
   final VoidCallback? onTap;
 
+  /// A press and hold. On Activity it opens the row's own menu; nothing else
+  /// uses it yet.
+  final VoidCallback? onLongPress;
+
+  /// Ticked in a multi-selection: the row carries the accent and a check.
+  final bool selected;
+
   /// A second, smaller line under the amount. A charge on a credit card puts
   /// its due date here, in the same place and words the Accounts row uses.
   final String note;
@@ -777,7 +800,9 @@ class MoneyRow extends StatelessWidget {
     final Widget row = Container(
       constraints: const BoxConstraints(minHeight: 58),
       decoration: BoxDecoration(
-        border: showTop ? Border(top: BorderSide(color: p.ring)) : null,
+        color: selected ? kAccent.withValues(alpha: 0.14) : null,
+        border: showTop && !selected ? Border(top: BorderSide(color: p.ring)) : null,
+        borderRadius: selected ? BorderRadius.circular(12) : null,
       ),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -828,8 +853,13 @@ class MoneyRow extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return row;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: row);
+    if (onTap == null && onLongPress == null) return row;
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      behavior: HitTestBehavior.opaque,
+      child: row,
+    );
   }
 }
 
@@ -1158,7 +1188,15 @@ class Dock extends StatelessWidget {
                       Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          Icon(icons[i], size: 20, color: i == index ? kAccent : p.ink3),
+                          // The chosen tab lifts a little and grows a touch as
+                          // he moves, so the bar answers the tap instead of only
+                          // recolouring after it.
+                          AnimatedScale(
+                            scale: i == index ? 1.14 : 1,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutBack,
+                            child: Icon(icons[i], size: 20, color: i == index ? kAccent : p.ink3),
+                          ),
                           const SizedBox(height: 5),
                           FittedBox(
                             fit: BoxFit.scaleDown,
