@@ -195,6 +195,15 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                               ),
                         ),
                       ),
+                      // A solid floor under the dock: no row may read through the gap
+                      // beneath it or beside its rounded ends.
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 96 + bottomInset(context),
+                        child: ColoredBox(color: palette.canvas),
+                      ),
                       Dock(
                         labels: <String>[
                           t.home,

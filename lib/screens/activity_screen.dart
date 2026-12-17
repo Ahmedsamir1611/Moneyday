@@ -393,19 +393,20 @@ class _ActivityScreenState extends State<ActivityScreen> {
               tween: Tween<double>(begin: 0, end: 1),
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
-              builder: (BuildContext c, double v, Widget? child) => Opacity(
-                opacity: v,
-                child: Transform.translate(
-                  offset: Offset(0, 14 * (1 - v)),
-                  child: child,
-                ),
-              ),
+              // It slides, it does not fade: a half-transparent bar let the
+              // rows read through it, which reads as broken rather than glassy.
+              builder: (BuildContext c, double v, Widget? child) =>
+                  Transform.translate(
+                    offset: Offset(0, 14 * (1 - v)),
+                    child: child,
+                  ),
               child: Center(
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: Space.page),
                   padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
                   decoration: BoxDecoration(
-                    color: p.surface,
+                    // Solid, not frosted: nothing on the list may read through.
+                    color: p.bright ? p.surface : p.sheet,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: p.ring),
                     boxShadow: <BoxShadow>[
