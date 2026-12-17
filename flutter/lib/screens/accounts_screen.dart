@@ -452,7 +452,16 @@ class _AccountRow extends StatelessWidget {
               width: 38,
               height: 38,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+              // A bank's mark sits on a white plate, never on the tile: some of
+              // them are drawn in near-black (Telda's wordmark is pure black) and
+              // on a dark tile they disappeared. The detail page has always done
+              // this; the list and the picker now do it too, so a mark is legible
+              // in both themes without a variant of every asset.
+              decoration: BoxDecoration(
+                color: account.icon.startsWith('assets/') ? Colors.white : p.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.ring),
+              ),
               child: account.icon.startsWith('assets/')
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(6),
@@ -545,9 +554,13 @@ class _BankTile extends StatelessWidget {
               bank.initial,
               style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0),
             )
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.asset(bank.asset, width: 26, height: 26, fit: BoxFit.contain),
+          : Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(7)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: Image.asset(bank.asset, width: 26, height: 26, fit: BoxFit.contain),
+              ),
             ),
     );
   }
