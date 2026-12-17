@@ -97,6 +97,49 @@ class Entry {
     );
   }
 
+  /// The web app's own row for an entry, as the account document stores it:
+  /// `[id, yyyymmdd, type, amount, category, account, note, to, merchant, time,
+  /// tags]`. The type is 1 for money in, 2 for a transfer and 0 for money out,
+  /// and the category is either an id or a position in the categories list.
+  ///
+  /// A row that is not that shape returns null rather than a half-read entry:
+  /// a wrong row in his ledger is worse than a missing one.
+  static Entry? fromRow(List<dynamic> r, List<Category> cats) {
+    if (r.length < 6) return null;
+    final String compact = '${r[1]}';
+    if (compact.length != 8 || int.tryParse(compact) == null) return null;
+    // The web stores money in piasters; this app works in pounds.
+    final double amount = _num(r[3]).toDouble() / 100;
+    if (amount == 0) return null;
+    final dynamic rawCat = r[4];
+    String cat = '';
+    if (rawCat is String) {
+      cat = rawCat;
+    } else {
+      final int at = _num(rawCat).toInt();
+      if (at >= 0 && at < cats.length) cat = cats[at].id;
+    }
+    final String date = '${compact.substring(0, 4)}-${compact.substring(4, 6)}-${compact.substring(6)}';
+    final int type = _num(r[2]).toInt();
+    final String acct = _num(r[5]).toInt() > 0 ? '${_num(r[5]).toInt()}' : '';
+    final int to = r.length > 7 ? _num(r[7]).toInt() : 0;
+    final String tagsRaw = r.length > 10 ? '${r[10]}' : '';
+    return Entry(
+      id: _num(r[0]).toInt(),
+      date: date,
+      amount: amount,
+      type: type == 1 ? 'in' : (type == 2 ? 'xfer' : 'out'),
+      categoryId: cat,
+      accountId: acct,
+      toAccountId: to > 0 ? '$to' : '',
+      merchant: r.length > 8 ? '${r[8]}' : '',
+      description: r.length > 6 ? '${r[6]}' : '',
+      month: date.substring(0, 7),
+      time: r.length > 9 ? '${r[9]}' : '',
+      tags: tagsRaw.isEmpty ? const <String>[] : tagsRaw.split('|').where((String t) => t.isNotEmpty).toList(),
+    );
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'd': date,
@@ -152,6 +195,23 @@ class Account {
   /// cash | bank | wallet | card, the four kinds the live app offers.
   final String kind;
   final String icon;
+
+  /// The web app's row for an account: `[id, name, kind, opening]`, with a
+  /// numeric id. It carries no limit, icon or currency, so those stay at their
+  /// defaults rather than being invented.
+  static Account? fromRow(List<dynamic> r) {
+    if (r.length < 2) return null;
+    final int id = _num(r[0]).toInt();
+    final String name = '${r[1]}'.trim();
+    if (id <= 0 || name.isEmpty) return null;
+    final String kind = r.length > 2 ? '${r[2]}' : 'cash';
+    return Account(
+      id: '$id',
+      name: name,
+      kind: kind.isEmpty ? 'cash' : kind,
+      opening: _num(r.length > 3 ? r[3] : null).toDouble() / 100,
+    );
+  }
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
         currency: _str(j['cur']),
@@ -271,6 +331,20 @@ class Goal {
 
   double get progress => target <= 0 ? 0 : (saved / target).clamp(0, 1).toDouble();
 
+  /// The web app's row for a goal: `[id, name, target, saved]`.
+  static Goal? fromRow(List<dynamic> r) {
+    if (r.length < 2) return null;
+    final int id = _num(r[0]).toInt();
+    final String name = '${r[1]}'.trim();
+    if (id <= 0 || name.isEmpty) return null;
+    return Goal(
+      id: '$id',
+      name: name,
+      target: _num(r.length > 2 ? r[2] : null).toDouble() / 100,
+      saved: _num(r.length > 3 ? r[3] : null).toDouble() / 100,
+    );
+  }
+
   factory Goal.fromJson(Map<String, dynamic> j) => Goal(
         id: _str(j['id']),
         name: _str(j['name'] ?? j['n']),
@@ -319,6 +393,29 @@ class Bill {
   final String categoryId;
 
   bool isPaidFor(String month) => paidMonths.contains(month);
+
+  /// The web app's row for a bill: `[id, name, amount, day, account, sub,
+  /// paid months, paused, keys]`, with the paid months joined by `|`.
+  static Bill? fromRow(List<dynamic> r) {
+    if (r.length < 2) return null;
+    final int id = _num(r[0]).toInt();
+    final String name = '${r[1]}'.trim();
+    if (id <= 0 || name.isEmpty) return null;
+    final int day = _num(r.length > 3 ? r[3] : null).toInt().clamp(1, 31);
+    final String paidRaw = r.length > 6 ? '${r[6]}' : '';
+    final int acct = r.length > 4 ? _num(r[4]).toInt() : 0;
+    return Bill(
+      id: '$id',
+      name: name,
+      amount: _num(r.length > 2 ? r[2] : null).toDouble() / 100,
+      day: day,
+      accountId: acct > 0 ? '$acct' : '',
+      sub: r.length > 5 && _num(r[5]).toInt() == 1,
+      paidMonths: paidRaw.isEmpty ? const <String>[] : paidRaw.split('|').where((String m) => m.isNotEmpty).toList(),
+      paused: r.length > 7 && _num(r[7]).toInt() == 1,
+      categoryId: r.length > 8 ? '${r[8]}' : '',
+    );
+  }
 
   Bill copyWith({List<String>? paidMonths, bool? paused, String? skippedMonth, double? amount, String? categoryId}) => Bill(
         id: id,

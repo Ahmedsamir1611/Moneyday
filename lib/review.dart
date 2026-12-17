@@ -101,3 +101,7 @@ bool reviewOnboard = false;
 /// Review hook: `?multicur=1` adds one account held in dollars, so the
 /// per-currency split can be looked at without inventing data by hand.
 bool reviewMultiCurrency = false;
+
+/// Review only: opens the edit sheet for the account with this id, so the
+/// delete action can be looked at without tapping through the list.
+String reviewEditAccount = '';

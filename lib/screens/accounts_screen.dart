@@ -40,6 +40,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
         if (mounted) _openAccount(null);
       });
     }
+    if (reviewEditAccount.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final Account a in widget.store.data.accounts) {
+          if (a.id == reviewEditAccount) {
+            _openAccount(a);
+            return;
+          }
+        }
+      });
+    }
     if (reviewGoalSheet.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openGoal(null);
@@ -801,6 +812,37 @@ class _AccountSheetState extends State<_AccountSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Deleting an account is a real removal, so it asks first, names the account
+  /// and says how many entries go with it. It is written to the account's copy
+  /// like any other change: if the write does not land, the account comes back
+  /// and the sheet says so.
+  Future<void> _deleteAccount(Palette p, MoneyStrings t) async {
+    final Account? account = widget.account;
+    if (account == null) return;
+    final int count = widget.store.entriesInAccount(account.id);
+    final bool go = await showDialog<bool>(
+          context: context,
+          builder: (BuildContext ctx) => Directionality(
+            textDirection: widget.ar ? TextDirection.rtl : TextDirection.ltr,
+            child: AlertDialog(
+              backgroundColor: p.sheet,
+              title: Text(t.deleteAccount, style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.3, tracking: 0)),
+              content: Text(t.deleteAccountConfirm(account.name, count), style: MoneyText.base(p, size: 13.5, w: FontWeight.w500, color: p.ink2, height: 1.4, tracking: 0)),
+              actions: <Widget>[
+                TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(t.cancel)),
+                TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(t.delete, style: TextStyle(color: p.neg))),
+              ],
+            ),
+          ),
+        ) ??
+        false;
+    if (!go) return;
+    final String? error = await widget.store.deleteAccountEverywhere(account.id);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    widget.store.showToast(error ?? t.deletedToast);
+  }
+
   @override
   Widget build(BuildContext context) {
     final Palette p = widget.p;
@@ -954,6 +996,21 @@ class _AccountSheetState extends State<_AccountSheet> {
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
                 Text(_error, style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.neg, height: 1.3, tracking: 0)),
+              ],
+              if (widget.account != null) ...<Widget>[
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => _deleteAccount(p, t),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    child: Text(
+                      t.deleteAccount,
+                      style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0),
+                    ),
+                  ),
+                ),
               ],
               const SizedBox(height: 18),
               Row(

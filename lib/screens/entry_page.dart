@@ -446,9 +446,10 @@ class _EntryPageState extends State<EntryPage> {
 
   Future<void> _delete() async {
     final MoneyStrings t = widget.t;
-    await widget.store.deleteEntry(widget.entry!.id);
-    if (mounted) Navigator.of(context).pop();
-    widget.store.showToast(t.deletedToast);
+    final String? error = await widget.store.deleteEntryEverywhere(widget.entry!.id);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    widget.store.showToast(error ?? t.deletedToast);
   }
 
   String _title(MoneyStrings t) {

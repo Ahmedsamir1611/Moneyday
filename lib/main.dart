@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -66,6 +68,7 @@ Future<void> main() async {
   reviewAddBillDay = int.tryParse(q['addbill'] ?? '') ?? 0;
   reviewBudgetEdit = q['budgetedit'] == '1';
   reviewAccountSheet = q['accountsheet'] == '1';
+  reviewEditAccount = q['editaccount'] ?? '';
   reviewPayRent = q['payrent'] == '1';
   reviewMonthStart = int.tryParse(q['monthstart'] ?? '') ?? 0;
   reviewPending = int.tryParse(q['pending'] ?? '') ?? 0;
@@ -210,8 +213,22 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       }
       if (rq['gate'] == '1') _store.session = '';
       if (rq['guest'] == '1') _store.enterGuest();
-      // Design review of the screens behind the gate, on the seed.
-      if (rq['demo'] == '1') _store.session = 'account';
+      // Design review of the screens behind the gate, on the seed. The seed is
+      // built here and nowhere else, so no launch can start on it.
+      if (rq['demo'] == '1') {
+        _store.loadDemo();
+        _store.session = 'account';
+      }
+      // Review hook: ?document=/file.json draws an account document that was
+      // read elsewhere, so the read can be checked against real rows.
+      final String docPath = rq['document'] ?? '';
+      if (docPath.isNotEmpty) {
+        http.get(Uri.parse(docPath)).then((http.Response r) {
+          if (r.statusCode != 200) return;
+          final dynamic j = jsonDecode(r.body);
+          if (j is Map<String, dynamic>) _store.applyAccountDocument(j);
+        }).catchError((Object _) {});
+      }
       // Review hook: ?lock=1 sets a passcode and locks, so the lock screen can
       // be looked at without one being on the phone.
       // Review hook: pretend the account is connected, so the signed-in-only
@@ -230,6 +247,11 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       // last launch cached.
       if (_store.session == 'account' && _store.accountToken.isNotEmpty && _store.accountToken != 'review') {
         _store.loadFromAccount();
+      }
+      // The badge comes from the account's own record, so a launch asks it
+      // once, whether or not the ledger could be read.
+      if (_store.accountToken.isNotEmpty && _store.accountToken != 'review') {
+        _store.refreshAccountRecord();
       }
       // The phone's bill notices are rebuilt from the bills on every launch, so
       // they survive a reboot and follow anything paid or paused elsewhere.
