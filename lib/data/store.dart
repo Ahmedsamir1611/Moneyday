@@ -435,6 +435,7 @@ class MoneyStore extends ChangeNotifier {
         local: local,
         removed: removedRows,
         settingsChanged: settingsChanged,
+        newRows: newRows,
       );
       // The guard, per key that is actually being written: nothing goes up that
       // would remove a row the account holds, or change a setting he did not
@@ -498,6 +499,7 @@ class MoneyStore extends ChangeNotifier {
     serverRev = wrote.rev;
     settingsChanged.clear();
     removedRows.clear();
+    newRows.clear();
     return null;
   }
 
@@ -1359,6 +1361,14 @@ class MoneyStore extends ChangeNotifier {
   /// deletes, which would be worse than the bug it fixes.
   final Map<String, Set<String>> removedRows = <String, Set<String>>{};
 
+  /// Rows he made on this device since the account was last written. Only these
+  /// are additions the save may carry: everything else on the phone is a cache.
+  final Map<String, Set<String>> newRows = <String, Set<String>>{};
+
+  void noteNewRow(String key, String id) {
+    newRows.putIfAbsent(key, () => <String>{}).add(id);
+  }
+
   void noteRemoval(String key, String id) {
     removedRows.putIfAbsent(key, () => <String>{}).add(id);
   }
@@ -1668,6 +1678,7 @@ class MoneyStore extends ChangeNotifier {
       data.entries[i] = entry;
     } else {
       data.entries.add(entry);
+      noteNewRow('entries', '${entry.id}');
     }
     // Adding an entry takes him to the period he just wrote into; editing one
     // leaves the screen where it was. And the period is the one that CONTAINS
@@ -1725,6 +1736,7 @@ class MoneyStore extends ChangeNotifier {
       data.accounts[i] = account;
     } else {
       data.accounts.add(account);
+      noteNewRow('accounts', account.id);
     }
     notifyListeners();
     await persist();
@@ -1736,6 +1748,7 @@ class MoneyStore extends ChangeNotifier {
       data.goals[i] = goal;
     } else {
       data.goals.add(goal);
+      noteNewRow('goals', goal.id);
     }
     notifyListeners();
     await persist();

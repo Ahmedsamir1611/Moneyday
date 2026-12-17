@@ -456,6 +456,7 @@ Map<String, dynamic> payloadForWrite({
   required Map<String, dynamic> local,
   Map<String, Set<String>> removed = const <String, Set<String>>{},
   Set<String> settingsChanged = const <String>{},
+  Map<String, Set<String>> newRows = const <String, Set<String>>{},
 }) {
   final Map<String, dynamic> out = <String, dynamic>{...rawRemote};
   for (final String key in local.keys) {
@@ -465,8 +466,16 @@ Map<String, dynamic> payloadForWrite({
     final bool hasRemoval = (removed[key] ?? const <String>{}).isNotEmpty;
     if (!differs && !hasRemoval)
       continue; // untouched: the account's own value goes back
+    // Only what he changed here travels. The device store is a display cache:
+    // a row it holds that the account does not have, and that he did not touch,
+    // is not a change and is not sent. That is the difference between "the
+    // phone's picture merged with the account" and "the account's copy plus his
+    // change", and it is what keeps a stale phone from adding rows back.
+    final dynamic onlyHisChanges = mine is List && theirs is List
+        ? _changedRows(mine, theirs, newRows[key] ?? const <String>{})
+        : mine;
     Map<String, dynamic> one = mergePayload(
-      <String, dynamic>{key: mine},
+      <String, dynamic>{key: onlyHisChanges},
       <String, dynamic>{key: theirs},
       settingsChanged: settingsChanged,
     );
@@ -479,4 +488,68 @@ Map<String, dynamic> payloadForWrite({
     );
   }
   return out;
+}
+
+/// The rows in the device's list that are his changes to the account's copy: a
+/// row the account does not have, or a row whose content differs from the
+/// account's. A row the account has and the device has not touched is not a
+/// change, so it never travels.
+List<dynamic> _changedRows(
+  List<dynamic> mine,
+  List<dynamic> theirs,
+  Set<String> madeHere,
+) {
+  final Map<String, dynamic> byId = <String, dynamic>{};
+  for (final dynamic row in theirs) {
+    final String id = _idAny(row);
+    if (id.isNotEmpty) byId[id] = row;
+  }
+  final List<dynamic> out = <dynamic>[];
+  for (final dynamic row in mine) {
+    final String id = _idAny(row);
+    if (id.isEmpty) continue;
+    final dynamic have = byId[id];
+    if (have == null) {
+      // A row the account does not have is only his if he made it here. A row
+      // that was already in the cache and that he never touched is a leftover
+      // of an old copy, and it does not travel: the phone is a screen, not a
+      // second ledger.
+      if (madeHere.contains(id)) out.add(row);
+      continue;
+    }
+    if (jsonEncode(_normalise(row)) != jsonEncode(_normalise(have))) {
+      out.add(row); // a row he changed here
+    }
+  }
+  return out;
+}
+
+/// A row reduced to what the two shapes agree on, so a web row and an app row
+/// for the same purchase are not counted as a change just because they are
+/// stored differently.
+Map<String, dynamic> _normalise(dynamic row) {
+  if (row is Map) {
+    return <String, dynamic>{
+      'id': '${row['id']}',
+      'd': '${row['d'] ?? ''}',
+      'a': _numish(row['a']),
+      't': '${row['t'] ?? ''}',
+      'c': '${row['c'] ?? ''}',
+      'ac': '${row['ac'] ?? ''}',
+      'm': '${row['m'] ?? ''}',
+    };
+  }
+  if (row is List) {
+    final int t = _numish(row.length > 2 ? row[2] : 0).toInt();
+    return <String, dynamic>{
+      'id': '${row[0]}',
+      'd': '${row.length > 1 ? row[1] : ''}',
+      'a': _numish(row.length > 3 ? row[3] : 0) / 100,
+      't': t == 1 ? 'in' : (t == 2 ? 'xfer' : 'out'),
+      'c': '${row.length > 4 ? row[4] : ''}',
+      'ac': '${row.length > 5 ? row[5] : ''}',
+      'm': '${row.length > 8 ? row[8] : ''}',
+    };
+  }
+  return <String, dynamic>{};
 }
