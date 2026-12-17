@@ -597,8 +597,11 @@ class Settings {
     this.currency = 'EGP',
     this.theme = 'dark',
     this.accent = 'indigo',
-    this.name = 'Ahmed Samir',
-    this.phone = '+20 100 000 0000',
+    // A new account starts with nothing invented: no name, no phone. Anything
+    // already stored on an existing account is read from its own document and
+    // is untouched by these defaults.
+    this.name = '',
+    this.phone = '',
     this.email = '',
     this.emailVerified = false,
     this.monthStart = 1,
@@ -669,8 +672,8 @@ class Settings {
     currency: _str(j['cur'], 'EGP'),
     theme: _str(j['theme'], 'dark'),
     accent: _str(j['accent'], 'indigo'),
-    name: _str(j['name'], 'Ahmed Samir'),
-    phone: _str(j['phone'], '+20 100 000 0000'),
+    name: _str(j['name'], ''),
+    phone: _str(j['phone'], ''),
     email: _str(j['email'], ''),
     emailVerified: j['verified'] == true,
     monthStart: j['monthStart'] is num
@@ -813,14 +816,30 @@ class MoneyData {
     return total;
   }
 
+  /// What the budgeted money has cost so far. A row counts when its own
+  /// category has a limit or when a category above it does: a limit set on Food
+  /// covers what was spent on Groceries, otherwise a parent budget reads zero
+  /// spent while the money is sitting under its own children.
   double get budgetSpent {
     double spent = 0;
     for (final Entry e in monthEntries) {
       if (e.isIncome) continue;
-      if ((budgets[e.categoryId] ?? 0) <= 0) continue;
+      if (!_underABudget(e.categoryId)) continue;
       spent += e.amount;
     }
     return spent;
+  }
+
+  /// Whether a category, or any category above it, carries a limit.
+  bool _underABudget(String categoryId) {
+    String id = categoryId;
+    for (int guard = 0; guard < 8 && id.isNotEmpty; guard++) {
+      if ((budgets[id] ?? 0) > 0) return true;
+      final Category? c = categoryOf(id);
+      if (c == null) return false;
+      id = c.group;
+    }
+    return false;
   }
 
   /// The largest single payments of the cycle, biggest first. Transfers are not

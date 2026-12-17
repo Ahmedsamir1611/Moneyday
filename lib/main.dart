@@ -287,7 +287,7 @@ class _MoneydayAppState extends State<MoneydayApp>
       // parts of Settings can be looked at. It never calls the account.
       if (rq['signedin'] == '1') {
         _store.accountToken = 'review';
-        _store.accountEmail = 'ahmed@example.com';
+        _store.accountEmail = 'you@example.com';
       }
       if (rq['lock'] == '1') {
         // `&bio=1` turns the fingerprint on as well, so the state where it is
@@ -381,7 +381,7 @@ class _MoneydayAppState extends State<MoneydayApp>
         // The real flow always arrives with the address the account was made
         // with; the demo store has none, so the capture shows that address.
         _store.data.settings = _store.data.settings.copyWith(
-          email: 'ahmed@example.com',
+          email: 'you@example.com',
         );
       }
       if (reviewSmsSim) {

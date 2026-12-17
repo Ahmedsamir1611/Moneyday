@@ -25,7 +25,7 @@ Future<MoneyStore> _store() async {
   return s;
 }
 
-Entry _e(int id, double amount, {String currency = ''}) => Entry(
+Entry _e(int id, double amount) => Entry(
   id: id,
   date: '2026-12-10',
   amount: amount,

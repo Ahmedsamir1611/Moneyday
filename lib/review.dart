@@ -146,6 +146,6 @@ String reviewCatWalk = '';
 String reviewEditAccount = '';
 
 /// Review only: builds the Home hero for a design check. 'over' is his own
-/// numbers - 149.15 across accounts, over by 2,782.46 of 10,092.00 income, day
+/// numbers - a period over its income, on a 30 day cycle, day
 /// 23 of 30 - and 'left' is the same accounts in a period that has money left.
 String reviewHero = '';

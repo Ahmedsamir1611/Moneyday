@@ -75,7 +75,7 @@ class _ResetSheetState extends State<_ResetSheet> {
       _sent = true;
       // Review hook only: a sample address, so the "which inbox" line can be
       // seen without sending anything.
-      _email.text = 'user3@example.com';
+      _email.text = 'you@example.com';
       _codeDies = DateTime.now().add(const Duration(minutes: 8, seconds: 12));
       _resendAt = DateTime.now().add(const Duration(seconds: 45));
     }

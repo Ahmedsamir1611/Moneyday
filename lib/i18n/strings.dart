@@ -834,6 +834,13 @@ class MoneyStrings {
 
   String get profileTitle => ar ? 'الملف' : 'Profile';
   String get photoAdd => ar ? 'صورة' : 'Photo';
+  // A new account has no name and no phone until he adds them: the app does
+  // not invent either.
+  String get profileAddName => ar ? 'ضيف اسمك' : 'Add your name';
+  String get profileAddPhone => ar ? 'ضيف رقمك' : 'Add your phone';
+  String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
+  String get profileNameLabel => ar ? 'الاسم' : 'Name';
+  String get profilePhoneLabel => ar ? 'رقم الموبايل' : 'Phone';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
   String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';
   String get photoRemove => ar ? 'امسح الصورة' : 'Remove the picture';

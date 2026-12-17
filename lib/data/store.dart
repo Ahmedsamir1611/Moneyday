@@ -157,14 +157,14 @@ class MoneyStore extends ChangeNotifier {
 
   /// Review only: the ledger behind the Home hero design check.
   ///
-  /// 'over' is his own screen - 149.15 across accounts, income 10,092.00, spent
-  /// 12,874.46, so the period is 2,782.46 over, on day 23 of a 30 day cycle.
-  /// 'left' is the same 149.15 with a period that has money left.
+  /// 'over' is a period that has spent more than it earned. 'left' is the same
+  /// ledger with money left. The figures are made up for the design check; no
+  /// real account's numbers are baked into the source.
   void loadHeroReview(String mode) {
     final String m = currentMonth();
     final bool over = mode != 'left';
-    final double opening = over ? 2931.61 : -1850.85;
-    final double spent = over ? 12874.46 : 8092.0;
+    final double opening = over ? 2000.0 : -1500.0;
+    final double spent = over ? 12000.0 : 8000.0;
     data = MoneyData(
       settings: Settings(monthStart: 25),
       month: periodKeyOf(DateTime.now(), 25),
@@ -182,7 +182,7 @@ class MoneyStore extends ChangeNotifier {
         Entry(
           id: 1,
           date: '$m-10',
-          amount: 10092,
+          amount: 10000,
           type: 'in',
           categoryId: 'salary',
           accountId: 'a1',
@@ -802,6 +802,17 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// His picture, or an empty string to go back to his initial.
+  /// His name and phone. Nothing is filled in for him: an empty string clears
+  /// the field, and a value he types is what the app shows from then on.
+  Future<void> setProfile({String? name, String? phone}) async {
+    data.settings = data.settings.copyWith(name: name, phone: phone);
+    // A name he typed here is a change of his, so it travels to the account.
+    settingsChanged.add('name');
+    settingsChanged.add('phone');
+    notifyListeners();
+    await persist();
+  }
+
   Future<void> setAvatar(String base64Jpeg) async {
     data.settings = data.settings.copyWith(avatar: base64Jpeg);
     notifyListeners();
