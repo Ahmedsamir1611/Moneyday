@@ -20,6 +20,7 @@ import 'i18n/strings.dart';
 import 'review.dart';
 import 'screens/lock_page.dart';
 import 'screens/onboarding_page.dart';
+import 'screens/auto_added_sheet.dart';
 import 'screens/reminder_ask.dart';
 import 'screens/signin_page.dart';
 import 'shell.dart';
@@ -220,6 +221,17 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
       }
       // Review hook: ?hero=over|left draws the Home hero for a design check.
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
+      // A build before this one wrote bank messages into the ledger on its own.
+      // The list of what it wrote is offered once, on the first launch that can
+      // show it, so he does not have to hunt for rows he recognises.
+      if (_store.pendingAutoCleanup) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          final BuildContext? c = _navKey.currentContext;
+          if (c == null) return;
+          await _store.markAutoCleanupSeen();
+          if (c.mounted) showAutoAddedSheet(c, _store);
+        });
+      }
       // Review hook: ?document=/file.json draws an account document that was
       // read elsewhere, so the read can be checked against real rows.
       final String docPath = rq['document'] ?? '';

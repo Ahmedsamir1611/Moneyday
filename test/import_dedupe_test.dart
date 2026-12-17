@@ -59,14 +59,29 @@ void main() {
     expect(got.length, 2);
   });
 
-  test('the held list keeps two shops on the same day as two rows', () async {
+  test('two shops, same day, same amount, same account are one transaction to the web key', () async {
+    // The web's identity for a transaction is date + direction + amount +
+    // account, with the merchant out of it: the parent ruled that this is the
+    // key that has been in his hands, and that the reference number is what
+    // tells two same-shaped purchases apart. This test used to assert the
+    // merchant-separated behaviour; it now asserts the web's.
     final MoneyStore store = await _store();
     final DateTime now = DateTime.now();
     await store.ingestSms(<SmsMessage>[
       SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 250.00 at SPINNEYS on 14/12/2026.', date: now, isOtpOnly: false),
       SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 250.00 at CARREFOUR on 14/12/2026.', date: now, isOtpOnly: false),
     ]);
-    expect(store.data.entries.length, 2);
+    expect(store.data.entries.length, 1);
+  });
+
+  test('a reference number tells two same-shaped purchases apart', () async {
+    final MoneyStore store = await _store();
+    final DateTime now = DateTime.now();
+    await store.ingestSms(<SmsMessage>[
+      SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 250.00 at SPINNEYS ref 8841 on 14/12/2026.', date: now, isOtpOnly: false),
+      SmsMessage(address: 'CIB', body: 'CIB: Purchase of EGP 250.00 at CARREFOUR ref 8842 on 14/12/2026.', date: now, isOtpOnly: false),
+    ]);
+    expect(store.data.entries.length, 2, reason: 'two different references are two purchases');
   });
 
   test('the held list still collapses the same text twice', () async {

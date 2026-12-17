@@ -173,6 +173,9 @@ class _AutomationPageState extends State<_AutomationPage> {
   bool _importDemo = false;
 
   Future<void> _read() async {
+    // The switch is real: with it off the page reads nothing and writes
+    // nothing. It used to read and ingest on every open regardless.
+    if (!_running) return;
     setState(() => _reading = true);
     await SmsInbox.refreshPermission();
     if (SmsInbox.granted) {
@@ -180,7 +183,7 @@ class _AutomationPageState extends State<_AutomationPage> {
       // The same call the device side makes: what it reads goes through the
       // one pipeline, which writes what it understands and holds what it does
       // not.
-      final SmsIngestReport report = await widget.store.ingestSms(got);
+      final SmsIngestReport report = await widget.store.ingestSms(got, fromInbox: true);
       if (!mounted) return;
       setState(() => _reading = false);
       if (report.total > 0) widget.store.showToast(MoneyStrings(widget.store.uiLang).smsReport(report.written, report.held));

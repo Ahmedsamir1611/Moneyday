@@ -31,6 +31,7 @@ class Entry {
     this.time = '',
     this.tags = const <String>[],
     this.billId = '',
+    this.source = '',
   });
 
   final int id;
@@ -51,6 +52,12 @@ class Entry {
   /// own. An empty value means no bill, which is most entries.
   final String billId;
 
+  /// What wrote this row when it was not his own typing: 'sms' for a row the
+  /// automation made out of a bank message, empty for everything else. It is
+  /// the only way to tell an automation row from his, so it is written from
+  /// now on and never invented for rows that predate it.
+  final String source;
+
   bool get isIncome => type == 'in';
   bool get isTransfer => type == 'xfer';
 
@@ -70,6 +77,7 @@ class Entry {
         time: time,
         tags: tags,
         billId: billId,
+        source: source,
       );
 
   factory Entry.fromJson(Map<String, dynamic> j) {
@@ -94,6 +102,7 @@ class Entry {
       time: _str(j['tm']),
       tags: (j['tags'] is List) ? (j['tags'] as List).map((e) => '$e').toList() : const <String>[],
       billId: _str(j['bill']),
+      source: _str(j['src']),
     );
   }
 
@@ -153,6 +162,7 @@ class Entry {
         'tm': time,
         'tags': tags,
         if (billId.isNotEmpty) 'bill': billId,
+        if (source.isNotEmpty) 'src': source,
       };
 }
 

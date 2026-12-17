@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../data/reminders.dart';
+import 'auto_added_sheet.dart';
 import '../design/motion.dart';
 
 import 'package:flutter/material.dart';
@@ -483,10 +484,33 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         const SizedBox(height: 10),
         _accentRow(p),
         const SizedBox(height: 22),
-        Text(t.remindersLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        _remindersRow(p, t),
-        const SizedBox(height: 22),
+        if (store.autoWrittenEntries.isNotEmpty) ...<Widget>[
+          Text(t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () => showAutoAddedSheet(context, store),
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: p.ring),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(t.autoAddedBody,
+                        style: MoneyText.base(p, size: 12, color: p.ink2, height: 1.35, tracking: 0)),
+                  ),
+                  const SizedBox(width: 10),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: p.ink3),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+        ],
         Text(t.countryCurrencyLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         Row(
@@ -789,82 +813,7 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
 
   /// Reminders say what is true rather than what we hope: whether the
   /// permission is granted, and when the next nudge is due.
-  Widget _remindersRow(Palette p, MoneyStrings t) {
-    final bool on = Reminders.granted;
-    final DateTime? next = Reminders.nextDue;
-    final String when = next == null
-        ? ''
-        : '${next.hour.toString().padLeft(2, '0')}:${next.minute.toString().padLeft(2, '0')}';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
-      child: Row(
-        children: <Widget>[
-          Icon(on ? Icons.notifications_active_rounded : Icons.notifications_off_rounded, size: 19, color: on ? p.ink2 : p.ink3),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(on ? t.remindersOn : t.remindersOff,
-                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
-                const SizedBox(height: 3),
-                Text(
-                    on && when.isNotEmpty
-                        ? t.remindersNext(when)
-                        : (!Reminders.canAsk ? t.remindersBlocked : t.remindersOffBody),
-                    style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.25, tracking: 0)),
-                // If the phone side reported a failure, say it rather than
-                // leaving a button that looks dead.
-                if (Reminders.lastError.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 3),
-                  Text(Reminders.lastError,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(p, size: 10.5, w: FontWeight.w500, color: p.warn, height: 1.25, tracking: 0)),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () async {
-              if (on) {
-                await Reminders.scheduleAll();
-                if (mounted) setState(() {});
-                store.showToast(t.remindersToastOn);
-                return;
-              }
-              if (!Reminders.canAsk) {
-                // Android has stopped showing the prompt, so asking again would
-                // do nothing at all. Send him to the page that can change it.
-                await Reminders.openSystemSettings();
-                if (mounted) setState(() {});
-                return;
-              }
-              final bool ok = await Reminders.ask();
-              if (mounted) setState(() {});
-              store.showToast(ok ? t.remindersToastOn : t.remindersToastOff);
-            },
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: on ? p.surface2 : kAccent,
-                borderRadius: BorderRadius.circular(Radii.control),
-                border: Border.all(color: on ? p.ring : kAccent),
-              ),
-              child: Text(
-                  on
-                      ? t.remindersRearm
-                      : (Reminders.canAsk ? t.remindersEnable : t.remindersOpenSettings),
-                  style: MoneyText.base(p, size: 12, w: FontWeight.w700, height: 1.1, tracking: 0, color: on ? p.ink2 : Colors.white)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+
 
   /// The accents as colour rather than names: one swatch each, the one in use
   /// ringed and ticked. Tapping one repaints the whole app at once, this page

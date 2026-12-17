@@ -37,6 +37,7 @@ class MoneyStore extends ChangeNotifier {
   /// writes into, the messages it could not read, and which message became
   /// which entry.
   static const String kSms = 'money-tracker.sms.v1';
+  static const String kAutoCleanupSeen = 'money-tracker.autoCleanupSeen.v1';
 
   /// What the app opens on. Empty means the gate: sign in, or choose guest.
   static const String kSession = 'money-tracker.session.v1';
@@ -715,6 +716,10 @@ class MoneyStore extends ChangeNotifier {
         // rather than from a guess.
       }
     }
+    // A build before this one wrote messages into the ledger on its own. Its
+    // map is the only record of which rows those were, so the list is built
+    // from it and offered once, on the first launch that can show it.
+    pendingAutoCleanup = (prefs.getString(kAutoCleanupSeen) ?? '').isEmpty && sms.written.isNotEmpty;
     session = prefs.getString(kSession) ?? '';
     // A real account never holds the demo seed. What an earlier build put
     // there is dropped here, on the first launch of this one, so he does not
@@ -1096,6 +1101,42 @@ class MoneyStore extends ChangeNotifier {
   /// round trip per row and a half-finished list if the network gave up in the
   /// middle. This removes them all from the account's copy in a single write,
   /// and puts every one of them back if that write does not land.
+  /// The rows the automation wrote, found through the only record that knows:
+  /// its own map of transaction key to entry id. A row it made is shaped
+  /// exactly like one he typed, so nothing else could tell them apart.
+  List<Entry> get autoWrittenEntries {
+    final Set<int> ids = sms.written.values.toSet();
+    final List<Entry> out = <Entry>[
+      for (final Entry e in data.entries)
+        if (ids.contains(e.id)) e,
+    ]..sort((Entry a, Entry b) => a.date.compareTo(b.date));
+    return out;
+  }
+
+  /// True on the first launch that can offer the list, so he is told what the
+  /// automation added instead of having to go looking for rows he recognises.
+  bool pendingAutoCleanup = false;
+
+  Future<void> markAutoCleanupSeen() async {
+    pendingAutoCleanup = false;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kAutoCleanupSeen, '1');
+    notifyListeners();
+  }
+
+  /// Removes every row the automation wrote, in one write, on the account's
+  /// copy as well as here.
+  Future<int> removeAutoWrittenEntries() async {
+    final List<int> ids = autoWrittenEntries.map((Entry e) => e.id).toList();
+    if (ids.isEmpty) return 0;
+    await deleteEntriesEverywhere(ids);
+    sms.written.clear();
+    sms.collapsed.clear();
+    await _persist();
+    notifyListeners();
+    return ids.length;
+  }
+
   Future<String?> deleteEntriesEverywhere(List<int> ids) async {
     if (ids.isEmpty) return null;
     final Set<int> going = ids.toSet();
@@ -1340,8 +1381,18 @@ class MoneyStore extends ChangeNotifier {
   /// own identity (day, minute, amount, direction, card), the sender and the
   /// merchant. The merchant is what keeps two purchases of the same amount on
   /// the same card on the same day apart.
-  String smsTxKey(SmsReading r, String sender) =>
-      '${r.dedupeKey}|$sender|${r.merchant.toLowerCase()}';
+  /// One transaction, one key, whoever texted it: the bank and the wallet
+  /// describing the same purchase used to make two keys and two rows because
+  /// the sender was in the key. It is not any more.
+  /// The reference number a message carries, when it carries one. It is the
+  /// strongest identity a transaction has, and the web app uses it the same
+  /// way: a message with a ref is matched by the ref before anything else.
+  String _smsRef(String body) {
+    final RegExpMatch? m = RegExp(r'ref(?:erence)?[:\s]+([A-Za-z0-9]{4,})', caseSensitive: false).firstMatch(body);
+    return m == null ? '' : m.group(1)!;
+  }
+
+  String smsTxKey(SmsReading r) => '${r.dedupeKey}|${r.merchant.toLowerCase()}';
 
   /// This is the web page's import: it shows what it understood, marks what is
   /// already in the ledger, and waits for him to tick. A message whose sender is
@@ -1382,7 +1433,7 @@ class MoneyStore extends ChangeNotifier {
           ? m.date
           : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
       final String date = '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
-      final String dk = smsTxKey(r, key);
+      final String dk = smsTxKey(r);
       if (r.merchant.isNotEmpty) {
         final String tx = '$date|${r.amount.toStringAsFixed(2)}|${r.outgoing ? 'out' : 'in'}|${r.merchant.toLowerCase()}';
         final String? firstKey = seenTx[tx];
@@ -1451,7 +1502,7 @@ class MoneyStore extends ChangeNotifier {
   /// message it cannot read is held, with the reader's own reason, until he
   /// teaches it. A sender never seen before makes its own account, named from
   /// the message, so the Accounts list and this page show one model.
-  Future<SmsIngestReport> ingestSms(List<SmsMessage> messages) async {
+  Future<SmsIngestReport> ingestSms(List<SmsMessage> messages, {bool fromInbox = false}) async {
     int written = 0;
     // What this read recorded, for the one notice at the end. Only messages
     // that arrived a few minutes ago qualify: an import of old messages is not
@@ -1465,6 +1516,11 @@ class MoneyStore extends ChangeNotifier {
     // A message whose sender is on no bank's list is not stale news: it is one
     // he has not linked yet, so it stays until he links or discards it.
     sms.held.removeWhere((HeldSms h) => h.at.isBefore(cutoff) && h.reason != 'sender not allowed');
+    // Arming: the first read of any kind sets the line between history and
+    // news. Everything older goes to the import list for him to pick from and
+    // is never written on its own, which is the bug he found - opening the page
+    // read his whole message store and wrote it into his ledger.
+    sms.armedAt ??= DateTime.now();
     // The bank list has to know about an account he just added before the
     // first message that names it arrives.
     seedAutoBanks();
@@ -1554,7 +1610,11 @@ class MoneyStore extends ChangeNotifier {
 
       // Where it goes: the account the message names, else the sender he
       // linked, else the account the bank is pointed at.
-      String accountId = match.account?.id ?? src?.accountId ?? '';
+      // The sender is the routing table: each account knows the senders that
+      // write into it. The message body is the fallback, for the case where a
+      // sender could belong to more than one account and the last four digits
+      // say which. The merchant decides nothing about the account.
+      String accountId = src?.accountId ?? match.account?.id ?? '';
       if (accountId.isEmpty && bank != null) accountId = bank.accountId;
 
       // Who may be read: a sender he linked, a sender on a bank's list, or an
@@ -1625,7 +1685,7 @@ class MoneyStore extends ChangeNotifier {
 
       // The same transaction twice - the bank's SMS and the wallet's - is one
       // entry, and the count says how many messages it came from.
-      final String dk = smsTxKey(r, key);
+      final String dk = smsTxKey(r);
       final int? existingId = sms.written[dk];
       if (existingId != null && data.entries.any((Entry e) => e.id == existingId)) {
         sms.collapsed[dk] = (sms.collapsed[dk] ?? 1) + 1;
@@ -1639,9 +1699,66 @@ class MoneyStore extends ChangeNotifier {
           ? m.date
           : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
       final String merchant = r.merchant.isNotEmpty ? r.merchant : r.bankName;
+      // Identity is date, direction, amount and account; the merchant decides
+      // the category. But a row with no merchant at all is not written: it
+      // goes to the unread list for him to teach, which is his own rule.
+      if (merchant.trim().isEmpty) {
+        final bool alreadyHeld = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        if (!alreadyHeld) {
+          sms.held.add(HeldSms(
+            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+            sender: m.address,
+            body: m.body,
+            at: m.date,
+            reason: 'no merchant',
+            amount: amount,
+            currency: r.currency,
+            merchant: '',
+          ));
+          held++;
+        }
+        continue;
+      }
+      // History is not news. A message older than the moment automation was
+      // armed, read in a bulk pass over the inbox, is his import list's
+      // business and is never written on its own. A message the phone hands
+      // over as it arrives is news by definition and is not gated.
+      if (fromInbox && when.isBefore(sms.armedAt!)) continue;
+      final String dateStr = '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
+      // The ledger is the authority on what is already there, whatever shape
+      // the row came in and whoever made it. The same day, the same amount, the
+      // same direction and the same merchant is the same purchase: it is not
+      // written a second time, and the automation remembers the row it found so
+      // the next copy of that message collapses into it.
+      final String ref = _smsRef(m.body);
+      final int? refId = ref.isEmpty ? null : sms.refs[ref];
+      final Entry? twin = refId != null && data.entries.any((Entry e) => e.id == refId)
+          ? data.entries.firstWhere((Entry e) => e.id == refId)
+          : data.entries.cast<Entry?>().firstWhere(
+              (Entry? e) =>
+                  e != null &&
+                  e.date == dateStr &&
+                  (e.amount - amount).abs() < 0.005 &&
+                  e.type == (outgoing ? 'out' : 'in') &&
+                  e.accountId == accountId &&
+                  // Two messages that each carry a reference are only the same
+                  // purchase when the references agree.
+                  !(ref.isNotEmpty && (sms.refOf[e.id] ?? '').isNotEmpty && sms.refOf[e.id] != ref),
+              orElse: () => null,
+            );
+      if (twin != null) {
+        sms.written[dk] = twin.id;
+        if (ref.isNotEmpty) {
+          sms.refs[ref] = twin.id;
+          sms.refOf[twin.id] = ref;
+        }
+        sms.collapsed[dk] = (sms.collapsed[dk] ?? 1) + 1;
+        collapsed++;
+        continue;
+      }
       final Entry entry = Entry(
         id: nextEntryId(),
-        date: '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}',
+        date: dateStr,
         amount: amount,
         type: outgoing ? 'out' : 'in',
         accountId: accountId,
@@ -1649,9 +1766,15 @@ class MoneyStore extends ChangeNotifier {
         description: '',
         month: '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
         time: '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+        categoryId: smsCategory(merchant),
+        source: 'sms|${m.address}|${m.date.toIso8601String()}',
       );
       data.entries.add(entry);
       sms.written[dk] = entry.id;
+      if (ref.isNotEmpty) {
+        sms.refs[ref] = entry.id;
+        sms.refOf[entry.id] = ref;
+      }
       sms.collapsed[dk] = sms.collapsed[dk] ?? 1;
       written++;
       if (DateTime.now().difference(m.date) <= AutoNotice.live) {
@@ -1873,6 +1996,37 @@ class MoneyStore extends ChangeNotifier {
   /// The expense category a name points at, so a bill called Rent or Internet
   /// finds its own row without anyone choosing. Empty when nothing matches: an
   /// entry with no category is honest, a wrong one is not.
+  /// The site's own merchant lexicon, word for word, so a bank message lands
+  /// in the category it would land in on the web: Carrefour is groceries, Uber
+  /// is taxi, Talabat is delivery, without him saying so.
+  static final Map<String, RegExp> kSmsCategories = <String, RegExp>{
+    'groceries': RegExp(r'(بقاله|سوبر ماركت|سوبرماركت|هايبر|كارفور|خضار|فاكهه|فاكهة|اسبينيس|مترو ماركت|عطار|groceries|grocery|supermarket|carrefour|spinneys)', caseSensitive: false),
+    'restaurants': RegExp(r'(مطعم|عشاء|غدا|غداء|فطار|فطور|اكل بره|كشري|بيتزا|برجر|restaurant|lunch|dinner|breakfast|pizza|burger|kfc|mcdonald)', caseSensitive: false),
+    'coffee': RegExp(r'(قهوه|كافيه|ستاربكس|كوفي|نسكافيه|coffee|cafe|starbucks)', caseSensitive: false),
+    'delivery': RegExp(r'(طلبات|دليفري|ديليفري|توصيل اكل|delivery|talabat|elmenus|المنيوز)', caseSensitive: false),
+    'fuel': RegExp(r'(بنزين|سولار|وقود|fuel|petrol|gasoline)', caseSensitive: false),
+    'taxi': RegExp(r'(اوبر|تاكسي|كريم|انديرايف|اندرايف|مشوار|uber|taxi|careem|indrive)', caseSensitive: false),
+    'pharmacy': RegExp(r'(صيدليه|دوا|ادويه|pharmacy|medicine)', caseSensitive: false),
+    'doctor': RegExp(r'(دكتور|طبيب|كشف|عياده|doctor|clinic)', caseSensitive: false),
+    'electricity': RegExp(r'(كهربا|كهرباء|electric)', caseSensitive: false),
+    'water': RegExp(r'(مياه|ميه الشرب|water bill)', caseSensitive: false),
+    'internet': RegExp(r'(انترنت|النت|راوتر|internet|wifi)', caseSensitive: false),
+    'mobile': RegExp(r'(رصيد|فودافون|اورنج|اتصالات|موبايل|mobile|vodafone|orange|etisalat)', caseSensitive: false),
+    'rent': RegExp(r'(ايجار|rent)', caseSensitive: false),
+    'gym': RegExp(r'(جيم|نادي|gym)', caseSensitive: false),
+  };
+
+  /// The category a merchant belongs to, read from its name the way the site
+  /// reads it. Falls back to a category whose own name is the merchant.
+  String smsCategory(String merchant) {
+    for (final MapEntry<String, RegExp> e in kSmsCategories.entries) {
+      if (!e.value.hasMatch(merchant)) continue;
+      final String id = categoryForName(e.key);
+      return id.isNotEmpty ? id : e.key;
+    }
+    return categoryForName(merchant);
+  }
+
   String categoryForName(String name) {
     final String n = name.trim().toLowerCase();
     if (n.isEmpty) return '';

@@ -358,7 +358,10 @@ const Set<String> _notMerchants = <String>{
 
 String _merchantOf(String text) {
   final List<RegExp> rules = <RegExp>[
-    RegExp(r'\bat\s+([^,.;\n]{2,40}?)(?=\s+(?:on|at|with|using|for|\.|,|$))', caseSensitive: false),
+    // The merchant runs until the next marker. A full stop right after the
+    // name ("... at CARREFOUR.") used to fail the lookahead and lose the
+    // merchant entirely, which cost the row its category.
+    RegExp(r'\bat\s+([^,.;\n]{2,40}?)(?=\s+(?:on|at|with|using|for)\b|[.,;]|$)', caseSensitive: false),
     RegExp(r'\b(?:to|from)\s+([A-Z][^,.;\n]{2,40}?)(?=\s+(?:on|with|using|for|\.|,|$))'),
     RegExp(r'(?:لدى|عند|في)\s+([^,.;\n]{2,40}?)(?=\s+(?:يوم|بتاريخ|على|\.|,|$))'),
   ];

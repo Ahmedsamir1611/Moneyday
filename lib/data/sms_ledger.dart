@@ -157,6 +157,19 @@ class SmsLedger {
   /// purchase arrived from two sources.
   final Map<String, int> collapsed = <String, int>{};
 
+  /// When the automation was armed. A message dated before this is history,
+  /// not news: it belongs in the import list for him to choose from, never in
+  /// the ledger on its own. Null until the first ingest arms it.
+  DateTime? armedAt;
+
+  /// Reference number to the entry it became, so a message that carries a ref
+  /// is matched on it before the looser date/amount/account shape.
+  final Map<String, int> refs = <String, int>{};
+
+  /// The reference each written entry came from, so a later message carrying a
+  /// different reference is never mistaken for the same purchase.
+  final Map<int, String> refOf = <int, String>{};
+
   SmsSource? forSender(String address) {
     final String k = senderKey(address);
     for (final SmsSource s in sources) {
@@ -179,6 +192,9 @@ class SmsLedger {
         'held': <Map<String, dynamic>>[for (final HeldSms h in held) h.toJson()],
         'written': written,
         'collapsed': collapsed,
+        if (armedAt != null) 'armed': armedAt!.toIso8601String(),
+        if (refs.isNotEmpty) 'refs': refs,
+        if (refOf.isNotEmpty) 'refOf': refOf,
       };
 
   void load(Map<String, dynamic> j) {
@@ -186,6 +202,23 @@ class SmsLedger {
     held.clear();
     written.clear();
     collapsed.clear();
+    armedAt = DateTime.tryParse('${j['armed'] ?? ''}');
+    refs.clear();
+    refOf.clear();
+    final dynamic ro = j['refOf'];
+    if (ro is Map) {
+      for (final MapEntry<dynamic, dynamic> e in ro.entries) {
+        final int? id = int.tryParse('${e.key}');
+        if (id != null) refOf[id] = '${e.value}';
+      }
+    }
+    final dynamic rf = j['refs'];
+    if (rf is Map) {
+      for (final MapEntry<dynamic, dynamic> e in rf.entries) {
+        final int? id = int.tryParse('${e.value}');
+        if (id != null) refs['${e.key}'] = id;
+      }
+    }
     final dynamic s = j['sources'];
     if (s is List) {
       for (final dynamic row in s) {

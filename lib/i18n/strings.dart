@@ -1055,6 +1055,37 @@ class MoneyStrings {
 
   /// Arabic counts the noun by the number: 3 to 10 take the plural, 11 to 99
   /// and 100+ take the singular, and 1 and 2 have their own words.
+  // ---- Entries the automation added on its own ----
+  String autoAddedTitle(int n) {
+    if (ar) {
+      if (n == 1) return 'حركة واحدة ضافها الأوتوميشن';
+      if (n == 2) return 'حركتين ضافهم الأوتوميشن';
+      final int rest = n % 100;
+      return rest >= 3 && rest <= 10 ? '$n حركات ضافها الأوتوميشن' : '$n حركة ضافها الأوتوميشن';
+    }
+    return n == 1 ? '1 entry the automation added' : '$n entries the automation added';
+  }
+
+  String get autoAddedBody => ar
+      ? 'دي حركات اتكتبت من رسايل البنك لوحدها قبل ما التطبيق يبطّل يعمل كده. امسحهم لو مش بتوعك.'
+      : 'These were written from bank messages on their own, before the app stopped doing that. Remove them if they are not yours.';
+
+  String get autoAddedKeep => ar ? 'سيبهم' : 'Keep them';
+
+  String get autoAddedRemove => ar ? 'امسحهم' : 'Remove them';
+
+  String autoAddedRemoveTitle(int n) => ar
+      ? (n == 1 ? 'مسح الحركة اللي ضافها الأوتوميشن؟' : 'مسح $n حركة ضافها الأوتوميشن؟')
+      : (n == 1 ? 'Remove the entry the automation added?' : 'Remove the $n entries the automation added?');
+
+  String autoAddedRemoveBody(String accounts) => ar
+      ? 'هيتشالوا من الحساب كمان، من: $accounts. مفيش رجوع بعد كده.'
+      : 'They are removed from the account too, on: $accounts. This cannot be undone.';
+
+  String autoAddedDone(int n) => ar
+      ? (n == 1 ? 'اتشالت حركة واحدة' : 'اتشالوا $n حركة')
+      : (n == 1 ? '1 entry removed' : '$n entries removed');
+
   String entriesCount(int n) {
     if (ar) {
       if (n == 0) return 'لا حركات';
