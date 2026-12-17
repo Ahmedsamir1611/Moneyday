@@ -7,7 +7,7 @@
 //
 // Coordinates are CSS pixels in the 390x844 viewport.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -218,6 +218,24 @@ for (const a of actions) {
   if (a.eval) {
     const r = await send('Runtime.evaluate', { expression: a.eval, returnByValue: true });
     console.log('EVAL', JSON.stringify(r.result ? r.result.value : null));
+  }
+  if (a.reload) {
+    // Reload without waiting, so the frames that follow catch the page drawing
+    // itself in.
+    await send('Page.navigate', { url });
+    await sleep(a.reload === true ? 1200 : Number(a.reload));
+  }
+  if (a.frames) {
+    const dir = a.frames.dir;
+    const count = a.frames.count || 20;
+    const every = a.frames.every || 100;
+    mkdirSync(dir, { recursive: true });
+    for (let i = 0; i < count; i++) {
+      const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      writeFileSync(`${dir}/f${String(i).padStart(3, '0')}.png`, Buffer.from(data, 'base64'));
+      await sleep(every);
+    }
+    console.log('FRAMES', dir, count);
   }
   if (a.shot) {
     const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });

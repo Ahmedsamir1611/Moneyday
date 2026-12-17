@@ -780,6 +780,39 @@ class MoneyData {
 
   int get daysLeft => daysInPeriod - daysElapsed;
 
+  /// The limits he set for this cycle, and what has gone against them. Both
+  /// count only categories that exist and only money in the default currency,
+  /// the same rules every other total on these screens uses, so the figure the
+  /// Insights cell prints is the figure the Budget screen prints.
+  double get budgetTotal {
+    double total = 0;
+    budgets.forEach((String id, double limit) {
+      if (limit <= 0) return;
+      if (categoryOf(id) == null) return;
+      total += limit;
+    });
+    return total;
+  }
+
+  double get budgetSpent {
+    double spent = 0;
+    for (final Entry e in monthEntries) {
+      if (e.isIncome) continue;
+      if ((budgets[e.categoryId] ?? 0) <= 0) continue;
+      spent += e.amount;
+    }
+    return spent;
+  }
+
+  /// The largest single payments of the cycle, biggest first. Transfers are not
+  /// spending and are not here.
+  List<Entry> biggestExpenses([int count = 3]) {
+    final List<Entry> out =
+        monthEntries.where((Entry e) => !e.isIncome).toList()
+          ..sort((Entry a, Entry b) => b.amount.compareTo(a.amount));
+    return out.take(count).toList();
+  }
+
   double get income => monthEntries
       .where((Entry e) => e.isIncome)
       .fold<double>(0, (double a, Entry e) => a + e.amount);
@@ -814,6 +847,35 @@ class MoneyData {
     }
     return out;
   }
+
+  /// One account's balance: what it opened with, plus what came in, minus what
+  /// went out. A transfer leaves one account and lands in the other, so it
+  /// moves each side once and never twice on the same side. Null when there is
+  /// nothing to show yet - an account he has never used is not a zero.
+  double? balanceOfAccount(Account a) {
+    if (a.kind == 'card') return null; // a card is a debt, not a balance
+    double v = a.opening;
+    bool any = a.opening != 0;
+    for (final Entry e in entries) {
+      if (e.accountId == a.id) {
+        if (e.type == 'in') {
+          v += e.amount;
+        } else {
+          v -= e.amount; // an expense, and the side a transfer leaves
+        }
+        any = true;
+      } else if (e.isTransfer && e.toAccountId == a.id) {
+        v += e.amount;
+        any = true;
+      }
+    }
+    return any ? v : null;
+  }
+
+  /// The accounts that carry a balance, in his order: a card is a debt and is
+  /// shown on Accounts, not as a balance here.
+  List<Account> get balanceAccounts =>
+      accounts.where((Account a) => a.kind != 'card').toList();
 
   /// The account behind an id, or null when there is none.
   Account? accountOf(String id) {

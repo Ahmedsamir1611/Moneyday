@@ -46,6 +46,11 @@ String reviewAccent = '';
 /// Pushes the Automation page at startup, for capturing its states.
 bool reviewAutomation = false;
 
+/// Review hook: `?balances=1` draws the accounts block on Home. It is held out
+/// of a release build until he has approved the way it looks, so the flag is
+/// the only thing that turns it on.
+bool reviewBalances = false;
+
 /// Fills the Automation page's unread queue, so both of its states can be
 /// captured. The queue itself is the device side's to supply.
 bool reviewQueue = false;

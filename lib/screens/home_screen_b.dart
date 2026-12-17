@@ -7,8 +7,8 @@ import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
 import '../design/components.dart';
-import '../design/motion.dart';
 import '../design/theme.dart';
+import '../design/motion.dart';
 import '../design/tokens.dart';
 import 'entry_page.dart';
 import 'automation_page.dart';
@@ -166,13 +166,6 @@ class HomeScreenB extends StatelessWidget {
         }
       });
     }
-
-    final List<Entry> recent = List<Entry>.from(d.monthEntries)
-      ..sort(
-        (Entry a, Entry b) =>
-            b.date == a.date ? b.id.compareTo(a.id) : b.date.compareTo(a.date),
-      );
-    final List<Entry> top = recent.take(4).toList();
 
     final List<MapEntry<Category, double>> budgetRows =
         <MapEntry<Category, double>>[];
@@ -401,36 +394,131 @@ class HomeScreenB extends StatelessWidget {
         // prior period to compare against, and a savings rate needs income; a
         // bare dash in either place reads as a broken screen, so the cell is
         // dropped and, when neither has anything to say, so is the section.
-        if (vsDelta != null || savingsRate != null)
+        if (vsDelta != null ||
+            savingsRate != null ||
+            d.budgetTotal > 0 ||
+            d.biggestExpenses().isNotEmpty)
           CanvasSection(
             label: t.insights,
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (vsDelta != null) ...<Widget>[
-                  Expanded(
-                    child: _Insight(
-                      label: t.vsLast,
-                      value: '${vsDelta > 0 ? '+' : ''}$vsDelta%',
-                      color: vsDelta > 0 ? p.neg : p.pos,
-                      sub: '${t.lastMonthNote} ${formatMoney(lastSame)}',
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    // What is left to spend this cycle, and how long is left to
+                    // spend it: the one figure on this screen that answers
+                    // "can I still do this".
+                    if (d.budgetTotal > 0) ...<Widget>[
+                      Expanded(
+                        child: _Insight(
+                          label: t.insightBudgetLeft,
+                          value: formatMoney(
+                            (d.budgetTotal - d.budgetSpent).abs(),
+                          ),
+                          color: d.budgetSpent > d.budgetTotal ? p.neg : null,
+                          sub:
+                              '${t.currency} · ${t.insightDaysLeft(d.daysLeft)}',
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 46,
+                        color: p.ring,
+                        margin: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                    ],
+                    if (vsDelta != null) ...<Widget>[
+                      Expanded(
+                        child: _Insight(
+                          label: t.vsLast,
+                          value: '${vsDelta > 0 ? '+' : ''}$vsDelta%',
+                          color: vsDelta > 0 ? p.neg : p.pos,
+                          sub: '${t.lastMonthNote} ${formatMoney(lastSame)}',
+                        ),
+                      ),
+                      if (savingsRate != null)
+                        Container(
+                          width: 1,
+                          height: 46,
+                          color: p.ring,
+                          margin: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                    ],
+                    if (savingsRate != null)
+                      Expanded(
+                        child: _Insight(
+                          label: t.anSavings,
+                          value: '$savingsRate%',
+                          sub: t.anOfIncome,
+                        ),
+                      ),
+                  ],
+                ),
+                // A cell that was dropped for lack of data says so, rather than
+                // leaving the section looking half-built.
+                if (vsDelta == null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    t.insightNoComparison,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink3,
+                      height: 1.3,
+                      tracking: 0,
                     ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 46,
-                    color: p.ring,
-                    margin: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                 ],
-                if (savingsRate != null)
-                  Expanded(
-                    child: _Insight(
-                      label: t.anSavings,
-                      value: '$savingsRate%',
-                      sub: t.anOfIncome,
-                    ),
+                // The three biggest single payments of the cycle: the only
+                // place the amounts are named one by one.
+                if (d.biggestExpenses().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Text(
+                    t.insightBiggest.toUpperCase(),
+                    style: MoneyText.label(p),
                   ),
+                  const SizedBox(height: 6),
+                  for (final Entry e in d.biggestExpenses())
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              <String>[
+                                e.merchant.isNotEmpty
+                                    ? e.merchant
+                                    : (d.categoryOf(e.categoryId)?.name(ar) ??
+                                          t.otherLabel),
+                                shortDate(e.date, ar: ar),
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MoneyText.base(
+                                p,
+                                size: 12.5,
+                                w: FontWeight.w500,
+                                height: 1.25,
+                                tracking: 0,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            formatMoney(e.amount),
+                            style: MoneyText.base(
+                              p,
+                              size: 12.5,
+                              w: FontWeight.w600,
+                              height: 1.25,
+                              tracking: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -525,32 +613,22 @@ class HomeScreenB extends StatelessWidget {
             ],
           ),
         ),
-        CanvasSection(
-          label: t.activity,
-          child: Column(
-            children: <Widget>[
-              for (int i = 0; i < top.length; i++)
-                StaggerIn(
-                  index: i,
-                  child: MoneyRow(
-                    title: top[i].merchant.isEmpty
-                        ? (d.categoryOf(top[i].categoryId)?.name(ar) ?? '')
-                        : top[i].merchant,
-                    // Category and time only: the note is the title above, and
-                    // when the note is just the category name it would print twice.
-                    sub: <String>[
-                      if (!_noteRepeats(top[i], d))
-                        d.categoryOf(top[i].categoryId)?.name(ar) ?? '',
-                      top[i].time,
-                    ].where((String s) => s.isNotEmpty).join(' · '),
-                    amount: formatMoney(top[i].amount),
-                    isIncome: top[i].isIncome,
-                    showTop: i > 0,
-                  ),
-                ),
-            ],
+        // Account balances in the slot the Activity list used to hold, drawn
+        // as a reading rather than a list of numbers: the total leads, one bar
+        // splits it by account, and each account carries its share under it.
+        if (reviewBalances && d.balanceAccounts.isNotEmpty)
+          CanvasSection(
+            label: t.balancesTitle,
+            trailing: t.accounts,
+            onTrailing: () => onSelectTab(5),
+            child: _BalancesBlock(
+              d: d,
+              p: p,
+              t: t,
+              ar: ar,
+              onOpen: () => onSelectTab(5),
+            ),
           ),
-        ),
         // Goals last: it is the least time-sensitive block on the screen and
         // it was taking the slot right under the hero.
         if (d.goals.isNotEmpty)
@@ -740,14 +818,6 @@ class _BillRow extends StatelessWidget {
       ),
     );
   }
-}
-
-bool _noteRepeats(Entry e, MoneyData d) {
-  if (e.merchant.isEmpty) return false;
-  final Category? c = d.categoryOf(e.categoryId);
-  if (c == null) return false;
-  final String n = e.merchant.trim().toLowerCase();
-  return n == c.en.trim().toLowerCase() || n == c.ar.trim().toLowerCase();
 }
 
 /// Expense leads as the filled accent action; the other three follow as
@@ -970,4 +1040,424 @@ class _GoalBlock extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The accounts block, read as a chart: the total leads, a pie splits it by
+/// account, and each account sits under it with its share and its balance.
+///
+/// It draws itself in when Home opens, on the same short curve the rest of the
+/// app uses, and a slice answers the finger: pressing one lifts it, names the
+/// account with its share and its balance, and pressing it again - or anywhere
+/// else - returns to the whole. A slice carries its account's initial as well
+/// as its colour, so the pie reads without relying on colour, and an account
+/// with nothing in it yet is a row, never a slice of width zero.
+class _BalancesBlock extends StatefulWidget {
+  const _BalancesBlock({
+    required this.d,
+    required this.p,
+    required this.t,
+    required this.ar,
+    required this.onOpen,
+  });
+
+  final MoneyData d;
+  final Palette p;
+  final MoneyStrings t;
+  final bool ar;
+  final VoidCallback onOpen;
+
+  @override
+  State<_BalancesBlock> createState() => _BalancesBlockState();
+}
+
+class _BalancesBlockState extends State<_BalancesBlock>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _draw = AnimationController(
+    vsync: this,
+    duration: kCount,
+  )..forward();
+
+  int? _selected;
+
+  @override
+  void dispose() {
+    _draw.dispose();
+    super.dispose();
+  }
+
+  List<Account> _holding(Map<String, double> money) => widget.d.balanceAccounts
+      .where((Account a) => (money[a.id] ?? 0) > 0)
+      .toList();
+
+  void _tapSlice(
+    Offset at,
+    Size size,
+    List<Account> holding,
+    Map<String, double> money,
+  ) {
+    if (holding.isEmpty) return;
+    final double total = money.values.fold<double>(
+      0,
+      (double a, double b) => a + b,
+    );
+    if (total <= 0) return;
+    final Offset c = Offset(size.width / 2, size.height / 2);
+    final Offset d = at - c;
+    // Outside the pie: a press on the background returns to the whole.
+    if (d.distance > size.width / 2 + 6) {
+      setState(() => _selected = null);
+      return;
+    }
+    double angle = math.atan2(d.dy, d.dx) + math.pi / 2;
+    if (angle < 0) angle += 2 * math.pi;
+    double run = 0;
+    for (int i = 0; i < holding.length; i++) {
+      run += (money[holding[i].id]! / total) * 2 * math.pi;
+      if (angle <= run) {
+        setState(() => _selected = _selected == i ? null : i);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = widget.p;
+    final MoneyStrings t = widget.t;
+    final MoneyData d = widget.d;
+    final List<Account> accounts = d.balanceAccounts;
+    final Map<String, double> money = <String, double>{
+      for (final Account a in accounts)
+        if (d.balanceOfAccount(a) != null) a.id: d.balanceOfAccount(a)!,
+    };
+    final double total = money.values.fold<double>(
+      0,
+      (double a, double b) => a + b,
+    );
+    final List<Account> holding = _holding(money);
+    final Account? chosen = _selected != null && _selected! < holding.length
+        ? holding[_selected!]
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        // The figure that leads. When a slice is chosen, the account it belongs
+        // to is named here with its share and its balance.
+        if (chosen == null) ...<Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Text(
+                formatMoney(total),
+                style: MoneyText.base(
+                  p,
+                  size: 26,
+                  w: FontWeight.w700,
+                  height: 1.1,
+                  tracking: -0.02,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                t.currency,
+                style: MoneyText.base(
+                  p,
+                  size: 12,
+                  w: FontWeight.w600,
+                  color: p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+            ],
+          ),
+        ] else ...<Widget>[
+          Text(
+            chosen.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MoneyText.base(
+              p,
+              size: 13,
+              w: FontWeight.w600,
+              color: p.ink2,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Text(
+                formatMoney(money[chosen.id] ?? 0),
+                style: MoneyText.base(
+                  p,
+                  size: 24,
+                  w: FontWeight.w700,
+                  height: 1.1,
+                  tracking: -0.02,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${t.currency} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w600,
+                  color: p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            SizedBox(
+              width: 104,
+              height: 104,
+              child: LayoutBuilder(
+                builder: (BuildContext c, BoxConstraints box) {
+                  final Size size = Size(box.maxWidth, box.maxHeight);
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (TapDownDetails e) =>
+                        _tapSlice(e.localPosition, size, holding, money),
+                    child: AnimatedBuilder(
+                      animation: _draw,
+                      builder: (BuildContext c, Widget? _) => CustomPaint(
+                        painter: _PiePainter(
+                          values: <double>[
+                            for (final Account a in holding) money[a.id]!,
+                          ],
+                          colors: <Color>[
+                            for (final Account a in holding)
+                              categoryColor(a.id),
+                          ],
+                          labels: <String>[
+                            for (final Account a in holding)
+                              a.name.characters.first.toUpperCase(),
+                          ],
+                          track: p.track,
+                          surface: p.surface,
+                          progress: Curves.easeOutCubic.transform(_draw.value),
+                          selected: _selected,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (int i = 0; i < holding.length; i++)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          setState(() => _selected = _selected == i ? null : i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: <Widget>[
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: categoryColor(holding[i].id),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                holding[i].name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MoneyText.base(
+                                  p,
+                                  size: 11.5,
+                                  w: _selected == i
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: p.ink2,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              total > 0
+                                  ? '${((money[holding[i].id]! / total) * 100).round()}%'
+                                  : '',
+                              style: MoneyText.base(
+                                p,
+                                size: 11,
+                                w: FontWeight.w600,
+                                color: p.ink3,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final Account a in accounts)
+          GestureDetector(
+            onTap: widget.onOpen,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: d.balanceOfAccount(a) == null
+                          ? p.track
+                          : categoryColor(a.id),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      a.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: -0.01,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    d.balanceOfAccount(a) == null
+                        ? t.noBalanceYet
+                        : formatMoney(d.balanceOfAccount(a)!),
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      w: FontWeight.w600,
+                      color: d.balanceOfAccount(a) == null ? p.ink3 : p.ink,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (holding.length < accounts.length && total > 0) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            t.insightNoBalanceShare,
+            style: MoneyText.base(
+              p,
+              size: 11,
+              color: p.ink3,
+              height: 1.3,
+              tracking: 0,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One pie: a colour and an initial per account, a gap between slices so two
+/// neighbours never read as one, the chosen slice lifted out of the ring, and
+/// the whole thing drawn by [progress] so it arrives rather than appearing.
+class _PiePainter extends CustomPainter {
+  const _PiePainter({
+    required this.values,
+    required this.colors,
+    required this.labels,
+    required this.track,
+    required this.surface,
+    required this.progress,
+    required this.selected,
+  });
+  final List<double> values;
+  final List<Color> colors;
+  final List<String> labels;
+  final Color track;
+  final Color surface;
+  final double progress;
+  final int? selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double total = values.fold<double>(0, (double a, double b) => a + b);
+    final Offset center = Offset(size.width / 2, size.height / 2);
+    final double radius = size.width / 2;
+    canvas.drawCircle(center, radius, Paint()..color = track);
+    if (total <= 0 || progress <= 0) return;
+    double start = -math.pi / 2;
+    const double gap = 0.03;
+    for (int i = 0; i < values.length; i++) {
+      final double sweep = (values[i] / total) * 2 * math.pi * progress;
+      if (sweep <= 0) continue;
+      final bool on = selected == i;
+      final double r = on ? radius : radius - 2;
+      final Paint slice = Paint()..color = colors[i % colors.length];
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: r),
+        start + gap / 2,
+        (sweep - gap).clamp(0.0, 2 * math.pi),
+        true,
+        slice,
+      );
+      // The account's initial sits in its slice, so the pie is readable
+      // without relying on colour.
+      if (sweep > 0.28) {
+        final double mid = start + sweep / 2;
+        final Offset at =
+            center + Offset(math.cos(mid), math.sin(mid)) * (r * 0.66);
+        final TextPainter tp = TextPainter(
+          text: TextSpan(
+            text: labels[i % labels.length],
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
+      }
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PiePainter old) =>
+      old.progress != progress ||
+      old.selected != selected ||
+      old.values != values ||
+      old.colors != colors;
 }
