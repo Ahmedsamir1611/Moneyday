@@ -338,8 +338,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           // same line the card's own row on Accounts shows.
                           note: _cardDue(d, byDay[day]![i], t),
                           // The category's own mark in its own colour where there is
-                          // a category; a transfer keeps the arrow.
-                          icon: d.categoryOf(byDay[day]![i].categoryId) == null
+                          // a category. A transfer keeps the transfer arrows
+                          // whatever category number the row carries: the row's
+                          // category is not what a transfer is, so it does not
+                          // decide its mark either.
+                          icon: byDay[day]![i].isTransfer
+                              ? null
+                              : d.categoryOf(byDay[day]![i].categoryId) == null
                               ? null
                               : categoryIcon(
                                   d
@@ -356,8 +361,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                       : byDay[day]![i].categoryId,
                                   categoryId: byDay[day]![i].categoryId,
                                 ),
-                          iconColor:
-                              d.categoryOf(byDay[day]![i].categoryId) == null
+                          iconColor: byDay[day]![i].isTransfer
+                              ? null
+                              : d.categoryOf(byDay[day]![i].categoryId) == null
                               ? null
                               : categoryColor(byDay[day]![i].categoryId),
                           showTop: i > 0,
