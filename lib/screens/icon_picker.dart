@@ -57,6 +57,25 @@ const Map<String, List<String>> _arabicAliases = <String, List<String>>{
   'جمعية': <String>['groups', 'people'],
 };
 
+/// The Arabic name of a glyph, from the word list above: the first Arabic word
+/// whose glyph list contains this name. A glyph with no Arabic word keeps its
+/// English name, because an invented translation is worse than a name he can
+/// still read.
+String? _arabicLabelFor(String name) {
+  for (final MapEntry<String, List<String>> e in _arabicAliases.entries) {
+    if (e.value.contains(name)) return e.key;
+  }
+  return null;
+}
+
+/// What is written under an icon, and what searching matches.
+String iconLabel(String id, {required bool ar}) {
+  final String name = id.startsWith('md:') ? id.substring(3) : id;
+  final String english = name.replaceAll('_', ' ');
+  if (!ar) return english;
+  return _arabicLabelFor(name) ?? english;
+}
+
 /// One icon picker for the whole app: search by name, see the mark at the size
 /// it is actually drawn, tap to set. Returns the id to store, or null if he
 /// closed it without choosing.
@@ -220,9 +239,10 @@ Future<String?> showIconPicker({
                             padding: const EdgeInsets.only(bottom: 8),
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 7,
+                                  crossAxisCount: 4,
                                   mainAxisSpacing: 8,
                                   crossAxisSpacing: 8,
+                                  childAspectRatio: 0.92,
                                 ),
                             itemCount: results.length,
                             itemBuilder: (BuildContext c, int i) {
@@ -232,7 +252,10 @@ Future<String?> showIconPicker({
                                 onTap: () => Navigator.of(ctx).pop(id),
                                 behavior: HitTestBehavior.opaque,
                                 child: Container(
-                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: on ? p.accentWash : p.surface2,
                                     borderRadius: BorderRadius.circular(10),
@@ -241,10 +264,32 @@ Future<String?> showIconPicker({
                                       width: on ? 1.4 : 1,
                                     ),
                                   ),
-                                  child: Icon(
-                                    categoryIcon(id),
-                                    size: 18,
-                                    color: on ? p.accentText : p.ink2,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: <Widget>[
+                                      Icon(
+                                        categoryIcon(id),
+                                        size: 20,
+                                        color: on ? p.accentText : p.ink2,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      // The name is what he searches by, so it
+                                      // is written where he looks.
+                                      Text(
+                                        iconLabel(id, ar: ar),
+                                        maxLines: 2,
+                                        textAlign: TextAlign.center,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: MoneyText.base(
+                                          p,
+                                          size: 8.5,
+                                          w: FontWeight.w500,
+                                          color: on ? p.accentText : p.ink3,
+                                          height: 1.15,
+                                          tracking: 0,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );
@@ -282,15 +327,20 @@ List<String> _search(String raw) {
   }
   final Set<String> seen = <String>{};
   final List<String> out = <String>[];
+  bool hit(String id) => words.any(
+    (String w) =>
+        id.contains(w) ||
+        iconLabel(id, ar: false).contains(w) ||
+        iconLabel(id, ar: true).contains(w),
+  );
   for (final String id in kCategoryIcons) {
-    if (words.any((String w) => id.contains(w))) {
+    if (hit(id)) {
       if (seen.add(id)) out.add(id);
     }
   }
   for (final String name in kMaterialIcons.keys) {
-    final String spaced = name.replaceAll('_', ' ');
-    if (words.any((String w) => spaced.contains(w))) {
-      final String id = 'md:$name';
+    final String id = 'md:$name';
+    if (hit(id)) {
       if (seen.add(id)) out.add(id);
     }
   }

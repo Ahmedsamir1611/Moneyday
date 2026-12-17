@@ -30,6 +30,10 @@ class CategoryTreePage extends StatefulWidget {
 class _CategoryTreePageState extends State<CategoryTreePage> {
   MoneyStore get store => widget.store;
 
+  /// Which parents are open. A parent starts closed: the list is short until he
+  /// asks for one, and the state holds while he works on this screen.
+  final Set<String> _open = <String>{};
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -167,9 +171,20 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
           )
         else
           for (final Category main in mains) ...<Widget>[
-            _row(p, t, ar, main, isChild: false),
-            for (final Category kid in store.data.childrenOf(main.id))
-              _row(p, t, ar, kid, isChild: true),
+            _row(
+              p,
+              t,
+              ar,
+              main,
+              isChild: false,
+              open: _open.contains(main.id),
+              onToggle: () => setState(() {
+                if (!_open.remove(main.id)) _open.add(main.id);
+              }),
+            ),
+            if (_open.contains(main.id))
+              for (final Category kid in store.data.childrenOf(main.id))
+                _row(p, t, ar, kid, isChild: true),
             const SizedBox(height: 10),
           ],
       ],
@@ -184,6 +199,8 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
     bool ar,
     Category cat, {
     required bool isChild,
+    bool open = false,
+    VoidCallback? onToggle,
   }) {
     final int kids = store.data.childrenOf(cat.id).length;
     final String mark = cat.emoji.isNotEmpty
@@ -191,6 +208,9 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
         : (cat.icon.isNotEmpty ? cat.icon : cat.en);
     return GestureDetector(
       onTap: () => _manage(p, t, ar, cat),
+      // Holding the row opens the same three actions, so he does not have to
+      // find the chevron. A long press never also fires the tap.
+      onLongPress: () => _manage(p, t, ar, cat),
       behavior: HitTestBehavior.opaque,
       child: Container(
         margin: EdgeInsets.only(
@@ -268,11 +288,43 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
                 ],
               ),
             ),
-            Icon(
-              ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-              size: 18,
-              color: p.ink3,
-            ),
+            // The arrow is its own target, big enough to hit, and its tap never
+            // reaches the row underneath.
+            if (!isChild && kids > 0)
+              GestureDetector(
+                onTap: onToggle,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  child: AnimatedRotation(
+                    turns: open ? 0.25 : 0,
+                    duration: const Duration(milliseconds: 160),
+                    child: Icon(
+                      ar
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded,
+                      size: 18,
+                      color: p.ink3,
+                    ),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: Icon(
+                    ar
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 18,
+                    color: p.ink3,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
