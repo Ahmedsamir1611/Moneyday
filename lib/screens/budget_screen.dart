@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
@@ -27,7 +28,8 @@ class BudgetScreen extends StatefulWidget {
 class _BudgetScreenState extends State<BudgetScreen> {
   bool _editing = false;
   String _search = '';
-  final Map<String, TextEditingController> _draft = <String, TextEditingController>{};
+  final Map<String, TextEditingController> _draft =
+      <String, TextEditingController>{};
 
   /// The sub-categories that can carry a limit, in the tree's order. A main
   /// category is a heading on this screen, not a row with a limit of its own.
@@ -112,7 +114,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   /// One row per sub-category, under a heading naming the main category it
   /// belongs to, so 90-odd possible rows read as fifteen groups.
-  List<Widget> _budgetRows(MoneyData d, Palette p, MoneyStrings t, bool ar, List<Category> list) {
+  List<Widget> _budgetRows(
+    MoneyData d,
+    Palette p,
+    MoneyStrings t,
+    bool ar,
+    List<Category> list,
+  ) {
     final List<Widget> rows = <Widget>[];
     String last = '';
     for (final Category c in list) {
@@ -127,12 +135,36 @@ class _BudgetScreenState extends State<BudgetScreen> {
             limit += d.budgets[k.id] ?? 0;
             spent += _spentFor(k.id);
           }
-          rows.add(_GroupHead(main: main, spent: spent, limit: limit, p: p, t: t, ar: ar));
+          rows.add(
+            _GroupHead(
+              main: main,
+              spent: spent,
+              limit: limit,
+              p: p,
+              t: t,
+              ar: ar,
+            ),
+          );
         }
       }
-      rows.add(_editing
-          ? _EditRow(category: c, controller: _draft[c.id]!, p: p, t: t, ar: ar)
-          : _BudgetRow(category: c, spent: _spentFor(c.id), limit: d.budgets[c.id] ?? 0, p: p, t: t, ar: ar));
+      rows.add(
+        _editing
+            ? _EditRow(
+                category: c,
+                controller: _draft[c.id]!,
+                p: p,
+                t: t,
+                ar: ar,
+              )
+            : _BudgetRow(
+                category: c,
+                spent: _spentFor(c.id),
+                limit: d.budgets[c.id] ?? 0,
+                p: p,
+                t: t,
+                ar: ar,
+              ),
+      );
     }
     return rows;
   }
@@ -147,24 +179,34 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     final List<Category> cats = _cats;
     final List<Category> shown = _editing && _search.trim().isNotEmpty
-        ? cats.where((Category c) => c.name(ar).toLowerCase().contains(_search.trim().toLowerCase())).toList()
+        ? cats
+              .where(
+                (Category c) => c
+                    .name(ar)
+                    .toLowerCase()
+                    .contains(_search.trim().toLowerCase()),
+              )
+              .toList()
         : cats;
 
     // Out of edit mode the list is the categories that actually carry a limit,
     // closest to the limit first, the way the live app orders them.
     double ratioOf(Category c) => _spentFor(c.id) / (d.budgets[c.id] ?? 1);
-    final List<Category> budgeted = cats.where((Category c) => (d.budgets[c.id] ?? 0) > 0).toList()
-      ..sort((Category a, Category b) {
-        // Groups first, so each main category keeps its rows together: the
-        // group closest to its limit leads, then the rows inside it.
-        final double ga = _groupRatio(d, a.group);
-        final double gb = _groupRatio(d, b.group);
-        final int byGroup = gb.compareTo(ga);
-        if (byGroup != 0) return byGroup;
-        if (a.group != b.group) return a.group.compareTo(b.group);
-        final int byRatio = ratioOf(b).compareTo(ratioOf(a));
-        return byRatio != 0 ? byRatio : _spentFor(b.id).compareTo(_spentFor(a.id));
-      });
+    final List<Category> budgeted =
+        cats.where((Category c) => (d.budgets[c.id] ?? 0) > 0).toList()
+          ..sort((Category a, Category b) {
+            // Groups first, so each main category keeps its rows together: the
+            // group closest to its limit leads, then the rows inside it.
+            final double ga = _groupRatio(d, a.group);
+            final double gb = _groupRatio(d, b.group);
+            final int byGroup = gb.compareTo(ga);
+            if (byGroup != 0) return byGroup;
+            if (a.group != b.group) return a.group.compareTo(b.group);
+            final int byRatio = ratioOf(b).compareTo(ratioOf(a));
+            return byRatio != 0
+                ? byRatio
+                : _spentFor(b.id).compareTo(_spentFor(a.id));
+          });
 
     double total = 0;
     double spentInBudgeted = 0;
@@ -177,9 +219,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final double left = total - spentInBudgeted;
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
       children: <Widget>[
-        TopBar(title: t.budgets, subtitle: t.subBudgets, actions: <Widget>[SettingsButton(store: widget.store)]),
+        TopBar(
+          title: t.budgets,
+          subtitle: t.subBudgets,
+          actions: <Widget>[SettingsButton(store: widget.store)],
+        ),
         const SizedBox(height: 4),
         if (total > 0)
           _BudgetHero(
@@ -199,17 +246,40 @@ class _BudgetScreenState extends State<BudgetScreen> {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: Text(t.budgetTitle.toUpperCase(), style: MoneyText.label(p)),
+                child: Text(
+                  t.budgetTitle.toUpperCase(),
+                  style: MoneyText.label(p),
+                ),
               ),
               if (_editing) ...<Widget>[
                 GestureDetector(
                   onTap: _cancel,
-                  child: Text(t.cancel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                  child: Text(
+                    t.cancel,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      w: FontWeight.w600,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 GestureDetector(
                   onTap: _save,
-                  child: Text(t.saveBudgets, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.accentText, height: 1.2, tracking: 0)),
+                  child: Text(
+                    t.saveBudgets,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      w: FontWeight.w700,
+                      color: p.accentText,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ),
               ] else
                 GestureDetector(
@@ -223,7 +293,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
           padding: const EdgeInsets.fromLTRB(Space.page, 8, Space.page, 0),
           child: Text(
             t.budgetsHint,
-            style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.45, tracking: 0),
+            style: MoneyText.base(
+              p,
+              size: 12,
+              color: p.ink3,
+              height: 1.45,
+              tracking: 0,
+            ),
           ),
         ),
         if (_editing)
@@ -231,18 +307,42 @@ class _BudgetScreenState extends State<BudgetScreen> {
             padding: const EdgeInsets.fromLTRB(Space.page, 12, Space.page, 0),
             child: TextField(
               onChanged: (String v) => setState(() => _search = v),
-              style: MoneyText.base(p, size: 13.5, w: FontWeight.w500, height: 1.3, tracking: 0),
+              style: MoneyText.base(
+                p,
+                size: 13.5,
+                w: FontWeight.w500,
+                height: 1.3,
+                tracking: 0,
+              ),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: t.budgetSearch,
-                hintStyle: MoneyText.base(p, size: 13, color: p.ink3, height: 1.3, tracking: 0),
+                hintStyle: MoneyText.base(
+                  p,
+                  size: 13,
+                  color: p.ink3,
+                  height: 1.3,
+                  tracking: 0,
+                ),
                 prefixIcon: Icon(Icons.search_rounded, size: 18, color: p.ink3),
                 filled: true,
                 fillColor: p.surface2,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.ring)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: kAccent, width: 1.4)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: p.ring),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: p.ring),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: kAccent, width: 1.4),
+                ),
               ),
             ),
           ),
@@ -297,9 +397,16 @@ class _BudgetHero extends StatelessWidget {
           colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
           stops: const <double>[0, 0.55, 1],
         ),
-        border: p.bright ? null : Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        border: p.bright
+            ? null
+            : Border.all(color: Colors.white.withValues(alpha: 0.10)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: p.heroShadow, blurRadius: 40, spreadRadius: -18, offset: const Offset(0, 18)),
+          BoxShadow(
+            color: p.heroShadow,
+            blurRadius: 40,
+            spreadRadius: -18,
+            offset: const Offset(0, 18),
+          ),
         ],
       ),
       child: Column(
@@ -322,13 +429,30 @@ class _BudgetHero extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     child: Text(
                       value,
-                      style: MoneyText.base(p, size: 34, w: FontWeight.w700, color: Colors.white, height: 1.05, tracking: -0.02),
+                      style: MoneyText.base(
+                        p,
+                        size: 34,
+                        w: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.05,
+                        tracking: -0.02,
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              Text(currency, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8), height: 1.1, tracking: 0.02)),
+              Text(
+                currency,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.8),
+                  height: 1.1,
+                  tracking: 0.02,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -339,7 +463,11 @@ class _BudgetHero extends StatelessWidget {
               width: double.infinity,
               child: Stack(
                 children: <Widget>[
-                  Positioned.fill(child: ColoredBox(color: Colors.white.withValues(alpha: 0.22))),
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: FractionallySizedBox(
@@ -355,18 +483,58 @@ class _BudgetHero extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              Text(budgetedLabel, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.2, tracking: ar ? 0 : 0.01)),
+              Text(
+                budgetedLabel,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.82),
+                  height: 1.2,
+                  tracking: ar ? 0 : 0.01,
+                ),
+              ),
               const SizedBox(width: 6),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: Text(budgetedValue, style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                child: Text(
+                  budgetedValue,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
               const Spacer(),
-              Text(spentLabel, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.82), height: 1.2, tracking: ar ? 0 : 0.01)),
+              Text(
+                spentLabel,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.82),
+                  height: 1.2,
+                  tracking: ar ? 0 : 0.01,
+                ),
+              ),
               const SizedBox(width: 6),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: Text(spentValue, style: MoneyText.base(p, size: 11.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                child: Text(
+                  spentValue,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ],
           ),
@@ -402,45 +570,94 @@ class _GroupHead extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-        Row(
-        children: <Widget>[
-          Icon(categoryIcon(main.icon.isNotEmpty ? main.icon : main.id, categoryId: main.id), size: 15, color: categoryColor(main.id)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              main.name(ar),
-              style: MoneyText.base(p, size: 11, w: FontWeight.w700, color: p.ink3, height: 1.2, tracking: ar ? 0 : 0.06),
-            ),
+          Row(
+            children: <Widget>[
+              Icon(
+                categoryIcon(
+                  main.icon.isNotEmpty ? main.icon : main.id,
+                  categoryId: main.id,
+                ),
+                size: 15,
+                color: categoryColor(main.id),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  main.name(ar),
+                  style: MoneyText.base(
+                    p,
+                    size: 11,
+                    w: FontWeight.w700,
+                    color: p.ink3,
+                    height: 1.2,
+                    tracking: ar ? 0 : 0.06,
+                  ),
+                ),
+              ),
+              if (limit > 0)
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        formatMoney(spent),
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w600,
+                          color: p.ink3,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                      Text(
+                        ' ${t.ofLabel} ',
+                        style: MoneyText.base(
+                          p,
+                          size: 11,
+                          color: p.ink3,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                      Text(
+                        formatMoney(limit),
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w600,
+                          color: p.ink3,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-          if (limit > 0)
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(formatMoney(spent), style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
-                  Text(' ${t.ofLabel} ', style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.2, tracking: 0)),
-                  Text(formatMoney(limit), style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
-                ],
+          // The group gets the same track, fill and foot line its children have,
+          // so the two levels of the tree read the same way.
+          if (limit > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            Bar(value: limit <= 0 ? 0 : spent / limit, height: 6),
+            const SizedBox(height: 6),
+            Text(
+              (limit - spent) < 0
+                  ? '${t.overBy} ${formatMoney((limit - spent).abs())}'
+                  : (limit - spent) == 0
+                  ? t.atLimit
+                  : '${formatMoney(limit - spent)} ${t.leftInCat}',
+              style: MoneyText.base(
+                p,
+                size: 11,
+                color: (limit - spent) < 0 ? p.neg : p.ink3,
+                height: 1.2,
+                tracking: 0,
               ),
             ),
-        ],
-      ),
-        // The group gets the same track, fill and foot line its children have,
-        // so the two levels of the tree read the same way.
-        if (limit > 0) ...<Widget>[
-          const SizedBox(height: 8),
-          Bar(value: limit <= 0 ? 0 : spent / limit, height: 6),
-          const SizedBox(height: 6),
-          Text(
-            (limit - spent) < 0
-                ? '${t.overBy} ${formatMoney((limit - spent).abs())}'
-                : (limit - spent) == 0
-                    ? t.atLimit
-                    : '${formatMoney(limit - spent)} ${t.leftInCat}',
-            style: MoneyText.base(p, size: 11, color: (limit - spent) < 0 ? p.neg : p.ink3, height: 1.2, tracking: 0),
-          ),
-        ],
+          ],
         ],
       ),
     );
@@ -468,33 +685,50 @@ class _BudgetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final double ratio = limit <= 0 ? 0 : spent / limit;
     final double left = limit - spent;
-    final Color footColor = limit > 0 && left < 0 ? p.neg : (limit > 0 && ratio >= 0.8 ? p.warn : p.ink3);
+    final Color footColor = limit > 0 && left < 0
+        ? p.neg
+        : (limit > 0 && ratio >= 0.8 ? p.warn : p.ink3);
     final String foot = limit <= 0
         ? '${t.noLimit} · ${formatMoney(spent)}'
         : left < 0
-            ? '${t.overBy} ${formatMoney(left.abs())}'
-            : left == 0
-                ? t.atLimit
-                : ratio >= 0.8
-                    ? '${t.closeToLimit} · ${formatMoney(left)} ${t.leftInCat}'
-                    : '${formatMoney(left)} ${t.leftInCat}';
+        ? '${t.overBy} ${formatMoney(left.abs())}'
+        : left == 0
+        ? t.atLimit
+        : ratio >= 0.8
+        ? '${t.closeToLimit} · ${formatMoney(left)} ${t.leftInCat}'
+        : '${formatMoney(left)} ${t.leftInCat}';
 
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.ring))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.ring)),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(categoryIcon(category.icon.isNotEmpty ? category.icon : category.id, categoryId: category.id), size: 14, color: categoryColor(category.id)),
+              Icon(
+                categoryIcon(
+                  category.icon.isNotEmpty ? category.icon : category.id,
+                  categoryId: category.id,
+                ),
+                size: 14,
+                color: categoryColor(category.id),
+              ),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   category.name(ar),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.25, tracking: -0.01),
+                  style: MoneyText.base(
+                    p,
+                    size: 13,
+                    w: FontWeight.w600,
+                    height: 1.25,
+                    tracking: -0.01,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -503,10 +737,38 @@ class _BudgetRow extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(formatMoney(spent), style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                  Text(
+                    formatMoney(spent),
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      w: FontWeight.w600,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                   if (limit > 0) ...<Widget>[
-                    Text(' ${t.ofLabel} ', style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.2, tracking: 0)),
-                    Text(formatMoney(limit), style: MoneyText.base(p, size: 12.5, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                    Text(
+                      ' ${t.ofLabel} ',
+                      style: MoneyText.base(
+                        p,
+                        size: 12,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                    Text(
+                      formatMoney(limit),
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w500,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -517,7 +779,17 @@ class _BudgetRow extends StatelessWidget {
             Bar(value: ratio, height: 5, fill: ratio >= 0.8 ? p.warn : kAccent),
           ],
           const SizedBox(height: 6),
-          Text(foot, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: footColor, height: 1.2, tracking: 0)),
+          Text(
+            foot,
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              w: FontWeight.w500,
+              color: footColor,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
         ],
       ),
     );
@@ -542,7 +814,9 @@ class _EditRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.ring))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.ring)),
+      ),
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: <Widget>[
@@ -551,7 +825,13 @@ class _EditRow extends StatelessWidget {
               category.name(ar),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.25, tracking: -0.01),
+              style: MoneyText.base(
+                p,
+                size: 13,
+                w: FontWeight.w600,
+                height: 1.25,
+                tracking: -0.01,
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -563,23 +843,51 @@ class _EditRow extends StatelessWidget {
               // stranded on the far side of the row.
               textDirection: TextDirection.ltr,
               child: TextField(
-              controller: controller,
-              textAlign: TextAlign.right,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.3, tracking: 0),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: t.noBudget,
-                hintStyle: MoneyText.base(p, size: 12, color: p.ink3, height: 1.3, tracking: 0),
-                filled: true,
-                fillColor: p.surface2,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.ring)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.ring)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: kAccent, width: 1.4)),
+                controller: controller,
+                textAlign: TextAlign.right,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w600,
+                  height: 1.3,
+                  tracking: 0,
+                ),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: t.noBudget,
+                  hintStyle: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.ink3,
+                    height: 1.3,
+                    tracking: 0,
+                  ),
+                  filled: true,
+                  fillColor: p.surface2,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: kAccent, width: 1.4),
+                  ),
+                ),
               ),
-            ),
             ),
           ),
         ],
