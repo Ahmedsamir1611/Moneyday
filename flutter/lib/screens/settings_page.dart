@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../data/reminders.dart';
 import 'auto_added_sheet.dart';
 import '../design/motion.dart';
@@ -17,6 +18,7 @@ import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
 import 'automation_page.dart';
+import 'category_tree_page.dart';
 import '../design/theme.dart';
 import 'lock_setup.dart';
 import '../design/tokens.dart';
@@ -25,7 +27,10 @@ import 'signin_page.dart';
 
 /// The gear's page. Laid out to be opened rather than filled in: what it looks
 /// like first, then where the data goes. Every row here does something.
-Future<void> showSettingsPage(BuildContext context, {required MoneyStore store}) {
+Future<void> showSettingsPage(
+  BuildContext context, {
+  required MoneyStore store,
+}) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
     appPageRoute<void>(
@@ -77,7 +82,8 @@ class _SettingsPage extends StatefulWidget {
   State<_SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserver {
+class _SettingsPageState extends State<_SettingsPage>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -87,10 +93,19 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     if (ls.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        showLockSetup(context,
-            palette: widget.store.lightTheme ? Palette.light : Palette.dark,
-            strings: MoneyStrings(widget.store.uiLang),
-            review: ls);
+        showLockSetup(
+          context,
+          palette: widget.store.lightTheme ? Palette.light : Palette.dark,
+          strings: MoneyStrings(widget.store.uiLang),
+          review: ls,
+        );
+      });
+    }
+    // Review hook: ?categories=1 opens the category tree.
+    if (Uri.base.queryParameters['categories'] == '1') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showCategoryTree(context, widget.store);
       });
     }
     WidgetsBinding.instance.addObserver(this);
@@ -138,7 +153,12 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
       builder: (BuildContext ctx) => Directionality(
         textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
         child: Container(
-          padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(ctx)),
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            18,
+            Space.page,
+            20 + bottomInset(ctx),
+          ),
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -148,12 +168,39 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(t.restoreTitle, style: MoneyText.base(p, size: 18, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+              Text(
+                t.restoreTitle,
+                style: MoneyText.base(
+                  p,
+                  size: 18,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text(t.restoreNote, style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.45, tracking: 0)),
+              Text(
+                t.restoreNote,
+                style: MoneyText.base(
+                  p,
+                  size: 12,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+              ),
               const SizedBox(height: 14),
               if (files.isEmpty)
-                Text(t.restoreNone, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.3, tracking: 0))
+                Text(
+                  t.restoreNone,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink2,
+                    height: 1.3,
+                    tracking: 0,
+                  ),
+                )
               else
                 for (final String f in files)
                   GestureDetector(
@@ -161,18 +208,34 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                     behavior: HitTestBehavior.opaque,
                     child: Container(
                       margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                      decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surface2,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.ring),
+                      ),
                       child: Row(
                         children: <Widget>[
                           Icon(Icons.history_rounded, size: 17, color: p.ink2),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(f.split('/').last,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textDirection: TextDirection.ltr,
-                                style: MoneyText.base(p, size: 12, w: FontWeight.w600, color: p.ink, height: 1.2, tracking: 0)),
+                            child: Text(
+                              f.split('/').last,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textDirection: TextDirection.ltr,
+                              style: MoneyText.base(
+                                p,
+                                size: 12,
+                                w: FontWeight.w600,
+                                color: p.ink,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -185,7 +248,9 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     );
     if (picked == null) return;
     final String text = await readBackup(picked);
-    final String? bad = text.isEmpty ? 'unreadable' : await store.restoreBackupPayload(text);
+    final String? bad = text.isEmpty
+        ? 'unreadable'
+        : await store.restoreBackupPayload(text);
     if (!mounted) return;
     store.showToast(bad == null ? t.restoreDone : bad);
   }
@@ -204,92 +269,179 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
       builder: (BuildContext ctx) => Directionality(
         textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
         child: StatefulBuilder(
-          builder: (BuildContext ctx, void Function(void Function()) setSheet) => Container(
-            padding: EdgeInsets.fromLTRB(Space.page, 16, Space.page, 18 + MediaQuery.viewInsetsOf(ctx).bottom),
-            decoration: BoxDecoration(
-              color: p.sheet,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.panel)),
-              border: Border.all(color: p.ring),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(t.csvImportTitle, style: MoneyText.base(p, size: 15, w: FontWeight.w700, height: 1.2, tracking: 0)),
-                const SizedBox(height: 6),
-                Text(t.csvImportHint, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.4, tracking: 0)),
-                const SizedBox(height: 10),
-                if (canPickCsv)
-                  _action(p, t.csvPickFile, () async {
-                    final PickedCsv got = await pickCsv();
-                    if (!ctx.mounted) return;
-                    if (got.cancelled) return;
-                    if (!got.ok) {
-                      setSheet(() => note = t.csvPickFailed(got.error));
-                      return;
-                    }
-                    final CsvScan read = scanCsv(got.text, store.data);
-                    setSheet(() {
-                      scan = read;
-                      note = '${got.name} · ${read.fatal.isNotEmpty ? read.fatal : t.csvImportFound(read.ok, read.dup, read.errors)}';
-                    });
-                  }, solid: true),
-                if (canPickCsv) const SizedBox(height: 8),
-                Text(t.csvOrPaste, style: MoneyText.base(p, size: 10.5, color: p.ink3, height: 1.3, tracking: 0)),
-                const SizedBox(height: 6),
-                Container(
-                  height: 96,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                  child: TextField(
-                    controller: paste,
-                    maxLines: null,
-                    expands: true,
-                    textAlignVertical: TextAlignVertical.top,
-                    style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink, height: 1.3, tracking: 0),
-                    decoration: InputDecoration(border: InputBorder.none, hintText: 'date,type,category,account,...', hintStyle: MoneyText.base(p, size: 11, color: p.ink3, height: 1.3, tracking: 0)),
-                  ),
+          builder:
+              (
+                BuildContext ctx,
+                void Function(void Function()) setSheet,
+              ) => Container(
+                padding: EdgeInsets.fromLTRB(
+                  Space.page,
+                  16,
+                  Space.page,
+                  18 + MediaQuery.viewInsetsOf(ctx).bottom,
                 ),
-                if (scan != null && scan!.rows.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(t.csvImportFound(scan!.ok, scan!.dup, scan!.errors),
-                      style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.ink2, height: 1.3, tracking: 0)),
-                ],
-                if (note.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 6),
-                  Text(note, style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0)),
-                ],
-                const SizedBox(height: 12),
-                Row(
+                decoration: BoxDecoration(
+                  color: p.sheet,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(Radii.panel),
+                  ),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(
-                      child: _action(p, t.csvImportRead, () {
-                        final CsvScan got = scanCsv(paste.text, store.data);
-                        setSheet(() {
-                          scan = got;
-                          note = got.fatal.isNotEmpty ? got.fatal : '';
-                        });
-                      }),
+                    Text(
+                      t.csvImportTitle,
+                      style: MoneyText.base(
+                        p,
+                        size: 15,
+                        w: FontWeight.w700,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _action(p, t.csvImportAdd(scan?.ok ?? 0), () async {
-                        final CsvScan? got = scan;
-                        if (got == null || got.ok == 0) {
-                          setSheet(() => note = t.csvImportNothing);
+                    const SizedBox(height: 6),
+                    Text(
+                      t.csvImportHint,
+                      style: MoneyText.base(
+                        p,
+                        size: 11.5,
+                        color: p.ink3,
+                        height: 1.4,
+                        tracking: 0,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (canPickCsv)
+                      _action(p, t.csvPickFile, () async {
+                        final PickedCsv got = await pickCsv();
+                        if (!ctx.mounted) return;
+                        if (got.cancelled) return;
+                        if (!got.ok) {
+                          setSheet(() => note = t.csvPickFailed(got.error));
                           return;
                         }
-                        final int wrote = await store.commitCsv(got);
-                        if (!ctx.mounted) return;
-                        Navigator.of(ctx).pop();
-                        store.showToast(t.csvImportDone(wrote));
+                        final CsvScan read = scanCsv(got.text, store.data);
+                        setSheet(() {
+                          scan = read;
+                          note =
+                              '${got.name} · ${read.fatal.isNotEmpty ? read.fatal : t.csvImportFound(read.ok, read.dup, read.errors)}';
+                        });
                       }, solid: true),
+                    if (canPickCsv) const SizedBox(height: 8),
+                    Text(
+                      t.csvOrPaste,
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        color: p.ink3,
+                        height: 1.3,
+                        tracking: 0,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 96,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surface2,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.ring),
+                      ),
+                      child: TextField(
+                        controller: paste,
+                        maxLines: null,
+                        expands: true,
+                        textAlignVertical: TextAlignVertical.top,
+                        style: MoneyText.base(
+                          p,
+                          size: 11,
+                          w: FontWeight.w500,
+                          color: p.ink,
+                          height: 1.3,
+                          tracking: 0,
+                        ),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          hintText: 'date,type,category,account,...',
+                          hintStyle: MoneyText.base(
+                            p,
+                            size: 11,
+                            color: p.ink3,
+                            height: 1.3,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (scan != null && scan!.rows.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Text(
+                        t.csvImportFound(scan!.ok, scan!.dup, scan!.errors),
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w600,
+                          color: p.ink2,
+                          height: 1.3,
+                          tracking: 0,
+                        ),
+                      ),
+                    ],
+                    if (note.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        note,
+                        style: MoneyText.base(
+                          p,
+                          size: 11,
+                          w: FontWeight.w500,
+                          color: p.ink3,
+                          height: 1.3,
+                          tracking: 0,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _action(p, t.csvImportRead, () {
+                            final CsvScan got = scanCsv(paste.text, store.data);
+                            setSheet(() {
+                              scan = got;
+                              note = got.fatal.isNotEmpty ? got.fatal : '';
+                            });
+                          }),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _action(
+                            p,
+                            t.csvImportAdd(scan?.ok ?? 0),
+                            () async {
+                              final CsvScan? got = scan;
+                              if (got == null || got.ok == 0) {
+                                setSheet(() => note = t.csvImportNothing);
+                                return;
+                              }
+                              final int wrote = await store.commitCsv(got);
+                              if (!ctx.mounted) return;
+                              Navigator.of(ctx).pop();
+                              store.showToast(t.csvImportDone(wrote));
+                            },
+                            solid: true,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
+              ),
         ),
       ),
     );
@@ -310,7 +462,11 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     });
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() { _copied = false; _copyFailed = false; });
+      if (mounted)
+        setState(() {
+          _copied = false;
+          _copyFailed = false;
+        });
     });
   }
 
@@ -326,7 +482,10 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     await _savedDialog(filename: filename, path: path);
   }
 
-  Future<void> _savedDialog({required String filename, required String path}) async {
+  Future<void> _savedDialog({
+    required String filename,
+    required String path,
+  }) async {
     final MoneyStrings t = MoneyStrings(store.uiLang);
     final Palette p = store.lightTheme ? Palette.light : Palette.dark;
     final bool ok = path.isNotEmpty;
@@ -343,7 +502,9 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             decoration: BoxDecoration(
               color: p.surface,
               borderRadius: BorderRadius.circular(Radii.panel),
-              border: Border.all(color: ok ? p.ring : p.neg.withValues(alpha: 0.5)),
+              border: Border.all(
+                color: ok ? p.ring : p.neg.withValues(alpha: 0.5),
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -351,21 +512,53 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded, size: 18, color: ok ? p.pos : p.neg),
+                    Icon(
+                      ok
+                          ? Icons.check_circle_rounded
+                          : Icons.error_outline_rounded,
+                      size: 18,
+                      color: ok ? p.pos : p.neg,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        ok ? (kCsvCanOpen ? t.csvSavedTitle : t.csvHandedTitle) : t.csvCouldNotSave,
-                        style: MoneyText.base(p, size: 14.5, w: FontWeight.w700, height: 1.25, tracking: -0.01),
+                        ok
+                            ? (kCsvCanOpen ? t.csvSavedTitle : t.csvHandedTitle)
+                            : t.csvCouldNotSave,
+                        style: MoneyText.base(
+                          p,
+                          size: 14.5,
+                          w: FontWeight.w700,
+                          height: 1.25,
+                          tracking: -0.01,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (ok)
-                  Text(filename, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.35, tracking: 0))
+                  Text(
+                    filename,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink3,
+                      height: 1.35,
+                      tracking: 0,
+                    ),
+                  )
                 else
-                  Text(t.csvFailedBody, style: MoneyText.base(p, size: 11.5, color: p.ink2, height: 1.4, tracking: 0)),
+                  Text(
+                    t.csvFailedBody,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink2,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 Row(
                   children: <Widget>[
@@ -376,7 +569,11 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                           if (!mounted) return;
                           Navigator.of(ctx).pop();
                           if (outcome != 'shared') {
-                            store.showToast(outcome == 'dismissed' ? t.csvNotShared : t.csvUnavailable);
+                            store.showToast(
+                              outcome == 'dismissed'
+                                  ? t.csvNotShared
+                                  : t.csvUnavailable,
+                            );
                           }
                         }, solid: true),
                       ),
@@ -388,7 +585,14 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                         }),
                       ),
                     ] else
-                      Expanded(child: _dialogButton(p, t.closeLabel, () => Navigator.of(ctx).pop(), solid: ok)),
+                      Expanded(
+                        child: _dialogButton(
+                          p,
+                          t.closeLabel,
+                          () => Navigator.of(ctx).pop(),
+                          solid: ok,
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -399,7 +603,12 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     );
   }
 
-  Widget _dialogButton(Palette p, String label, VoidCallback onTap, {bool solid = false}) {
+  Widget _dialogButton(
+    Palette p,
+    String label,
+    VoidCallback onTap, {
+    bool solid = false,
+  }) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -411,8 +620,17 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: solid ? kAccent : p.ring),
         ),
-        child: Text(label,
-            style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: solid ? Colors.white : p.ink2, height: 1.2, tracking: 0)),
+        child: Text(
+          label,
+          style: MoneyText.base(
+            p,
+            size: 12.5,
+            w: FontWeight.w700,
+            color: solid ? Colors.white : p.ink2,
+            height: 1.2,
+            tracking: 0,
+          ),
+        ),
       ),
     );
   }
@@ -447,7 +665,12 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
     final bool ar = t.ar;
     return ListView(
-      padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 10, Space.page, 28 + bottomInset(context)),
+      padding: EdgeInsets.fromLTRB(
+        Space.page,
+        MediaQuery.of(context).padding.top + 10,
+        Space.page,
+        28 + bottomInset(context),
+      ),
       children: staggerList(<Widget>[
         Row(
           children: <Widget>[
@@ -458,15 +681,96 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.surface2, shape: BoxShape.circle, border: Border.all(color: p.ring)),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: p.ring),
+                ),
                 child: Icon(Icons.arrow_back_rounded, size: 18, color: p.ink2),
               ),
             ),
             const SizedBox(width: 10),
-            Text(t.optionsTitle, style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+            Text(
+              t.optionsTitle,
+              style: MoneyText.base(
+                p,
+                size: 16,
+                w: FontWeight.w700,
+                height: 1.2,
+                tracking: -0.01,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 20),
+        // Where he asked for it: his categories, in Settings, as the first
+        // thing on the page rather than behind another menu.
+        GestureDetector(
+          onTap: () => showCategoryTree(context, store),
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(Radii.control),
+              border: Border.all(color: p.ring),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.accentWash,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.category_outlined,
+                    size: 18,
+                    color: p.accentText,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        t.categoriesTitle,
+                        style: MoneyText.base(
+                          p,
+                          size: 13.5,
+                          w: FontWeight.w700,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        t.categoriesSub,
+                        style: MoneyText.base(
+                          p,
+                          size: 11,
+                          color: p.ink3,
+                          height: 1.35,
+                          tracking: 0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  size: 18,
+                  color: p.ink3,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
         // What a dismissed banner leaves behind: the same count, the same two
         // actions, so nothing sits on the phone without a way to move it.
         const SizedBox(height: 22),
@@ -485,7 +789,10 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         _accentRow(p),
         const SizedBox(height: 22),
         if (store.autoWrittenEntries.isNotEmpty) ...<Widget>[
-          Text(t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(), style: MoneyText.label(p)),
+          Text(
+            t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(),
+            style: MoneyText.label(p),
+          ),
           const SizedBox(height: 10),
           GestureDetector(
             onTap: () => showAutoAddedSheet(context, store),
@@ -500,8 +807,16 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(t.autoAddedBody,
-                        style: MoneyText.base(p, size: 12, color: p.ink2, height: 1.35, tracking: 0)),
+                    child: Text(
+                      t.autoAddedBody,
+                      style: MoneyText.base(
+                        p,
+                        size: 12,
+                        color: p.ink2,
+                        height: 1.35,
+                        tracking: 0,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Icon(Icons.chevron_right_rounded, size: 18, color: p.ink3),
@@ -528,7 +843,9 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                     options: <String>[
                       for (final String c in codes) countryName(c, ar),
                     ],
-                    selected: codes.indexOf(store.data.settings.country).clamp(0, codes.length - 1),
+                    selected: codes
+                        .indexOf(store.data.settings.country)
+                        .clamp(0, codes.length - 1),
                     p: p,
                     t: t,
                     ar: ar,
@@ -537,7 +854,12 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                   if (picked == null) return;
                   // The country picks the default currency for new accounts and
                   // entries. Nothing already recorded moves.
-                  await store.setCountry(codes[picked], currency: kCountryCurrency[codes[picked]] ?? store.data.settings.currency);
+                  await store.setCountry(
+                    codes[picked],
+                    currency:
+                        kCountryCurrency[codes[picked]] ??
+                        store.data.settings.currency,
+                  );
                 },
               ),
             ),
@@ -552,13 +874,16 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                     context,
                     title: t.currencyLabel,
                     options: kCurrencies,
-                    selected: kCurrencies.indexOf(store.data.settings.currency).clamp(0, kCurrencies.length - 1),
+                    selected: kCurrencies
+                        .indexOf(store.data.settings.currency)
+                        .clamp(0, kCurrencies.length - 1),
                     p: p,
                     t: t,
                     ar: ar,
                     store: store,
                   );
-                  if (picked != null) await store.setCurrency(kCurrencies[picked]);
+                  if (picked != null)
+                    await store.setCurrency(kCurrencies[picked]);
                 },
               ),
             ),
@@ -590,22 +915,58 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
           // The same range the header shows, from the same function, so the
           // setting and the screen it drives read as one thing.
           Text(
-            periodLabel(store.data.month, store.data.settings.monthStart, ar: ar),
-            style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: p.accentText, height: 1.3, tracking: 0),
+            periodLabel(
+              store.data.month,
+              store.data.settings.monthStart,
+              ar: ar,
+            ),
+            style: MoneyText.base(
+              p,
+              size: 13,
+              w: FontWeight.w700,
+              color: p.accentText,
+              height: 1.3,
+              tracking: 0,
+            ),
           ),
         ],
         const SizedBox(height: 8),
-        Text(t.monthStartBody, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+        Text(
+          t.monthStartBody,
+          style: MoneyText.base(
+            p,
+            size: 11.5,
+            color: p.ink3,
+            height: 1.45,
+            tracking: 0,
+          ),
+        ),
         const SizedBox(height: 22),
         Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         Container(
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(Radii.panel),
+            border: Border.all(color: p.ring),
+          ),
           child: Column(
             children: <Widget>[
-              _langRow(p, t, 'English', store.uiLang != 'ar', () => store.setLang('en')),
+              _langRow(
+                p,
+                t,
+                'English',
+                store.uiLang != 'ar',
+                () => store.setLang('en'),
+              ),
               Divider(color: p.ring, height: 1),
-              _langRow(p, t, 'العربية', store.uiLang == 'ar', () => store.setLang('ar')),
+              _langRow(
+                p,
+                t,
+                'العربية',
+                store.uiLang == 'ar',
+                () => store.setLang('ar'),
+              ),
             ],
           ),
         ),
@@ -622,22 +983,62 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(Radii.panel),
+            border: Border.all(color: p.ring),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Expanded(child: Text(t.savedSpaceLabel, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.2, tracking: 0))),
-                  Text(_size(store.data), textDirection: TextDirection.ltr, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.2, tracking: 0)),
+                  Expanded(
+                    child: Text(
+                      t.savedSpaceLabel,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        color: p.ink2,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _size(store.data),
+                    textDirection: TextDirection.ltr,
+                    style: MoneyText.base(
+                      p,
+                      size: 13.5,
+                      w: FontWeight.w700,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
               Row(
                 children: <Widget>[
-                  Expanded(child: _action(p, _copied ? t.copiedToast : (_copyFailed ? t.copyFailed : t.copyCsv), _copy)),
+                  Expanded(
+                    child: _action(
+                      p,
+                      _copied
+                          ? t.copiedToast
+                          : (_copyFailed ? t.copyFailed : t.copyCsv),
+                      _copy,
+                    ),
+                  ),
                   const SizedBox(width: 10),
-                  Expanded(child: _action(p, _shareState ?? t.downloadCsv, _download, solid: true)),
+                  Expanded(
+                    child: _action(
+                      p,
+                      _shareState ?? t.downloadCsv,
+                      _download,
+                      solid: true,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -649,7 +1050,16 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
               // only worth having if he can put one back.
               _action(p, t.restoreLabel, () => _restore(p, t)),
               const SizedBox(height: 12),
-              Text(t.storageNote, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+              Text(
+                t.storageNote,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+              ),
               if (store.saveFailed) ...<Widget>[
                 const SizedBox(height: 12),
                 Container(
@@ -662,9 +1072,28 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(t.notSavedTitle, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.neg, height: 1.3, tracking: 0)),
+                      Text(
+                        t.notSavedTitle,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          w: FontWeight.w700,
+                          color: p.neg,
+                          height: 1.3,
+                          tracking: 0,
+                        ),
+                      ),
                       const SizedBox(height: 3),
-                      Text(t.notSavedBody, style: MoneyText.base(p, size: 11.5, color: p.ink2, height: 1.4, tracking: 0)),
+                      Text(
+                        t.notSavedBody,
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          color: p.ink2,
+                          height: 1.4,
+                          tracking: 0,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -677,11 +1106,36 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(Radii.panel),
+            border: Border.all(color: p.ring),
+          ),
           child: Row(
             children: <Widget>[
-              Expanded(child: Text(t.versionLabel, style: MoneyText.base(p, size: 12.5, color: p.ink2, height: 1.2, tracking: 0))),
-              Text(kAppVersion, textDirection: TextDirection.ltr, style: MoneyText.base(p, size: 13, w: FontWeight.w700, height: 1.2, tracking: 0)),
+              Expanded(
+                child: Text(
+                  t.versionLabel,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
+              ),
+              Text(
+                kAppVersion,
+                textDirection: TextDirection.ltr,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
             ],
           ),
         ),
@@ -694,7 +1148,16 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         const SizedBox(height: 22),
         Divider(color: p.ring, height: 1),
         const SizedBox(height: 12),
-        Text(t.closingLine, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+        Text(
+          t.closingLine,
+          style: MoneyText.base(
+            p,
+            size: 11.5,
+            color: p.ink3,
+            height: 1.45,
+            tracking: 0,
+          ),
+        ),
       ]),
     );
   }
@@ -705,22 +1168,47 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
   Widget _lockPanel(Palette p, MoneyStrings t) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: p.ring),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(appLock.on ? t.lockLabel : t.lockLabel,
-              style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.25, tracking: -0.01)),
+          Text(
+            appLock.on ? t.lockLabel : t.lockLabel,
+            style: MoneyText.base(
+              p,
+              size: 13.5,
+              w: FontWeight.w700,
+              height: 1.25,
+              tracking: -0.01,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(appLock.on ? t.lockOnBody : t.lockOffBody,
-              style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
+          Text(
+            appLock.on ? t.lockOnBody : t.lockOffBody,
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              color: p.ink3,
+              height: 1.45,
+              tracking: 0,
+            ),
+          ),
           const SizedBox(height: 12),
           GestureDetector(
             onTap: () async {
               if (!appLock.on) {
                 await showLockSetup(context, palette: p, strings: t);
               } else {
-                await showLockSetup(context, palette: p, strings: t, changing: true);
+                await showLockSetup(
+                  context,
+                  palette: p,
+                  strings: t,
+                  changing: true,
+                );
               }
               if (mounted) setState(() {});
             },
@@ -728,9 +1216,22 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             child: Container(
               height: 44,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-              child: Text(appLock.on ? t.lockChange : t.lockTurnOn,
-                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.ring),
+              ),
+              child: Text(
+                appLock.on ? t.lockChange : t.lockTurnOn,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  w: FontWeight.w700,
+                  color: p.ink2,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
             ),
           ),
           if (appLock.on) ...<Widget>[
@@ -738,7 +1239,16 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             Row(
               children: <Widget>[
                 Expanded(
-                  child: Text(t.lockBioRow, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                  child: Text(
+                    t.lockBioRow,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      w: FontWeight.w600,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ),
                 Switch(
                   value: appLock.bio,
@@ -760,8 +1270,21 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                child: Text(t.lockTurnOff, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.neg, height: 1.2, tracking: 0)),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Text(
+                  t.lockTurnOff,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w600,
+                    color: p.neg,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ),
             ),
           ],
@@ -775,20 +1298,42 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
   Widget _accountPanel(Palette p, MoneyStrings t) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: p.ring),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(store.signedIn || store.accountNeedsReauth ? store.accountEmail : t.accountNone,
-              style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, height: 1.25, tracking: -0.01)),
+          Text(
+            store.signedIn || store.accountNeedsReauth
+                ? store.accountEmail
+                : t.accountNone,
+            style: MoneyText.base(
+              p,
+              size: 13.5,
+              w: FontWeight.w700,
+              height: 1.25,
+              tracking: -0.01,
+            ),
+          ),
           const SizedBox(height: 4),
           Text(
             store.accountNeedsReauth
                 ? t.signInAgainBody
                 : store.signedIn
-                    ? (store.accountVerified ? t.accountReadOnly : t.accountUnverified)
-                    : t.accountNoneBody,
-            style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0),
+                ? (store.accountVerified
+                      ? t.accountReadOnly
+                      : t.accountUnverified)
+                : t.accountNoneBody,
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              color: p.ink3,
+              height: 1.45,
+              tracking: 0,
+            ),
           ),
           const SizedBox(height: 12),
           GestureDetector(
@@ -797,13 +1342,26 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             child: Container(
               height: 44,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-              child: Text(store.accountNeedsReauth
-                  ? t.signInAgain
-                  : store.signedIn
-                      ? t.reloadLabel
-                      : t.signInLabel,
-                  style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: p.ink2, height: 1.2, tracking: 0)),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.ring),
+              ),
+              child: Text(
+                store.accountNeedsReauth
+                    ? t.signInAgain
+                    : store.signedIn
+                    ? t.reloadLabel
+                    : t.signInLabel,
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  w: FontWeight.w700,
+                  color: p.ink2,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
             ),
           ),
         ],
@@ -814,14 +1372,17 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
   /// Reminders say what is true rather than what we hope: whether the
   /// permission is granted, and when the next nudge is due.
 
-
   /// The accents as colour rather than names: one swatch each, the one in use
   /// ringed and ticked. Tapping one repaints the whole app at once, this page
   /// and its two previews included.
   Widget _accentRow(Palette p) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: p.ring),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
@@ -839,7 +1400,10 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: store.accent == a.id ? p.ink : Colors.transparent, width: 2),
+                    border: Border.all(
+                      color: store.accent == a.id ? p.ink : Colors.transparent,
+                      width: 2,
+                    ),
                   ),
                   child: Container(
                     decoration: BoxDecoration(
@@ -847,7 +1411,13 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                       gradient: LinearGradient(colors: <Color>[a.fill, a.soft]),
                     ),
                     child: store.accent == a.id
-                        ? const Center(child: Icon(Icons.check_rounded, size: 15, color: Colors.white))
+                        ? const Center(
+                            child: Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                          )
                         : null,
                   ),
                 ),
@@ -877,18 +1447,30 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
           children: <Widget>[
             Container(
               height: 76,
-              decoration: BoxDecoration(color: preview.canvas, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: preview.canvas,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Container(height: 7, width: 34, decoration: BoxDecoration(color: preview.ink3, borderRadius: BorderRadius.circular(4))),
+                    Container(
+                      height: 7,
+                      width: 34,
+                      decoration: BoxDecoration(
+                        color: preview.ink3,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Container(
                       height: 30,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: <Color>[kAccent, kAccentSecond]),
+                        gradient: LinearGradient(
+                          colors: <Color>[kAccent, kAccentSecond],
+                        ),
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
@@ -899,7 +1481,13 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.only(right: 4),
-                              child: Container(height: 5, decoration: BoxDecoration(color: preview.ink3.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(3))),
+                              child: Container(
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: preview.ink3.withValues(alpha: 0.5),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
                             ),
                           ),
                       ],
@@ -912,8 +1500,25 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                if (on) ...<Widget>[Icon(Icons.check_circle_rounded, size: 14, color: p.accentText), const SizedBox(width: 5)],
-                Text(light ? t.lightLabel : t.darkLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: on ? p.accentText : p.ink2, height: 1.2, tracking: 0)),
+                if (on) ...<Widget>[
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 14,
+                    color: p.accentText,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  light ? t.lightLabel : t.darkLabel,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w700,
+                    color: on ? p.accentText : p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
               ],
             ),
           ],
@@ -922,7 +1527,13 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     );
   }
 
-  Widget _langRow(Palette p, MoneyStrings t, String label, bool on, VoidCallback onTap) {
+  Widget _langRow(
+    Palette p,
+    MoneyStrings t,
+    String label,
+    bool on,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -931,7 +1542,18 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: <Widget>[
-            Expanded(child: Text(label, style: MoneyText.base(p, size: 13.5, w: on ? FontWeight.w700 : FontWeight.w600, height: 1.2, tracking: 0))),
+            Expanded(
+              child: Text(
+                label,
+                style: MoneyText.base(
+                  p,
+                  size: 13.5,
+                  w: on ? FontWeight.w700 : FontWeight.w600,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+            ),
             if (on) Icon(Icons.check_rounded, size: 18, color: p.accentText),
           ],
         ),
@@ -939,7 +1561,12 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     );
   }
 
-  Widget _action(Palette p, String label, VoidCallback onTap, {bool solid = false}) {
+  Widget _action(
+    Palette p,
+    String label,
+    VoidCallback onTap, {
+    bool solid = false,
+  }) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -951,7 +1578,17 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: solid ? kAccent : p.ring),
         ),
-        child: Text(label, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: solid ? Colors.white : p.ink2, height: 1.2, tracking: 0)),
+        child: Text(
+          label,
+          style: MoneyText.base(
+            p,
+            size: 12.5,
+            w: FontWeight.w700,
+            color: solid ? Colors.white : p.ink2,
+            height: 1.2,
+            tracking: 0,
+          ),
+        ),
       ),
     );
   }

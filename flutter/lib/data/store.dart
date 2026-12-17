@@ -1049,6 +1049,7 @@ class MoneyStore extends ChangeNotifier {
     required String name,
     required String emoji,
     bool ar = false,
+    String? icon,
   }) async {
     categoriesDirty = true;
     final int i = data.categories.indexWhere((Category c) => c.id == id);
@@ -1060,13 +1061,16 @@ class MoneyStore extends ChangeNotifier {
     final String one = emoji.trim().characters.isEmpty
         ? ''
         : emoji.trim().characters.take(1).toString();
-    if (en == c.en && arName == c.ar && one == c.emoji) return true;
+    final String nextIcon = icon == null ? c.icon : icon.trim();
+    if (en == c.en && arName == c.ar && one == c.emoji && nextIcon == c.icon) {
+      return true;
+    }
     data.categories[i] = Category(
       id: c.id,
       en: en,
       ar: arName,
       group: c.group,
-      icon: c.icon,
+      icon: nextIcon,
       emoji: one,
       pic: c.pic,
     );

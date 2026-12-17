@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import 'icon_picker.dart';
 import '../i18n/strings.dart';
 
 /// Renaming, moving and deleting a category, opened from the category picker's
@@ -119,6 +120,7 @@ Future<void> _renameSheet({
   name.selection = TextSelection(baseOffset: 0, extentOffset: name.text.length);
   final TextEditingController emoji = TextEditingController(text: cat.emoji);
   String pic = cat.pic;
+  String icon = cat.icon;
   await showModalBottomSheet<void>(
     useSafeArea: true,
     context: context,
@@ -248,6 +250,73 @@ Future<void> _renameSheet({
                       ),
                     ),
                     const SizedBox(height: 10),
+                    // The mark: the app's own set and every Material glyph,
+                    // searched by name, seen at the size it is drawn.
+                    Text(t.pickIcon, style: MoneyText.label(p)),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () async {
+                        final String? picked = await showIconPicker(
+                          context: context,
+                          p: p,
+                          t: t,
+                          ar: ar,
+                          current: icon,
+                        );
+                        if (picked == null) return;
+                        setSheet(() => icon = picked);
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: p.surface2,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.ring),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Container(
+                              width: 34,
+                              height: 34,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: p.accentWash,
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Icon(
+                                categoryIcon(icon),
+                                size: 18,
+                                color: p.accentText,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                icon.isEmpty ? t.iconBrowse : t.iconName(icon),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 12.5,
+                                  w: FontWeight.w600,
+                                  color: p.ink,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              ar
+                                  ? Icons.chevron_left_rounded
+                                  : Icons.chevron_right_rounded,
+                              size: 18,
+                              color: p.ink3,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     // The picture: chosen on the phone, stored outside the document,
                     // and the category keeps only its key.
                     GestureDetector(
@@ -336,6 +405,7 @@ Future<void> _renameSheet({
                           name: name.text,
                           emoji: emoji.text,
                           ar: ar,
+                          icon: icon,
                         );
                         if (ctx.mounted) Navigator.of(ctx).pop();
                       },
@@ -364,6 +434,28 @@ Future<void> showCategoryEdit({
   required Category cat,
 }) =>
     _renameSheet(context: context, store: store, p: p, t: t, ar: ar, cat: cat);
+
+/// The rename walk on its own, so the category tree in Settings can open it
+/// without the three-action sheet in front of it.
+Future<void> showCategoryRename({
+  required BuildContext context,
+  required MoneyStore store,
+  required Palette p,
+  required MoneyStrings t,
+  required bool ar,
+  required Category cat,
+}) =>
+    _renameSheet(context: context, store: store, p: p, t: t, ar: ar, cat: cat);
+
+/// The move walk on its own, for the same reason.
+Future<void> showCategoryMove({
+  required BuildContext context,
+  required MoneyStore store,
+  required Palette p,
+  required MoneyStrings t,
+  required bool ar,
+  required Category cat,
+}) => _moveSheet(context: context, store: store, p: p, t: t, ar: ar, cat: cat);
 
 // ------------------------------------------------------------------ move
 

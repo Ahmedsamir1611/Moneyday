@@ -843,6 +843,38 @@ class MoneyStrings {
   String get newCategory => ar ? 'تصنيف جديد' : 'New category';
   String get newCategoryHint => ar ? 'اسم التصنيف' : 'Category name';
   String get pickIcon => ar ? 'اختار أيقونة' : 'Pick an icon';
+  String get iconSearchHint =>
+      ar ? 'دوّر على أيقونة بالاسم' : 'Search icons by name';
+  String get iconPreviewLabel =>
+      ar ? 'بالحجم اللي هيظهر بيه' : 'At the size it is drawn';
+  String get iconNoMatch => ar
+      ? 'مفيش أيقونة بالاسم ده. جرّب كلمة تانية.'
+      : 'No icon by that name. Try another word.';
+  String get iconChange => ar ? 'غيّر الأيقونة' : 'Change the icon';
+  String get iconBrowse => ar ? 'اتفرج على الأيقونات' : 'Browse the icons';
+
+  /// The name of a Material glyph as it reads in a sentence: `fitness_center`
+  /// becomes `fitness center`.
+  String iconName(String id) =>
+      id.startsWith('md:') ? id.substring(3).replaceAll('_', ' ') : id;
+  String get iconAppMarks => ar ? 'أيقونات التطبيق' : 'The app\'s own marks';
+
+  // The category tree in Settings: every category with its icon, and every
+  // change in one place.
+  String get categoriesTitle => ar ? 'التصنيفات' : 'Categories';
+  String get categoriesSub => ar
+      ? 'كل تصنيف وأيقونته. من هنا تضيف وتغيّر وتنقل وتمسح.'
+      : 'Every category and its icon. Add, change, move and delete from here.';
+  String get mainCategoryLabel => ar ? 'تصنيف رئيسي' : 'Main category';
+  String get addCategoryAction => ar ? 'ضيف تصنيف' : 'Add a category';
+  String childCount(int n) => ar
+      ? (n == 1
+            ? 'تصنيف فرعي واحد'
+            : (n == 2 ? 'تصنيفين فرعيين' : '$n تصنيفات فرعية'))
+      : (n == 1 ? '1 sub-category' : '$n sub-categories');
+  String get noCategoriesYet => ar
+      ? 'مفيش تصنيفات لسه. ضيف أول واحد.'
+      : 'No categories yet. Add the first one.';
 
   /// The main category a new category sits under. The web app has no such
   /// control, so this wording is new; it is the one label here not taken from
