@@ -1,6 +1,13 @@
 /// A transfer between two of his accounts is not an expense, is not income, and
 /// is not filed under a category he never chose.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/design/components.dart';
+import 'package:moneyday/design/theme.dart';
+import 'package:moneyday/design/tokens.dart';
+import 'package:moneyday/data/store.dart';
+import 'package:moneyday/i18n/strings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/taxonomy.dart';
 
@@ -81,5 +88,35 @@ void main() {
     expect(d.monthEntries.length, 1, reason: 'only the real expense');
     expect(d.spent, 300);
     expect(d.income, 0);
+  });
+
+  testWidgets('a transfer row draws the transfer arrows, not a category mark', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MoneyScope(
+          palette: Palette.dark,
+          strings: MoneyStrings('en'),
+          rtl: false,
+          store: store,
+          child: Scaffold(
+            body: MoneyRow(
+              title: 'Transfer',
+              sub: 'HSBC · 18:37',
+              amount: '500',
+              isIncome: false,
+              neutral: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.swap_horiz_rounded), findsOneWidget);
+    expect(find.text('-500'), findsNothing, reason: 'no minus on a transfer');
+    expect(find.text('500'), findsOneWidget);
   });
 }
