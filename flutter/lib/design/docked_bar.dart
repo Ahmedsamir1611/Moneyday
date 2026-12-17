@@ -8,3 +8,8 @@ import 'package:flutter/foundation.dart';
 /// A screen with a docked bar says so here for as long as the bar is up, and
 /// says nothing when it is not, so no other screen has to know about it.
 final ValueNotifier<bool> dockedBarVisible = ValueNotifier<bool>(false);
+
+/// True while a list on the current tab is moving. The floating add button
+/// steps aside while it is: content never has to clear a button that is not
+/// there, and the button comes back the moment the list stops.
+final ValueNotifier<bool> listScrolling = ValueNotifier<bool>(false);

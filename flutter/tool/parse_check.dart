@@ -16,7 +16,7 @@ void main() {
     <String>['HSBC', 'A withdrawal of USD 200.00 was made at ATM on 11 Dec 2026, card ****4410.'],
     <String>['Telda', 'You paid EGP 75.50 to Uber on 15/12/2026.'],
     <String>['AAIB', 'تم إيداع مبلغ 5,000.00 ج.م في حسابك بتاريخ 10/12/2026.'],
-    <String>['InstaPay', 'Transfer received: EGP 300.00 from Ahmed Samir on 15/12/2026.'],
+    <String>['InstaPay', 'Transfer received: EGP 300.00 from Sample Name on 15/12/2026.'],
     <String>['CIB', 'Your verification code is 483920. Do not share it with anyone.'],
     <String>['NBE', 'كود التحقق الخاص بك هو 771204 لا تشارك الرمز مع أي شخص.'],
     <String>['+201000000000', 'Your OTP for login is 5521'],

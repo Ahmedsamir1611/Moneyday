@@ -5,6 +5,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'format.dart';
 import 'models.dart';
 
 /// The daily logging nudge. Three fires inside his waking window, eleven in the
@@ -18,7 +19,12 @@ import 'models.dart';
 /// RECEIVE_BOOT_COMPLETED is in the manifest, which it is.
 /// One scheduled bill notice: what it says, and the moment it says it.
 class BillNotice {
-  const BillNotice({required this.id, required this.when, required this.title, required this.body});
+  const BillNotice({
+    required this.id,
+    required this.when,
+    required this.title,
+    required this.body,
+  });
   final int id;
   final DateTime when;
   final String title;
@@ -40,7 +46,8 @@ class Reminders {
   static const int _baseId = 4100;
   static const String _channelId = 'daily-log';
 
-  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
 
   static bool _ready = false;
   static bool granted = false;
@@ -53,20 +60,38 @@ class Reminders {
   /// The phone side of the notification permission, answered by MainActivity.
   static const MethodChannel _notify = MethodChannel('moneyday/notify');
   static DateTime? nextDue;
+
+  /// How many bill slots have been cancelled. A counter rather than a log: it
+  /// lets a test prove that nothing is cancelled when nothing can be scheduled.
+  static int billCancels = 0;
   static String lastError = '';
 
-  static AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  static AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// Called once at startup. Nothing here can take the app down: every step is
   /// guarded, and a failure leaves [lastError] set for the page to show rather
   /// than throwing into the widget tree.
-  static Future<void> init() async {
+  /// The daily nudge, in the language the app is in. Notification text is the
+  /// one place he meets the app without its own screens, so it follows the
+  /// same language as everything else.
+  static String dailyTitle(String lang) =>
+      lang == 'ar' ? 'موني داي' : 'Moneyday';
+
+  static String dailyBody(String lang) => lang == 'ar'
+      ? 'سجّل مصاريف النهاردة وهي لسه في دماغك.'
+      : 'Log today\'s spending while it is fresh.';
+
+  static Future<void> init({String lang = 'en'}) async {
     if (kIsWeb) return;
     try {
       tzdata.initializeTimeZones();
       final TimezoneInfo info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
+      tz.setLocalLocation(
+        locationFor(info.identifier, offset: DateTime.now().timeZoneOffset),
+      );
     } catch (e) {
       lastError = 'timezone: $e';
       // A missing zone is not fatal: the default is used and reminders still
@@ -74,14 +99,57 @@ class Reminders {
     }
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_moneyday')),
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('ic_stat_moneyday'),
+        ),
       );
       _ready = true;
     } catch (e) {
       lastError = 'init: $e';
     }
     await refresh();
-    if (granted) await scheduleAll();
+    if (granted) await scheduleAll(lang: lang);
+  }
+
+  /// The zone to schedule in. A name the database knows is used as it is; a
+  /// name it does not know, or none at all, becomes a fixed offset taken from
+  /// the device clock - so a failed lookup still fires at the right local hour
+  /// instead of silently firing on UTC.
+  static tz.Location locationFor(String id, {required Duration offset}) {
+    try {
+      return tz.getLocation(id);
+    } catch (_) {
+      return tz.Location('device-offset', <int>[0], <int>[0], <tz.TimeZone>[
+        tz.TimeZone(offset, isDst: false, abbreviation: 'local'),
+      ]);
+    }
+  }
+
+  /// The next reminder as the phone will fire it: read from the zone the
+  /// schedules are built in, not from the device clock, so the time the page
+  /// shows is the time that buzzes.
+  static DateTime nextDueFrom(DateTime now) {
+    final tz.TZDateTime local = tz.TZDateTime.from(now, tz.local);
+    for (final int h in hours) {
+      final tz.TZDateTime candidate = tz.TZDateTime(
+        tz.local,
+        local.year,
+        local.month,
+        local.day,
+        h,
+      );
+      if (candidate.isAfter(local)) {
+        return DateTime(candidate.year, candidate.month, candidate.day, h);
+      }
+    }
+    final tz.TZDateTime tomorrow = tz.TZDateTime(
+      tz.local,
+      local.year,
+      local.month,
+      local.day + 1,
+      hours.first,
+    );
+    return DateTime(tomorrow.year, tomorrow.month, tomorrow.day, hours.first);
   }
 
   static Future<void> refresh() async {
@@ -89,8 +157,8 @@ class Reminders {
     // The phone's own answer first: it knows both whether notifications are
     // allowed and whether it will still show the prompt.
     try {
-      final Map<Object?, Object?>? state =
-          await _notify.invokeMapMethod<Object?, Object?>('state');
+      final Map<Object?, Object?>? state = await _notify
+          .invokeMapMethod<Object?, Object?>('state');
       if (state != null) {
         granted = state['granted'] == true;
         canAsk = state['canAsk'] == true;
@@ -103,7 +171,7 @@ class Reminders {
         granted = false;
       }
     }
-    nextDue = nextFrom(DateTime.now());
+    nextDue = nextDueFrom(DateTime.now());
   }
 
   /// The system page where he can allow notifications himself, used when
@@ -119,12 +187,12 @@ class Reminders {
 
   /// The permission prompt, asked when he turns reminders on rather than at
   /// launch. Returns whether it is granted afterwards.
-  static Future<bool> ask() async {
+  static Future<bool> ask({String lang = 'en'}) async {
     if (kIsWeb) return false;
     // A failed initialisation used to end here with no prompt and no message,
     // which is a button that does nothing. Try once more, then ask anyway: if
     // the channel is broken the error is kept and shown on the page.
-    if (!_ready) await init();
+    if (!_ready) await init(lang: lang);
     lastError = '';
     try {
       await _android?.requestNotificationsPermission();
@@ -132,19 +200,19 @@ class Reminders {
       lastError = 'permission: $e';
     }
     await refresh();
-    if (granted) await scheduleAll();
+    if (granted) await scheduleAll(lang: lang);
     return granted;
   }
 
-  static Future<void> scheduleAll() async {
+  static Future<void> scheduleAll({String lang = 'en'}) async {
     if (kIsWeb || !_ready) return;
     for (int i = 0; i < hours.length; i++) {
       final tz.TZDateTime when = nextTz(hours[i]);
       try {
         await _plugin.zonedSchedule(
           id: _baseId + i,
-          title: 'Moneyday',
-          body: 'Log today\'s spending while it is fresh.',
+          title: dailyTitle(lang),
+          body: dailyBody(lang),
           scheduledDate: when,
           notificationDetails: const NotificationDetails(
             android: AndroidNotificationDetails(
@@ -163,41 +231,69 @@ class Reminders {
         lastError = 'schedule: $e';
       }
     }
-    nextDue = nextFrom(DateTime.now());
+    nextDue = nextDueFrom(DateTime.now());
   }
 
   /// One notice per bill: on its due date at [billHour], or - if that moment
   /// has already gone by and it is still unpaid - once the next morning. Never
   /// a stream: an unpaid bill that has had its morning nudge says nothing more
   /// until it falls due again next month.
-  static List<BillNotice> billNotices(List<Bill> bills, DateTime now, {String lang = 'en'}) {
+  static List<BillNotice> billNotices(
+    List<Bill> bills,
+    DateTime now, {
+    String lang = 'en',
+  }) {
     final bool ar = lang == 'ar';
-    final String today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final String today =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final String month = today.substring(0, 7);
     final List<BillNotice> out = <BillNotice>[];
     int slot = 0;
     for (final Bill b in bills) {
       if (b.paused || b.skippedMonth == month || b.isPaidFor(month)) continue;
       final String due = b.dueIn(month);
-      final DateTime dueDay = DateTime(int.parse(due.substring(0, 4)), int.parse(due.substring(5, 7)), int.parse(due.substring(8, 10)));
-      final DateTime dueAt = DateTime(dueDay.year, dueDay.month, dueDay.day, billHour);
+      final DateTime dueDay = DateTime(
+        int.parse(due.substring(0, 4)),
+        int.parse(due.substring(5, 7)),
+        int.parse(due.substring(8, 10)),
+      );
+      final DateTime dueAt = DateTime(
+        dueDay.year,
+        dueDay.month,
+        dueDay.day,
+        billHour,
+      );
       DateTime when;
       String title;
       String body;
       final String amount = money(b.amount);
-      if (dueAt.isAfter(now)) {
+      // At exactly the bill hour the notice is still due today: opening the app
+      // at 09:00 must not turn today's notice into tomorrow's "was due
+      // yesterday".
+      if (!dueAt.isBefore(now)) {
         when = dueAt;
         title = ar ? 'فاتورة مستحقة النهاردة' : 'Bill due today';
-        body = ar ? '${b.name} · $amount مستحقة النهاردة.' : '${b.name} · $amount is due today.';
+        body = ar
+            ? '${b.name} · $amount مستحقة النهاردة.'
+            : '${b.name} · $amount is due today.';
       } else {
         // Its hour has gone. One nudge the next morning, and then quiet.
-        final DateTime morning = DateTime(dueDay.year, dueDay.month, dueDay.day + 1, billHour);
+        final DateTime morning = DateTime(
+          dueDay.year,
+          dueDay.month,
+          dueDay.day + 1,
+          billHour,
+        );
         if (!morning.isAfter(now)) continue;
         when = morning;
         title = ar ? 'فاتورة لسه متدفعتش' : 'A bill is still unpaid';
-        body = ar ? '${b.name} · $amount كانت مستحقة امبارح.' : '${b.name} · $amount was due yesterday.';
+        body = ar
+            ? '${b.name} · $amount كانت مستحقة امبارح.'
+            : '${b.name} · $amount was due yesterday.';
       }
-      out.add(BillNotice(id: _billBase + slot, when: when, title: title, body: body));
+      out.add(
+        BillNotice(id: _billBase + slot, when: when, title: title, body: body),
+      );
       slot++;
       if (slot >= _billSlots) break;
     }
@@ -208,14 +304,23 @@ class Reminders {
   /// call on every bill change: the old slots are cancelled first.
   static Future<void> syncBills(List<Bill> bills, {String lang = 'en'}) async {
     if (kIsWeb) return;
+    // The guard comes first: cancelling before knowing whether anything can be
+    // scheduled left every bill silent with no error recorded.
+    if (!_ready) return;
     for (int i = 0; i < _billSlots; i++) {
       try {
         await _plugin.cancel(id: _billBase + i);
+        billCancels++;
       } catch (_) {}
     }
-    if (!_ready) return;
     for (final BillNotice n in billNotices(bills, DateTime.now(), lang: lang)) {
-      final tz.TZDateTime when = tz.TZDateTime(tz.local, n.when.year, n.when.month, n.when.day, n.when.hour);
+      final tz.TZDateTime when = tz.TZDateTime(
+        tz.local,
+        n.when.year,
+        n.when.month,
+        n.when.day,
+        n.when.hour,
+      );
       try {
         await _plugin.zonedSchedule(
           id: n.id,
@@ -240,18 +345,9 @@ class Reminders {
     }
   }
 
-  /// 1234.5 -> "1,234.50", and 900 -> "900". The notice reads like the screen.
-  static String money(double v) {
-    final String fixed = v.toStringAsFixed(2);
-    final List<String> parts = fixed.split('.');
-    final String whole = parts.first;
-    final StringBuffer out = StringBuffer();
-    for (int i = 0; i < whole.length; i++) {
-      if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
-      out.write(whole[i]);
-    }
-    return '${out.toString()}.${parts.last}';
-  }
+  /// 1234.5 -> "1,234.50", and 900 -> "900". One formatter for the whole app:
+  /// a number reads the same in a notice as it does on the screen.
+  static String money(double v) => formatMoney(v);
 
   /// One notice, now, on the same permission the reminders use. Called by the
   /// automation after it writes an entry; the batching happens before this, so
@@ -300,7 +396,13 @@ class Reminders {
 
   static tz.TZDateTime nextTz(int hour) {
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
-    tz.TZDateTime when = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour);
+    tz.TZDateTime when = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+    );
     if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
     return when;
   }

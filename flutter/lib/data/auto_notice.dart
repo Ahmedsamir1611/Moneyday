@@ -9,6 +9,7 @@
 import 'dart:async';
 
 import '../i18n/strings.dart';
+import 'format.dart';
 
 /// One entry the automation wrote, with the words the notice needs.
 class Wrote {
@@ -96,16 +97,7 @@ class AutoNotice {
     return '$line ${t.autoWroteMore(said.length - 3)}';
   }
 
-  /// 1234.5 -> "1,234.50", the same way the screens print it.
-  static String money(double v) {
-    final String fixed = v.abs().toStringAsFixed(2);
-    final List<String> parts = fixed.split('.');
-    final String whole = parts.first;
-    final StringBuffer out = StringBuffer();
-    for (int i = 0; i < whole.length; i++) {
-      if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
-      out.write(whole[i]);
-    }
-    return '${out.toString()}.${parts.last}';
-  }
+  /// 1234.5 -> "1,234.50", the same way the screens print it: one formatter
+  /// for the whole app.
+  static String money(double v) => formatMoney(v.abs());
 }

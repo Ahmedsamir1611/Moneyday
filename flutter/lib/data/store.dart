@@ -157,14 +157,14 @@ class MoneyStore extends ChangeNotifier {
 
   /// Review only: the ledger behind the Home hero design check.
   ///
-  /// 'over' is his own screen - 149.15 across accounts, income 10,092.00, spent
-  /// 12,874.46, so the period is 2,782.46 over, on day 23 of a 30 day cycle.
-  /// 'left' is the same 149.15 with a period that has money left.
+  /// 'over' is a period that has spent more than it earned. 'left' is the same
+  /// ledger with money left. The figures are made up for the design check; no
+  /// real account's numbers are baked into the source.
   void loadHeroReview(String mode) {
     final String m = currentMonth();
     final bool over = mode != 'left';
-    final double opening = over ? 2931.61 : -1850.85;
-    final double spent = over ? 12874.46 : 8092.0;
+    final double opening = over ? 2000.0 : -1500.0;
+    final double spent = over ? 12000.0 : 8000.0;
     data = MoneyData(
       settings: Settings(monthStart: 25),
       month: periodKeyOf(DateTime.now(), 25),
@@ -182,7 +182,7 @@ class MoneyStore extends ChangeNotifier {
         Entry(
           id: 1,
           date: '$m-10',
-          amount: 10092,
+          amount: 10000,
           type: 'in',
           categoryId: 'salary',
           accountId: 'a1',
@@ -733,6 +733,13 @@ class MoneyStore extends ChangeNotifier {
   /// he just deleted, which he already watched happen.
   bool _paidMarksReported = false;
 
+  /// Applies a theme for this launch only, without writing it to his settings.
+  /// A review URL is a way to look at the app, not a change to his document.
+  void previewTheme(bool light) {
+    lightTheme = light;
+    notifyListeners();
+  }
+
   Future<void> setTheme(String theme) async {
     settingsChanged.add('theme');
     lightTheme = theme == 'light';
@@ -802,6 +809,17 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// His picture, or an empty string to go back to his initial.
+  /// His name and phone. Nothing is filled in for him: an empty string clears
+  /// the field, and a value he types is what the app shows from then on.
+  Future<void> setProfile({String? name, String? phone}) async {
+    data.settings = data.settings.copyWith(name: name, phone: phone);
+    // A name he typed here is a change of his, so it travels to the account.
+    settingsChanged.add('name');
+    settingsChanged.add('phone');
+    notifyListeners();
+    await persist();
+  }
+
   Future<void> setAvatar(String base64Jpeg) async {
     data.settings = data.settings.copyWith(avatar: base64Jpeg);
     notifyListeners();
@@ -1352,6 +1370,26 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// Forgets the session and returns to the gate.
+  /// Asks the account to send a password reset to his address. The app has no
+  /// endpoint that sets a password for a signed-in session, so this is the
+  /// route that exists: the same one the sign-in screen's "forgot" uses.
+  Future<String?> requestPasswordReset() async {
+    final String email = accountEmail;
+    if (email.isEmpty) return 'no account';
+    try {
+      return await const MoneyApiClient().askReset(email);
+    } catch (_) {
+      return 'Could not reach the account.';
+    }
+  }
+
+  /// Opens the app without an account: what is on this phone is the ledger.
+  Future<void> enterGuest() async {
+    session = 'local';
+    await persistIdentity();
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(kToken);
@@ -2121,7 +2159,13 @@ class MoneyStore extends ChangeNotifier {
                 e.date == date &&
                 (e.amount - r.amount).abs() < 0.005 &&
                 e.type == (r.outgoing ? 'out' : 'in') &&
-                (accountId.isEmpty || e.accountId == accountId),
+                (accountId.isEmpty || e.accountId == accountId) &&
+                // Two purchases of the same amount on the same day at the same
+                // card are still two purchases when the merchant differs. Only
+                // the same transaction is a duplicate.
+                (r.merchant.isEmpty ||
+                    e.merchant.trim().toLowerCase() ==
+                        r.merchant.trim().toLowerCase()),
           );
       out.add(
         ImportCandidate(
@@ -2151,6 +2195,9 @@ class MoneyStore extends ChangeNotifier {
       final bool already = data.entries.any(
         (Entry e) =>
             e.date == c.date &&
+            (c.merchant.isEmpty ||
+                e.merchant.trim().toLowerCase() ==
+                    c.merchant.trim().toLowerCase()) &&
             (e.amount - c.amount).abs() < 0.005 &&
             e.type == (c.outgoing ? 'out' : 'in') &&
             e.accountId == c.accountId,
@@ -2470,6 +2517,14 @@ class MoneyStore extends ChangeNotifier {
                   (e.amount - amount).abs() < 0.005 &&
                   e.type == (outgoing ? 'out' : 'in') &&
                   e.accountId == accountId &&
+                  // Two rows are the same purchase when their merchants are
+                  // compatible: equal, or one of them empty. A row he typed
+                  // without a merchant meets the bank's message naming the shop
+                  // and they are one purchase; two different shops are two.
+                  (r.merchant.isEmpty ||
+                      e.merchant.trim().isEmpty ||
+                      e.merchant.trim().toLowerCase() ==
+                          r.merchant.trim().toLowerCase()) &&
                   // Two messages that each carry a reference are only the same
                   // purchase when the references agree.
                   !(ref.isNotEmpty &&
@@ -2478,6 +2533,14 @@ class MoneyStore extends ChangeNotifier {
               orElse: () => null,
             );
       if (twin != null) {
+        // The row he typed had no merchant and the message names one: the row
+        // takes the name rather than staying anonymous.
+        if (twin.merchant.trim().isEmpty && r.merchant.isNotEmpty) {
+          final int at = data.entries.indexWhere((Entry e) => e.id == twin.id);
+          if (at >= 0) {
+            data.entries[at] = twin.copyWith(merchant: r.merchant);
+          }
+        }
         sms.written[dk] = twin.id;
         if (ref.isNotEmpty) {
           sms.refs[ref] = twin.id;

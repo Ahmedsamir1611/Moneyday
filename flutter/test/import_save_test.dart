@@ -41,7 +41,7 @@ Map<String, dynamic> _accountCopy() => <String, dynamic>{
       31894,
       'c1',
       'a1',
-      'Desserts order',
+      'Sample purchase',
       '0',
       'Talabat',
       '21:10',

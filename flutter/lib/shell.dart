@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'data/store.dart';
@@ -33,6 +35,10 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
+  /// Ends the "the list is moving" state a moment after the last scroll event.
+  /// A wheel or a flick does not always deliver an end notification, and a
+  /// button that never comes back is worse than one that sits over a row.
+  Timer? _scrollSettle;
   late int _tab = widget.initialTab;
 
   /// Replays on every tab change. The stack itself never moves in the tree, so
@@ -51,6 +57,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _scrollSettle?.cancel();
     _tabIn.dispose();
     super.dispose();
   }
@@ -126,26 +133,39 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                             // pull never writes and never invents anything; it
                             // only redraws the screen from what the server
                             // holds.
-                            child: RefreshIndicator(
-                              color: kAccent,
-                              backgroundColor: palette.surface,
-                              notificationPredicate: (ScrollNotification n) =>
-                                  n.depth == 0,
-                              onRefresh: _pullFromAccount,
-                              child: IndexedStack(
-                                index: _tab,
-                                children: <Widget>[
-                                  HomeScreenB(
-                                    store: widget.store,
-                                    onOpenActivity: () => _goTo(1),
-                                    onSelectTab: _goTo,
-                                  ),
-                                  ActivityScreen(store: widget.store),
-                                  AnalysisScreen(store: widget.store),
-                                  BillsScreen(store: widget.store),
-                                  BudgetScreen(store: widget.store),
-                                  AccountsScreen(store: widget.store),
-                                ],
+                            child: NotificationListener<ScrollNotification>(
+                              // The add button steps aside while a list moves.
+                              onNotification: (ScrollNotification n) {
+                                if (n.depth != 0) return false;
+                                listScrolling.value = true;
+                                _scrollSettle?.cancel();
+                                _scrollSettle = Timer(
+                                  const Duration(milliseconds: 320),
+                                  () => listScrolling.value = false,
+                                );
+                                return false;
+                              },
+                              child: RefreshIndicator(
+                                color: kAccent,
+                                backgroundColor: palette.surface,
+                                notificationPredicate: (ScrollNotification n) =>
+                                    n.depth == 0,
+                                onRefresh: _pullFromAccount,
+                                child: IndexedStack(
+                                  index: _tab,
+                                  children: <Widget>[
+                                    HomeScreenB(
+                                      store: widget.store,
+                                      onOpenActivity: () => _goTo(1),
+                                      onSelectTab: _goTo,
+                                    ),
+                                    ActivityScreen(store: widget.store),
+                                    AnalysisScreen(store: widget.store),
+                                    BillsScreen(store: widget.store),
+                                    BudgetScreen(store: widget.store),
+                                    AccountsScreen(store: widget.store),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -184,41 +204,64 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                           builder: (BuildContext c) =>
                               ValueListenableBuilder<bool>(
                                 valueListenable: dockedBarVisible,
-                                builder:
-                                    (BuildContext c, bool barUp, Widget? _) {
-                                      // Nothing at the bottom but the bar itself while it is
-                                      // up: the button is removed, not moved and not dimmed.
-                                      if (barUp) return const SizedBox.shrink();
-                                      return GestureDetector(
-                                        onTap: () => showEntryPage(
-                                          c,
-                                          store: widget.store,
-                                        ),
-                                        behavior: HitTestBehavior.opaque,
-                                        child: Container(
-                                          width: 56,
-                                          height: 56,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: kAccent,
-                                            shape: BoxShape.circle,
-                                            boxShadow: <BoxShadow>[
-                                              BoxShadow(
-                                                color: palette.accentBloom,
-                                                blurRadius: 24,
-                                                spreadRadius: -6,
-                                                offset: const Offset(0, 8),
+                                builder: (BuildContext c, bool barUp, Widget? _) {
+                                  // Nothing at the bottom but the bar itself while it is
+                                  // up: the button is removed, not moved and not dimmed.
+                                  if (barUp) return const SizedBox.shrink();
+                                  // Out of the way while a list is moving,
+                                  // back the moment it stops: content never
+                                  // has to clear a button that is not there.
+                                  return ValueListenableBuilder<bool>(
+                                    valueListenable: listScrolling,
+                                    builder:
+                                        (
+                                          BuildContext c,
+                                          bool moving,
+                                          Widget? _,
+                                        ) {
+                                          if (moving) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          return Semantics(
+                                            button: true,
+                                            label: t.addTitle,
+                                            child: GestureDetector(
+                                              onTap: () => showEntryPage(
+                                                c,
+                                                store: widget.store,
                                               ),
-                                            ],
-                                          ),
-                                          child: const Icon(
-                                            Icons.add_rounded,
-                                            size: 26,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                              behavior: HitTestBehavior.opaque,
+                                              child: Container(
+                                                width: 56,
+                                                height: 56,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: kAccent,
+                                                  shape: BoxShape.circle,
+                                                  boxShadow: <BoxShadow>[
+                                                    BoxShadow(
+                                                      color:
+                                                          palette.accentBloom,
+                                                      blurRadius: 24,
+                                                      spreadRadius: -6,
+                                                      offset: const Offset(
+                                                        0,
+                                                        8,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: const Icon(
+                                                  Icons.add_rounded,
+                                                  size: 26,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                  );
+                                },
                               ),
                         ),
                       ),

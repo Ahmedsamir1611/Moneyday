@@ -63,11 +63,15 @@ class HomeScreenB extends StatelessWidget {
     // per-day average is gone from this card: it was a number with no question
     // behind it, and he read it as advice.
     final int daysLeft = d.daysLeft;
-    // What a day of the rest of the cycle can spend: what he HAS (across every
-    // account) over the days left, which is the number the old card showed.
+    // One idea per line. The big number is his balance, across every account,
+    // all time. This line is the cycle: what this period's income has left
+    // after this period's spending, over the days the period has left. Dividing
+    // an all-time balance by the days left in a month was a third number with
+    // no name.
+    final double periodLeft = d.income - d.spent;
     final double perDayLeft = daysLeft <= 0
-        ? d.totalBalance
-        : d.totalBalance / daysLeft;
+        ? periodLeft
+        : periodLeft / daysLeft;
     final int periodDays = periodLength(d.month, d.settings.monthStart);
 
     final List<MapEntry<String, double>> ring = d.ringRows(
@@ -225,15 +229,15 @@ class HomeScreenB extends StatelessWidget {
       // The add button floats above the dock, so the last block has to be able
       // to scroll clear of the button as well as of the dock. 212 cleared the
       // dock and left the last row of the accounts block behind the button.
-      padding: EdgeInsets.only(bottom: 348 + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: 430 + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.home,
-          // A signed-in account never carries the demo note: there are no
-          // demo numbers behind it.
-          subtitle: store.usingDemoData && store.session != 'account'
-              ? t.demoNote
-              : t.balance,
+          // The demo note is on whenever the ledger in front of him is the
+          // seed rather than his own: the seed is loaded only by the review
+          // hook, so a real account never shows it, and a screen that is
+          // showing made-up numbers says so.
+          subtitle: store.usingDemoData ? t.demoNote : t.balance,
           actions: <Widget>[
             AutomationButton(store: store),
             SettingsButton(store: store),
@@ -314,17 +318,31 @@ class HomeScreenB extends StatelessWidget {
           value: formatMoney(d.totalBalance),
           valueNumber: d.totalBalance,
           currency: t.currency,
-          contextLine: t.daysLeftCycle(
-            '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
-            daysLeft,
-          ),
+          // Says which money it is: what this cycle has left, a day at a time -
+          // and when the cycle has nothing left, it says only how many days are
+          // left rather than printing a negative daily figure.
+          contextLine: periodLeft <= 0
+              ? t.daysLeftOnly(daysLeft)
+              : t.daysLeftCycle(
+                  '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
+                  daysLeft,
+                ),
           progressLabel: t.dayOfCycle(
             math.min(d.daysElapsed, periodDays),
             periodDays,
           ),
           progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
-          warningLine: d.balance < 0
-              ? '${t.overBy} ${formatMoney(d.balance.abs())} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}'
+          // The warning is about the period it sits on, not about the balance
+          // the card shows: spending out of money he already had is not an
+          // overrun. It speaks only when this period's spending is past this
+          // period's income, and it names that difference.
+          warningLine: d.spent > d.income
+              ? (d.income <= 0
+                    // Nothing recorded as income is not a share of zero.
+                    ? t.overNoIncome(
+                        '${formatMoney(d.spent - d.income)} ${t.currency}',
+                      )
+                    : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
               : null,
           cells: <MapEntry<String, String>>[
             MapEntry<String, String>(t.income, formatMoney(d.income)),
@@ -368,15 +386,21 @@ class HomeScreenB extends StatelessWidget {
                   ),
                 )
               else ...<Widget>[
-                CategoryBar(
-                  values: ring
-                      .map((MapEntry<String, double> e) => e.value)
-                      .toList(),
-                  total: ringTotal,
-                  colors: <Color>[
-                    for (final MapEntry<String, double> e in ring)
-                      categoryColor(e.key),
-                  ],
+                // The floating + lives over this corner of the screen. The bar
+                // stops short of it so no segment is ever hidden behind a
+                // button.
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: 78),
+                  child: CategoryBar(
+                    values: ring
+                        .map((MapEntry<String, double> e) => e.value)
+                        .toList(),
+                    total: ringTotal,
+                    colors: <Color>[
+                      for (final MapEntry<String, double> e in ring)
+                        categoryColor(e.key),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 for (int i = 0; i < ring.length; i++)
@@ -534,7 +558,15 @@ class HomeScreenB extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              DayStrip(days: strip, dueDays: dueDays, today: todayKey, ar: ar),
+              Padding(
+                padding: EdgeInsetsDirectional.only(end: 78),
+                child: DayStrip(
+                  days: strip,
+                  dueDays: dueDays,
+                  today: todayKey,
+                  ar: ar,
+                ),
+              ),
               if (upcoming.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

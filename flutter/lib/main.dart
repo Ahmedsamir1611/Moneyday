@@ -211,7 +211,7 @@ class _MoneydayAppState extends State<MoneydayApp>
     final Map<String, String> q = Uri.base.queryParameters;
     final bool askedLang = q.containsKey('lang');
     final bool askedTheme = q.containsKey('theme');
-    Reminders.init();
+    Reminders.init(lang: _store.uiLang);
     // The automation's own notice goes out on the same permission.
     AutoNotice.sink = Reminders.postAuto;
     SharedPreferences.getInstance().then((SharedPreferences prefs) {
@@ -255,8 +255,11 @@ class _MoneydayAppState extends State<MoneydayApp>
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
       // Review hook: ?theme=light|dark, so a screen can be looked at in the
       // theme it will be seen in rather than only the harness default.
-      if (rq['theme'] == 'light' || rq['theme'] == 'dark')
-        _store.setTheme(rq['theme']!);
+      if (rq['theme'] == 'light' || rq['theme'] == 'dark') {
+        // A URL is a way to look at the app, not a change to his settings: the
+        // theme is applied for this launch and not written to his document.
+        _store.previewTheme(rq['theme'] == 'light');
+      }
       // A build before this one wrote bank messages into the ledger on its own.
       // The list of what it wrote is offered once, on the first launch that can
       // show it, so he does not have to hunt for rows he recognises.
@@ -287,7 +290,7 @@ class _MoneydayAppState extends State<MoneydayApp>
       // parts of Settings can be looked at. It never calls the account.
       if (rq['signedin'] == '1') {
         _store.accountToken = 'review';
-        _store.accountEmail = 'ahmed@example.com';
+        _store.accountEmail = 'you@example.com';
       }
       if (rq['lock'] == '1') {
         // `&bio=1` turns the fingerprint on as well, so the state where it is
@@ -381,7 +384,7 @@ class _MoneydayAppState extends State<MoneydayApp>
         // The real flow always arrives with the address the account was made
         // with; the demo store has none, so the capture shows that address.
         _store.data.settings = _store.data.settings.copyWith(
-          email: 'ahmed@example.com',
+          email: 'you@example.com',
         );
       }
       if (reviewSmsSim) {
@@ -589,17 +592,6 @@ class _MoneydayAppState extends State<MoneydayApp>
                     await showReminderAsk(askCtx, p: askP, t: askT);
                   },
                 ),
-              );
-            }
-            // The gate: until he signs in or chooses guest, the app does not open.
-            if (!_store.loaded || _store.atGate) {
-              final MoneyStrings t = MoneyStrings(_store.uiLang);
-              return MoneyScope(
-                palette: _store.lightTheme ? Palette.light : Palette.dark,
-                strings: t,
-                rtl: t.ar,
-                store: _store,
-                child: SignInPage(store: _store, gate: true),
               );
             }
             // The gate: until he signs in or chooses guest, the app does not open.

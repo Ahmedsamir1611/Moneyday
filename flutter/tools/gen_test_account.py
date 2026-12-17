@@ -26,7 +26,12 @@ for p in parents:
         if c.get('g') != p['id']:
             continue
         cats.append({'id': c['id'], 'en': c['en'], 'ar': c['ar'], 'g': p['id'], 'ic': c.get('ic', '')})
-leaf = [c for c in cats if c.get('g')]
+# Spending never lands on the income tree: a "Where it went" row called Income
+# is a data mistake, not a category.
+_income_ids = {c['id'] for c in cats if c['id'] == 'income'}
+_income_kids = {c['id'] for c in cats if c.get('g') in _income_ids}
+leaf = [c for c in cats if c.get('g') and c['id'] not in _income_kids]
+income_leaf = [c for c in cats if c['id'] in _income_kids] or leaf
 
 accounts = [
     {'id': 'a1', 'name': 'Cash', 'opening': 1200.0, 'kind': 'cash', 'cur': 'EGP'},

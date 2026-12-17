@@ -63,7 +63,7 @@ void main() {
     expect(said, isEmpty, reason: 'nothing is said until the batch is whole');
     AutoNotice.flush();
     expect(said.single.split('|').first, 'اتسجلت 3 حركات');
-    expect(said.single.split('|').last, 'SHOP 0 10.00 · SHOP 1 11.00 · SHOP 2 12.00');
+    expect(said.single.split('|').last, 'SHOP 0 10 · SHOP 1 11 · SHOP 2 12');
 
     AutoNotice.queue(const Wrote(merchant: 'A', amount: 1, currency: 'EGP', account: 'CIB'), ar: true);
     AutoNotice.queue(const Wrote(merchant: 'B', amount: 2, currency: 'EGP', account: 'CIB'), ar: true);

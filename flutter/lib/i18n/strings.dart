@@ -166,7 +166,15 @@ class MoneyStrings {
   String get noBudget => ar ? 'مفيش ميزانية' : 'No budget';
   String get budgeted => ar ? 'الميزانية' : 'Budgeted';
   String get noLimit => ar ? 'مفيش حد متحدد' : 'No limit set';
-  String get overBy => ar ? 'زيادة' : 'Over by';
+  // "زيادة" on its own reads as "an increase"; this says the spending went
+  // past the income.
+  String get overBy => ar ? 'أكتر من الدخل بـ' : 'Over by';
+
+  /// The overrun line when nothing has been recorded as income: there is no
+  /// denominator to be a share of, and saying "of 0 income" is nonsense.
+  String overNoIncome(String amount) => ar
+      ? 'زيادة $amount ومفيش دخل متسجل الشهر ده'
+      : 'Over by $amount with no income recorded this month';
 
   /// Under an overspent hero: what the overspend is measured against.
   String ofIncome(String income) => ar ? 'من دخل $income' : 'of $income income';
@@ -187,22 +195,39 @@ class MoneyStrings {
     if (ar) {
       // Arabic counts in three bands: one, two, then the plural for 3 to 10,
       // and the singular again from 11. "7 يوم" is wrong; it is "7 أيام".
-      if (days == 1) return 'يوم واحد فاضل في الدورة، $perDay في اليوم';
+      if (days == 1) return 'فاضل في الدورة يوم واحد، $perDay في اليوم';
       if (days == 2) return 'يومين فاضلين في الدورة، $perDay في اليوم';
       final int rest = days % 100;
       final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
       return '$days $unit فاضلة في الدورة، $perDay في اليوم';
     }
-    return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day';
+    return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day of it';
   }
 
   /// Where he is in his cycle, the way the old card said it.
+  /// Days left in the cycle with no per-day figure: there is nothing left to
+  /// spread, and a negative daily number is not advice.
+  String daysLeftOnly(int days) {
+    if (ar) {
+      if (days == 1) return 'فاضل في الدورة يوم واحد';
+      if (days == 2) return 'فاضلين في الدورة يومين';
+      final int rest = days % 100;
+      final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
+      return 'فاضلة في الدورة $days $unit';
+    }
+    return '$days ${days == 1 ? 'day' : 'days'} left this cycle';
+  }
+
   String dayOfCycle(int day, int total) =>
       ar ? 'يوم $day من $total' : 'Day $day of $total';
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
   String get leftInCat => ar ? 'فاضل' : 'left';
   String get saveBudgets => ar ? 'احفظ الميزانية' : 'Save budgets';
+  String get budgetsEmpty => ar
+      ? 'مفيش ميزانية لسه. حدد مبلغ لأي تصنيف تبدأ تتابعه.'
+      : 'No budgets yet. Set a limit on a category to start following it.';
+  String get addBudget => ar ? 'حدد ميزانية' : 'Add a budget';
   String get editBudgets => ar ? 'عدّل' : 'Edit';
   String get budgetSearch => ar ? 'دوّر على تصنيف' : 'Find a category';
   String get addBill => ar ? 'أضف فاتورة' : 'Add bill';
@@ -226,6 +251,9 @@ class MoneyStrings {
       ar ? 'تمسح الفاتورة دي؟' : 'Delete this bill?';
   String get keep => ar ? 'سيبها' : 'Keep';
   String get errName => ar ? 'اكتب اسم الفاتورة.' : 'Give the bill a name.';
+  String get errDueDay => ar
+      ? 'يوم الاستحقاق لازم يكون من 1 لـ 31'
+      : 'The due day has to be between 1 and 31';
   String get errAmount => ar ? 'اكتب مبلغ صحيح.' : 'Enter an amount.';
   String get noBills => ar
       ? 'لسه مفيش فواتير. ضيف الإيجار أو الإنترنت أو اشتراك عشان تشوف اللي جاي.'
@@ -233,12 +261,42 @@ class MoneyStrings {
 
   String get addEntry => ar ? 'أضف حركة' : 'Add entry';
   String get addTitle => ar ? 'حركة جديدة' : 'New entry';
+
+  /// What a screen reader says for the round back button, in both languages.
+  String get backLabel => ar ? 'رجوع' : 'Back';
   String get editTitle => ar ? 'عدّل الحركة' : 'Edit entry';
   String get transferTitle => ar ? 'تحويل' : 'Transfer';
   String get confirmDeleteEntry =>
       ar ? 'تمسح الحركة دي؟' : 'Delete this entry?';
   String get deletedToast => ar ? 'اتمسحت' : 'Deleted';
   String get deleteAccount => ar ? 'امسح الحساب' : 'Delete account';
+  String get autoAllowedNow =>
+      ar ? 'قراءة الرسائل اتفتحت' : 'Reading messages is on';
+  String get autoNotAllowed => ar
+      ? 'القراءة لسه مقفولة. تقدر تفتحها من إعدادات الموبايل.'
+      : 'Reading is still off. You can turn it on in the phone settings.';
+  String get autoWebNoReading => ar
+      ? 'قراءة رسائل البنك بتحصل على الموبايل، مش على الويب.'
+      : 'Bank messages are read on the phone, not on the web.';
+  String get continueGuest =>
+      ar ? 'كمّل من غير حساب' : 'Continue without an account';
+  String get editProfile => ar ? 'عدّل اسمك ورقمك' : 'Edit your name and phone';
+  String get changePassword => ar ? 'غيّر كلمة السر' : 'Change password';
+  String get resetSent => ar
+      ? 'بعتنالك لينك تغيير كلمة السر على إيميلك.'
+      : 'A password reset link is on its way to your email.';
+  String get newPasswordHint => ar ? 'كلمة السر الجديدة' : 'New password';
+  String get passwordChanged => ar ? 'كلمة السر اتغيرت' : 'Password changed';
+  String get passwordTooShort => ar
+      ? 'كلمة السر لازم 8 حروف على الأقل'
+      : 'A password needs at least 8 characters';
+  String get signOut => ar ? 'اخرج من الحساب' : 'Sign out';
+  String get signOutBody => ar
+      ? 'هتخرج من الحساب على الجهاز ده. بياناتك على الحساب زي ما هي، وأول ما تدخل تاني هتتلاقاها.'
+      : 'You will sign out on this device. Your data stays on the account and comes back the next time you sign in.';
+  String get deleteAccountBody => ar
+      ? 'ده بيمسح الحساب وكل اللي فيه، ومش ممكن ترجع بعده. متأكد؟'
+      : 'This deletes the account and everything in it, and it cannot be undone. Are you sure?';
   String get selectAll => ar ? 'اختر الكل' : 'Select all';
   String selectedCount(int n) => ar ? '$n متحددين' : '$n selected';
   String get editEntryLabel => ar ? 'عدّل الحركة' : 'Edit entry';
@@ -834,6 +892,13 @@ class MoneyStrings {
 
   String get profileTitle => ar ? 'الملف' : 'Profile';
   String get photoAdd => ar ? 'صورة' : 'Photo';
+  // A new account has no name and no phone until he adds them: the app does
+  // not invent either.
+  String get profileAddName => ar ? 'ضيف اسمك' : 'Add your name';
+  String get profileAddPhone => ar ? 'ضيف رقمك' : 'Add your phone';
+  String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
+  String get profileNameLabel => ar ? 'الاسم' : 'Name';
+  String get profilePhoneLabel => ar ? 'رقم الموبايل' : 'Phone';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
   String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';
   String get photoRemove => ar ? 'امسح الصورة' : 'Remove the picture';
@@ -1422,6 +1487,7 @@ class MoneyStrings {
   String get onbBody4 => ar
       ? 'الكارت بيوريك المستحق وتاريخه والمتاح من الحد، وكل عملية لها تاريخ استحقاقها، والسداد بيتخصم من الأقدم.'
       : 'The card shows what is due and when, and what is left of the limit. Every charge carries its own due date, and a repayment clears the oldest first.';
+  String get onbExample => ar ? 'مثال' : 'Example';
   String get onbLeftToSpend => ar ? 'المتبقي للصرف' : 'Left to spend';
   String get onbHeroFoot => ar
       ? 'متوسط يومي 198 ج.م · باقي 15 يوم'
@@ -1450,7 +1516,9 @@ class MoneyStrings {
   String get noEntries =>
       ar ? 'مفيش حركات في الشهر ده.' : 'No entries in this month.';
   String get noEntriesHint =>
-      ar ? 'دوس ضيف عشان تسجل أول حركة.' : 'Tap Add to log your first one.';
+      // The control is a round + at the bottom of the screen; "Add" named
+      // nothing he could see.
+      ar ? 'دوس + تحت عشان تسجل أول حركة.' : 'Tap + to log your first one.';
 
   /// Arabic counts the noun by the number: 3 to 10 take the plural, 11 to 99
   /// and 100+ take the singular, and 1 and 2 have their own words.
