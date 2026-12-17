@@ -332,6 +332,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           ].where((String s) => s.isNotEmpty).join(' · '),
                           amount: formatMoney(byDay[day]![i].amount),
                           isIncome: byDay[day]![i].isIncome,
+                          neutral: byDay[day]![i].isTransfer,
                           // A charge on a credit card says when it falls due, the
                           // same line the card's own row on Accounts shows.
                           note: _cardDue(d, byDay[day]![i], t),
@@ -654,6 +655,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
     if (e.isTransfer) {
       final Account? to = d.accountOf(e.toAccountId);
       if (to != null && to.kind == 'card') return t.cardRepayment;
+      // A transfer is named for what it is. It has no category of its own, and
+      // a category left on the row from elsewhere is not what it is either.
+      return t.transfer;
     }
     // The category names the row, the way he reads his own list: "Groceries",
     // then "Carrefour · CIB · 19:40" underneath. The merchant is a detail, not
