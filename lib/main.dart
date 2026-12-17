@@ -8,6 +8,7 @@ import 'i18n/latin_digits.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/applock.dart';
 import 'data/models.dart';
+import 'data/auto_notice.dart';
 import 'data/reminders.dart';
 import 'data/sms_inbox.dart';
 import 'data/store.dart';
@@ -80,6 +81,10 @@ Future<void> main() async {
   reviewOnboard = q['onboard'] == '1';
   reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
   reviewImport = q['import'] ?? '';
+  // Review hook: open the Link and add sheet for the first held message, so a
+  // capture can show the sheet itself rather than a tap that has to find it.
+  reviewLinkHeld = q['linkheld'] == '1';
+  reviewIgnoreHeld = q['ignoreheld'] == '1';
   reviewRemindAsk = q['remindask'] == '1';
   reviewAddEntry = q['addentry'] ?? '';
   reviewGoalSheet = q['goalsheet'] ?? '';
@@ -175,6 +180,8 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
     final bool askedLang = q.containsKey('lang');
     final bool askedTheme = q.containsKey('theme');
     Reminders.init();
+    // The automation's own notice goes out on the same permission.
+    AutoNotice.sink = Reminders.postAuto;
     SharedPreferences.getInstance().then((SharedPreferences prefs) {
       // A stored value of the wrong type throws out of getBool, and a throw
       // here escapes as an uncaught error on the launch path. A launch reads

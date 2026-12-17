@@ -53,6 +53,12 @@ bool reviewQueue = false;
 /// Opens the import sheet on the Automation page at this step: '' for none,
 /// 'period' or 'senders'.
 String reviewImport = '';
+bool reviewLinkHeld = false;
+
+/// Review hook: `?ignoreheld=1` drops the first waiting message's sender, the
+/// same call the Ignore button makes, so the held list can be looked at without
+/// a tap landing on it.
+bool reviewIgnoreHeld = false;
 
 /// Review hook: show the first-launch notification ask without a first launch.
 bool reviewRemindAsk = false;

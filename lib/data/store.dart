@@ -8,6 +8,7 @@ import 'api.dart';
 import 'csv.dart';
 import 'models.dart';
 import 'period.dart';
+import 'auto_notice.dart';
 import 'reminders.dart';
 import 'sms_inbox.dart';
 import 'automation.dart';
@@ -1141,11 +1142,26 @@ class MoneyStore extends ChangeNotifier {
 
   /// What the old messages say, without writing anything.
   ///
+  /// The key a transaction is remembered under, in both paths: the reading's
+  /// own identity (day, minute, amount, direction, card), the sender and the
+  /// merchant. The merchant is what keeps two purchases of the same amount on
+  /// the same card on the same day apart.
+  String smsTxKey(SmsReading r, String sender) =>
+      '${r.dedupeKey}|$sender|${r.merchant.toLowerCase()}';
+
   /// This is the web page's import: it shows what it understood, marks what is
   /// already in the ledger, and waits for him to tick. A message whose sender is
   /// not on a bank's list, or that it cannot read, is not offered at all.
   List<ImportCandidate> scanImport(List<SmsMessage> messages) {
     final List<ImportCandidate> out = <ImportCandidate>[];
+    // One transaction, one row. Two things can put the same purchase in the
+    // list twice: the bank resending the same text (same dedupeKey, caught by
+    // `seen`), and a wallet and a bank each describing the same payment (same
+    // day, amount, direction and merchant, from two different senders, caught
+    // by `seenTx`). Two different merchants on the same day stay two rows, and
+    // a repeat from the same sender is left alone.
+    final Set<String> seen = <String>{};
+    final Map<String, String> seenTx = <String, String>{};
     for (final SmsMessage m in messages) {
       final SmsReading r = parseSms(m.address, m.body, now: m.date);
       if (r.isOtp || !r.ok) continue;
@@ -1161,12 +1177,24 @@ class MoneyStore extends ChangeNotifier {
       final AutoBank? bank = auto.forMessage(m.address, m.body);
       final bool allowed = src != null || match.account != null || (bank != null && bank.accepts(m.address));
       if (!allowed) continue;
-      final String accountId = match.account?.id ?? src?.accountId ?? (bank?.accountId ?? '');
+      if (!seen.add('${r.dedupeKey}|${r.merchant.toLowerCase()}')) continue;
+      // Each fallback has to be a real value: an empty account id is "none",
+      // and stopping on it would file the message nowhere while a bank below
+      // was ready to take it.
+      String accountId = match.account?.id ?? '';
+      if (accountId.isEmpty) accountId = src?.accountId ?? '';
+      if (accountId.isEmpty) accountId = bank?.accountId ?? '';
       final DateTime when = r.when == null
           ? m.date
           : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
       final String date = '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
-      final String dk = '${r.dedupeKey}|$key';
+      final String dk = smsTxKey(r, key);
+      if (r.merchant.isNotEmpty) {
+        final String tx = '$date|${r.amount.toStringAsFixed(2)}|${r.outgoing ? 'out' : 'in'}|${r.merchant.toLowerCase()}';
+        final String? firstKey = seenTx[tx];
+        if (firstKey != null && firstKey != key) continue;
+        seenTx.putIfAbsent(tx, () => key);
+      }
       // Already added: either this app wrote it, or an entry of the same day,
       // amount, direction and account is already in the ledger - which is how a
       // message imported before, or typed by hand, is recognised.
@@ -1231,6 +1259,10 @@ class MoneyStore extends ChangeNotifier {
   /// the message, so the Accounts list and this page show one model.
   Future<SmsIngestReport> ingestSms(List<SmsMessage> messages) async {
     int written = 0;
+    // What this read recorded, for the one notice at the end. Only messages
+    // that arrived a few minutes ago qualify: an import of old messages is not
+    // news and says nothing.
+    final List<Wrote> justNow = <Wrote>[];
     int collapsed = 0;
     int held = 0;
     // A message he never taught does not wait forever: after 30 days it drops
@@ -1399,7 +1431,7 @@ class MoneyStore extends ChangeNotifier {
 
       // The same transaction twice - the bank's SMS and the wallet's - is one
       // entry, and the count says how many messages it came from.
-      final String dk = '${r.dedupeKey}|$key';
+      final String dk = smsTxKey(r, key);
       final int? existingId = sms.written[dk];
       if (existingId != null && data.entries.any((Entry e) => e.id == existingId)) {
         sms.collapsed[dk] = (sms.collapsed[dk] ?? 1) + 1;
@@ -1428,6 +1460,15 @@ class MoneyStore extends ChangeNotifier {
       sms.written[dk] = entry.id;
       sms.collapsed[dk] = sms.collapsed[dk] ?? 1;
       written++;
+      if (DateTime.now().difference(m.date) <= AutoNotice.live) {
+        final Account wroteInto = data.accounts[at];
+        justNow.add(Wrote(
+          merchant: entry.merchant,
+          amount: entry.amount,
+          currency: wroteInto.currency,
+          account: wroteInto.name,
+        ));
+      }
       if (src != null) {
         src.written = src.written + 1;
         src.lastSeen = m.date;
@@ -1435,6 +1476,9 @@ class MoneyStore extends ChangeNotifier {
       }
     }
 
+    for (final Wrote w in justNow) {
+      AutoNotice.queue(w, ar: uiLang == 'ar');
+    }
     if (written + collapsed + held + newAccounts.length > 0) {
       await persist();
     } else {

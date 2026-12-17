@@ -253,6 +253,32 @@ class Reminders {
     return '${out.toString()}.${parts.last}';
   }
 
+  /// One notice, now, on the same permission the reminders use. Called by the
+  /// automation after it writes an entry; the batching happens before this, so
+  /// a burst of messages is one call.
+  static Future<void> postAuto(String title, String body) async {
+    if (kIsWeb || !_ready || !granted) return;
+    try {
+      await _plugin.show(
+        id: 4400,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'automation',
+            'Automation',
+            channelDescription: 'A bank message was recorded in your ledger.',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            icon: 'ic_stat_moneyday',
+          ),
+        ),
+      );
+    } catch (e) {
+      lastError = 'auto notice: $e';
+    }
+  }
+
   static Future<void> cancelAll() async {
     if (kIsWeb || !_ready) return;
     for (int i = 0; i < hours.length; i++) {

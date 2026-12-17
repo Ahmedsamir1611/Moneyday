@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/automation.dart';
@@ -111,6 +112,51 @@ class _AutomationPageState extends State<_AutomationPage> {
     widget.store.saveAuto();
     _read();
     _discover();
+    // Review hook. It cannot fire on a phone: an installed build has no query
+    // string, so reviewLinkHeld is false there, exactly like every other hook
+    // in this app. (An assert wrapper would be stripped from a release build
+    // and the hook would stop working in the build it is meant to review.)
+    if (reviewLinkHeld) {
+      // The simulated messages are ingested just after the first frame, so
+      // wait for one to be waiting instead of racing it.
+      int tries = 0;
+      Timer.periodic(const Duration(milliseconds: 400), (Timer timer) {
+        tries++;
+        final bool ready = widget.store.sms.held.isNotEmpty && widget.store.data.accounts.isNotEmpty;
+        if (!mounted || ready || tries > 40) {
+          timer.cancel();
+          if (!mounted || !ready) return;
+          final Palette p = widget.store.lightTheme ? Palette.light : Palette.dark;
+          _linkAndAdd(p, MoneyStrings(widget.store.uiLang), widget.store.sms.held.first);
+          // Review hook: `import=after` opens the import section once the link
+          // above has given a bank its sender, so the candidate list has rows.
+          if (reviewImport == 'after') {
+            Future<void>.delayed(const Duration(seconds: 2), () {
+              if (!mounted) return;
+              _openImport(p, MoneyStrings(widget.store.uiLang), step: 2, demo: true);
+            });
+          }
+        }
+      });
+    }
+    if (reviewIgnoreHeld) {
+      int tries = 0;
+      Timer.periodic(const Duration(milliseconds: 400), (Timer timer) {
+        tries++;
+        final bool ready = widget.store.sms.held.isNotEmpty;
+        if (!mounted || ready || tries > 40) {
+          timer.cancel();
+          if (!mounted || !ready) return;
+          // The same call the Ignore button makes, so what the list does after
+          // it is the list's own behaviour, not a hook's.
+          widget.store.ignoreSender(widget.store.sms.held.first.sender).then((int dropped) {
+            if (!mounted) return;
+            setState(() {});
+            widget.store.showToast(MoneyStrings(widget.store.uiLang).autoIgnored(dropped));
+          });
+        }
+      });
+    }
     if (reviewImport.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -120,6 +166,11 @@ class _AutomationPageState extends State<_AutomationPage> {
       });
     }
   }
+
+  /// Whether the import section is open on the page, and the step it opens at.
+  bool _importOpen = false;
+  int _importStep = 0;
+  bool _importDemo = false;
 
   Future<void> _read() async {
     setState(() => _reading = true);
@@ -448,16 +499,31 @@ class _AutomationPageState extends State<_AutomationPage> {
                       await widget.store.setAutoAccount(b.id, a.id);
                       if (mounted) setState(() {});
                     },
+                    // An account that is not this bank's account reads as a
+                    // choice, not as an assignment: a plus and a muted outline
+                    // say "tap to link this one", where a plain grey chip next
+                    // to "Goes into" read as if it were already true.
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: a.id == b.accountId ? p.accentWash : p.surface2,
+                        color: a.id == b.accountId ? p.accentWash : Colors.transparent,
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(color: a.id == b.accountId ? kAccent : p.ring),
                       ),
-                      child: Text(a.name,
-                          style: MoneyText.base(p, size: 10.5, w: FontWeight.w700,
-                              color: a.id == b.accountId ? p.accentText : p.ink2, height: 1.1, tracking: 0)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          // An empty radio circle, not a plus: a "+" here would
+                          // read as "add an account", the same mark the Add a bank
+                          // buttons on this page use. This chip is a selection.
+                          Icon(a.id == b.accountId ? Icons.check_rounded : Icons.radio_button_unchecked,
+                              size: 13, color: a.id == b.accountId ? p.accentText : p.ink3),
+                          const SizedBox(width: 4),
+                          Text(a.name,
+                              style: MoneyText.base(p, size: 10.5, w: a.id == b.accountId ? FontWeight.w700 : FontWeight.w600,
+                                  color: a.id == b.accountId ? p.accentText : p.ink3, height: 1.1, tracking: 0)),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -638,18 +704,14 @@ class _AutomationPageState extends State<_AutomationPage> {
     );
   }
 
-  Future<void> _openImport(Palette p, MoneyStrings t, {int step = 0, bool demo = false}) async {
-    final bool? ran = await showModalBottomSheet<bool>(
-      useSafeArea: true,
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => Directionality(
-        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-        child: _ImportSheet(store: widget.store, p: p, t: t, step: step, demo: demo),
-      ),
-    );
-    if (ran == true) widget.store.showToast(t.autoImportToast);
+  /// Import opens in place, under its own section, rather than in a sheet over
+  /// the page: he can see the page it is about while he chooses.
+  void _openImport(Palette p, MoneyStrings t, {int step = 0, bool demo = false}) {
+    setState(() {
+      _importOpen = true;
+      _importStep = step;
+      _importDemo = demo;
+    });
   }
 
   /// The one card for a device that has not allowed reading yet: the state, one
@@ -877,7 +939,11 @@ class _AutomationPageState extends State<_AutomationPage> {
       final AutoBank? claimed = widget.store.auto.forMessage(h.sender, h.body);
       final List<AutoBank> banks = widget.store.auto.banks;
       String bankId = claimed?.id ?? (banks.isEmpty ? '' : banks.first.id);
-      String accountId = (bankId.isEmpty ? null : widget.store.bankFor(bankId)?.accountId) ?? accounts.first.id;
+      // The bank's own account if it has one. An empty string is "none", not a
+      // value: `??` would keep it and the link would write a sender with no
+      // account behind it, which is the bug this line used to have.
+      final String bankAccount = bankId.isEmpty ? '' : (widget.store.bankFor(bankId)?.accountId ?? '');
+      String accountId = bankAccount.isNotEmpty ? bankAccount : accounts.first.id;
       bool outgoing = true;
       bool saved = false;
 
@@ -1011,13 +1077,16 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// its own button rather than a switch.
   Widget _import(Palette p, MoneyStrings t) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      padding: EdgeInsets.fromLTRB(14, 13, 14, _importOpen ? 8 : 13),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(Radii.panel),
         border: Border.all(color: p.ring),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
         children: <Widget>[
           Icon(Icons.history_rounded, size: 19, color: p.ink2),
           const SizedBox(width: 11),
@@ -1026,27 +1095,55 @@ class _AutomationPageState extends State<_AutomationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(t.autoImportTitle, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: -0.01)),
-                const SizedBox(height: 3),
-                Text(t.autoImportSub,
-                    style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                if (!_importOpen) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Text(t.autoImportSub,
+                      style: MoneyText.base(p, size: 11, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+                ],
               ],
             ),
           ),
           const SizedBox(width: 8),
           GestureDetector(
-            onTap: () => _openImport(p, t),
+            onTap: _importOpen ? () => setState(() => _importOpen = false) : () => _openImport(p, t),
             behavior: HitTestBehavior.opaque,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              width: _importOpen ? 34 : null,
+              height: _importOpen ? 34 : null,
+              alignment: Alignment.center,
+              padding: _importOpen ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               decoration: BoxDecoration(
                 color: p.surface2,
                 borderRadius: BorderRadius.circular(Radii.control),
                 border: Border.all(color: p.ring),
               ),
-              child: Text(t.autoImportAction,
-                  style: MoneyText.base(p, size: 12, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0)),
+              child: _importOpen
+                  ? Icon(Icons.close_rounded, size: 17, color: p.ink2)
+                  : Text(t.autoImportAction,
+                      style: MoneyText.base(p, size: 12, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0)),
             ),
           ),
+          ],
+        ),
+        if (_importOpen) ...<Widget>[
+            const SizedBox(height: 6),
+            Divider(height: 1, color: p.ring),
+            const SizedBox(height: 6),
+            _ImportSheet(
+              key: ValueKey<String>('import-${_importStep}-$_importDemo'),
+              store: widget.store,
+              p: p,
+              t: t,
+              step: _importStep,
+              demo: _importDemo,
+              onClose: () => setState(() => _importOpen = false),
+              onDone: () {
+                if (!mounted) return;
+                setState(() => _importOpen = false);
+                widget.store.showToast(t.autoImportToast);
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -1065,11 +1162,27 @@ class _AutomationPageState extends State<_AutomationPage> {
 /// choice he made. The summary line carries both choices back to him before he
 /// commits.
 class _ImportSheet extends StatefulWidget {
-  const _ImportSheet({required this.store, required this.p, required this.t, this.step = 0, this.demo = false});
+  const _ImportSheet({
+    super.key,
+    required this.store,
+    required this.p,
+    required this.t,
+    this.step = 0,
+    this.demo = false,
+    this.onClose,
+    this.onDone,
+  });
   final MoneyStore store;
   final Palette p;
   final MoneyStrings t;
   final int step;
+
+  /// Collapses the section back to its row. Present at every step, so there is
+  /// always a way out that is not a drag handle.
+  final VoidCallback? onClose;
+
+  /// Called once the entries are written and the result has been read.
+  final VoidCallback? onDone;
 
   /// Review hook only: this box has no phone to read, so the sheet is fed the
   /// seeded banks' own senders to show the candidate list it would show.
@@ -1111,17 +1224,32 @@ class _ImportSheetState extends State<_ImportSheet> {
     if (widget.demo) _demoCandidates();
   }
 
-  /// Review hook: the same scan, over messages the seeded banks' senders would
-  /// have left. Nothing here runs on the device.
+  /// Review hook: a batch the reader would see on a phone, so the pick list can
+  /// be looked at without one. Nothing here runs on the device: it is only
+  /// reached from `?import=candidates|after`.
+  ///
+  /// The batch carries one purchase twice, once from the bank and once from the
+  /// wallet, which is the case the dedupe has to collapse into a single row.
   Future<void> _demoCandidates() async {
-    final List<SmsMessage> demo = <SmsMessage>[];
     final DateTime now = DateTime.now();
-    for (final AutoBank b in widget.store.auto.banks) {
-      if (b.senders.isEmpty) continue;
-      final String s = b.senders.first;
-      demo.add(SmsMessage(address: s, body: '${b.name(false)}: Purchase of EGP 250.00 at SPINNEYS on 14/12/2026.', date: now.subtract(const Duration(days: 2)), isOtpOnly: false));
-      demo.add(SmsMessage(address: s, body: '${b.name(false)}: Purchase of EGP 90.00 at UBER on 15/12/2026.', date: now.subtract(const Duration(days: 1)), isOtpOnly: false));
-      demo.add(SmsMessage(address: s, body: '${b.name(false)}: Transfer of EGP 1200.00 to AHMED received on 10/12/2026.', date: now.subtract(const Duration(days: 6)), isOtpOnly: false));
+    final List<AutoBank> banks = widget.store.auto.banks;
+    if (banks.isEmpty) return;
+    final AutoBank bank = banks.first;
+    const String bankSender = 'CIB';
+    if (!bank.accepts(bankSender)) bank.senders.add(bankSender);
+    String? walletSender;
+    if (banks.length > 1) {
+      final AutoBank wallet = banks[1];
+      walletSender = 'Telda';
+      if (!wallet.accepts(walletSender)) wallet.senders.add(walletSender);
+    }
+    final List<SmsMessage> demo = <SmsMessage>[
+      SmsMessage(address: bankSender, body: 'CIB: Purchase of EGP 250.00 at SPINNEYS on 14/12/2026.', date: now.subtract(const Duration(days: 2)), isOtpOnly: false),
+      SmsMessage(address: bankSender, body: 'CIB: Purchase of EGP 90.00 at UBER on 15/12/2026.', date: now.subtract(const Duration(days: 1)), isOtpOnly: false),
+      SmsMessage(address: bankSender, body: 'CIB: Transfer of EGP 1200.00 to AHMED received on 10/12/2026.', date: now.subtract(const Duration(days: 6)), isOtpOnly: false),
+    ];
+    if (walletSender != null) {
+      demo.add(SmsMessage(address: walletSender, body: 'Telda: EGP 250.00 at SPINNEYS on 14/12/2026.', date: now.subtract(const Duration(days: 2, minutes: -3)), isOtpOnly: false));
     }
     final List<ImportCandidate> found = widget.store.scanImport(demo);
     if (!mounted) return;
@@ -1166,6 +1294,11 @@ class _ImportSheetState extends State<_ImportSheet> {
     final String who = match?.name ?? s.address;
     return '$who · ${s.count}';
   }
+
+  /// What can actually be added: rows that are not already in the ledger and
+  /// have an account to go into. The heading counts these, so it says the same
+  /// thing as the button under the list, which counts what is ticked.
+  int get _addable => _cands.where((ImportCandidate c) => !c.dup && !c.noAccount).length;
 
   DateTime? get _since {
     final int d = _days[_range];
@@ -1271,6 +1404,10 @@ class _ImportSheetState extends State<_ImportSheet> {
       ),
     );
     if (!mounted) return;
+    if (widget.onDone != null) {
+      widget.onDone!();
+      return;
+    }
     Navigator.of(context).pop(true);
   }
 
@@ -1283,26 +1420,14 @@ class _ImportSheetState extends State<_ImportSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        decoration: BoxDecoration(
-          color: p.sheet,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border.all(color: p.ring),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        // In place on the page, not a sheet: the card around it already carries
+        // the surface, the border and the corners.
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(999)),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(t.importTitle, style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
-            const SizedBox(height: 14),
+            const SizedBox(height: 2),
             if (_step == 0) ...<Widget>[
               Text(t.importPeriod.toUpperCase(), style: MoneyText.label(p)),
               const SizedBox(height: 10),
@@ -1326,8 +1451,11 @@ class _ImportSheetState extends State<_ImportSheet> {
                   child: Row(
                     children: <Widget>[
                       Expanded(
-                        child: Text(t.importFound(_cands.length).toUpperCase(), style: MoneyText.label(p)),
+                        child: Text(t.importFound(_addable).toUpperCase(), style: MoneyText.label(p)),
                       ),
+                      // Nothing ticked, nothing to clear: the link would be an
+                      // action that does nothing.
+                      if (_picked.isNotEmpty)
                       GestureDetector(
                         onTap: () => setState(() => _picked.clear()),
                         behavior: HitTestBehavior.opaque,
@@ -1340,8 +1468,8 @@ class _ImportSheetState extends State<_ImportSheet> {
               if (_cands.isEmpty)
                 Text(t.importFound(0), style: MoneyText.base(p, size: 12, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0))
               else ...<Widget>[
-                Text(t.importFound(_cands.length).toUpperCase(), style: MoneyText.label(p)),
-                const SizedBox(height: 8),
+                // The heading row above already prints the count; printing it
+                // again here had the screen say the same words twice.
                 Container(
                   constraints: const BoxConstraints(maxHeight: 300),
                   child: ListView.separated(
@@ -1355,6 +1483,9 @@ class _ImportSheetState extends State<_ImportSheet> {
               if (_note.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
                 Text(_note, style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.neg, height: 1.3, tracking: 0)),
+              ] else if (_picked.isEmpty && _cands.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(t.importTickHint, style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: p.ink3, height: 1.3, tracking: 0)),
               ],
               const SizedBox(height: 14),
               Row(
@@ -1379,7 +1510,8 @@ class _ImportSheetState extends State<_ImportSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
-                    child: _primary(p, t.importCommit(_picked.length), _busy ? () {} : _commit),
+                    child: _primary(p, t.importCommit(_picked.length), _commit,
+                        enabled: _picked.isNotEmpty),
                   ),
                 ],
               ),
@@ -1540,16 +1672,24 @@ class _ImportSheetState extends State<_ImportSheet> {
     );
   }
 
-  Widget _primary(Palette p, String label, VoidCallback tap) {
+  /// The sheet's one strong action. It goes quiet rather than answering a tap
+  /// it cannot honour: a button that looks ready and then refuses is the same
+  /// shape as a control that does nothing at all.
+  Widget _primary(Palette p, String label, VoidCallback tap, {bool enabled = true}) {
+    final bool live = enabled && !_busy;
     return GestureDetector(
-      onTap: _busy ? null : tap,
+      onTap: live ? tap : null,
       behavior: HitTestBehavior.opaque,
       child: Container(
         height: 46,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(Radii.control)),
+        decoration: BoxDecoration(
+          color: live ? kAccent : p.surface2,
+          borderRadius: BorderRadius.circular(Radii.control),
+          border: live ? null : Border.all(color: p.ring),
+        ),
         child: Text(_busy ? '…' : label,
-            style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: Colors.white, height: 1.1, tracking: 0)),
+            style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: live ? Colors.white : p.ink3, height: 1.1, tracking: 0)),
       ),
     );
   }

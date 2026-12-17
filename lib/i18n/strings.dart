@@ -434,6 +434,29 @@ class MoneyStrings {
       ? 'اتضاف $added · كان موجود $already · مش عارفينه $bad'
       : 'Added $added · already here $already · could not place $bad';
   String get importNothingPicked => ar ? 'مفيش حاجة مختارة' : 'Nothing selected';
+
+  // ---- The notice the automation posts when it records something ----
+  /// One recording: the merchant is the headline, the money and the account
+  /// are the line under it.
+  String autoWroteOne(String merchant) => ar ? 'اتسجل: $merchant' : 'Recorded: $merchant';
+
+  /// Several recordings in one go, counted the way Arabic counts them.
+  String autoWroteMany(int n) {
+    if (ar) {
+      if (n == 2) return 'اتسجلت حركتين';
+      if (n <= 10) return 'اتسجلت $n حركات';
+      return 'اتسجلت $n حركة';
+    }
+    return n == 1 ? '1 movement recorded' : '$n movements recorded';
+  }
+
+  String autoWroteInto(String amount, String currency, String account) =>
+      ar ? '$amount $currency في $account' : '$amount $currency into $account';
+
+  String autoWroteMore(int n) => ar ? 'و$n كمان' : 'and $n more';
+
+  /// Why the Add button is quiet, said before he taps rather than after.
+  String get importTickHint => ar ? 'علّم على الرسايل اللي عايز تضيفها' : 'Tick the messages you want to add';
   String importFound(int n) {
     if (ar) {
       if (n == 0) return 'مفيش رسايل تتضاف';
