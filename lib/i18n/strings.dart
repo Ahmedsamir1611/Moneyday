@@ -155,6 +155,12 @@ class MoneyStrings {
       : 'about $amount a day for the last $days ${days == 1 ? 'day' : 'days'}';
   /// A spent-per-day figure, named so it cannot be mistaken for a budget.
   String get spentPerDaySoFar => ar ? 'اتصرف في اليوم لحد دلوقتي' : 'Spent a day so far';
+  /// Under the balance: what a day of the rest of the cycle can spend.
+  String daysLeftCycle(String perDay, int days) => ar
+      ? '$days يوم فاضل في الدورة، $perDay في اليوم'
+      : '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day';
+  /// Where he is in his cycle, the way the old card said it.
+  String dayOfCycle(int day, int total) => ar ? 'يوم $day من $total' : 'Day $day of $total';
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
   String get leftInCat => ar ? 'فاضل' : 'left';

@@ -83,7 +83,6 @@ class MoneyStore extends ChangeNotifier {
   /// the app opens in the same place next launch.
   String session = '';
 
-  bool get guest => session == 'guest';
   bool get atGate => session.isEmpty;
 
   /// Entries made in guest mode that he chose to keep at sign-in. They sit on
@@ -140,6 +139,37 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Review only: the ledger behind the Home hero design check.
+  ///
+  /// 'over' is his own screen - 149.15 across accounts, income 10,092.00, spent
+  /// 12,874.46, so the period is 2,782.46 over, on day 23 of a 30 day cycle.
+  /// 'left' is the same 149.15 with a period that has money left.
+  void loadHeroReview(String mode) {
+    final String m = currentMonth();
+    final bool over = mode != 'left';
+    final double opening = over ? 2931.61 : -1850.85;
+    final double spent = over ? 12874.46 : 8092.0;
+    data = MoneyData(
+      settings: Settings(monthStart: 25),
+      month: periodKeyOf(DateTime.now(), 25),
+      accounts: <Account>[
+        Account(id: 'a1', name: 'Cash', kind: 'cash', opening: opening, currency: 'EGP'),
+      ],
+      categories: treeCategories(),
+      entries: <Entry>[
+        Entry(id: 1, date: '$m-10', amount: 10092, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: m, time: '09:00'),
+        Entry(id: 2, date: '$m-12', amount: spent, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Groceries', month: m, time: '18:00'),
+      ],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+    );
+    usingDemoData = false;
+    loaded = true;
+    session = 'account';
+    notifyListeners();
+  }
+
   /// Reads the account's own record and takes the verified badge from it.
   ///
   /// Verification is the server's to state. The device keeps a cache so the
@@ -172,7 +202,7 @@ class MoneyStore extends ChangeNotifier {
     // The guest path never touches the account. With no token there is nothing
     // to send, so this returns before a request is built; the only way a token
     // exists is a sign-in he just completed.
-    if (accountToken.isEmpty) return guest ? null : 'Not signed in.';
+    if (accountToken.isEmpty) return 'Not signed in.';
     // A device that has never held his data must not contribute a row to the
     // merge below. The sample seed is ours, and a sign-in is the one moment it
     // could travel up into his account, so it is dropped here, before anything
@@ -797,86 +827,20 @@ class MoneyStore extends ChangeNotifier {
 
   /// Opens the app with nothing in it. No demo seed, and no key is written
   /// except the session, so a guest never sees numbers he did not type.
-  Future<void> enterGuest() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    for (final String k in allKeys) {
-      await prefs.remove(k);
-    }
-    data = emptyData();
-    usingDemoData = false;
-    accountToken = '';
-    accountEmail = '';
-    accountVerified = false;
-    accountNeedsReauth = false;
-    pendingEntries = <Entry>[];
-    session = 'guest';
-    await prefs.setString(kSession, session);
-    loaded = true;
-    notifyListeners();
-    await persist();
-  }
 
   /// The entries he made while trying the app as a guest, held in memory only
   /// while the one question about them is open. Guest mode is a trial, not a
   /// second store: nothing is copied anywhere until he says yes.
-  List<Entry> guestOffer = <Entry>[];
 
   /// Puts the one question: do you want the entries you made as a guest? It is
   /// asked once, and answered either way it never comes back.
-  void offerGuestEntries(List<Entry> entries) {
-    guestOffer = List<Entry>.of(entries);
-    pendingEntries = <Entry>[];
-    notifyListeners();
-  }
 
-  bool get guestOfferOpen => guestOffer.isNotEmpty;
 
   /// Yes: the guest entries are written into the account on this phone, once,
   /// without repeating anything already there. Returns how many landed.
-  Future<int> takeGuestOffer() async {
-    final List<Entry> take = List<Entry>.of(guestOffer);
-    guestOffer = <Entry>[];
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.remove(kPending);
-    pendingEntries = <Entry>[];
-    int moved = 0;
-    for (final Entry e in take) {
-      final bool there = data.entries.any((Entry x) =>
-          x.date == e.date &&
-          x.type == e.type &&
-          (x.amount - e.amount).abs() < 0.005 &&
-          x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase());
-      if (there) continue;
-      data.entries.add(Entry(
-        id: nextEntryId(),
-        date: e.date,
-        amount: e.amount,
-        type: e.type,
-        categoryId: e.categoryId,
-        accountId: e.accountId,
-        toAccountId: e.toAccountId,
-        merchant: e.merchant,
-        description: e.description,
-        month: e.month,
-        time: e.time,
-        billId: e.billId,
-      ));
-      moved++;
-    }
-    notifyListeners();
-    await persist();
-    return moved;
-  }
 
   /// No, or a dismissal: the offer is dropped and the question is closed. What
   /// was typed as a guest is a trial and goes with it.
-  Future<void> dropGuestOffer() async {
-    guestOffer = <Entry>[];
-    pendingEntries = <Entry>[];
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.remove(kPending);
-    notifyListeners();
-  }
 
   /// True once he has dismissed the guest-entries banner. The entries stay on
   /// the phone and Settings still offers the same action, so dismissing is not

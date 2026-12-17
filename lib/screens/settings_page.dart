@@ -468,41 +468,6 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         const SizedBox(height: 20),
         // What a dismissed banner leaves behind: the same count, the same two
         // actions, so nothing sits on the phone without a way to move it.
-        if (store.guestOfferOpen) ...<Widget>[
-          const SizedBox(height: 22),
-          Text(t.guestPending(store.guestOffer.length), style: MoneyText.label(p)),
-          const SizedBox(height: 8),
-          Text(t.importExplain, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              GestureDetector(
-                onTap: () async {
-                  final int moved = await store.takeGuestOffer();
-                  store.showToast(t.importedCount(moved));
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(12)),
-                  child: Text(t.importLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => store.dropGuestOffer(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: p.surface2,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.ring),
-                  ),
-                  child: Text(t.dismissLabel, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
-                ),
-              ),
-            ],
-          ),
-        ],
         const SizedBox(height: 22),
         Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),

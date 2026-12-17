@@ -99,8 +99,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
       byDay[e.date]!.add(e);
     }
 
-    return ListView(
-      padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
+    return Stack(
+      children: <Widget>[
+        ListView(
+      padding: EdgeInsets.only(bottom: 176 + bottomInset(context) + (_selecting ? 84 : 0)),
       children: <Widget>[
         TopBar(title: t.activity, subtitle: t.entriesCount(rows.length), actions: <Widget>[SettingsButton(store: widget.store)]),
         const SizedBox(height: 4),
@@ -310,6 +312,73 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     },
                   ),
               ],
+            ),
+          ),
+      ],
+        ),
+        // The selection bar is docked, not scrolled: it sits above the tab bar
+        // for as long as rows are ticked, so the actions are reachable whatever
+        // part of the month he is looking at.
+        if (_selecting)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 96 + bottomInset(context),
+            child: Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: Space.page),
+                padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.ring),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 10)),
+                  ],
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        t.selectedCount(_selected.length),
+                        style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: p.ink, height: 1.2, tracking: 0),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() {
+                        if (_selected.length == rows.length) {
+                          _selected.clear();
+                        } else {
+                          _selected
+                            ..clear()
+                            ..addAll(rows.map((Entry e) => e.id));
+                        }
+                      }),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Text(t.selectAll, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.accentText, height: 1.2, tracking: 0)),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: _selected.isEmpty ? null : () => _deleteSelected(p, t),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Icon(Icons.delete_outline_rounded, size: 20, color: p.neg),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(_selected.clear),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        child: Icon(Icons.close_rounded, size: 18, color: p.ink3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
       ],

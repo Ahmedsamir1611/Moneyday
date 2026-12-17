@@ -212,13 +212,14 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
         });
       }
       if (rq['gate'] == '1') _store.session = '';
-      if (rq['guest'] == '1') _store.enterGuest();
       // Design review of the screens behind the gate, on the seed. The seed is
       // built here and nowhere else, so no launch can start on it.
       if (rq['demo'] == '1') {
         _store.loadDemo();
         _store.session = 'account';
       }
+      // Review hook: ?hero=over|left draws the Home hero for a design check.
+      if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
       // Review hook: ?document=/file.json draws an account document that was
       // read elsewhere, so the read can be checked against real rows.
       final String docPath = rq['document'] ?? '';
@@ -325,24 +326,6 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
           SmsMessage(address: 'HSBC', body: 'HSBC: you received EGP 200.00 from SALMA on 14/12/2026', date: now.subtract(const Duration(hours: 34)), isOtpOnly: false),
           SmsMessage(address: 'BDC', body: 'BDC: transaction of EGP 240.00 ref 8891', date: now.subtract(const Duration(hours: 12)), isOtpOnly: false),
         ]);
-      }
-      if (reviewPending > 0) {
-        final List<Entry> held = <Entry>[];
-        for (int i = 0; i < reviewPending; i++) {
-          held.add(Entry(
-            id: 900 + i,
-            date: '2026-12-1${i + 1}',
-            amount: 40.0 + i * 10,
-            type: 'out',
-            categoryId: 'coffee',
-            accountId: _store.data.accounts.isEmpty ? '' : _store.data.accounts.first.id,
-            merchant: 'Guest coffee $i',
-            month: '2026-12',
-            time: '09:1$i',
-          ));
-        }
-        _store.offerGuestEntries(held);
-        _store.session = 'account';
       }
       if (reviewMonthStart > 0) {
         await _store.setMonthStart(reviewMonthStart);
