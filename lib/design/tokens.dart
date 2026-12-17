@@ -1,5 +1,8 @@
 import 'dart:ui' show Offset;
+
 import 'package:flutter/material.dart';
+
+import '../data/icon_set.dart';
 import '../data/taxonomy.dart';
 
 /// Moneyday design tokens.
@@ -55,11 +58,46 @@ const Accent kAccentIndigo = Accent(
 /// left out for the reasons the build report gives, not for contrast.
 const List<Accent> kAccents = <Accent>[
   kAccentIndigo,
-  Accent(id: 'teal', en: 'Teal', ar: 'جنزاري', fill: Color(0xFF0F766E), tint: Color(0xFF4FB3A9), soft: Color(0xFF2FA39A)),
-  Accent(id: 'forest', en: 'Forest', ar: 'حرجي', fill: Color(0xFF2F6B4F), tint: Color(0xFF6AA88A), soft: Color(0xFF4E9A76)),
-  Accent(id: 'violet', en: 'Violet', ar: 'بنفسجي', fill: Color(0xFF5B3FD0), tint: Color(0xFF9B85EC), soft: Color(0xFF7F63E6)),
-  Accent(id: 'rose', en: 'Rose', ar: 'وردي', fill: Color(0xFF8C2F7A), tint: Color(0xFFC47AB2), soft: Color(0xFFB25C9E)),
-  Accent(id: 'slate', en: 'Slate', ar: 'رمادي أزرق', fill: Color(0xFF3F4D63), tint: Color(0xFF7F8EA3), soft: Color(0xFF5F7189)),
+  Accent(
+    id: 'teal',
+    en: 'Teal',
+    ar: 'جنزاري',
+    fill: Color(0xFF0F766E),
+    tint: Color(0xFF4FB3A9),
+    soft: Color(0xFF2FA39A),
+  ),
+  Accent(
+    id: 'forest',
+    en: 'Forest',
+    ar: 'حرجي',
+    fill: Color(0xFF2F6B4F),
+    tint: Color(0xFF6AA88A),
+    soft: Color(0xFF4E9A76),
+  ),
+  Accent(
+    id: 'violet',
+    en: 'Violet',
+    ar: 'بنفسجي',
+    fill: Color(0xFF5B3FD0),
+    tint: Color(0xFF9B85EC),
+    soft: Color(0xFF7F63E6),
+  ),
+  Accent(
+    id: 'rose',
+    en: 'Rose',
+    ar: 'وردي',
+    fill: Color(0xFF8C2F7A),
+    tint: Color(0xFFC47AB2),
+    soft: Color(0xFFB25C9E),
+  ),
+  Accent(
+    id: 'slate',
+    en: 'Slate',
+    ar: 'رمادي أزرق',
+    fill: Color(0xFF3F4D63),
+    tint: Color(0xFF7F8EA3),
+    soft: Color(0xFF5F7189),
+  ),
 ];
 
 Accent accentById(String id) {
@@ -188,15 +226,16 @@ class Palette {
   /// middle, the same hue lifted at the far corner. No second colour, so blue
   /// reads navy and rose reads deep rose.
   LinearGradient get heroGradient => LinearGradient(
-        begin: const Alignment(-0.6, -1),
-        end: const Alignment(0.6, 1),
-        colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
-        stops: const <double>[0, 0.45, 1],
-      );
+    begin: const Alignment(-0.6, -1),
+    end: const Alignment(0.6, 1),
+    colors: <Color>[heroDeepOf(kAccent), heroMidOf(kAccent), kAccent],
+    stops: const <double>[0, 0.45, 1],
+  );
 
   /// The hero's shadow. On black a shadow is swallowed, so dark mode separates
   /// the card by its own hairline edge instead; light mode keeps the shadow.
-  Color get heroShadow => bright ? heroDeepOf(kAccent).withValues(alpha: 0.30) : Colors.transparent;
+  Color get heroShadow =>
+      bright ? heroDeepOf(kAccent).withValues(alpha: 0.30) : Colors.transparent;
 
   /// The accent as text: the fill on a light surface, the tint on a dark one.
   /// The tint is the value the web app ships for exactly this, and the fill is
@@ -274,15 +313,15 @@ class Palette {
   );
 }
 
-
 /// The real bottom inset: the phone's gesture band. viewPadding keeps it even
 /// when something above has already taken padding.bottom, so the dock, the Add
 /// button and the scroll views behind them all use this one number.
 double bottomInset(BuildContext context) {
   final MediaQueryData m = MediaQuery.of(context);
-  return m.viewPadding.bottom > m.padding.bottom ? m.viewPadding.bottom : m.padding.bottom;
+  return m.viewPadding.bottom > m.padding.bottom
+      ? m.viewPadding.bottom
+      : m.padding.bottom;
 }
-
 
 /// One glyph per built-in category, chosen so it reads at a glance. A category
 /// he adds himself has no match, so it gets the neutral category mark rather
@@ -292,9 +331,20 @@ double bottomInset(BuildContext context) {
 /// the add-category sheet offers: every mark the tree itself draws with, rather
 /// than a handful, so a new category can be found and recognised.
 IconData categoryIcon(String id, {String categoryId = ''}) {
+  // A mark he picked from the Material set: stored as `md:<name>` so it can
+  // never be confused with one of the app's own names.
+  if (id.startsWith('md:')) {
+    return IconData(
+      // ignore: non_const_argument_for_const_parameter
+      kMaterialIcons[id.substring(3)] ?? 0xe8b6,
+      fontFamily: 'MaterialIcons',
+    );
+  }
   // Income reads as money arriving, not as a bag: the tree's own mark for these
   // is a briefcase, which at row size looks like shopping.
-  if (categoryId == 'salary' || categoryId == 'side-hustle' || categoryId == 'income') {
+  if (categoryId == 'salary' ||
+      categoryId == 'side-hustle' ||
+      categoryId == 'income') {
     return Icons.payments_rounded;
   }
   switch (id) {
@@ -422,11 +472,55 @@ IconData categoryIcon(String id, {String categoryId = ''}) {
 
 /// Every mark the add-category sheet offers, in the tree's own order.
 const List<String> kCategoryIcons = <String>[
-  'cart', 'dining', 'coffee', 'takeaway', 'basket', 'flame', 'house', 'bolt', 'droplet', 'globe',
-  'phone', 'spray', 'gear', 'sofa', 'receipt', 'fuel', 'car', 'bus', 'parking', 'shield', 'card',
-  'pill', 'heartpulse', 'tooth', 'dumbbell', 'heart', 'sparkle', 'shirt', 'shoe', 'scissors',
-  'people', 'gift', 'ring', 'teddy', 'book', 'laptop', 'box', 'cap', 'plane', 'suitcase',
-  'briefcase', 'chart', 'bank', 'coins', 'return', 'repeat', 'film', 'envelope', 'plus',
+  'cart',
+  'dining',
+  'coffee',
+  'takeaway',
+  'basket',
+  'flame',
+  'house',
+  'bolt',
+  'droplet',
+  'globe',
+  'phone',
+  'spray',
+  'gear',
+  'sofa',
+  'receipt',
+  'fuel',
+  'car',
+  'bus',
+  'parking',
+  'shield',
+  'card',
+  'pill',
+  'heartpulse',
+  'tooth',
+  'dumbbell',
+  'heart',
+  'sparkle',
+  'shirt',
+  'shoe',
+  'scissors',
+  'people',
+  'gift',
+  'ring',
+  'teddy',
+  'book',
+  'laptop',
+  'box',
+  'cap',
+  'plane',
+  'suitcase',
+  'briefcase',
+  'chart',
+  'bank',
+  'coins',
+  'return',
+  'repeat',
+  'film',
+  'envelope',
+  'plus',
 ];
 
 /// The colours a category can own. A category keeps the same one on every
@@ -458,7 +552,8 @@ Color categoryColor(String id) {
   int mainIndex = 0;
   for (final CatSeed c in kCategoryTree) {
     if (c.isMain) {
-      if (c.id == id) return kCategoryPalette[mainIndex % kCategoryPalette.length];
+      if (c.id == id)
+        return kCategoryPalette[mainIndex % kCategoryPalette.length];
       mainIndex++;
     }
   }
