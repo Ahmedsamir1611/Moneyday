@@ -84,6 +84,7 @@ Future<void> main() async {
   reviewSmsSim = q['smssim'] == '1';
   reviewVerifyCode = q['verify'] == 'code';
   reviewOnboard = q['onboard'] == '1';
+  reviewNoTour = q['notour'] == '1';
   reviewVerifyOpen = (q['verify'] ?? '').isNotEmpty;
   reviewImport = q['import'] ?? '';
   // Review hook: open the Link and add sheet for the first held message, so a
@@ -95,6 +96,10 @@ Future<void> main() async {
   reviewGoalSheet = q['goalsheet'] ?? '';
   reviewAddGoal = q['addgoal'] == '1';
   reviewQuick = q['quick'] ?? '';
+  reviewCatManage = q['catmanage'] ?? '';
+  reviewCatEdit = q['catedit'] ?? '';
+  reviewCustomBank = q['custombank'] == '1';
+  reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
   runApp(MoneydayApp(
     palette: (q['theme'] ?? savedTheme) == 'light' ? Palette.light : Palette.dark,
@@ -198,7 +203,7 @@ class _MoneydayAppState extends State<MoneydayApp> with SingleTickerProviderStat
         seen = false;
       }
       if (!mounted) return;
-      setState(() => _onboarded = seen && !reviewOnboard);
+      setState(() => _onboarded = reviewNoTour || (seen && !reviewOnboard));
     });
     _store.load().then((_) async {
           if (!askedLang) _store.uiLang = _store.data.settings.lang;

@@ -1,0 +1,113 @@
+/// Pictures that belong to something in the ledger without living in it.
+///
+/// The web app keeps a receipt the same way: the picture is shrunk, sent to a
+/// store under a random key, and the ledger only ever holds the key. This is
+/// that store on the phone - one JPEG per key in the app's own folder, so his
+/// document never grows by an image and a document written here still reads in
+/// his web version.
+///
+/// The phone shrinks the picture before it is ever held: 1200 pixels on the
+/// longest side, JPEG, the same limit the web applies. Doing it in native code
+/// keeps the app free of plugins, which it has been so far.
+library;
+
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+
+/// What came back from the phone's picture chooser.
+class PickedPicture {
+  const PickedPicture({
+    this.key = '',
+    this.width = 0,
+    this.height = 0,
+    this.bytes = 0,
+    this.error = '',
+    this.cancelled = false,
+  });
+
+  /// The key the picture was stored under. Empty when nothing was stored.
+  final String key;
+  final int width;
+  final int height;
+
+  /// The size of the stored JPEG, so a screen can say what it cost.
+  final int bytes;
+
+  /// Why it failed, in words a screen can show. Empty when it worked.
+  final String error;
+  final bool cancelled;
+
+  bool get ok => error.isEmpty && !cancelled && key.isNotEmpty;
+}
+
+const MethodChannel _files = MethodChannel('moneyday/files');
+
+/// Whether this build can open a picture chooser. A browser has no chooser that
+/// hands the app a file's bytes, so the web build says so instead of offering a
+/// control that cannot work.
+bool get canPickPicture => !kIsWeb;
+
+/// Opens the phone's picture chooser and stores what he picks. Never throws: a
+/// cancel, a refusal and a file that will not decode all come back as a result
+/// the screen can say out loud.
+Future<PickedPicture> pickPicture() async {
+  if (kIsWeb) {
+    return const PickedPicture(
+      error: 'This build cannot open a picture chooser.',
+    );
+  }
+  try {
+    final Map<Object?, Object?>? answer = await _files
+        .invokeMapMethod<Object?, Object?>('pickImage');
+    if (answer == null)
+      return const PickedPicture(error: 'The chooser gave no answer.');
+    final Object? err = answer['error'];
+    if (err is String && err.isNotEmpty) return PickedPicture(error: err);
+    if (answer['cancelled'] == true)
+      return const PickedPicture(cancelled: true);
+    final Object? key = answer['key'];
+    if (key is! String || key.isEmpty) {
+      return const PickedPicture(error: 'The picture was not saved.');
+    }
+    return PickedPicture(
+      key: key,
+      width: (answer['w'] as num?)?.toInt() ?? 0,
+      height: (answer['h'] as num?)?.toInt() ?? 0,
+      bytes: (answer['bytes'] as num?)?.toInt() ?? 0,
+    );
+  } catch (e) {
+    return PickedPicture(error: 'The picture chooser failed: $e');
+  }
+}
+
+/// The stored bytes for a key, or null when there is nothing under it. A screen
+/// that gets null draws the category's normal mark instead of an empty box.
+Future<Uint8List?> readPicture(String key) async {
+  if (key.isEmpty || kIsWeb) return null;
+  try {
+    final Uint8List? bytes = await _files.invokeMethod<Uint8List>(
+      'readAttachment',
+      <String, Object?>{'key': key},
+    );
+    return bytes == null || bytes.isEmpty ? null : bytes;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Forgets a picture. Returns whether the file is gone, so a screen can say so
+/// rather than showing a removal that did not happen.
+Future<bool> deletePicture(String key) async {
+  if (key.isEmpty || kIsWeb) return false;
+  try {
+    final bool? gone = await _files.invokeMethod<bool>(
+      'deleteAttachment',
+      <String, Object?>{'key': key},
+    );
+    return gone ?? false;
+  } catch (_) {
+    return false;
+  }
+}

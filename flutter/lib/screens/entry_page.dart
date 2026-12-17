@@ -7,7 +7,9 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../design/theme.dart';
 import 'scroll_time_picker.dart';
+import 'category_manage.dart';
 import '../design/tokens.dart';
+import '../design/category_pic.dart';
 import '../i18n/strings.dart';
 
 /// The entry form as the web app has it: a full page with a bar at the top, the
@@ -77,6 +79,7 @@ class _EntryPageState extends State<EntryPage> {
   late List<String> _tags = List<String>.of(
     widget.entry?.tags ?? const <String>[],
   );
+
   /// The entry's moment, picked rather than typed. A calendar and a clock
   /// cannot produce a date that does not exist, which the text field could.
   late DateTime _when = _readWhen();
@@ -105,7 +108,9 @@ class _EntryPageState extends State<EntryPage> {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final String? last = prefs.getString('money-tracker.last-account.v1');
       if (!mounted || last == null || last.isEmpty) return;
-      final bool exists = widget.store.data.accounts.any((Account a) => a.id == last);
+      final bool exists = widget.store.data.accounts.any(
+        (Account a) => a.id == last,
+      );
       if (!exists) return;
       setState(() {
         _accountId = last;
@@ -153,8 +158,12 @@ class _EntryPageState extends State<EntryPage> {
 
   /// Readable, and in the language's own month names rather than a pattern.
   String _dateLabel(bool ar) {
-    final String name = (ar ? kMonthNamesAr : kMonthNames)[(_when.month - 1).clamp(0, 11)];
-    return ar ? '${_when.day} $name ${_when.year}' : '${_when.day} ${name.substring(0, 3)} ${_when.year}';
+    final String name = (ar
+        ? kMonthNamesAr
+        : kMonthNames)[(_when.month - 1).clamp(0, 11)];
+    return ar
+        ? '${_when.day} $name ${_when.year}'
+        : '${_when.day} ${name.substring(0, 3)} ${_when.year}';
   }
 
   String _timeLabel() {
@@ -175,7 +184,10 @@ class _EntryPageState extends State<EntryPage> {
       currentDate: now,
       builder: (BuildContext c, Widget? child) => Theme(
         data: Theme.of(c).copyWith(
-          colorScheme: ColorScheme.fromSeed(seedColor: kAccent, brightness: p.bright ? Brightness.light : Brightness.dark),
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: kAccent,
+            brightness: p.bright ? Brightness.light : Brightness.dark,
+          ),
           datePickerTheme: DatePickerThemeData(
             backgroundColor: p.surface,
             headerBackgroundColor: p.surface2,
@@ -183,23 +195,67 @@ class _EntryPageState extends State<EntryPage> {
             // The newer Material 3 proportions: a large date, quiet labels,
             // roomier cells and a 28 corner, rather than the tighter older
             // dialog.
-            headerHeadlineStyle: MoneyText.base(p, size: 32, w: FontWeight.w700, height: 1.1, tracking: -0.02),
-            headerHelpStyle: MoneyText.base(p, size: 12, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0.02),
-            weekdayStyle: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0),
-            dayStyle: MoneyText.base(p, size: 14.5, w: FontWeight.w500, height: 1.2, tracking: 0),
-            yearStyle: MoneyText.base(p, size: 14.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+            headerHeadlineStyle: MoneyText.base(
+              p,
+              size: 32,
+              w: FontWeight.w700,
+              height: 1.1,
+              tracking: -0.02,
+            ),
+            headerHelpStyle: MoneyText.base(
+              p,
+              size: 12,
+              w: FontWeight.w600,
+              color: p.ink3,
+              height: 1.2,
+              tracking: 0.02,
+            ),
+            weekdayStyle: MoneyText.base(
+              p,
+              size: 12.5,
+              w: FontWeight.w600,
+              color: p.ink3,
+              height: 1.2,
+              tracking: 0,
+            ),
+            dayStyle: MoneyText.base(
+              p,
+              size: 14.5,
+              w: FontWeight.w500,
+              height: 1.2,
+              tracking: 0,
+            ),
+            yearStyle: MoneyText.base(
+              p,
+              size: 14.5,
+              w: FontWeight.w600,
+              height: 1.2,
+              tracking: 0,
+            ),
             todayBorder: BorderSide(color: p.ink3, width: 1),
             todayForegroundColor: WidgetStatePropertyAll<Color>(p.ink2),
-            dayForegroundColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> st) =>
-                st.contains(WidgetState.selected) ? Colors.white : p.ink),
-            dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> st) =>
-                st.contains(WidgetState.selected) ? kAccent : null),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            dayForegroundColor: WidgetStateProperty.resolveWith<Color?>(
+              (Set<WidgetState> st) =>
+                  st.contains(WidgetState.selected) ? Colors.white : p.ink,
+            ),
+            dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>(
+              (Set<WidgetState> st) =>
+                  st.contains(WidgetState.selected) ? kAccent : null,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
           ),
           textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(
               foregroundColor: p.accentText,
-              textStyle: MoneyText.base(p, size: 14, w: FontWeight.w600, height: 1.2, tracking: 0),
+              textStyle: MoneyText.base(
+                p,
+                size: 14,
+                w: FontWeight.w600,
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ),
         ),
@@ -207,7 +263,15 @@ class _EntryPageState extends State<EntryPage> {
       ),
     );
     if (picked == null) return;
-    setState(() => _when = DateTime(picked.year, picked.month, picked.day, _when.hour, _when.minute));
+    setState(
+      () => _when = DateTime(
+        picked.year,
+        picked.month,
+        picked.day,
+        _when.hour,
+        _when.minute,
+      ),
+    );
   }
 
   Future<void> _pickTime(Palette p, MoneyStrings t) async {
@@ -218,7 +282,15 @@ class _EntryPageState extends State<EntryPage> {
       initial: TimeOfDay(hour: _when.hour, minute: _when.minute),
     );
     if (picked == null) return;
-    setState(() => _when = DateTime(_when.year, _when.month, _when.day, picked.hour, picked.minute));
+    setState(
+      () => _when = DateTime(
+        _when.year,
+        _when.month,
+        _when.day,
+        picked.hour,
+        picked.minute,
+      ),
+    );
   }
 
   void _onMerchantChanged() {
@@ -446,7 +518,9 @@ class _EntryPageState extends State<EntryPage> {
 
   Future<void> _delete() async {
     final MoneyStrings t = widget.t;
-    final String? error = await widget.store.deleteEntryEverywhere(widget.entry!.id);
+    final String? error = await widget.store.deleteEntryEverywhere(
+      widget.entry!.id,
+    );
     if (!mounted) return;
     Navigator.of(context).pop();
     widget.store.showToast(error ?? t.deletedToast);
@@ -465,10 +539,7 @@ class _EntryPageState extends State<EntryPage> {
     final bool ar = t.ar;
     final String sub = _type == 'xfer'
         ? t.transferType
-        : monthLabel(
-            widget.entry?.month ?? _dateStr().substring(0, 7),
-            ar: ar,
-          );
+        : monthLabel(widget.entry?.month ?? _dateStr().substring(0, 7), ar: ar);
 
     return Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
@@ -513,14 +584,22 @@ class _EntryPageState extends State<EntryPage> {
                     ),
                     const SizedBox(height: 18),
                     if (_type == 'xfer') ...<Widget>[
-                      _accountField(p, t.fromAccount, _accountId, _toAccountId, (String id) {
-                        setState(() {
-                          _accountId = id;
-                          if (_toAccountId == id) _toAccountId = '';
-                        });
-                      }),
+                      _accountField(
+                        p,
+                        t.fromAccount,
+                        _accountId,
+                        _toAccountId,
+                        (String id) {
+                          setState(() {
+                            _accountId = id;
+                            if (_toAccountId == id) _toAccountId = '';
+                          });
+                        },
+                      ),
                       const SizedBox(height: 16),
-                      _accountField(p, t.toAccount, _toAccountId, _accountId, (String id) {
+                      _accountField(p, t.toAccount, _toAccountId, _accountId, (
+                        String id,
+                      ) {
                         setState(() => _toAccountId = id);
                       }),
                     ] else ...<Widget>[
@@ -1274,20 +1353,15 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Widget _catGlyph(Palette p, Category c, {double size = 19, Color? color}) {
-    final Color col = color ?? p.ink2;
-    // A category made before the tree carried one character instead of an icon.
-    if (c.icon.isEmpty && c.emoji.isNotEmpty) {
-      return Text(
-        c.emoji,
-        style: MoneyText.base(p, size: size - 2, height: 1.1, tracking: 0),
-      );
-    }
-    return Icon(
-      categoryIcon(c.icon.isNotEmpty ? c.icon : c.id),
+    // A picture he chose, then an emoji, then the built-in icon.
+    return CategoryMark(
+      category: c,
       size: size,
-      color: col,
+      color: color ?? p.ink2,
+      iconFor: categoryIcon,
     );
   }
+
 
   /// What the entry will be saved with: his pick if he made one, otherwise the
   /// suggestion, otherwise the default the form opened with.
@@ -1346,190 +1420,245 @@ class _EntryPageState extends State<EntryPage> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       sheetAnimationStyle: kSheetStyle,
-      builder: (BuildContext ctx) => MoneyScope(
-        palette: p,
-        strings: t,
-        rtl: ar,
-        store: widget.store,
-        child: Directionality(
-          textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(
-              Space.page,
-              14,
-              Space.page,
-              14 + bottomInset(context),
-            ),
-            decoration: BoxDecoration(
-              color: p.sheet,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(Radii.panel),
-              ),
-              border: Border.all(color: p.ring),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  t.category,
-                  style: MoneyText.base(
-                    p,
-                    size: 15,
-                    w: FontWeight.w700,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (suggested != null && !_pickedManually) ...<Widget>[
-                  // A suggestion is drawn differently from a choice, so it can
-                  // never be mistaken for one he made.
-                  GestureDetector(
-                    onTap: () {
-                      setState(() => _categoryId = suggested.id);
-                      Navigator.of(ctx).pop();
-                    },
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                      decoration: BoxDecoration(
-                        color: kAccent.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.accentLine),
+      builder: (BuildContext ctx) {
+        // Edit mode is a state of the sheet itself: the page's setState cannot
+        // reach inside a modal sheet, so the sheet rebuilds itself.
+        bool managing = false;
+        return StatefulBuilder(
+          builder:
+              (
+                BuildContext ctx,
+                void Function(void Function()) setSheet,
+              ) => MoneyScope(
+                palette: p,
+                strings: t,
+                rtl: ar,
+                store: widget.store,
+                child: Directionality(
+                  textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+                  child: Container(
+                    padding: EdgeInsets.fromLTRB(
+                      Space.page,
+                      14,
+                      Space.page,
+                      14 + bottomInset(context),
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.sheet,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(Radii.panel),
                       ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 16,
-                            color: p.accentText,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  t.suggestedLabel,
-                                  style: MoneyText.label(p),
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Text(
+                              t.category,
+                              style: MoneyText.base(
+                                p,
+                                size: 15,
+                                w: FontWeight.w700,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                            const Spacer(),
+                            GestureDetector(
+                              onTap: () => setSheet(() => managing = !managing),
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${suggested.name(ar)}  ·  ${t.suggestedBecause}',
+                                child: Text(
+                                  managing ? t.manageDone : t.manageCategories,
                                   style: MoneyText.base(
                                     p,
                                     size: 12.5,
-                                    w: FontWeight.w600,
+                                    w: FontWeight.w700,
                                     color: p.accentText,
-                                    height: 1.25,
+                                    height: 1.2,
                                     tracking: 0,
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: p.surface2,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.ring),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.search_rounded, size: 18, color: p.ink3),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: search,
-                          style: MoneyText.base(
-                            p,
-                            size: 13.5,
-                            w: FontWeight.w600,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                          onChanged: (String v) => _catQuery.value = v,
-                          decoration: InputDecoration(
-                            isCollapsed: true,
-                            border: InputBorder.none,
-                            hintText: t.search,
-                            hintStyle: MoneyText.base(
-                              p,
-                              size: 13,
-                              color: p.ink3,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: ValueListenableBuilder<String>(
-                    valueListenable: _catQuery,
-                    builder: (BuildContext vctx, String q, Widget? _) =>
-                        ListView(
-                          shrinkWrap: true,
-                          children: <Widget>[
-                            ..._categoryRows(p, t, ar, q, ctx),
-                            const SizedBox(height: 4),
-                            GestureDetector(
-                              onTap: () => _addCategory(p, t, ar, ctx),
-                              behavior: HitTestBehavior.opaque,
-                              child: Container(
-                                height: 50,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                ),
-                                child: Row(
-                                  children: <Widget>[
-                                    SizedBox(
-                                      width: 24,
-                                      child: Center(
-                                        child: Icon(
-                                          Icons.add_rounded,
-                                          size: 19,
-                                          color: kAccent,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      t.newCategory,
-                                      style: MoneyText.base(
-                                        p,
-                                        size: 13.5,
-                                        w: FontWeight.w700,
-                                        color: p.accentText,
-                                        height: 1.2,
-                                        tracking: 0,
-                                      ),
-                                    ),
-                                  ],
                                 ),
                               ),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 10),
+                        if (suggested != null && !_pickedManually) ...<Widget>[
+                          // A suggestion is drawn differently from a choice, so it can
+                          // never be mistaken for one he made.
+                          GestureDetector(
+                            onTap: () {
+                              setState(() => _categoryId = suggested.id);
+                              Navigator.of(ctx).pop();
+                            },
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(
+                                12,
+                                10,
+                                12,
+                                10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: kAccent.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: p.accentLine),
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 16,
+                                    color: p.accentText,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          t.suggestedLabel,
+                                          style: MoneyText.label(p),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${suggested.name(ar)}  ·  ${t.suggestedBecause}',
+                                          style: MoneyText.base(
+                                            p,
+                                            size: 12.5,
+                                            w: FontWeight.w600,
+                                            color: p.accentText,
+                                            height: 1.25,
+                                            tracking: 0,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: p.surface2,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.ring),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                Icons.search_rounded,
+                                size: 18,
+                                color: p.ink3,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: search,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 13.5,
+                                    w: FontWeight.w600,
+                                    height: 1.2,
+                                    tracking: 0,
+                                  ),
+                                  onChanged: (String v) => _catQuery.value = v,
+                                  decoration: InputDecoration(
+                                    isCollapsed: true,
+                                    border: InputBorder.none,
+                                    hintText: t.search,
+                                    hintStyle: MoneyText.base(
+                                      p,
+                                      size: 13,
+                                      color: p.ink3,
+                                      height: 1.2,
+                                      tracking: 0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Flexible(
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _catQuery,
+                            builder: (BuildContext vctx, String q, Widget? _) =>
+                                ListView(
+                                  shrinkWrap: true,
+                                  children: <Widget>[
+                                    ..._categoryRows(
+                                      p,
+                                      t,
+                                      ar,
+                                      q,
+                                      ctx,
+                                      managing: managing,
+                                      onChanged: () => setSheet(() {}),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    GestureDetector(
+                                      onTap: () => _addCategory(p, t, ar, ctx),
+                                      behavior: HitTestBehavior.opaque,
+                                      child: Container(
+                                        height: 50,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                        ),
+                                        child: Row(
+                                          children: <Widget>[
+                                            SizedBox(
+                                              width: 24,
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.add_rounded,
+                                                  size: 19,
+                                                  color: kAccent,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Text(
+                                              t.newCategory,
+                                              style: MoneyText.base(
+                                                p,
+                                                size: 13.5,
+                                                w: FontWeight.w700,
+                                                color: p.accentText,
+                                                height: 1.2,
+                                                tracking: 0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
+              ),
+        );
+      },
     );
   }
 
@@ -1541,8 +1670,10 @@ class _EntryPageState extends State<EntryPage> {
     MoneyStrings t,
     bool ar,
     String query,
-    BuildContext ctx,
-  ) {
+    BuildContext ctx, {
+    bool managing = false,
+    VoidCallback? onChanged,
+  }) {
     final bool income = _type == 'in';
     final String q = query.trim();
     final List<Widget> rows = <Widget>[];
@@ -1594,13 +1725,25 @@ class _EntryPageState extends State<EntryPage> {
         final bool on = c.id == _effectiveCategoryId;
         rows.add(
           GestureDetector(
-            onTap: () {
-              setState(() {
-                _categoryId = c.id;
-                _pickedManually = true;
-              });
-              Navigator.of(ctx).pop();
-            },
+            onTap: managing
+                ? () async {
+                    await showCategoryManage(
+                      context: context,
+                      store: widget.store,
+                      p: p,
+                      t: t,
+                      ar: ar,
+                      cat: c,
+                    );
+                    onChanged?.call();
+                  }
+                : () {
+                    setState(() {
+                      _categoryId = c.id;
+                      _pickedManually = true;
+                    });
+                    Navigator.of(ctx).pop();
+                  },
             behavior: HitTestBehavior.opaque,
             child: Container(
               height: q.isEmpty ? 46 : 54,
@@ -1645,7 +1788,9 @@ class _EntryPageState extends State<EntryPage> {
                       ],
                     ),
                   ),
-                  if (on)
+                  if (managing)
+                    Icon(Icons.edit_outlined, size: 17, color: p.ink3)
+                  else if (on)
                     Icon(Icons.check_rounded, size: 18, color: p.accentText),
                 ],
               ),
@@ -1939,7 +2084,13 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   /// A field that opens a picker instead of a keyboard: the date and the time.
-  Widget _pickerTile(Palette p, String label, String value, IconData icon, VoidCallback onTap) {
+  Widget _pickerTile(
+    Palette p,
+    String label,
+    String value,
+    IconData icon,
+    VoidCallback onTap,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1951,14 +2102,28 @@ class _EntryPageState extends State<EntryPage> {
           child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.ring),
+            ),
             child: Row(
               children: <Widget>[
                 Icon(icon, size: 15, color: p.ink3),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(p, size: 13, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w600,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1970,8 +2135,16 @@ class _EntryPageState extends State<EntryPage> {
 
   /// The account, with its bank mark, opened as a list rather than chips: the
   /// mark is what he recognises at a glance when two accounts share a bank.
-  Widget _accountField(Palette p, String label, String accountId, String exclude, ValueChanged<String> onPick) {
-    final Account? current = widget.store.data.accounts.where((Account a) => a.id == accountId).firstOrNull;
+  Widget _accountField(
+    Palette p,
+    String label,
+    String accountId,
+    String exclude,
+    ValueChanged<String> onPick,
+  ) {
+    final Account? current = widget.store.data.accounts
+        .where((Account a) => a.id == accountId)
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1986,7 +2159,11 @@ class _EntryPageState extends State<EntryPage> {
           child: Container(
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.ring),
+            ),
             child: Row(
               children: <Widget>[
                 _accountMark(p, current),
@@ -1996,14 +2173,28 @@ class _EntryPageState extends State<EntryPage> {
                     current?.name ?? widget.t.pickAccount,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+                    style: MoneyText.base(
+                      p,
+                      size: 13.5,
+                      w: FontWeight.w600,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
                   ),
                 ),
                 if (current != null)
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: Text(widget.store.data.currencyOfAccount(current.id),
-                        style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+                    child: Text(
+                      widget.store.data.currencyOfAccount(current.id),
+                      style: MoneyText.base(
+                        p,
+                        size: 11.5,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
                   ),
                 const SizedBox(width: 6),
                 Icon(Icons.expand_more_rounded, size: 18, color: p.ink3),
@@ -2021,7 +2212,10 @@ class _EntryPageState extends State<EntryPage> {
         width: 34,
         height: 34,
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(9),
+        ),
         child: Image.asset(a.icon, width: 26, height: 26, fit: BoxFit.contain),
       );
     }
@@ -2029,10 +2223,23 @@ class _EntryPageState extends State<EntryPage> {
       width: 34,
       height: 34,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(9), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: p.ring),
+      ),
       child: Text(
-        (a?.name.isNotEmpty ?? false) ? a!.name.characters.first.toUpperCase() : '•',
-        style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: p.ink2, height: 1.1, tracking: 0),
+        (a?.name.isNotEmpty ?? false)
+            ? a!.name.characters.first.toUpperCase()
+            : '•',
+        style: MoneyText.base(
+          p,
+          size: 14,
+          w: FontWeight.w700,
+          color: p.ink2,
+          height: 1.1,
+          tracking: 0,
+        ),
       ),
     );
   }
@@ -2046,7 +2253,12 @@ class _EntryPageState extends State<EntryPage> {
       builder: (BuildContext c) => Directionality(
         textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
         child: Container(
-          padding: EdgeInsets.fromLTRB(Space.page, 16, Space.page, 16 + bottomInset(context)),
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            16,
+            Space.page,
+            16 + bottomInset(context),
+          ),
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -2056,7 +2268,16 @@ class _EntryPageState extends State<EntryPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(t.pickAccount, style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+              Text(
+                t.pickAccount,
+                style: MoneyText.base(
+                  p,
+                  size: 16,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
+              ),
               const SizedBox(height: 10),
               for (final Account a in widget.store.data.accounts)
                 if (a.id != exclude)
@@ -2067,25 +2288,51 @@ class _EntryPageState extends State<EntryPage> {
                       height: 56,
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+                      decoration: BoxDecoration(
+                        color: p.surface2,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.ring),
+                      ),
                       child: Row(
                         children: <Widget>[
                           _accountMark(p, a),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0)),
+                            child: Text(
+                              a.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MoneyText.base(
+                                p,
+                                size: 13.5,
+                                w: FontWeight.w600,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
                           ),
                           Directionality(
                             textDirection: TextDirection.ltr,
-                            child: Text(widget.store.data.currencyOfAccount(a.id),
-                                style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0)),
+                            child: Text(
+                              widget.store.data.currencyOfAccount(a.id),
+                              style: MoneyText.base(
+                                p,
+                                size: 11.5,
+                                color: p.ink3,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 8),
                           // One account per entry, so one tick: only the account
                           // this picker is choosing carries the mark.
                           if (a.id == current)
-                            Icon(Icons.check_rounded, size: 16, color: p.accentText),
+                            Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: p.accentText,
+                            ),
                         ],
                       ),
                     ),

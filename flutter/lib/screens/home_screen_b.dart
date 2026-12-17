@@ -11,10 +11,12 @@ import '../design/tokens.dart';
 import 'entry_page.dart';
 import 'automation_page.dart';
 import 'settings_page.dart';
+import 'category_manage.dart';
 import 'verify_page.dart';
 import '../review.dart';
 
 bool _settingsFired = false;
+bool _catFired = false;
 
 bool _automationFired = false;
 
@@ -96,6 +98,57 @@ class HomeScreenB extends StatelessWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final int i = <String>['out', 'in', 'xfer', 'budget'].indexOf(reviewQuick);
         if (i >= 0) quickTaps[i]();
+      });
+    }
+
+    if (reviewCatEdit.isNotEmpty && !_catFired) {
+      _catFired = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Category? cat;
+        for (final Category c in d.categories) {
+          if (c.id == reviewCatEdit) cat = c;
+        }
+        if (cat == null) return;
+        showCategoryEdit(
+          context: context,
+          store: store,
+          p: p,
+          t: t,
+          ar: ar,
+          cat: cat,
+        );
+      });
+    }
+    if ((reviewCatManage.isNotEmpty || reviewCatWalk.isNotEmpty) &&
+        !_catFired) {
+      _catFired = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final String id =
+            reviewCatWalk.isNotEmpty ? reviewCatWalk : reviewCatManage;
+        Category? cat;
+        for (final Category c in d.categories) {
+          if (c.id == id) cat = c;
+        }
+        if (cat == null) return;
+        if (reviewCatWalk.isNotEmpty) {
+          showCategoryDelete(
+            context: context,
+            store: store,
+            p: p,
+            t: t,
+            ar: ar,
+            cat: cat,
+          );
+        } else {
+          showCategoryManage(
+            context: context,
+            store: store,
+            p: p,
+            t: t,
+            ar: ar,
+            cat: cat,
+          );
+        }
       });
     }
 

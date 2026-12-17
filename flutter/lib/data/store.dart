@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:characters/characters.dart';
+
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../design/tokens.dart';
 import '../review.dart';
 import 'api.dart';
@@ -60,7 +64,13 @@ class MoneyStore extends ChangeNotifier {
   static const String kVerified = 'money-tracker.account-verified.v1';
 
   static const List<String> allKeys = <String>[
-    kSettings, kEntries, kAccounts, kCategories, kBudgets, kGoals, kBills,
+    kSettings,
+    kEntries,
+    kAccounts,
+    kCategories,
+    kBudgets,
+    kGoals,
+    kBills,
   ];
 
   MoneyStore() {
@@ -131,7 +141,9 @@ class MoneyStore extends ChangeNotifier {
   /// the URL that triggers it is a review hook in main.dart.
   void applyAccountDocument(Map<String, dynamic> raw) {
     final dynamic inner = raw['data'];
-    final Map<String, dynamic> decoded = decodePayload(inner is Map<String, dynamic> ? inner : raw);
+    final Map<String, dynamic> decoded = decodePayload(
+      inner is Map<String, dynamic> ? inner : raw,
+    );
     noteAccountCopy(decoded);
     data = fromPayload(decoded);
     usingDemoData = false;
@@ -154,12 +166,38 @@ class MoneyStore extends ChangeNotifier {
       settings: Settings(monthStart: 25),
       month: periodKeyOf(DateTime.now(), 25),
       accounts: <Account>[
-        Account(id: 'a1', name: 'Cash', kind: 'cash', opening: opening, currency: 'EGP'),
+        Account(
+          id: 'a1',
+          name: 'Cash',
+          kind: 'cash',
+          opening: opening,
+          currency: 'EGP',
+        ),
       ],
       categories: treeCategories(),
       entries: <Entry>[
-        Entry(id: 1, date: '$m-10', amount: 10092, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: m, time: '09:00'),
-        Entry(id: 2, date: '$m-12', amount: spent, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Groceries', month: m, time: '18:00'),
+        Entry(
+          id: 1,
+          date: '$m-10',
+          amount: 10092,
+          type: 'in',
+          categoryId: 'salary',
+          accountId: 'a1',
+          merchant: 'Salary',
+          month: m,
+          time: '09:00',
+        ),
+        Entry(
+          id: 2,
+          date: '$m-12',
+          amount: spent,
+          type: 'out',
+          categoryId: 'groceries',
+          accountId: 'a1',
+          merchant: 'Groceries',
+          month: m,
+          time: '18:00',
+        ),
       ],
       budgets: <String, double>{},
       goals: <Goal>[],
@@ -234,12 +272,17 @@ class MoneyStore extends ChangeNotifier {
     // their server keys, which quietly broke the guard below: it looks rows up
     // by the short key, found nothing, and treated every one of his rows as a
     // row of ours - so the merge wrote an object twin of each and pushed it.
-    final Map<String, dynamic> decoded = raw is Map<String, dynamic> ? decodePayload(raw) : <String, dynamic>{};
+    final Map<String, dynamic> decoded = raw is Map<String, dynamic>
+        ? decodePayload(raw)
+        : <String, dynamic>{};
     noteAccountCopy(decoded);
     // The account's copy is merged with this device's, never laid over it.
     // What he typed here and the account does not have yet is kept, and then
     // pushed below, so a sign-in can no longer lose a row he can see.
-    final Map<String, dynamic> merged = mergePayload(localPayloadForAccount(), decoded);
+    final Map<String, dynamic> merged = mergePayload(
+      localPayloadForAccount(),
+      decoded,
+    );
     // The period he is looking at belongs to the screen, not to the payload. A
     // re-read that reset it to today's period would throw him out of the month
     // he was reading every time the app synced.
@@ -297,26 +340,28 @@ class MoneyStore extends ChangeNotifier {
   /// The ledger in the shape the account stores it, so it can be merged and
   /// sent.
   Map<String, dynamic> localPayloadForAccount() => <String, dynamic>{
-        'settings': data.settings.toJson(),
-        'entries': <Map<String, dynamic>>[
-          for (final Entry e in data.entries)
-            if (!_webRow('entries', '${e.id}')) e.toJson()
-        ],
-        'accounts': <Map<String, dynamic>>[
-          for (final Account a in data.accounts)
-            if (!_webRow('accounts', a.id)) a.toJson()
-        ],
-        'categories': <Map<String, dynamic>>[for (final Category c in data.categories) c.toJson()],
-        'budgets': data.budgets,
-        'goals': <Map<String, dynamic>>[
-          for (final Goal g in data.goals)
-            if (!_webRow('goals', g.id)) g.toJson()
-        ],
-        'bills': <Map<String, dynamic>>[
-          for (final Bill b in data.bills)
-            if (!_webRow('bills', b.id)) b.toJson()
-        ],
-      };
+    'settings': data.settings.toJson(),
+    'entries': <Map<String, dynamic>>[
+      for (final Entry e in data.entries)
+        if (!_webRow('entries', '${e.id}')) e.toJson(),
+    ],
+    'accounts': <Map<String, dynamic>>[
+      for (final Account a in data.accounts)
+        if (!_webRow('accounts', a.id)) a.toJson(),
+    ],
+    'categories': <Map<String, dynamic>>[
+      for (final Category c in data.categories) c.toJson(),
+    ],
+    'budgets': data.budgets,
+    'goals': <Map<String, dynamic>>[
+      for (final Goal g in data.goals)
+        if (!_webRow('goals', g.id)) g.toJson(),
+    ],
+    'bills': <Map<String, dynamic>>[
+      for (final Bill b in data.bills)
+        if (!_webRow('bills', b.id)) b.toJson(),
+    ],
+  };
 
   /// The revision this device last read or wrote. A write names the revision it
   /// was based on; the account answers 409 when someone else wrote first.
@@ -335,14 +380,24 @@ class MoneyStore extends ChangeNotifier {
     if (alreadyRead != null) noteAccountCopy(alreadyRead);
     int base = serverRev;
     if (alreadyRead == null) {
-      final DataResult read = await const MoneyApiClient().fetchData(accountToken);
-      if (!read.ok) return read.unreachable ? 'Could not reach the account.' : (read.message ?? 'Could not read the account.');
-      remote = decodePayload((read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{});
+      final DataResult read = await const MoneyApiClient().fetchData(
+        accountToken,
+      );
+      if (!read.ok)
+        return read.unreachable
+            ? 'Could not reach the account.'
+            : (read.message ?? 'Could not read the account.');
+      remote = decodePayload(
+        (read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{},
+      );
       noteAccountCopy(remote);
       base = read.rev;
       serverRev = read.rev;
     }
-    Map<String, dynamic> merged = mergePayload(localPayloadForAccount(), remote);
+    Map<String, dynamic> merged = mergePayload(
+      localPayloadForAccount(),
+      remote,
+    );
     if (!payloadDiffers(merged, remote)) return null;
     Map<String, dynamic> encoded = encodePayload(merged);
     // The account refuses anything over four million characters; saying so here
@@ -350,17 +405,30 @@ class MoneyStore extends ChangeNotifier {
     if (payloadChars(encoded) > kMaxPayloadChars) {
       return 'This ledger is too large for the account (over 4 million characters).';
     }
-    DataResult wrote = await const MoneyApiClient().putData(accountToken, base: base, data: encoded);
+    DataResult wrote = await const MoneyApiClient().putData(
+      accountToken,
+      base: base,
+      data: encoded,
+    );
     if (wrote.conflict) {
-      final Map<String, dynamic> theirs = decodePayload(wrote.conflictData ?? <String, dynamic>{});
+      final Map<String, dynamic> theirs = decodePayload(
+        wrote.conflictData ?? <String, dynamic>{},
+      );
       merged = mergePayload(localPayloadForAccount(), theirs);
       encoded = encodePayload(merged);
       if (payloadChars(encoded) > kMaxPayloadChars) {
         return 'This ledger is too large for the account (over 4 million characters).';
       }
-      wrote = await const MoneyApiClient().putData(accountToken, base: wrote.conflictRev, data: encoded);
+      wrote = await const MoneyApiClient().putData(
+        accountToken,
+        base: wrote.conflictRev,
+        data: encoded,
+      );
     }
-    if (!wrote.ok) return wrote.unreachable ? 'Could not reach the account.' : (wrote.message ?? 'The account did not accept the save.');
+    if (!wrote.ok)
+      return wrote.unreachable
+          ? 'Could not reach the account.'
+          : (wrote.message ?? 'The account did not accept the save.');
     serverRev = wrote.rev;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setInt(kRev, serverRev);
@@ -436,7 +504,8 @@ class MoneyStore extends ChangeNotifier {
     // A bank pointed at an account that is gone is a bank that writes nowhere:
     // it keeps its place on the page and says so, the way the web page does.
     for (final AutoBank b in auto.banks) {
-      if (b.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == b.accountId)) {
+      if (b.accountId.isNotEmpty &&
+          !data.accounts.any((Account a) => a.id == b.accountId)) {
         b.accountId = '';
       }
     }
@@ -450,7 +519,11 @@ class MoneyStore extends ChangeNotifier {
           break;
         }
       }
-      final AutoBank b = auto.ensure(bankId, en: catalog?.en ?? a.name, ar: catalog?.ar ?? '');
+      final AutoBank b = auto.ensure(
+        bankId,
+        en: catalog?.en ?? a.name,
+        ar: catalog?.ar ?? '',
+      );
       if (b.accountId.isEmpty) b.accountId = a.id;
     }
     for (final SmsSource src in sms.sources) {
@@ -458,7 +531,8 @@ class MoneyStore extends ChangeNotifier {
       if (b == null) {
         final String hay = '${src.name} ${src.sender}'.toLowerCase();
         for (final Bank c in kBanks) {
-          if (hay.contains(c.en.toLowerCase()) || (c.ar.isNotEmpty && hay.contains(c.ar.toLowerCase()))) {
+          if (hay.contains(c.en.toLowerCase()) ||
+              (c.ar.isNotEmpty && hay.contains(c.ar.toLowerCase()))) {
             b = auto.ensure(c.id, en: c.en, ar: c.ar);
             break;
           }
@@ -476,7 +550,9 @@ class MoneyStore extends ChangeNotifier {
     }
     final String hay = a.name.toLowerCase();
     for (final Bank b in kBanks) {
-      if (hay.contains(b.en.toLowerCase()) || (b.ar.isNotEmpty && a.name.contains(b.ar))) return b.id;
+      if (hay.contains(b.en.toLowerCase()) ||
+          (b.ar.isNotEmpty && a.name.contains(b.ar)))
+        return b.id;
     }
     return '';
   }
@@ -493,7 +569,8 @@ class MoneyStore extends ChangeNotifier {
 
   /// Which bank a message belongs to, by sender first and then by a name the
   /// message carries. Null when no bank claims it.
-  AutoBank? autoBankFor(String sender, String body) => auto.forMessage(sender, body);
+  AutoBank? autoBankFor(String sender, String body) =>
+      auto.forMessage(sender, body);
 
   /// The bank card's own controls, each one a write-through so the page never
   /// shows a switch that has not taken.
@@ -515,7 +592,9 @@ class MoneyStore extends ChangeNotifier {
   Future<void> removeAutoSender(String bankId, String sender) async {
     final AutoBank? b = auto.byId(bankId);
     if (b == null) return;
-    b.senders.removeWhere((String v) => v.toLowerCase() == sender.toLowerCase());
+    b.senders.removeWhere(
+      (String v) => v.toLowerCase() == sender.toLowerCase(),
+    );
     await saveAuto();
   }
 
@@ -525,8 +604,19 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// Adds a bank from the catalog, or one he typed himself.
-  Future<AutoBank> addAutoBank({String id = '', String en = '', String ar = '', String sender = ''}) async {
-    final AutoBank b = auto.ensure(id.isEmpty ? 'custom:${en.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}' : id, en: en, ar: ar);
+  Future<AutoBank> addAutoBank({
+    String id = '',
+    String en = '',
+    String ar = '',
+    String sender = '',
+  }) async {
+    final AutoBank b = auto.ensure(
+      id.isEmpty
+          ? 'custom:${en.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}'
+          : id,
+      en: en,
+      ar: ar,
+    );
     if (sender.isNotEmpty && !b.accepts(sender)) b.senders.add(sender);
     await saveAuto();
     return b;
@@ -648,8 +738,10 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// The senders already attached to an account.
-  List<String> sendersFor(String accountId) =>
-      sms.sources.where((SmsSource s) => s.accountId == accountId).map((SmsSource s) => s.sender).toList();
+  List<String> sendersFor(String accountId) => sms.sources
+      .where((SmsSource s) => s.accountId == accountId)
+      .map((SmsSource s) => s.sender)
+      .toList();
 
   /// Move the month he is looking at, and take every screen with it.
   Future<void> shiftMonth(int delta) async {
@@ -658,6 +750,7 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     await persist();
   }
+
   Timer? _toastTimer;
 
   void showToast(String message) {
@@ -719,7 +812,9 @@ class MoneyStore extends ChangeNotifier {
     // A build before this one wrote messages into the ledger on its own. Its
     // map is the only record of which rows those were, so the list is built
     // from it and offered once, on the first launch that can show it.
-    pendingAutoCleanup = (prefs.getString(kAutoCleanupSeen) ?? '').isEmpty && sms.written.isNotEmpty;
+    pendingAutoCleanup =
+        (prefs.getString(kAutoCleanupSeen) ?? '').isEmpty &&
+        sms.written.isNotEmpty;
     session = prefs.getString(kSession) ?? '';
     // A real account never holds the demo seed. What an earlier build put
     // there is dropped here, on the first launch of this one, so he does not
@@ -772,7 +867,8 @@ class MoneyStore extends ChangeNotifier {
         final dynamic list = jsonDecode(pend);
         if (list is List) {
           for (final dynamic e in list) {
-            if (e is Map<String, dynamic>) pendingEntries.add(Entry.fromJson(e));
+            if (e is Map<String, dynamic>)
+              pendingEntries.add(Entry.fromJson(e));
           }
         }
       } catch (_) {
@@ -787,15 +883,22 @@ class MoneyStore extends ChangeNotifier {
   /// Adds a category he typed himself. A name that already exists is not
   /// duplicated: the existing one comes back instead, because two categories
   /// with one name would split his history and break the suggestion.
-  Future<Category?> addCategory(String name, {String parent = '', String icon = ''}) async {
+  Future<Category?> addCategory(
+    String name, {
+    String parent = '',
+    String icon = '',
+  }) async {
     final String clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (clean.isEmpty) return null;
     // A new category always belongs somewhere in the tree: it is a
     // sub-category of the main one he picked.
-    final String mainId = parent.isNotEmpty ? parent : (data.mainCategories.isEmpty ? '' : data.mainCategories.first.id);
+    final String mainId = parent.isNotEmpty
+        ? parent
+        : (data.mainCategories.isEmpty ? '' : data.mainCategories.first.id);
     for (final Category c in data.categories) {
       if (c.group == mainId &&
-          (c.en.trim().toLowerCase() == clean.toLowerCase() || (c.ar.trim().isNotEmpty && c.ar.trim() == clean))) {
+          (c.en.trim().toLowerCase() == clean.toLowerCase() ||
+              (c.ar.trim().isNotEmpty && c.ar.trim() == clean))) {
         return c;
       }
     }
@@ -816,14 +919,213 @@ class MoneyStore extends ChangeNotifier {
     return created;
   }
 
+  /// How many entries are filed under a category. The delete sheet shows this
+  /// number before he confirms, so it is the count that will move.
+  int entriesUsing(String categoryId) =>
+      data.entries.where((Entry e) => e.categoryId == categoryId).length;
+
+  /// Renames one category in place. Only the language he typed in changes, so a
+  /// category that already had a name in both languages keeps its other side
+  /// instead of being half-translated by a guess. Entries are untouched: they
+  /// point at the id, which does not change.
+  Future<bool> renameCategory(String id, String name, {bool ar = false}) async {
+    final String clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.isEmpty) return false;
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return false;
+    final Category c = data.categories[i];
+    final String en = ar ? c.en : clean;
+    final String arName = ar ? clean : c.ar;
+    if (en == c.en && arName == c.ar) return true;
+    data.categories[i] = c.copyWith(en: en, ar: arName);
+    await persist();
+    return true;
+  }
+
+  /// Renames a category and sets the character it is drawn with, in one write.
+  /// The emoji comes from his own keyboard, so it can be any character; only
+  /// the first one is kept. An empty emoji clears it and the icon name returns.
+  /// Both live on the category row as `en`/`ar` and `emoji`, so the document
+  /// keeps the shape his categories already have.
+  Future<bool> editCategory(
+    String id, {
+    required String name,
+    required String emoji,
+    bool ar = false,
+  }) async {
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return false;
+    final Category c = data.categories[i];
+    final String clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final String en = ar ? c.en : (clean.isEmpty ? c.en : clean);
+    final String arName = ar ? (clean.isEmpty ? c.ar : clean) : c.ar;
+    final String one = emoji.trim().characters.isEmpty
+        ? ''
+        : emoji.trim().characters.take(1).toString();
+    if (en == c.en && arName == c.ar && one == c.emoji) return true;
+    data.categories[i] = Category(
+      id: c.id,
+      en: en,
+      ar: arName,
+      group: c.group,
+      icon: c.icon,
+      emoji: one,
+      pic: c.pic,
+    );
+    await persist();
+    return true;
+  }
+
+  /// Points a category at a picture in the attachment store, or clears it with
+  /// an empty key. Only the key is written, so the document never grows by an
+  /// image.
+  Future<bool> setCategoryPicture(String id, String key) async {
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return false;
+    final Category c = data.categories[i];
+    if (c.pic == key) return true;
+    data.categories[i] = Category(
+      id: c.id,
+      en: c.en,
+      ar: c.ar,
+      group: c.group,
+      icon: c.icon,
+      emoji: c.emoji,
+      pic: key,
+    );
+    await persist();
+    return true;
+  }
+
+  /// Moves a category into another group and/or to another place among its
+  /// siblings. Entries keep pointing at the same id, so nothing he recorded
+  /// changes; only the order and the group it is drawn under.
+  Future<bool> moveCategory(String id, {String? group, int? index}) async {
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return false;
+    final Category c = data.categories[i];
+    // A main category is a group heading, not a row he files into; moving it
+    // would move every category under it.
+    if (c.isMain) return false;
+    final String toGroup = (group == null || group.isEmpty) ? c.group : group;
+    final bool groupOk = data.categories.any(
+      (Category d) =>
+          d.isMain &&
+          d.id == toGroup &&
+          (d.id == 'income') == (c.group == 'income' || toGroup == 'income'),
+    );
+    if (!groupOk) return false;
+    final List<Category> rest = <Category>[...data.categories]..removeAt(i);
+    final List<int> slots = <int>[];
+    for (int k = 0; k < rest.length; k++) {
+      if (!rest[k].isMain && rest[k].group == toGroup) slots.add(k);
+    }
+    int at = index ?? slots.length;
+    if (at < 0) at = 0;
+    if (at > slots.length) at = slots.length;
+    final int insertAt = at < slots.length
+        ? slots[at]
+        : (slots.isEmpty ? rest.length : slots.last + 1);
+    rest.insert(insertAt, c.copyWith(group: toGroup));
+    data.categories
+      ..clear()
+      ..addAll(rest);
+    await persist();
+    return true;
+  }
+
+  /// Deletes a category only when its entries have somewhere to go. Returns the
+  /// number of entries that moved, or -1 when nothing was deleted: no
+  /// destination, the same id, an unknown id, or a group heading (deleting one
+  /// would orphan everything under it).
+  Future<int> deleteCategory(String id, {required String into}) async {
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return -1;
+    final Category c = data.categories[i];
+    if (c.isMain) return -1;
+    // A destination is only needed when something would be left without a
+    // category. Nothing to move means nothing to lose, so an unused category
+    // deletes on its own.
+    if (entriesUsing(id) > 0) {
+      if (into.isEmpty || into == id) return -1;
+      final bool destOk = data.categories.any(
+        (Category d) =>
+            d.id == into &&
+            !d.isMain &&
+            (d.id == 'income') == (c.id == 'income'),
+      );
+      if (!destOk) return -1;
+    }
+    int moved = 0;
+    for (int k = 0; k < data.entries.length; k++) {
+      if (data.entries[k].categoryId != id) continue;
+      data.entries[k] = data.entries[k].copyWith(categoryId: into);
+      moved++;
+    }
+    // A budget follows the entries, otherwise the money would stay attached to
+    // a category that no longer exists.
+    final double budget = data.budgets[id] ?? 0;
+    if (budget != 0) data.budgets[into] = (data.budgets[into] ?? 0) + budget;
+    data.budgets.remove(id);
+    data.categories.removeAt(i);
+    await persist();
+    return moved;
+  }
+
+  /// Deletes a category after he has named where every one of its entries
+  /// goes. Nothing is written until every entry has a destination: a map that
+  /// misses one, names the category itself, or names a group heading returns
+  /// -1 and changes nothing, so backing out halfway leaves the ledger as it
+  /// was. Returns how many entries moved.
+  Future<int> reassignAndDelete(String id, Map<int, String> moves) async {
+    final int i = data.categories.indexWhere((Category c) => c.id == id);
+    if (i < 0) return -1;
+    final Category c = data.categories[i];
+    if (c.isMain) return -1;
+    final List<Entry> using = data.entries
+        .where((Entry e) => e.categoryId == id)
+        .toList();
+    for (final Entry e in using) {
+      final String? to = moves[e.id];
+      if (to == null || to.isEmpty || to == id) return -1;
+      final bool ok = data.categories.any(
+        (Category d) =>
+            d.id == to && !d.isMain && (d.id == 'income') == (c.id == 'income'),
+      );
+      if (!ok) return -1;
+    }
+    if (moves.keys.any((int k) => !using.any((Entry e) => e.id == k)))
+      return -1;
+    for (int k = 0; k < data.entries.length; k++) {
+      final Entry e = data.entries[k];
+      if (e.categoryId != id) continue;
+      data.entries[k] = e.copyWith(categoryId: moves[e.id]!);
+    }
+    final double budget = data.budgets[id] ?? 0;
+    if (budget != 0 && using.isNotEmpty) {
+      final String first = moves[using.first.id]!;
+      data.budgets[first] = (data.budgets[first] ?? 0) + budget;
+    }
+    data.budgets.remove(id);
+    data.categories.removeAt(i);
+    await persist();
+    return using.length;
+  }
+
   /// Writes the categories, budgets and entries after a migration, so the move
   /// happens once rather than on every launch.
   Future<void> _persistCategories() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.setString(kCategories, jsonEncode(data.categories.map((Category c) => c.toJson()).toList()));
+      await prefs.setString(
+        kCategories,
+        jsonEncode(data.categories.map((Category c) => c.toJson()).toList()),
+      );
       await prefs.setString(kBudgets, jsonEncode(data.budgets));
-      await prefs.setString(kEntries, jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()));
+      await prefs.setString(
+        kEntries,
+        jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()),
+      );
     } catch (_) {
       // A failed write leaves the old blob in place; the next launch migrates
       // again, which is safe because the move is idempotent.
@@ -839,7 +1141,6 @@ class MoneyStore extends ChangeNotifier {
 
   /// Puts the one question: do you want the entries you made as a guest? It is
   /// asked once, and answered either way it never comes back.
-
 
   /// Yes: the guest entries are written into the account on this phone, once,
   /// without repeating anything already there. Returns how many landed.
@@ -860,7 +1161,11 @@ class MoneyStore extends ChangeNotifier {
   /// The held entries that name an account this ledger does not have. They are
   /// listed rather than guessed at, and stay held until he says where they go.
   List<Entry> get unattributedPending => pendingEntries
-      .where((Entry e) => e.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == e.accountId))
+      .where(
+        (Entry e) =>
+            e.accountId.isNotEmpty &&
+            !data.accounts.any((Account a) => a.id == e.accountId),
+      )
       .toList();
 
   /// Moves the guest entries into the ledger on this phone. An entry already
@@ -870,15 +1175,18 @@ class MoneyStore extends ChangeNotifier {
     final List<Entry> keep = <Entry>[];
     int moved = 0;
     for (final Entry e in pendingEntries) {
-      if (e.accountId.isNotEmpty && !data.accounts.any((Account a) => a.id == e.accountId)) {
+      if (e.accountId.isNotEmpty &&
+          !data.accounts.any((Account a) => a.id == e.accountId)) {
         keep.add(e);
         continue;
       }
-      final bool there = data.entries.any((Entry x) =>
-          x.date == e.date &&
-          x.type == e.type &&
-          (x.amount - e.amount).abs() < 0.005 &&
-          x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase());
+      final bool there = data.entries.any(
+        (Entry x) =>
+            x.date == e.date &&
+            x.type == e.type &&
+            (x.amount - e.amount).abs() < 0.005 &&
+            x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase(),
+      );
       if (there) continue;
       final Entry copy = Entry(
         id: nextEntryId(),
@@ -899,7 +1207,10 @@ class MoneyStore extends ChangeNotifier {
     }
     pendingEntries = keep;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kPending, jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()));
+    await prefs.setString(
+      kPending,
+      jsonEncode(pendingEntries.map((Entry e) => e.toJson()).toList()),
+    );
     if (pendingEntries.isEmpty) pendingDismissed = false;
     notifyListeners();
     await persist();
@@ -980,12 +1291,27 @@ class MoneyStore extends ChangeNotifier {
     _mirrorPaidMarks();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(kSettings, jsonEncode(data.settings.toJson()));
-    await prefs.setString(kEntries, jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()));
-    await prefs.setString(kAccounts, jsonEncode(data.accounts.map((Account a) => a.toJson()).toList()));
-    await prefs.setString(kCategories, jsonEncode(data.categories.map((Category c) => c.toJson()).toList()));
+    await prefs.setString(
+      kEntries,
+      jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()),
+    );
+    await prefs.setString(
+      kAccounts,
+      jsonEncode(data.accounts.map((Account a) => a.toJson()).toList()),
+    );
+    await prefs.setString(
+      kCategories,
+      jsonEncode(data.categories.map((Category c) => c.toJson()).toList()),
+    );
     await prefs.setString(kBudgets, jsonEncode(data.budgets));
-    await prefs.setString(kGoals, jsonEncode(data.goals.map((Goal g) => g.toJson()).toList()));
-    await prefs.setString(kBills, jsonEncode(data.bills.map((Bill b) => b.toJson()).toList()));
+    await prefs.setString(
+      kGoals,
+      jsonEncode(data.goals.map((Goal g) => g.toJson()).toList()),
+    );
+    await prefs.setString(
+      kBills,
+      jsonEncode(data.bills.map((Bill b) => b.toJson()).toList()),
+    );
     await prefs.setString(kSms, jsonEncode(sms.toJson()));
     await prefs.setString(kAuto, jsonEncode(auto.toJson()));
     await prefs.setString(kDemo, usingDemoData ? '1' : '0');
@@ -1042,7 +1368,9 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// How many entries an account holds, so the sheet can say what goes with it.
-  int entriesInAccount(String id) => data.entries.where((Entry e) => e.accountId == id || e.toAccountId == id).length;
+  int entriesInAccount(String id) => data.entries
+      .where((Entry e) => e.accountId == id || e.toAccountId == id)
+      .length;
 
   /// Deletes an account and every entry filed under it, on this device and in
   /// the account's copy. An account without its entries, or entries without
@@ -1052,8 +1380,12 @@ class MoneyStore extends ChangeNotifier {
     final int at = data.accounts.indexWhere((Account a) => a.id == id);
     if (at < 0) return null;
     final Account account = data.accounts.removeAt(at);
-    final List<Entry> going = data.entries.where((Entry e) => e.accountId == id || e.toAccountId == id).toList();
-    data.entries.removeWhere((Entry e) => e.accountId == id || e.toAccountId == id);
+    final List<Entry> going = data.entries
+        .where((Entry e) => e.accountId == id || e.toAccountId == id)
+        .toList();
+    data.entries.removeWhere(
+      (Entry e) => e.accountId == id || e.toAccountId == id,
+    );
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
@@ -1140,13 +1472,19 @@ class MoneyStore extends ChangeNotifier {
   Future<String?> deleteEntriesEverywhere(List<int> ids) async {
     if (ids.isEmpty) return null;
     final Set<int> going = ids.toSet();
-    final List<Entry> removed = data.entries.where((Entry e) => going.contains(e.id)).toList();
+    final List<Entry> removed = data.entries
+        .where((Entry e) => going.contains(e.id))
+        .toList();
     if (removed.isEmpty) return null;
     data.entries.removeWhere((Entry e) => going.contains(e.id));
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
-    final String? error = await removeFromAccount('entries', null, ids: going.map((int i) => '$i').toSet());
+    final String? error = await removeFromAccount(
+      'entries',
+      null,
+      ids: going.map((int i) => '$i').toSet(),
+    );
     if (error != null) {
       data.entries.addAll(removed);
       notifyListeners();
@@ -1165,15 +1503,25 @@ class MoneyStore extends ChangeNotifier {
   /// Takes one row out of the account's own copy and writes it back, on the
   /// revision it was read at. Nothing else in the copy is touched: the payload
   /// sent is the account's, minus that row, so a removal cannot re-add anything.
-  Future<String?> removeFromAccount(String key, String? id, {Set<String>? ids}) async {
+  Future<String?> removeFromAccount(
+    String key,
+    String? id, {
+    Set<String>? ids,
+  }) async {
     final Set<String> going = ids ?? <String>{if (id != null) id};
     if (going.isEmpty) return null;
     if (accountToken.isEmpty) return null;
-    final DataResult read = await const MoneyApiClient().fetchData(accountToken);
+    final DataResult read = await const MoneyApiClient().fetchData(
+      accountToken,
+    );
     if (!read.ok) {
-      return read.unreachable ? 'Could not reach the account.' : (read.message ?? 'Could not read the account.');
+      return read.unreachable
+          ? 'Could not reach the account.'
+          : (read.message ?? 'Could not read the account.');
     }
-    Map<String, dynamic> remote = decodePayload((read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{});
+    Map<String, dynamic> remote = decodePayload(
+      (read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{},
+    );
     final dynamic list = remote[key];
     if (list is! List) return null;
     final List<dynamic> kept = <dynamic>[
@@ -1183,7 +1531,11 @@ class MoneyStore extends ChangeNotifier {
     if (kept.length == list.length) return null; // already gone on the account
     remote[key] = kept;
     noteAccountCopy(remote);
-    DataResult wrote = await const MoneyApiClient().putData(accountToken, base: read.rev, data: encodePayload(remote));
+    DataResult wrote = await const MoneyApiClient().putData(
+      accountToken,
+      base: read.rev,
+      data: encodePayload(remote),
+    );
     if (wrote.conflict) {
       remote = decodePayload(wrote.conflictData ?? <String, dynamic>{});
       final dynamic theirs = remote[key];
@@ -1194,10 +1546,16 @@ class MoneyStore extends ChangeNotifier {
         ];
       }
       noteAccountCopy(remote);
-      wrote = await const MoneyApiClient().putData(accountToken, base: wrote.conflictRev, data: encodePayload(remote));
+      wrote = await const MoneyApiClient().putData(
+        accountToken,
+        base: wrote.conflictRev,
+        data: encodePayload(remote),
+      );
     }
     if (!wrote.ok) {
-      return wrote.unreachable ? 'Could not reach the account.' : (wrote.message ?? 'The account did not accept the change.');
+      return wrote.unreachable
+          ? 'Could not reach the account.'
+          : (wrote.message ?? 'The account did not accept the change.');
     }
     serverRev = wrote.rev;
     return null;
@@ -1224,7 +1582,10 @@ class MoneyStore extends ChangeNotifier {
     // November, and using the date's own month moved the whole screen forward
     // into an empty period the moment anything was saved.
     if (isNew && entry.date.length >= 10) {
-      final String period = periodKeyOfDate(entry.date, data.settings.monthStart);
+      final String period = periodKeyOfDate(
+        entry.date,
+        data.settings.monthStart,
+      );
       if (period.isNotEmpty) data.month = period;
     }
     notifyListeners();
@@ -1349,7 +1710,9 @@ class MoneyStore extends ChangeNotifier {
         }
         if (toId.isEmpty) continue;
       }
-      final String categoryId = r.type == 'xfer' ? '' : (categoryIdFor(r.categoryName, data) ?? 'other');
+      final String categoryId = r.type == 'xfer'
+          ? ''
+          : (categoryIdFor(r.categoryName, data) ?? 'other');
       final String key = <String>[
         r.date,
         r.type,
@@ -1360,28 +1723,32 @@ class MoneyStore extends ChangeNotifier {
         r.note.toLowerCase(),
       ].join('|');
       if (seen.contains(key)) continue;
-      final bool there = data.entries.any((Entry e) =>
-          e.date == r.date &&
-          e.type == r.type &&
-          (e.amount - r.amount).abs() < 0.005 &&
-          e.accountId == accountId &&
-          e.description.toLowerCase() == r.note.toLowerCase());
+      final bool there = data.entries.any(
+        (Entry e) =>
+            e.date == r.date &&
+            e.type == r.type &&
+            (e.amount - r.amount).abs() < 0.005 &&
+            e.accountId == accountId &&
+            e.description.toLowerCase() == r.note.toLowerCase(),
+      );
       if (there) continue;
       seen.add(key);
-      data.entries.add(Entry(
-        id: nextEntryId(),
-        date: r.date,
-        amount: r.amount,
-        type: r.type,
-        categoryId: categoryId,
-        accountId: accountId,
-        toAccountId: toId,
-        merchant: r.merchant,
-        description: r.note,
-        month: r.date.substring(0, 7),
-        time: r.time.isEmpty ? '00:00' : r.time,
-        tags: r.tags,
-      ));
+      data.entries.add(
+        Entry(
+          id: nextEntryId(),
+          date: r.date,
+          amount: r.amount,
+          type: r.type,
+          categoryId: categoryId,
+          accountId: accountId,
+          toAccountId: toId,
+          merchant: r.merchant,
+          description: r.note,
+          month: r.date.substring(0, 7),
+          time: r.time.isEmpty ? '00:00' : r.time,
+          tags: r.tags,
+        ),
+      );
       written++;
     }
     notifyListeners();
@@ -1402,7 +1769,10 @@ class MoneyStore extends ChangeNotifier {
   /// strongest identity a transaction has, and the web app uses it the same
   /// way: a message with a ref is matched by the ref before anything else.
   String _smsRef(String body) {
-    final RegExpMatch? m = RegExp(r'ref(?:erence)?[:\s]+([A-Za-z0-9]{4,})', caseSensitive: false).firstMatch(body);
+    final RegExpMatch? m = RegExp(
+      r'ref(?:erence)?[:\s]+([A-Za-z0-9]{4,})',
+      caseSensitive: false,
+    ).firstMatch(body);
     return m == null ? '' : m.group(1)!;
   }
 
@@ -1434,7 +1804,10 @@ class MoneyStore extends ChangeNotifier {
       final AccountMatch match = data.matchAccount(m.body);
       if (match.ambiguous) continue;
       final AutoBank? bank = auto.forMessage(m.address, m.body);
-      final bool allowed = src != null || match.account != null || (bank != null && bank.accepts(m.address));
+      final bool allowed =
+          src != null ||
+          match.account != null ||
+          (bank != null && bank.accepts(m.address));
       if (!allowed) continue;
       if (!seen.add('${r.dedupeKey}|${r.merchant.toLowerCase()}')) continue;
       // Each fallback has to be a real value: an empty account id is "none",
@@ -1445,11 +1818,19 @@ class MoneyStore extends ChangeNotifier {
       if (accountId.isEmpty) accountId = bank?.accountId ?? '';
       final DateTime when = r.when == null
           ? m.date
-          : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
-      final String date = '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
+          : DateTime(
+              r.when!.year,
+              r.when!.month,
+              r.when!.day,
+              m.date.hour,
+              m.date.minute,
+            );
+      final String date =
+          '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
       final String dk = smsTxKey(r);
       if (r.merchant.isNotEmpty) {
-        final String tx = '$date|${r.amount.toStringAsFixed(2)}|${r.outgoing ? 'out' : 'in'}|${r.merchant.toLowerCase()}';
+        final String tx =
+            '$date|${r.amount.toStringAsFixed(2)}|${r.outgoing ? 'out' : 'in'}|${r.merchant.toLowerCase()}';
         final String? firstKey = seenTx[tx];
         if (firstKey != null && firstKey != key) continue;
         seenTx.putIfAbsent(tx, () => key);
@@ -1457,25 +1838,30 @@ class MoneyStore extends ChangeNotifier {
       // Already added: either this app wrote it, or an entry of the same day,
       // amount, direction and account is already in the ledger - which is how a
       // message imported before, or typed by hand, is recognised.
-      final bool dup = sms.written.containsKey(dk) ||
-          data.entries.any((Entry e) =>
-              e.date == date &&
-              (e.amount - r.amount).abs() < 0.005 &&
-              e.type == (r.outgoing ? 'out' : 'in') &&
-              (accountId.isEmpty || e.accountId == accountId));
-      out.add(ImportCandidate(
-        message: m,
-        amount: r.amount,
-        outgoing: r.outgoing,
-        when: when,
-        date: date,
-        accountId: accountId,
-        merchant: r.merchant.isNotEmpty ? r.merchant : r.bankName,
-        bankName: bank?.name(false) ?? r.bankName,
-        dedupeKey: dk,
-        dup: dup,
-        noAccount: accountId.isEmpty,
-      ));
+      final bool dup =
+          sms.written.containsKey(dk) ||
+          data.entries.any(
+            (Entry e) =>
+                e.date == date &&
+                (e.amount - r.amount).abs() < 0.005 &&
+                e.type == (r.outgoing ? 'out' : 'in') &&
+                (accountId.isEmpty || e.accountId == accountId),
+          );
+      out.add(
+        ImportCandidate(
+          message: m,
+          amount: r.amount,
+          outgoing: r.outgoing,
+          when: when,
+          date: date,
+          accountId: accountId,
+          merchant: r.merchant.isNotEmpty ? r.merchant : r.bankName,
+          bankName: bank?.name(false) ?? r.bankName,
+          dedupeKey: dk,
+          dup: dup,
+          noAccount: accountId.isEmpty,
+        ),
+      );
     }
     return out;
   }
@@ -1486,8 +1872,13 @@ class MoneyStore extends ChangeNotifier {
     int written = 0;
     for (final ImportCandidate c in picked) {
       if (c.dup || c.noAccount || c.accountId.isEmpty) continue;
-      final bool already = data.entries.any((Entry e) =>
-          e.date == c.date && (e.amount - c.amount).abs() < 0.005 && e.type == (c.outgoing ? 'out' : 'in') && e.accountId == c.accountId);
+      final bool already = data.entries.any(
+        (Entry e) =>
+            e.date == c.date &&
+            (e.amount - c.amount).abs() < 0.005 &&
+            e.type == (c.outgoing ? 'out' : 'in') &&
+            e.accountId == c.accountId,
+      );
       if (already) continue;
       final Entry entry = Entry(
         id: nextEntryId(),
@@ -1498,7 +1889,8 @@ class MoneyStore extends ChangeNotifier {
         merchant: c.merchant,
         description: '',
         month: c.date.substring(0, 7),
-        time: '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
+        time:
+            '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
       );
       data.entries.add(entry);
       sms.written[c.dedupeKey] = entry.id;
@@ -1516,7 +1908,10 @@ class MoneyStore extends ChangeNotifier {
   /// message it cannot read is held, with the reader's own reason, until he
   /// teaches it. A sender never seen before makes its own account, named from
   /// the message, so the Accounts list and this page show one model.
-  Future<SmsIngestReport> ingestSms(List<SmsMessage> messages, {bool fromInbox = false}) async {
+  Future<SmsIngestReport> ingestSms(
+    List<SmsMessage> messages, {
+    bool fromInbox = false,
+  }) async {
     int written = 0;
     // What this read recorded, for the one notice at the end. Only messages
     // that arrived a few minutes ago qualify: an import of old messages is not
@@ -1529,7 +1924,9 @@ class MoneyStore extends ChangeNotifier {
     final DateTime cutoff = DateTime.now().subtract(const Duration(days: 30));
     // A message whose sender is on no bank's list is not stale news: it is one
     // he has not linked yet, so it stays until he links or discards it.
-    sms.held.removeWhere((HeldSms h) => h.at.isBefore(cutoff) && h.reason != 'sender not allowed');
+    sms.held.removeWhere(
+      (HeldSms h) => h.at.isBefore(cutoff) && h.reason != 'sender not allowed',
+    );
     // Arming: the first read of any kind sets the line between history and
     // news. Everything older goes to the import list for him to pick from and
     // is never written on its own, which is the bug he found - opening the page
@@ -1555,7 +1952,10 @@ class MoneyStore extends ChangeNotifier {
       bool ok = r.ok;
       bool outgoing = r.outgoing;
       double amount = r.amount;
-      if (!ok && r.reason == 'no direction' && src?.learnedOutgoing != null && r.amount > 0) {
+      if (!ok &&
+          r.reason == 'no direction' &&
+          src?.learnedOutgoing != null &&
+          r.amount > 0) {
         ok = true;
         outgoing = src!.learnedOutgoing!;
         amount = r.amount;
@@ -1578,18 +1978,22 @@ class MoneyStore extends ChangeNotifier {
       }
 
       if (!ok) {
-        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        final bool already = sms.held.any(
+          (HeldSms h) => h.sender == m.address && h.body == m.body,
+        );
         if (already) continue;
-        sms.held.add(HeldSms(
-          id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-          sender: m.address,
-          body: m.body,
-          at: m.date,
-          reason: r.reason,
-          amount: r.amount,
-          currency: r.currency,
-          merchant: r.merchant,
-        ));
+        sms.held.add(
+          HeldSms(
+            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+            sender: m.address,
+            body: m.body,
+            at: m.date,
+            reason: r.reason,
+            amount: r.amount,
+            currency: r.currency,
+            merchant: r.merchant,
+          ),
+        );
         held++;
         continue;
       }
@@ -1600,18 +2004,22 @@ class MoneyStore extends ChangeNotifier {
       // just as well is not a guess to make, so the message waits for him.
       final AccountMatch match = data.matchAccount(m.body);
       if (match.ambiguous) {
-        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        final bool already = sms.held.any(
+          (HeldSms h) => h.sender == m.address && h.body == m.body,
+        );
         if (!already) {
-          sms.held.add(HeldSms(
-            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-            sender: m.address,
-            body: m.body,
-            at: m.date,
-            reason: 'two accounts',
-            amount: r.amount,
-            currency: r.currency,
-            merchant: r.merchant,
-          ));
+          sms.held.add(
+            HeldSms(
+              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+              sender: m.address,
+              body: m.body,
+              at: m.date,
+              reason: 'two accounts',
+              amount: r.amount,
+              currency: r.currency,
+              merchant: r.merchant,
+            ),
+          );
           held++;
         }
         continue;
@@ -1634,22 +2042,27 @@ class MoneyStore extends ChangeNotifier {
       // Who may be read: a sender he linked, a sender on a bank's list, or an
       // account whose own keys the message names. A bank that merely appears in
       // the text is not permission - it is what the page offers to link.
-      final bool allowed = src != null ||
+      final bool allowed =
+          src != null ||
           match.account != null ||
           (bank != null && bank.accepts(m.address));
       if (!allowed) {
-        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        final bool already = sms.held.any(
+          (HeldSms h) => h.sender == m.address && h.body == m.body,
+        );
         if (!already) {
-          sms.held.add(HeldSms(
-            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-            sender: m.address,
-            body: m.body,
-            at: m.date,
-            reason: 'sender not allowed',
-            amount: r.amount,
-            currency: r.currency,
-            merchant: r.merchant,
-          ));
+          sms.held.add(
+            HeldSms(
+              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+              sender: m.address,
+              body: m.body,
+              at: m.date,
+              reason: 'sender not allowed',
+              amount: r.amount,
+              currency: r.currency,
+              merchant: r.merchant,
+            ),
+          );
           held++;
         }
         continue;
@@ -1657,7 +2070,9 @@ class MoneyStore extends ChangeNotifier {
       // An account that did not have this key yet learns it from the message
       // that named it, so the next one matches by itself.
       if (match.account == null && r.last4.isNotEmpty) {
-        final int known = data.accounts.indexWhere((Account a) => a.id == accountId);
+        final int known = data.accounts.indexWhere(
+          (Account a) => a.id == accountId,
+        );
         if (known >= 0 && !data.accounts[known].keys.contains(r.last4)) {
           data.accounts[known] = data.accounts[known].withKey(r.last4);
         }
@@ -1667,22 +2082,29 @@ class MoneyStore extends ChangeNotifier {
         // The web's rule, and his: a sender that is on no bank's list does not
         // make an account behind his back. The message waits, with its reason,
         // and the page offers Link and add or Teach this message.
-        final bool already = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        final bool already = sms.held.any(
+          (HeldSms h) => h.sender == m.address && h.body == m.body,
+        );
         if (!already) {
-          sms.held.add(HeldSms(
-            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-            sender: m.address,
-            body: m.body,
-            at: m.date,
-            reason: bank == null ? 'sender not allowed' : 'no account',
-            amount: r.amount,
-            currency: r.currency,
-            merchant: r.merchant,
-          ));
+          sms.held.add(
+            HeldSms(
+              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+              sender: m.address,
+              body: m.body,
+              at: m.date,
+              reason: bank == null ? 'sender not allowed' : 'no account',
+              amount: r.amount,
+              currency: r.currency,
+              merchant: r.merchant,
+            ),
+          );
           held++;
         }
         continue;
-      } else if (src != null && !src.named && r.bankName.isNotEmpty && data.accounts[at].name != r.bankName) {
+      } else if (src != null &&
+          !src.named &&
+          r.bankName.isNotEmpty &&
+          data.accounts[at].name != r.bankName) {
         // A later message from the same sender names the bank more fully.
         // Only until he names it himself: after that his name stands.
         renamed.add(r.bankName);
@@ -1701,7 +2123,8 @@ class MoneyStore extends ChangeNotifier {
       // entry, and the count says how many messages it came from.
       final String dk = smsTxKey(r);
       final int? existingId = sms.written[dk];
-      if (existingId != null && data.entries.any((Entry e) => e.id == existingId)) {
+      if (existingId != null &&
+          data.entries.any((Entry e) => e.id == existingId)) {
         sms.collapsed[dk] = (sms.collapsed[dk] ?? 1) + 1;
         collapsed++;
         continue;
@@ -1711,24 +2134,34 @@ class MoneyStore extends ChangeNotifier {
       // on that day at the minute it arrived, not at midnight.
       final DateTime when = r.when == null
           ? m.date
-          : DateTime(r.when!.year, r.when!.month, r.when!.day, m.date.hour, m.date.minute);
+          : DateTime(
+              r.when!.year,
+              r.when!.month,
+              r.when!.day,
+              m.date.hour,
+              m.date.minute,
+            );
       final String merchant = r.merchant.isNotEmpty ? r.merchant : r.bankName;
       // Identity is date, direction, amount and account; the merchant decides
       // the category. But a row with no merchant at all is not written: it
       // goes to the unread list for him to teach, which is his own rule.
       if (merchant.trim().isEmpty) {
-        final bool alreadyHeld = sms.held.any((HeldSms h) => h.sender == m.address && h.body == m.body);
+        final bool alreadyHeld = sms.held.any(
+          (HeldSms h) => h.sender == m.address && h.body == m.body,
+        );
         if (!alreadyHeld) {
-          sms.held.add(HeldSms(
-            id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-            sender: m.address,
-            body: m.body,
-            at: m.date,
-            reason: 'no merchant',
-            amount: amount,
-            currency: r.currency,
-            merchant: '',
-          ));
+          sms.held.add(
+            HeldSms(
+              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+              sender: m.address,
+              body: m.body,
+              at: m.date,
+              reason: 'no merchant',
+              amount: amount,
+              currency: r.currency,
+              merchant: '',
+            ),
+          );
           held++;
         }
         continue;
@@ -1738,7 +2171,8 @@ class MoneyStore extends ChangeNotifier {
       // business and is never written on its own. A message the phone hands
       // over as it arrives is news by definition and is not gated.
       if (fromInbox && when.isBefore(sms.armedAt!)) continue;
-      final String dateStr = '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
+      final String dateStr =
+          '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
       // The ledger is the authority on what is already there, whatever shape
       // the row came in and whoever made it. The same day, the same amount, the
       // same direction and the same merchant is the same purchase: it is not
@@ -1746,7 +2180,8 @@ class MoneyStore extends ChangeNotifier {
       // the next copy of that message collapses into it.
       final String ref = _smsRef(m.body);
       final int? refId = ref.isEmpty ? null : sms.refs[ref];
-      final Entry? twin = refId != null && data.entries.any((Entry e) => e.id == refId)
+      final Entry? twin =
+          refId != null && data.entries.any((Entry e) => e.id == refId)
           ? data.entries.firstWhere((Entry e) => e.id == refId)
           : data.entries.cast<Entry?>().firstWhere(
               (Entry? e) =>
@@ -1757,7 +2192,9 @@ class MoneyStore extends ChangeNotifier {
                   e.accountId == accountId &&
                   // Two messages that each carry a reference are only the same
                   // purchase when the references agree.
-                  !(ref.isNotEmpty && (sms.refOf[e.id] ?? '').isNotEmpty && sms.refOf[e.id] != ref),
+                  !(ref.isNotEmpty &&
+                      (sms.refOf[e.id] ?? '').isNotEmpty &&
+                      sms.refOf[e.id] != ref),
               orElse: () => null,
             );
       if (twin != null) {
@@ -1778,8 +2215,10 @@ class MoneyStore extends ChangeNotifier {
         accountId: accountId,
         merchant: merchant,
         description: '',
-        month: '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
-        time: '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+        month:
+            '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
+        time:
+            '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
         categoryId: smsCategory(merchant),
         source: 'sms|${m.address}|${m.date.toIso8601String()}',
       );
@@ -1793,12 +2232,14 @@ class MoneyStore extends ChangeNotifier {
       written++;
       if (DateTime.now().difference(m.date) <= AutoNotice.live) {
         final Account wroteInto = data.accounts[at];
-        justNow.add(Wrote(
-          merchant: entry.merchant,
-          amount: entry.amount,
-          currency: wroteInto.currency,
-          account: wroteInto.name,
-        ));
+        justNow.add(
+          Wrote(
+            merchant: entry.merchant,
+            amount: entry.amount,
+            currency: wroteInto.currency,
+            account: wroteInto.name,
+          ),
+        );
       }
       if (src != null) {
         src.written = src.written + 1;
@@ -1830,7 +2271,9 @@ class MoneyStore extends ChangeNotifier {
   /// Stops the app reading one sender, and clears what it was holding for it.
   Future<int> ignoreSender(String sender) async {
     final String key = senderKey(sender);
-    final int dropped = sms.held.where((HeldSms h) => senderKey(h.sender) == key).length;
+    final int dropped = sms.held
+        .where((HeldSms h) => senderKey(h.sender) == key)
+        .length;
     sms.held.removeWhere((HeldSms h) => senderKey(h.sender) == key);
     SmsSource? src = sms.forSender(key);
     if (src == null) {
@@ -1868,8 +2311,15 @@ class MoneyStore extends ChangeNotifier {
     if (i < 0) return 0;
     final HeldSms first = sms.held[i];
     final String key = senderKey(first.sender);
-    final List<HeldSms> same = sms.held.where((HeldSms h) => senderKey(h.sender) == key).toList();
-    await teachHeld(first.id, amount: first.amount, outgoing: outgoing, accountId: accountId);
+    final List<HeldSms> same = sms.held
+        .where((HeldSms h) => senderKey(h.sender) == key)
+        .toList();
+    await teachHeld(
+      first.id,
+      amount: first.amount,
+      outgoing: outgoing,
+      accountId: accountId,
+    );
     final SmsSource? src = sms.forSender(key);
     src?.learnedOutgoing = outgoing;
     int written = 0;
@@ -1877,17 +2327,22 @@ class MoneyStore extends ChangeNotifier {
       if (h.id == first.id) continue;
       if (h.amount <= 0) continue;
       final DateTime at = h.at;
-      data.entries.add(Entry(
-        id: nextEntryId(),
-        date: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
-        amount: h.amount,
-        type: outgoing ? 'out' : 'in',
-        accountId: accountId,
-        merchant: h.merchant.isNotEmpty ? h.merchant : h.sender,
-        description: '',
-        month: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
-        time: '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
-      ));
+      data.entries.add(
+        Entry(
+          id: nextEntryId(),
+          date:
+              '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+          amount: h.amount,
+          type: outgoing ? 'out' : 'in',
+          accountId: accountId,
+          merchant: h.merchant.isNotEmpty ? h.merchant : h.sender,
+          description: '',
+          month:
+              '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+          time:
+              '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+        ),
+      );
       sms.held.removeWhere((HeldSms x) => x.id == h.id);
       written++;
     }
@@ -1900,7 +2355,6 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     return written + 1;
   }
-
 
   Future<void> teachHeld(
     String id, {
@@ -1916,14 +2370,17 @@ class MoneyStore extends ChangeNotifier {
     final DateTime at = when ?? h.at;
     final Entry entry = Entry(
       id: nextEntryId(),
-      date: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+      date:
+          '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
       amount: amount,
       type: outgoing ? 'out' : 'in',
       accountId: accountId,
       merchant: merchant.trim().isNotEmpty ? merchant.trim() : h.sender,
       description: '',
-      month: '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
-      time: '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+      month:
+          '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+      time:
+          '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
     );
     data.entries.add(entry);
     sms.written['taught:${h.id}'] = entry.id;
@@ -1946,13 +2403,18 @@ class MoneyStore extends ChangeNotifier {
       if (bank.accountId.isEmpty) bank.accountId = accountId;
       // The rule is the part that generalises: the words with the numbers
       // folded out, and the direction he chose.
-      final String label = h.body.length > 40 ? '${h.body.substring(0, 40)}…' : h.body;
-      auto.learn(bank.id, AutoRule(
-        text: ruleShape(h.body),
-        dir: outgoing ? -1 : 1,
-        en: label,
-        ar: label,
-      ));
+      final String label = h.body.length > 40
+          ? '${h.body.substring(0, 40)}…'
+          : h.body;
+      auto.learn(
+        bank.id,
+        AutoRule(
+          text: ruleShape(h.body),
+          dir: outgoing ? -1 : 1,
+          en: label,
+          ar: label,
+        ),
+      );
     }
     await persist();
   }
@@ -1963,8 +2425,6 @@ class MoneyStore extends ChangeNotifier {
     sms.held.removeWhere((HeldSms h) => h.id == id);
     await persist();
   }
-
-
 
   Future<void> deleteBill(String id) async {
     data.bills.removeWhere((Bill b) => b.id == id);
@@ -1990,7 +2450,10 @@ class MoneyStore extends ChangeNotifier {
       // not make.
       if (name.isEmpty || e.merchant.trim().toLowerCase() != name) return false;
       if ((e.amount - bill.amount).abs() > 0.005) return false;
-      if (bill.accountId.isNotEmpty && e.accountId.isNotEmpty && e.accountId != bill.accountId) return false;
+      if (bill.accountId.isNotEmpty &&
+          e.accountId.isNotEmpty &&
+          e.accountId != bill.accountId)
+        return false;
       return true;
     }).toList();
   }
@@ -1998,14 +2461,15 @@ class MoneyStore extends ChangeNotifier {
   /// A bill is paid for a month when a transaction paid it. There is no second
   /// answer, which is why the paid list on the bill is written from this and
   /// never read for it.
-  bool isBillPaid(Bill bill, String month) => billPayments(bill, month).isNotEmpty;
+  bool isBillPaid(Bill bill, String month) =>
+      billPayments(bill, month).isNotEmpty;
 
   /// Payments that name a bill which no longer exists, so the screen can name
   /// them instead of letting them disappear.
   List<Entry> orphanPayments(String month) => data.entries.where((Entry e) {
-        if (e.type != 'out' || e.month != month || e.billId.isEmpty) return false;
-        return !data.bills.any((Bill b) => b.id == e.billId);
-      }).toList();
+    if (e.type != 'out' || e.month != month || e.billId.isEmpty) return false;
+    return !data.bills.any((Bill b) => b.id == e.billId);
+  }).toList();
 
   /// The expense category a name points at, so a bill called Rent or Internet
   /// finds its own row without anyone choosing. Empty when nothing matches: an
@@ -2014,18 +2478,48 @@ class MoneyStore extends ChangeNotifier {
   /// in the category it would land in on the web: Carrefour is groceries, Uber
   /// is taxi, Talabat is delivery, without him saying so.
   static final Map<String, RegExp> kSmsCategories = <String, RegExp>{
-    'groceries': RegExp(r'(بقاله|سوبر ماركت|سوبرماركت|هايبر|كارفور|خضار|فاكهه|فاكهة|اسبينيس|مترو ماركت|عطار|groceries|grocery|supermarket|carrefour|spinneys)', caseSensitive: false),
-    'restaurants': RegExp(r'(مطعم|عشاء|غدا|غداء|فطار|فطور|اكل بره|كشري|بيتزا|برجر|restaurant|lunch|dinner|breakfast|pizza|burger|kfc|mcdonald)', caseSensitive: false),
-    'coffee': RegExp(r'(قهوه|كافيه|ستاربكس|كوفي|نسكافيه|coffee|cafe|starbucks)', caseSensitive: false),
-    'delivery': RegExp(r'(طلبات|دليفري|ديليفري|توصيل اكل|delivery|talabat|elmenus|المنيوز)', caseSensitive: false),
-    'fuel': RegExp(r'(بنزين|سولار|وقود|fuel|petrol|gasoline)', caseSensitive: false),
-    'taxi': RegExp(r'(اوبر|تاكسي|كريم|انديرايف|اندرايف|مشوار|uber|taxi|careem|indrive)', caseSensitive: false),
-    'pharmacy': RegExp(r'(صيدليه|دوا|ادويه|pharmacy|medicine)', caseSensitive: false),
-    'doctor': RegExp(r'(دكتور|طبيب|كشف|عياده|doctor|clinic)', caseSensitive: false),
+    'groceries': RegExp(
+      r'(بقاله|سوبر ماركت|سوبرماركت|هايبر|كارفور|خضار|فاكهه|فاكهة|اسبينيس|مترو ماركت|عطار|groceries|grocery|supermarket|carrefour|spinneys)',
+      caseSensitive: false,
+    ),
+    'restaurants': RegExp(
+      r'(مطعم|عشاء|غدا|غداء|فطار|فطور|اكل بره|كشري|بيتزا|برجر|restaurant|lunch|dinner|breakfast|pizza|burger|kfc|mcdonald)',
+      caseSensitive: false,
+    ),
+    'coffee': RegExp(
+      r'(قهوه|كافيه|ستاربكس|كوفي|نسكافيه|coffee|cafe|starbucks)',
+      caseSensitive: false,
+    ),
+    'delivery': RegExp(
+      r'(طلبات|دليفري|ديليفري|توصيل اكل|delivery|talabat|elmenus|المنيوز)',
+      caseSensitive: false,
+    ),
+    'fuel': RegExp(
+      r'(بنزين|سولار|وقود|fuel|petrol|gasoline)',
+      caseSensitive: false,
+    ),
+    'taxi': RegExp(
+      r'(اوبر|تاكسي|كريم|انديرايف|اندرايف|مشوار|uber|taxi|careem|indrive)',
+      caseSensitive: false,
+    ),
+    'pharmacy': RegExp(
+      r'(صيدليه|دوا|ادويه|pharmacy|medicine)',
+      caseSensitive: false,
+    ),
+    'doctor': RegExp(
+      r'(دكتور|طبيب|كشف|عياده|doctor|clinic)',
+      caseSensitive: false,
+    ),
     'electricity': RegExp(r'(كهربا|كهرباء|electric)', caseSensitive: false),
     'water': RegExp(r'(مياه|ميه الشرب|water bill)', caseSensitive: false),
-    'internet': RegExp(r'(انترنت|النت|راوتر|internet|wifi)', caseSensitive: false),
-    'mobile': RegExp(r'(رصيد|فودافون|اورنج|اتصالات|موبايل|mobile|vodafone|orange|etisalat)', caseSensitive: false),
+    'internet': RegExp(
+      r'(انترنت|النت|راوتر|internet|wifi)',
+      caseSensitive: false,
+    ),
+    'mobile': RegExp(
+      r'(رصيد|فودافون|اورنج|اتصالات|موبايل|mobile|vodafone|orange|etisalat)',
+      caseSensitive: false,
+    ),
     'rent': RegExp(r'(ايجار|rent)', caseSensitive: false),
     'gym': RegExp(r'(جيم|نادي|gym)', caseSensitive: false),
   };
@@ -2047,7 +2541,10 @@ class MoneyStore extends ChangeNotifier {
     bool expense(Category c) => c.id != 'income' && c.group != 'income';
     for (final Category c in data.categories) {
       if (!expense(c)) continue;
-      if (c.id.toLowerCase() == n || c.en.toLowerCase() == n || c.ar.trim() == name.trim()) return c.id;
+      if (c.id.toLowerCase() == n ||
+          c.en.toLowerCase() == n ||
+          c.ar.trim() == name.trim())
+        return c.id;
     }
     for (final Category c in data.categories) {
       if (!expense(c) || c.en.length < 4) continue;
@@ -2058,7 +2555,12 @@ class MoneyStore extends ChangeNotifier {
 
   /// Records the payment for [bill] as one ordinary entry, written the way the
   /// entry page writes one. The bill's paid state follows from this entry.
-  Future<Entry> payBill(Bill bill, {required String accountId, required double amount, required String date}) async {
+  Future<Entry> payBill(
+    Bill bill, {
+    required String accountId,
+    required double amount,
+    required String date,
+  }) async {
     final String merchant = bill.name.trim();
     // The bill's own category, which is the whole point: a bill knows what it
     // is for. A bill made before bills carried one falls back to the category
@@ -2068,7 +2570,9 @@ class MoneyStore extends ChangeNotifier {
     String cat = bill.categoryId;
     if (cat.isEmpty) {
       for (final Entry e in data.entries) {
-        if (e.type == 'out' && e.merchant.trim().toLowerCase() == merchant.toLowerCase() && e.categoryId.isNotEmpty) {
+        if (e.type == 'out' &&
+            e.merchant.trim().toLowerCase() == merchant.toLowerCase() &&
+            e.categoryId.isNotEmpty) {
           cat = e.categoryId;
           break;
         }
@@ -2085,7 +2589,8 @@ class MoneyStore extends ChangeNotifier {
       accountId: accountId,
       merchant: merchant,
       month: date.length >= 7 ? date.substring(0, 7) : '',
-      time: '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
+      time:
+          '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
       billId: bill.id,
     );
     await upsertEntry(entry);
@@ -2095,7 +2600,10 @@ class MoneyStore extends ChangeNotifier {
   /// Un-paying is deleting the transaction, so the screen asks first and names
   /// the entry it is about to remove.
   Future<void> unpayBill(Bill bill, String month) async {
-    final Set<int> ids = billPayments(bill, month).map((Entry e) => e.id).toSet();
+    final Set<int> ids = billPayments(
+      bill,
+      month,
+    ).map((Entry e) => e.id).toSet();
     data.entries.removeWhere((Entry e) => ids.contains(e.id));
     notifyListeners();
     await persist();
@@ -2117,12 +2625,16 @@ class MoneyStore extends ChangeNotifier {
         if (e.type != 'out') continue;
         if (e.billId.isNotEmpty) {
           if (e.billId == b.id && e.month.isNotEmpty) backed.add(e.month);
-        } else if (name.isNotEmpty && e.merchant.trim().toLowerCase() == name && e.month.isNotEmpty) {
+        } else if (name.isNotEmpty &&
+            e.merchant.trim().toLowerCase() == name &&
+            e.month.isNotEmpty) {
           backed.add(e.month);
         }
       }
       final List<String> next = backed.toList()..sort();
-      final bool same = next.length == b.paidMonths.length && next.every(b.paidMonths.contains);
+      final bool same =
+          next.length == b.paidMonths.length &&
+          next.every(b.paidMonths.contains);
       if (same) continue;
       for (final String m in b.paidMonths) {
         if (!backed.contains(m)) cleared++;
@@ -2132,7 +2644,11 @@ class MoneyStore extends ChangeNotifier {
     if (cleared > 0 && !_paidMarksReported) clearedPaidMarks += cleared;
   }
 
-  Future<void> setBillState(String id, {required bool paused, required String skippedMonth}) async {
+  Future<void> setBillState(
+    String id, {
+    required bool paused,
+    required String skippedMonth,
+  }) async {
     final int i = data.bills.indexWhere((Bill b) => b.id == id);
     if (i < 0) return;
     final Bill cur = data.bills[i];
@@ -2172,9 +2688,15 @@ class MoneyStore extends ChangeNotifier {
   /// The approved tree as categories: each main category with no parent, and
   /// every sub-category naming its parent.
   static List<Category> treeCategories() => <Category>[
-        for (final CatSeed seed in kCategoryTree)
-          Category(id: seed.id, en: seed.en, ar: seed.ar, group: seed.parent, icon: seed.icon),
-      ];
+    for (final CatSeed seed in kCategoryTree)
+      Category(
+        id: seed.id,
+        en: seed.en,
+        ar: seed.ar,
+        group: seed.parent,
+        icon: seed.icon,
+      ),
+  ];
 
   /// Old installs carry the five flat categories, and anything he made himself
   /// carries no parent. Both are moved onto the tree in place: his entries,
@@ -2182,7 +2704,9 @@ class MoneyStore extends ChangeNotifier {
   /// changes. Idempotent, because the app is installed over the top of what is
   /// already on the phone.
   static bool migrateToTree(MoneyData d) {
-    final bool hasLegacy = d.categories.any((Category c) => kLegacyCategoryMap.containsKey(c.id));
+    final bool hasLegacy = d.categories.any(
+      (Category c) => kLegacyCategoryMap.containsKey(c.id),
+    );
     final bool hasTree = d.categories.any((Category c) => c.id == 'groceries');
     if (!hasLegacy && hasTree) {
       // Already on the tree. Only orphan categories (no parent, not a main one)
@@ -2192,7 +2716,13 @@ class MoneyStore extends ChangeNotifier {
         final Category c = d.categories[i];
         if (c.isMain || c.id == 'income') continue;
         if (d.categories.any((Category p) => p.id == c.group)) continue;
-        d.categories[i] = Category(id: c.id, en: c.en, ar: c.ar, group: kLegacyCustomParent, icon: c.icon.isNotEmpty ? c.icon : 'box');
+        d.categories[i] = Category(
+          id: c.id,
+          en: c.en,
+          ar: c.ar,
+          group: kLegacyCustomParent,
+          icon: c.icon.isNotEmpty ? c.icon : 'box',
+        );
         fixed = true;
       }
       return fixed;
@@ -2206,7 +2736,15 @@ class MoneyStore extends ChangeNotifier {
       if (moved != null) continue;
       // His own category keeps its name and its id; it just gains a parent.
       if (c.isMain && c.id != 'income') {
-        kept.add(Category(id: c.id, en: c.en, ar: c.ar, group: kLegacyCustomParent, icon: c.icon.isNotEmpty ? c.icon : 'box'));
+        kept.add(
+          Category(
+            id: c.id,
+            en: c.en,
+            ar: c.ar,
+            group: kLegacyCustomParent,
+            icon: c.icon.isNotEmpty ? c.icon : 'box',
+          ),
+        );
       } else {
         kept.add(c);
       }
@@ -2215,14 +2753,19 @@ class MoneyStore extends ChangeNotifier {
     d.categories = <Category>[
       ...treeCategories(),
       for (final Category c in kept)
-        if (!ids.contains(c.id) || !kCategoryTree.any((CatSeed s) => s.id == c.id)) c,
+        if (!ids.contains(c.id) ||
+            !kCategoryTree.any((CatSeed s) => s.id == c.id))
+          c,
     ];
     for (int i = 0; i < d.entries.length; i++) {
       final String? moved = map[d.entries[i].categoryId];
       if (moved != null) d.entries[i] = d.entries[i].withCategory(moved);
     }
     final Map<String, double> budgets = <String, double>{};
-    d.budgets.forEach((String id, double v) => budgets[map[id] ?? id] = (budgets[map[id] ?? id] ?? 0) + v);
+    d.budgets.forEach(
+      (String id, double v) =>
+          budgets[map[id] ?? id] = (budgets[map[id] ?? id] ?? 0) + v,
+    );
     d.budgets = budgets;
     return true;
   }
@@ -2241,7 +2784,11 @@ class MoneyStore extends ChangeNotifier {
   /// invisible here, which is how a signed-in phone came to draw nothing but
   /// our sample ledger. Both shapes are read now, and a row neither shape
   /// understands is dropped rather than guessed at.
-  static List<T> _rows<T>(dynamic raw, T? Function(Map<String, dynamic>) fromMap, T? Function(List<dynamic>) fromRow) {
+  static List<T> _rows<T>(
+    dynamic raw,
+    T? Function(Map<String, dynamic>) fromMap,
+    T? Function(List<dynamic>) fromRow,
+  ) {
     if (raw is! List) return <T>[];
     final List<T> out = <T>[];
     for (final dynamic row in raw) {
@@ -2273,8 +2820,9 @@ class MoneyStore extends ChangeNotifier {
     final dynamic budgetsRaw = p['budgets'];
     final dynamic goalsRaw = p['goals'];
     final dynamic billsRaw = p['bills'];
-    final Settings settings =
-        settingsRaw is Map<String, dynamic> ? Settings.fromJson(settingsRaw) : Settings();
+    final Settings settings = settingsRaw is Map<String, dynamic>
+        ? Settings.fromJson(settingsRaw)
+        : Settings();
     // A payload with no categories is not "he has no categories": it is an
     // account that never carried them. The standard set is the floor, so
     // signing in can never leave him with an empty category sheet.
@@ -2283,16 +2831,31 @@ class MoneyStore extends ChangeNotifier {
     // picker drew every one of them. Folding them here is the safety net: the
     // document is cleaned too, but a payload from anywhere else cannot put the
     // duplicates back on his screen.
-    final _CategoryFold fold = _foldCategories(_categoriesOrTree(categoriesRaw));
+    final _CategoryFold fold = _foldCategories(
+      _categoriesOrTree(categoriesRaw),
+    );
     final List<Category> cats = fold.categories;
-    final List<Entry> parsedEntries =
-        _rows<Entry>(entriesRaw, Entry.fromJson, (List<dynamic> r) => Entry.fromRow(r, cats)).map(fold.apply).toList();
+    final List<Entry> parsedEntries = _rows<Entry>(
+      entriesRaw,
+      Entry.fromJson,
+      (List<dynamic> r) => Entry.fromRow(r, cats),
+    ).map(fold.apply).toList();
     // If anything fell back to the Uncategorized row and the document has no
     // row by that id, it is added here so the entry is shown under a real
     // category rather than under nothing.
-    if (parsedEntries.any((Entry e) => e.categoryId == _CategoryFold.uncategorizedId) &&
+    if (parsedEntries.any(
+          (Entry e) => e.categoryId == _CategoryFold.uncategorizedId,
+        ) &&
         !cats.any((Category c) => c.id == _CategoryFold.uncategorizedId)) {
-      cats.add(Category(id: _CategoryFold.uncategorizedId, en: 'Uncategorized', ar: 'غير مصنف', group: 'life', icon: 'tag'));
+      cats.add(
+        Category(
+          id: _CategoryFold.uncategorizedId,
+          en: 'Uncategorized',
+          ar: 'غير مصنف',
+          group: 'life',
+          icon: 'tag',
+        ),
+      );
     }
     return MoneyData(
       settings: settings,
@@ -2314,7 +2877,8 @@ class MoneyStore extends ChangeNotifier {
     final List<Category> out = <Category>[];
     for (final Category c in cats) {
       final bool income = c.id == 'income' || c.group == 'income';
-      final String key = '${c.en.trim().toLowerCase()}|${c.ar.trim()}|${income ? 'in' : 'out'}|${c.group}';
+      final String key =
+          '${c.en.trim().toLowerCase()}|${c.ar.trim()}|${income ? 'in' : 'out'}|${c.group}';
       final String? have = survivor[key];
       if (have == null) {
         survivor[key] = c.id;
@@ -2356,57 +2920,392 @@ MoneyData demoData() {
     settings: Settings(),
     month: m,
     accounts: <Account>[
-      Account(id: 'a1', name: 'CIB', kind: 'bank', opening: 21400, currency: 'EGP'),
-      Account(id: 'a2', name: 'Cash', kind: 'cash', opening: 3200, currency: 'EGP'),
-      Account(id: 'a3', name: 'Vodafone Cash', kind: 'wallet', opening: 1650, currency: 'EGP'),
+      Account(
+        id: 'a1',
+        name: 'CIB',
+        kind: 'bank',
+        opening: 21400,
+        currency: 'EGP',
+      ),
+      Account(
+        id: 'a2',
+        name: 'Cash',
+        kind: 'cash',
+        opening: 3200,
+        currency: 'EGP',
+      ),
+      Account(
+        id: 'a3',
+        name: 'Vodafone Cash',
+        kind: 'wallet',
+        opening: 1650,
+        currency: 'EGP',
+      ),
       // A card is a debt, so the demo shows one with a limit, something spent on
       // it, and a repayment, rather than only balance accounts.
-      Account(id: 'a4', name: 'CIB Credit Card', kind: 'card', opening: 0, limit: 20000, currency: 'EGP', icon: 'assets/banks/cib.png', keys: <String>['4821']),
+      Account(
+        id: 'a4',
+        name: 'CIB Credit Card',
+        kind: 'card',
+        opening: 0,
+        limit: 20000,
+        currency: 'EGP',
+        icon: 'assets/banks/cib.png',
+        keys: <String>['4821'],
+      ),
     ],
     categories: MoneyStore.treeCategories(),
     entries: <Entry>[
-      Entry(id: 108, date: '${d}14', amount: 24500, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: m, time: '09:12'),
-      Entry(id: 110, date: '${d}08', amount: 6500, type: 'in', categoryId: 'freelance', accountId: 'a3', merchant: 'Site build', month: m, time: '16:20'),
-      Entry(id: 109, date: '${d}06', amount: 1200, type: 'in', categoryId: 'gift-in', accountId: 'a2', merchant: 'Birthday', month: m, time: '13:05'),
-      Entry(id: 107, date: '${d}14', amount: 486.5, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Carrefour', month: m, time: '19:40'),
-      Entry(id: 106, date: '${d}13', amount: 320, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Lamoakhza', month: m, time: '21:05'),
-      Entry(id: 105, date: '${d}13', amount: 75, type: 'out', categoryId: 'taxi', accountId: 'a2', merchant: 'Uber', month: m, time: '20:44'),
-      Entry(id: 104, date: '${d}12', amount: 1250, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Electricity', month: m, time: '11:02'),
-      Entry(id: 103, date: '${d}11', amount: 189, type: 'out', categoryId: 'pharmacy', accountId: 'a1', merchant: 'Pharmacy', month: m, time: '17:20'),
-      Entry(id: 102, date: '${d}10', amount: 640, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Seoudi', month: m, time: '18:31'),
-      Entry(id: 101, date: '${d}09', amount: 210, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Breakfast', month: m, time: '10:15'),
+      Entry(
+        id: 108,
+        date: '${d}14',
+        amount: 24500,
+        type: 'in',
+        categoryId: 'salary',
+        accountId: 'a1',
+        merchant: 'Salary',
+        month: m,
+        time: '09:12',
+      ),
+      Entry(
+        id: 110,
+        date: '${d}08',
+        amount: 6500,
+        type: 'in',
+        categoryId: 'freelance',
+        accountId: 'a3',
+        merchant: 'Site build',
+        month: m,
+        time: '16:20',
+      ),
+      Entry(
+        id: 109,
+        date: '${d}06',
+        amount: 1200,
+        type: 'in',
+        categoryId: 'gift-in',
+        accountId: 'a2',
+        merchant: 'Birthday',
+        month: m,
+        time: '13:05',
+      ),
+      Entry(
+        id: 107,
+        date: '${d}14',
+        amount: 486.5,
+        type: 'out',
+        categoryId: 'groceries',
+        accountId: 'a1',
+        merchant: 'Carrefour',
+        month: m,
+        time: '19:40',
+      ),
+      Entry(
+        id: 106,
+        date: '${d}13',
+        amount: 320,
+        type: 'out',
+        categoryId: 'restaurants',
+        accountId: 'a2',
+        merchant: 'Lamoakhza',
+        month: m,
+        time: '21:05',
+      ),
+      Entry(
+        id: 105,
+        date: '${d}13',
+        amount: 75,
+        type: 'out',
+        categoryId: 'taxi',
+        accountId: 'a2',
+        merchant: 'Uber',
+        month: m,
+        time: '20:44',
+      ),
+      Entry(
+        id: 104,
+        date: '${d}12',
+        amount: 1250,
+        type: 'out',
+        categoryId: 'rent',
+        accountId: 'a1',
+        merchant: 'Electricity',
+        month: m,
+        time: '11:02',
+      ),
+      Entry(
+        id: 103,
+        date: '${d}11',
+        amount: 189,
+        type: 'out',
+        categoryId: 'pharmacy',
+        accountId: 'a1',
+        merchant: 'Pharmacy',
+        month: m,
+        time: '17:20',
+      ),
+      Entry(
+        id: 102,
+        date: '${d}10',
+        amount: 640,
+        type: 'out',
+        categoryId: 'groceries',
+        accountId: 'a1',
+        merchant: 'Seoudi',
+        month: m,
+        time: '18:31',
+      ),
+      Entry(
+        id: 101,
+        date: '${d}09',
+        amount: 210,
+        type: 'out',
+        categoryId: 'restaurants',
+        accountId: 'a2',
+        merchant: 'Breakfast',
+        month: m,
+        time: '10:15',
+      ),
       // The card: two spends, each due 55 days after its own date, and a
       // repayment that is money moved onto the card, never income.
-      Entry(id: 99, date: '${d}04', amount: 1250, type: 'out', categoryId: 'groceries', accountId: 'a4', merchant: 'Amazon', month: m, time: '12:30'),
-      Entry(id: 98, date: '${d}08', amount: 640, type: 'out', categoryId: 'restaurants', accountId: 'a4', merchant: 'Buffalo Burger', month: m, time: '20:10'),
-      Entry(id: 97, date: '${d}13', amount: 1500, type: 'xfer', accountId: 'a1', toAccountId: 'a4', month: m, time: '09:00'),
+      Entry(
+        id: 99,
+        date: '${d}04',
+        amount: 1250,
+        type: 'out',
+        categoryId: 'groceries',
+        accountId: 'a4',
+        merchant: 'Amazon',
+        month: m,
+        time: '12:30',
+      ),
+      Entry(
+        id: 98,
+        date: '${d}08',
+        amount: 640,
+        type: 'out',
+        categoryId: 'restaurants',
+        accountId: 'a4',
+        merchant: 'Buffalo Burger',
+        month: m,
+        time: '20:10',
+      ),
+      Entry(
+        id: 97,
+        date: '${d}13',
+        amount: 1500,
+        type: 'xfer',
+        accountId: 'a1',
+        toAccountId: 'a4',
+        month: m,
+        time: '09:00',
+      ),
       // two earlier months, so the Analysis ranges have something to draw
-      Entry(id: 71, date: '${_prev(m, 1)}-03', amount: 24500, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: _prev(m, 1), time: '09:05'),
-      Entry(id: 73, date: '${_prev(m, 1)}-10', amount: 5000, type: 'in', categoryId: 'freelance', accountId: 'a3', merchant: 'Logo work', month: _prev(m, 1), time: '12:40'),
-      Entry(id: 72, date: '${_prev(m, 1)}-20', amount: 3000, type: 'in', categoryId: 'bonus', accountId: 'a1', merchant: 'Quarter bonus', month: _prev(m, 1), time: '10:00'),
-      Entry(id: 70, date: '${_prev(m, 1)}-04', amount: 9000, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Rent', month: _prev(m, 1), time: '11:00'),
-      Entry(id: 69, date: '${_prev(m, 1)}-09', amount: 3800, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Groceries', month: _prev(m, 1), time: '18:20'),
-      Entry(id: 68, date: '${_prev(m, 1)}-16', amount: 2600, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Dinners out', month: _prev(m, 1), time: '21:30'),
-      Entry(id: 67, date: '${_prev(m, 1)}-21', amount: 1100, type: 'out', categoryId: 'taxi', accountId: 'a2', merchant: 'Fuel', month: _prev(m, 1), time: '08:40'),
-      Entry(id: 66, date: '${_prev(m, 1)}-26', amount: 1900, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Home repairs', month: _prev(m, 1), time: '13:15'),
-      Entry(id: 65, date: '${_prev(m, 2)}-02', amount: 24500, type: 'in', categoryId: 'salary', accountId: 'a1', merchant: 'Salary', month: _prev(m, 2), time: '09:05'),
-      Entry(id: 74, date: '${_prev(m, 2)}-11', amount: 4000, type: 'in', categoryId: 'freelance', accountId: 'a3', merchant: 'Retainer', month: _prev(m, 2), time: '15:30'),
-      Entry(id: 64, date: '${_prev(m, 2)}-04', amount: 9000, type: 'out', categoryId: 'rent', accountId: 'a1', merchant: 'Rent', month: _prev(m, 2), time: '11:00'),
-      Entry(id: 63, date: '${_prev(m, 2)}-08', amount: 4400, type: 'out', categoryId: 'groceries', accountId: 'a1', merchant: 'Groceries', month: _prev(m, 2), time: '18:20'),
-      Entry(id: 62, date: '${_prev(m, 2)}-15', amount: 2900, type: 'out', categoryId: 'restaurants', accountId: 'a2', merchant: 'Dinners out', month: _prev(m, 2), time: '21:30'),
-      Entry(id: 61, date: '${_prev(m, 2)}-20', amount: 1300, type: 'out', categoryId: 'taxi', accountId: 'a2', merchant: 'Fuel', month: _prev(m, 2), time: '08:40'),
-      Entry(id: 60, date: '${_prev(m, 2)}-24', amount: 600, type: 'out', categoryId: 'pharmacy', accountId: 'a1', merchant: 'Pharmacy', month: _prev(m, 2), time: '17:05'),
+      Entry(
+        id: 71,
+        date: '${_prev(m, 1)}-03',
+        amount: 24500,
+        type: 'in',
+        categoryId: 'salary',
+        accountId: 'a1',
+        merchant: 'Salary',
+        month: _prev(m, 1),
+        time: '09:05',
+      ),
+      Entry(
+        id: 73,
+        date: '${_prev(m, 1)}-10',
+        amount: 5000,
+        type: 'in',
+        categoryId: 'freelance',
+        accountId: 'a3',
+        merchant: 'Logo work',
+        month: _prev(m, 1),
+        time: '12:40',
+      ),
+      Entry(
+        id: 72,
+        date: '${_prev(m, 1)}-20',
+        amount: 3000,
+        type: 'in',
+        categoryId: 'bonus',
+        accountId: 'a1',
+        merchant: 'Quarter bonus',
+        month: _prev(m, 1),
+        time: '10:00',
+      ),
+      Entry(
+        id: 70,
+        date: '${_prev(m, 1)}-04',
+        amount: 9000,
+        type: 'out',
+        categoryId: 'rent',
+        accountId: 'a1',
+        merchant: 'Rent',
+        month: _prev(m, 1),
+        time: '11:00',
+      ),
+      Entry(
+        id: 69,
+        date: '${_prev(m, 1)}-09',
+        amount: 3800,
+        type: 'out',
+        categoryId: 'groceries',
+        accountId: 'a1',
+        merchant: 'Groceries',
+        month: _prev(m, 1),
+        time: '18:20',
+      ),
+      Entry(
+        id: 68,
+        date: '${_prev(m, 1)}-16',
+        amount: 2600,
+        type: 'out',
+        categoryId: 'restaurants',
+        accountId: 'a2',
+        merchant: 'Dinners out',
+        month: _prev(m, 1),
+        time: '21:30',
+      ),
+      Entry(
+        id: 67,
+        date: '${_prev(m, 1)}-21',
+        amount: 1100,
+        type: 'out',
+        categoryId: 'taxi',
+        accountId: 'a2',
+        merchant: 'Fuel',
+        month: _prev(m, 1),
+        time: '08:40',
+      ),
+      Entry(
+        id: 66,
+        date: '${_prev(m, 1)}-26',
+        amount: 1900,
+        type: 'out',
+        categoryId: 'rent',
+        accountId: 'a1',
+        merchant: 'Home repairs',
+        month: _prev(m, 1),
+        time: '13:15',
+      ),
+      Entry(
+        id: 65,
+        date: '${_prev(m, 2)}-02',
+        amount: 24500,
+        type: 'in',
+        categoryId: 'salary',
+        accountId: 'a1',
+        merchant: 'Salary',
+        month: _prev(m, 2),
+        time: '09:05',
+      ),
+      Entry(
+        id: 74,
+        date: '${_prev(m, 2)}-11',
+        amount: 4000,
+        type: 'in',
+        categoryId: 'freelance',
+        accountId: 'a3',
+        merchant: 'Retainer',
+        month: _prev(m, 2),
+        time: '15:30',
+      ),
+      Entry(
+        id: 64,
+        date: '${_prev(m, 2)}-04',
+        amount: 9000,
+        type: 'out',
+        categoryId: 'rent',
+        accountId: 'a1',
+        merchant: 'Rent',
+        month: _prev(m, 2),
+        time: '11:00',
+      ),
+      Entry(
+        id: 63,
+        date: '${_prev(m, 2)}-08',
+        amount: 4400,
+        type: 'out',
+        categoryId: 'groceries',
+        accountId: 'a1',
+        merchant: 'Groceries',
+        month: _prev(m, 2),
+        time: '18:20',
+      ),
+      Entry(
+        id: 62,
+        date: '${_prev(m, 2)}-15',
+        amount: 2900,
+        type: 'out',
+        categoryId: 'restaurants',
+        accountId: 'a2',
+        merchant: 'Dinners out',
+        month: _prev(m, 2),
+        time: '21:30',
+      ),
+      Entry(
+        id: 61,
+        date: '${_prev(m, 2)}-20',
+        amount: 1300,
+        type: 'out',
+        categoryId: 'taxi',
+        accountId: 'a2',
+        merchant: 'Fuel',
+        month: _prev(m, 2),
+        time: '08:40',
+      ),
+      Entry(
+        id: 60,
+        date: '${_prev(m, 2)}-24',
+        amount: 600,
+        type: 'out',
+        categoryId: 'pharmacy',
+        accountId: 'a1',
+        merchant: 'Pharmacy',
+        month: _prev(m, 2),
+        time: '17:05',
+      ),
     ],
-    budgets: <String, double>{'groceries': 3000, 'restaurants': 2000, 'taxi': 900},
-    goals: <Goal>[Goal(id: 'g1', name: 'New laptop', saved: 12000, target: 28000)],
+    budgets: <String, double>{
+      'groceries': 3000,
+      'restaurants': 2000,
+      'taxi': 900,
+    },
+    goals: <Goal>[
+      Goal(id: 'g1', name: 'New laptop', saved: 12000, target: 28000),
+    ],
     bills: <Bill>[
       // Rent falls on the 1st and is unpaid, so the list has a late bill to
       // explain; Adobe is paused, so it has one that is switched off.
-      Bill(id: 'b1', name: 'Internet', amount: 450, sub: true, day: 18, accountId: 'a1'),
-      Bill(id: 'b2', name: 'Netflix', amount: 165, sub: true, day: 21, paidMonths: <String>[m], accountId: 'a2'),
+      Bill(
+        id: 'b1',
+        name: 'Internet',
+        amount: 450,
+        sub: true,
+        day: 18,
+        accountId: 'a1',
+      ),
+      Bill(
+        id: 'b2',
+        name: 'Netflix',
+        amount: 165,
+        sub: true,
+        day: 21,
+        paidMonths: <String>[m],
+        accountId: 'a2',
+      ),
       Bill(id: 'b3', name: 'Gym', amount: 700, day: 27, accountId: 'a1'),
       Bill(id: 'b4', name: 'Rent', amount: 6000, day: 1, accountId: 'a1'),
-      Bill(id: 'b5', name: 'Adobe', amount: 220, sub: true, day: 5, paused: true, accountId: 'a2'),
+      Bill(
+        id: 'b5',
+        name: 'Adobe',
+        amount: 220,
+        sub: true,
+        day: 5,
+        paused: true,
+        accountId: 'a2',
+      ),
     ],
   );
 }
@@ -2426,7 +3325,6 @@ MoneyData emptyData() {
     bills: <Bill>[],
   );
 }
-
 
 /// The result of folding duplicate categories: the list to show, the map from
 /// every old id to the one that survived, and the two helpers that apply it.

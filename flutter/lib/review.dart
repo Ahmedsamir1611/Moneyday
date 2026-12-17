@@ -94,6 +94,10 @@ bool reviewAddGoal = false;
 /// 'out', 'in', 'xfer' or 'budget', so a capture can show where it leads.
 String reviewQuick = '';
 
+/// Review hook: `?notour=1` skips the first-run tour, so a capture of a sheet
+/// is not hidden behind it on a fresh profile.
+bool reviewNoTour = false;
+
 /// Review hook: `?onboard=1` shows the first-run tour even on an install that
 /// has already seen it, so both locales can be captured.
 bool reviewOnboard = false;
@@ -101,6 +105,23 @@ bool reviewOnboard = false;
 /// Review hook: `?multicur=1` adds one account held in dollars, so the
 /// per-currency split can be looked at without inventing data by hand.
 bool reviewMultiCurrency = false;
+
+/// Review only: opens the category manage sheet for this category id, so the
+/// rename / move / delete commands can be captured without tapping through the
+/// entry form first.
+String reviewCatManage = '';
+
+/// Review only: opens the custom bank sheet (name he types, logo he picks) on
+/// the Accounts screen, so it can be captured without tapping the picker first.
+bool reviewCustomBank = false;
+
+/// Review only: opens the category edit sheet (name, emoji, picture) for this
+/// category id.
+String reviewCatEdit = '';
+
+/// Review only: opens the delete walk for this category id, straight to the
+/// first entry, so a capture can show a row mid-walk.
+String reviewCatWalk = '';
 
 /// Review only: opens the edit sheet for the account with this id, so the
 /// delete action can be looked at without tapping through the list.
