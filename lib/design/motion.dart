@@ -50,18 +50,24 @@ class AnimatedAmount extends StatefulWidget {
     required this.value,
     required this.builder,
     this.style,
+    this.fromZeroOnFirst = false,
   });
 
   final double value;
   final Widget Function(BuildContext context, double value) builder;
   final TextStyle? style;
 
+  /// Count up from zero the first time the figure is drawn. On for the money
+  /// cards, so a page opens with its numbers arriving rather than already
+  /// sitting there; off anywhere a number should simply be true at once.
+  final bool fromZeroOnFirst;
+
   @override
   State<AnimatedAmount> createState() => _AnimatedAmountState();
 }
 
 class _AnimatedAmountState extends State<AnimatedAmount> {
-  late double _from = widget.value;
+  late double _from = widget.fromZeroOnFirst ? 0 : widget.value;
   late double _to = widget.value;
 
   @override

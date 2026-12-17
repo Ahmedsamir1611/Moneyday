@@ -180,6 +180,10 @@ class MoneyStrings {
   String get confirmDeleteEntry => ar ? 'تمسح الحركة دي؟' : 'Delete this entry?';
   String get deletedToast => ar ? 'اتمسحت' : 'Deleted';
   String get deleteAccount => ar ? 'امسح الحساب' : 'Delete account';
+  String get selectAll => ar ? 'اختر الكل' : 'Select all';
+  String selectedCount(int n) => ar ? '$n متحددين' : '$n selected';
+  String get editEntryLabel => ar ? 'عدّل الحركة' : 'Edit entry';
+  String deletedMany(int n) => ar ? 'اتمسحوا $n' : 'Deleted $n';
   /// The line the confirmation shows before anything is removed. It names the
   /// account and says exactly what goes with it.
   String deleteAccountConfirm(String name, int entries) => ar
