@@ -34,6 +34,26 @@ class Entry {
     this.source = '',
   });
 
+  /// A copy with one field changed. Used when a category is deleted: the entry
+  /// itself does not change, only where it is filed.
+  Entry copyWith({String? categoryId, String? accountId, String? merchant}) =>
+      Entry(
+        id: id,
+        date: date,
+        amount: amount,
+        type: type,
+        categoryId: categoryId ?? this.categoryId,
+        accountId: accountId ?? this.accountId,
+        toAccountId: toAccountId,
+        merchant: merchant ?? this.merchant,
+        description: description,
+        month: month,
+        time: time,
+        tags: tags,
+        billId: billId,
+        source: source,
+      );
+
   final int id;
   final String date; // yyyy-MM-dd
   final double amount;
@@ -64,21 +84,21 @@ class Entry {
   /// A copy with the category replaced, used once when old categories are
   /// remapped onto the tree. Nothing else about the entry changes.
   Entry withCategory(String id) => Entry(
-        id: this.id,
-        date: date,
-        amount: amount,
-        type: type,
-        categoryId: id,
-        accountId: accountId,
-        toAccountId: toAccountId,
-        merchant: merchant,
-        description: description,
-        month: month,
-        time: time,
-        tags: tags,
-        billId: billId,
-        source: source,
-      );
+    id: this.id,
+    date: date,
+    amount: amount,
+    type: type,
+    categoryId: id,
+    accountId: accountId,
+    toAccountId: toAccountId,
+    merchant: merchant,
+    description: description,
+    month: month,
+    time: time,
+    tags: tags,
+    billId: billId,
+    source: source,
+  );
 
   factory Entry.fromJson(Map<String, dynamic> j) {
     final String date = _str(j['d']);
@@ -100,7 +120,9 @@ class Entry {
       description: legacyMonth ? '' : _str(j['n']),
       month: date.length >= 7 ? date.substring(0, 7) : '',
       time: _str(j['tm']),
-      tags: (j['tags'] is List) ? (j['tags'] as List).map((e) => '$e').toList() : const <String>[],
+      tags: (j['tags'] is List)
+          ? (j['tags'] as List).map((e) => '$e').toList()
+          : const <String>[],
       billId: _str(j['bill']),
       source: _str(j['src']),
     );
@@ -128,7 +150,8 @@ class Entry {
       final int at = _num(rawCat).toInt();
       if (at >= 0 && at < cats.length) cat = cats[at].id;
     }
-    final String date = '${compact.substring(0, 4)}-${compact.substring(4, 6)}-${compact.substring(6)}';
+    final String date =
+        '${compact.substring(0, 4)}-${compact.substring(4, 6)}-${compact.substring(6)}';
     final int type = _num(r[2]).toInt();
     // The account is whatever the row names, read as text. It used to be parsed
     // as a number, which was right while accounts were numbered 1 to 8 and
@@ -151,25 +174,27 @@ class Entry {
       description: r.length > 6 ? '${r[6]}' : '',
       month: date.substring(0, 7),
       time: r.length > 9 ? '${r[9]}' : '',
-      tags: tagsRaw.isEmpty ? const <String>[] : tagsRaw.split('|').where((String t) => t.isNotEmpty).toList(),
+      tags: tagsRaw.isEmpty
+          ? const <String>[]
+          : tagsRaw.split('|').where((String t) => t.isNotEmpty).toList(),
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'd': date,
-        'a': amount,
-        't': type,
-        'c': categoryId,
-        'ac': accountId,
-        if (toAccountId.isNotEmpty) 'to': toAccountId,
-        'n': description,
-        'm': merchant,
-        'tm': time,
-        'tags': tags,
-        if (billId.isNotEmpty) 'bill': billId,
-        if (source.isNotEmpty) 'src': source,
-      };
+    'id': id,
+    'd': date,
+    'a': amount,
+    't': type,
+    'c': categoryId,
+    'ac': accountId,
+    if (toAccountId.isNotEmpty) 'to': toAccountId,
+    'n': description,
+    'm': merchant,
+    'tm': time,
+    'tags': tags,
+    if (billId.isNotEmpty) 'bill': billId,
+    if (source.isNotEmpty) 'src': source,
+  };
 }
 
 class Account {
@@ -230,55 +255,58 @@ class Account {
   }
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
-        currency: _str(j['cur']),
-        id: _str(j['id']),
-        name: _str(j['name'], _str(j['n'])),
-        opening: _num(j['opening'] ?? j['ob'] ?? j['o']).toDouble(),
-        kind: _str(j['kind'] ?? j['k'], 'cash'),
-        icon: _str(j['icon']),
-        limit: _num(j['limit']).toDouble(),
-        graceDays: _num(j['days']).round(),
-        keys: j['keys'] is List
-            ? (j['keys'] as List).map((dynamic k) => '$k'.trim()).where((String k) => k.isNotEmpty).toList()
-            : <String>[if (_str(j['last4']).isNotEmpty) _str(j['last4'])],
-      );
+    currency: _str(j['cur']),
+    id: _str(j['id']),
+    name: _str(j['name'], _str(j['n'])),
+    opening: _num(j['opening'] ?? j['ob'] ?? j['o']).toDouble(),
+    kind: _str(j['kind'] ?? j['k'], 'cash'),
+    icon: _str(j['icon']),
+    limit: _num(j['limit']).toDouble(),
+    graceDays: _num(j['days']).round(),
+    keys: j['keys'] is List
+        ? (j['keys'] as List)
+              .map((dynamic k) => '$k'.trim())
+              .where((String k) => k.isNotEmpty)
+              .toList()
+        : <String>[if (_str(j['last4']).isNotEmpty) _str(j['last4'])],
+  );
 
   /// The same account with one more way a message can name it.
   Account withKey(String key) => Account(
-        id: id,
-        name: name,
-        opening: opening,
-        kind: kind,
-        icon: icon,
-        currency: currency,
-        limit: limit,
-        graceDays: graceDays,
-        keys: <String>[...keys, key],
-      );
+    id: id,
+    name: name,
+    opening: opening,
+    kind: kind,
+    icon: icon,
+    currency: currency,
+    limit: limit,
+    graceDays: graceDays,
+    keys: <String>[...keys, key],
+  );
 
   Account withoutKey(String key) => Account(
-        id: id,
-        name: name,
-        opening: opening,
-        kind: kind,
-        icon: icon,
-        currency: currency,
-        limit: limit,
-        graceDays: graceDays,
-        keys: keys.where((String k) => k != key).toList(),
-      );
+    id: id,
+    name: name,
+    opening: opening,
+    kind: kind,
+    icon: icon,
+    currency: currency,
+    limit: limit,
+    graceDays: graceDays,
+    keys: keys.where((String k) => k != key).toList(),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'opening': opening,
-        'kind': kind,
-        if (limit != 0) 'limit': limit,
-        if (graceDays != 0) 'days': graceDays,
-        if (keys.isNotEmpty) 'keys': keys,
-        if (currency.isNotEmpty) 'cur': currency,
-        if (icon.isNotEmpty) 'icon': icon,
-      };
+    'id': id,
+    'name': name,
+    'opening': opening,
+    'kind': kind,
+    if (limit != 0) 'limit': limit,
+    if (graceDays != 0) 'days': graceDays,
+    if (keys.isNotEmpty) 'keys': keys,
+    if (currency.isNotEmpty) 'cur': currency,
+    if (icon.isNotEmpty) 'icon': icon,
+  };
 }
 
 /// One charge on a credit card that has not been paid back yet.
@@ -299,7 +327,14 @@ class AccountMatch {
 }
 
 class Category {
-  Category({required this.id, required this.en, required this.ar, this.group = '', this.icon = '', this.emoji = ''});
+  Category({
+    required this.id,
+    required this.en,
+    required this.ar,
+    this.group = '',
+    this.icon = '',
+    this.emoji = '',
+  });
   final String id;
   final String en;
   final String ar;
@@ -319,33 +354,49 @@ class Category {
 
   String name(bool useAr) => useAr && ar.isNotEmpty ? ar : en;
 
-  factory Category.fromJson(Map<String, dynamic> j) => Category(
-        id: _str(j['id']),
-        en: _str(j['en'], _str(j['name'])),
-        ar: _str(j['ar']),
-        group: _str(j['g'] ?? j['group']),
-        icon: _str(j['ic'] ?? j['icon']),
-        emoji: _str(j['emoji'] ?? j['e']),
+  Category copyWith({String? en, String? ar, String? group, String? icon}) =>
+      Category(
+        id: id,
+        en: en ?? this.en,
+        ar: ar ?? this.ar,
+        group: group ?? this.group,
+        icon: icon ?? this.icon,
+        emoji: emoji,
       );
 
+  factory Category.fromJson(Map<String, dynamic> j) => Category(
+    id: _str(j['id']),
+    en: _str(j['en'], _str(j['name'])),
+    ar: _str(j['ar']),
+    group: _str(j['g'] ?? j['group']),
+    icon: _str(j['ic'] ?? j['icon']),
+    emoji: _str(j['emoji'] ?? j['e']),
+  );
+
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'en': en,
-        'ar': ar,
-        if (group.isNotEmpty) 'g': group,
-        if (icon.isNotEmpty) 'ic': icon,
-        if (emoji.isNotEmpty) 'emoji': emoji,
-      };
+    'id': id,
+    'en': en,
+    'ar': ar,
+    if (group.isNotEmpty) 'g': group,
+    if (icon.isNotEmpty) 'ic': icon,
+    if (emoji.isNotEmpty) 'emoji': emoji,
+  };
 }
 
 class Goal {
-  Goal({required this.id, required this.name, required this.saved, required this.target});
+  Goal({
+    required this.id,
+    required this.name,
+    required this.saved,
+    required this.target,
+  });
   final String id;
   final String name;
   final double saved;
   final double target;
 
-  double get progress => target <= 0 ? 0 : (saved / target).clamp(0, 1).toDouble();
+  double get progress =>
+      target <= 0 ? 0 : (saved / target).clamp(0, 1).toDouble();
 
   /// The web app's row for a goal: `[id, name, target, saved]`.
   static Goal? fromRow(List<dynamic> r) {
@@ -362,18 +413,18 @@ class Goal {
   }
 
   factory Goal.fromJson(Map<String, dynamic> j) => Goal(
-        id: _str(j['id']),
-        name: _str(j['name'] ?? j['n']),
-        saved: _num(j['saved'] ?? j['s']).toDouble(),
-        target: _num(j['target'] ?? j['t']).toDouble(),
-      );
+    id: _str(j['id']),
+    name: _str(j['name'] ?? j['n']),
+    saved: _num(j['saved'] ?? j['s']).toDouble(),
+    target: _num(j['target'] ?? j['t']).toDouble(),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'saved': saved,
-        'target': target,
-      };
+    'id': id,
+    'name': name,
+    'saved': saved,
+    'target': target,
+  };
 }
 
 class Bill {
@@ -427,24 +478,32 @@ class Bill {
       day: day,
       accountId: acct > 0 ? '$acct' : '',
       sub: r.length > 5 && _num(r[5]).toInt() == 1,
-      paidMonths: paidRaw.isEmpty ? const <String>[] : paidRaw.split('|').where((String m) => m.isNotEmpty).toList(),
+      paidMonths: paidRaw.isEmpty
+          ? const <String>[]
+          : paidRaw.split('|').where((String m) => m.isNotEmpty).toList(),
       paused: r.length > 7 && _num(r[7]).toInt() == 1,
       categoryId: r.length > 8 ? '${r[8]}' : '',
     );
   }
 
-  Bill copyWith({List<String>? paidMonths, bool? paused, String? skippedMonth, double? amount, String? categoryId}) => Bill(
-        id: id,
-        name: name,
-        amount: amount ?? this.amount,
-        sub: sub,
-        day: day,
-        paidMonths: paidMonths ?? this.paidMonths,
-        skippedMonth: skippedMonth ?? this.skippedMonth,
-        paused: paused ?? this.paused,
-        accountId: accountId,
-        categoryId: categoryId ?? this.categoryId,
-      );
+  Bill copyWith({
+    List<String>? paidMonths,
+    bool? paused,
+    String? skippedMonth,
+    double? amount,
+    String? categoryId,
+  }) => Bill(
+    id: id,
+    name: name,
+    amount: amount ?? this.amount,
+    sub: sub,
+    day: day,
+    paidMonths: paidMonths ?? this.paidMonths,
+    skippedMonth: skippedMonth ?? this.skippedMonth,
+    paused: paused ?? this.paused,
+    accountId: accountId,
+    categoryId: categoryId ?? this.categoryId,
+  );
 
   /// The due date inside [month], never past the end of a short month.
   String dueIn(String month) {
@@ -472,30 +531,32 @@ class Bill {
   }
 
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
-        id: _str(j['id']),
-        name: _str(j['name'] ?? j['n']),
-        amount: _num(j['a']).toDouble(),
-        sub: _bool(j['sub']),
-        day: _num(j['day']).toInt().clamp(1, 31),
-        paidMonths: (j['paid'] is List) ? (j['paid'] as List).map((e) => '$e').toList() : const <String>[],
-        skippedMonth: _str(j['sk']),
-        paused: _bool(j['pz']),
-        accountId: _str(j['ac']),
-        categoryId: _str(j['cat']),
-      );
+    id: _str(j['id']),
+    name: _str(j['name'] ?? j['n']),
+    amount: _num(j['a']).toDouble(),
+    sub: _bool(j['sub']),
+    day: _num(j['day']).toInt().clamp(1, 31),
+    paidMonths: (j['paid'] is List)
+        ? (j['paid'] as List).map((e) => '$e').toList()
+        : const <String>[],
+    skippedMonth: _str(j['sk']),
+    paused: _bool(j['pz']),
+    accountId: _str(j['ac']),
+    categoryId: _str(j['cat']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'a': amount,
-        'sub': sub,
-        'day': day,
-        'paid': paidMonths,
-        if (skippedMonth.isNotEmpty) 'sk': skippedMonth,
-        if (paused) 'pz': true,
-        if (accountId.isNotEmpty) 'ac': accountId,
-        if (categoryId.isNotEmpty) 'cat': categoryId,
-      };
+    'id': id,
+    'name': name,
+    'a': amount,
+    'sub': sub,
+    'day': day,
+    'paid': paidMonths,
+    if (skippedMonth.isNotEmpty) 'sk': skippedMonth,
+    if (paused) 'pz': true,
+    if (accountId.isNotEmpty) 'ac': accountId,
+    if (categoryId.isNotEmpty) 'cat': categoryId,
+  };
 }
 
 class Settings {
@@ -539,18 +600,18 @@ class Settings {
     int? monthStart,
     String? avatar,
   }) => Settings(
-        lang: lang ?? this.lang,
-        country: country ?? this.country,
-        currency: currency ?? this.currency,
-        theme: theme ?? this.theme,
-        accent: accent ?? this.accent,
-        name: name ?? this.name,
-        phone: phone ?? this.phone,
-        email: email ?? this.email,
-        emailVerified: emailVerified ?? this.emailVerified,
-        monthStart: monthStart ?? this.monthStart,
-        avatar: avatar ?? this.avatar,
-      );
+    lang: lang ?? this.lang,
+    country: country ?? this.country,
+    currency: currency ?? this.currency,
+    theme: theme ?? this.theme,
+    accent: accent ?? this.accent,
+    name: name ?? this.name,
+    phone: phone ?? this.phone,
+    email: email ?? this.email,
+    emailVerified: emailVerified ?? this.emailVerified,
+    monthStart: monthStart ?? this.monthStart,
+    avatar: avatar ?? this.avatar,
+  );
 
   /// Who this device belongs to. Kept here rather than fetched, because there
   /// is no account to fetch it from.
@@ -572,28 +633,30 @@ class Settings {
   final String avatar;
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
-        lang: _str(j['lang'], 'en'),
-        country: _str(j['country'], 'EG'),
-        currency: _str(j['cur'], 'EGP'),
-        theme: _str(j['theme'], 'dark'),
-        accent: _str(j['accent'], 'indigo'),
-        name: _str(j['name'], 'Ahmed Samir'),
-        phone: _str(j['phone'], '+20 100 000 0000'),
-        email: _str(j['email'], ''),
-        emailVerified: j['verified'] == true,
-        monthStart: j['monthStart'] is num ? (j['monthStart'] as num).toInt().clamp(1, kMaxMonthStart) : 1,
-        avatar: _str(j['avatar']),
-      );
+    lang: _str(j['lang'], 'en'),
+    country: _str(j['country'], 'EG'),
+    currency: _str(j['cur'], 'EGP'),
+    theme: _str(j['theme'], 'dark'),
+    accent: _str(j['accent'], 'indigo'),
+    name: _str(j['name'], 'Ahmed Samir'),
+    phone: _str(j['phone'], '+20 100 000 0000'),
+    email: _str(j['email'], ''),
+    emailVerified: j['verified'] == true,
+    monthStart: j['monthStart'] is num
+        ? (j['monthStart'] as num).toInt().clamp(1, kMaxMonthStart)
+        : 1,
+    avatar: _str(j['avatar']),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'lang': lang,
-        'country': country,
-        'cur': currency,
-        'theme': theme,
-        'accent': accent,
-        'monthStart': monthStart,
-        if (avatar.isNotEmpty) 'avatar': avatar,
-      };
+    'lang': lang,
+    'country': country,
+    'cur': currency,
+    'theme': theme,
+    'accent': accent,
+    'monthStart': monthStart,
+    if (avatar.isNotEmpty) 'avatar': avatar,
+  };
 }
 
 /// Everything the seven keys hold, plus the month the app is looking at.
@@ -621,18 +684,21 @@ class MoneyData {
   /// The currency this device reports in: the default in Settings. Every total
   /// on the spending screens is in this currency only, so EGP is never added to
   /// USD. Accounts in another currency are shown apart, never folded in.
-  String get defaultCurrency => settings.currency.isEmpty ? 'EGP' : settings.currency;
+  String get defaultCurrency =>
+      settings.currency.isEmpty ? 'EGP' : settings.currency;
 
   /// The currency an account is held in, falling back to the default for an
   /// account made before accounts carried one.
   String currencyOfAccount(String accountId) {
     for (final Account a in accounts) {
-      if (a.id == accountId) return a.currency.isEmpty ? defaultCurrency : a.currency;
+      if (a.id == accountId)
+        return a.currency.isEmpty ? defaultCurrency : a.currency;
     }
     return defaultCurrency;
   }
 
-  bool _inDefaultCurrency(Entry e) => currencyOfAccount(e.accountId) == defaultCurrency;
+  bool _inDefaultCurrency(Entry e) =>
+      currencyOfAccount(e.accountId) == defaultCurrency;
 
   /// The other currencies his accounts hold, if any.
   List<String> get otherCurrencies {
@@ -649,12 +715,17 @@ class MoneyData {
 
   /// Whether [e] falls inside the period named [month], which is the month he
   /// is looking at.
-  bool inPeriod(String month, Entry e) => periodKeyOfDate(e.date, monthStart) == month;
+  bool inPeriod(String month, Entry e) =>
+      periodKeyOfDate(e.date, monthStart) == month;
 
   /// The entries of the period he is looking at: no transfers, and only the
   /// currency every total on these screens is kept in.
-  List<Entry> get monthEntries =>
-      entries.where((Entry e) => inPeriod(month, e) && !e.isTransfer && _inDefaultCurrency(e)).toList();
+  List<Entry> get monthEntries => entries
+      .where(
+        (Entry e) =>
+            inPeriod(month, e) && !e.isTransfer && _inDefaultCurrency(e),
+      )
+      .toList();
 
   /// The first and last day of the period he is looking at.
   DateTime get periodStart => periodStartOf(month, monthStart);
@@ -678,8 +749,12 @@ class MoneyData {
 
   int get daysLeft => daysInPeriod - daysElapsed;
 
-  double get income => monthEntries.where((Entry e) => e.isIncome).fold<double>(0, (double a, Entry e) => a + e.amount);
-  double get spent => monthEntries.where((Entry e) => !e.isIncome).fold<double>(0, (double a, Entry e) => a + e.amount);
+  double get income => monthEntries
+      .where((Entry e) => e.isIncome)
+      .fold<double>(0, (double a, Entry e) => a + e.amount);
+  double get spent => monthEntries
+      .where((Entry e) => !e.isIncome)
+      .fold<double>(0, (double a, Entry e) => a + e.amount);
   double get balance => income - spent;
 
   /// The balance in the default currency. Money in another currency is not
@@ -775,7 +850,8 @@ class MoneyData {
     double owed = card.opening;
     for (final Entry e in entries) {
       if (e.type == 'out' && e.accountId == card.id) owed += e.amount;
-      if (e.type == 'in' && e.accountId == card.id) owed -= e.amount; // a refund
+      if (e.type == 'in' && e.accountId == card.id)
+        owed -= e.amount; // a refund
       if (e.type == 'xfer' && e.toAccountId == card.id) owed -= e.amount;
     }
     return owed;
@@ -790,12 +866,17 @@ class MoneyData {
   static const int cardGraceDays = 55;
 
   /// The window this card actually uses.
-  int graceDaysOf(Account card) => card.graceDays > 0 ? card.graceDays : cardGraceDays;
+  int graceDaysOf(Account card) =>
+      card.graceDays > 0 ? card.graceDays : cardGraceDays;
 
   static DateTime _dateOf(String date) {
     final List<String> p = date.split('-');
     if (p.length != 3) return DateTime.now();
-    return DateTime(int.tryParse(p[0]) ?? 1970, int.tryParse(p[1]) ?? 1, int.tryParse(p[2]) ?? 1);
+    return DateTime(
+      int.tryParse(p[0]) ?? 1970,
+      int.tryParse(p[1]) ?? 1,
+      int.tryParse(p[2]) ?? 1,
+    );
   }
 
   /// A date plus a window of [days], the first day counting as day 1.
@@ -803,16 +884,18 @@ class MoneyData {
       _dateOf(date).add(Duration(days: (days < 1 ? cardGraceDays : days) - 1));
 
   /// When a charge on this card falls due: its own date plus the card's window.
-  DateTime dueDateFor(Entry e, Account card) => dueFrom(e.date, graceDaysOf(card));
+  DateTime dueDateFor(Entry e, Account card) =>
+      dueFrom(e.date, graceDaysOf(card));
 
   /// Every charge still owed on the card, oldest first, with its own due date.
   /// A repayment pays the oldest charge first, which is how a card works, so
   /// what is left over is what is really due and when.
   List<CardCharge> cardCharges(Account card) {
-    final List<Entry> spends = entries
-        .where((Entry e) => e.type == 'out' && e.accountId == card.id)
-        .toList()
-      ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
+    final List<Entry> spends =
+        entries
+            .where((Entry e) => e.type == 'out' && e.accountId == card.id)
+            .toList()
+          ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
     double paid = 0;
     for (final Entry e in entries) {
       if (e.type == 'xfer' && e.toAccountId == card.id) paid += e.amount;
@@ -826,7 +909,10 @@ class MoneyData {
         left -= take;
         paid -= take;
       }
-      if (left > 0.005) out.add(CardCharge(amount: left, due: dueFrom(e.date, graceDaysOf(card))));
+      if (left > 0.005)
+        out.add(
+          CardCharge(amount: left, due: dueFrom(e.date, graceDaysOf(card))),
+        );
     }
     return out;
   }
@@ -835,7 +921,8 @@ class MoneyData {
   /// that still owes its opening balance has that debt due now, not on a date
   /// it never had.
   double cardDue(Account card) {
-    final double charges = cardCharges(card).fold<double>(0, (double a, CardCharge c) => a + c.amount);
+    final double charges = cardCharges(card)
+        .fold<double>(0, (double a, CardCharge c) => a + c.amount);
     final double rest = cardOwed(card) - charges;
     return charges + (rest > 0.005 ? rest : 0);
   }
@@ -845,10 +932,11 @@ class MoneyData {
   /// arithmetic result: the charge keeps its own date and stays on the screen.
   double cardRemainingFor(Account card, Entry charge) {
     if (charge.type != 'out' || charge.accountId != card.id) return 0;
-    final List<Entry> spends = entries
-        .where((Entry e) => e.type == 'out' && e.accountId == card.id)
-        .toList()
-      ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
+    final List<Entry> spends =
+        entries
+            .where((Entry e) => e.type == 'out' && e.accountId == card.id)
+            .toList()
+          ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
     double paid = 0;
     for (final Entry e in entries) {
       if (e.type == 'xfer' && e.toAccountId == card.id) paid += e.amount;
@@ -875,7 +963,8 @@ class MoneyData {
   /// True when part of what the card owes has no charge date behind it, so it
   /// is owed now rather than on a later day.
   bool cardDueNow(Account card) {
-    final double charges = cardCharges(card).fold<double>(0, (double a, CardCharge c) => a + c.amount);
+    final double charges = cardCharges(card)
+        .fold<double>(0, (double a, CardCharge c) => a + c.amount);
     return cardOwed(card) - charges > 0.005;
   }
 
@@ -927,7 +1016,10 @@ class MoneyData {
       }
       rows.add(MapEntry<String, double>(id, v));
     });
-    rows.sort((MapEntry<String, double> a, MapEntry<String, double> b) => b.value.compareTo(a.value));
+    rows.sort(
+      (MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.compareTo(a.value),
+    );
     if (rows.length > max) {
       for (final MapEntry<String, double> e in rows.sublist(max - 1)) {
         other += e.value;
@@ -940,10 +1032,12 @@ class MoneyData {
 
   /// The main categories, in the tree's own order. The income tree is left out
   /// because a spending screen never shows it.
-  List<Category> get mainCategories => categories.where((Category c) => c.isMain && c.id != 'income').toList();
+  List<Category> get mainCategories =>
+      categories.where((Category c) => c.isMain && c.id != 'income').toList();
 
   /// The sub-categories of one main category, in the tree's own order.
-  List<Category> childrenOf(String mainId) => categories.where((Category c) => c.group == mainId).toList();
+  List<Category> childrenOf(String mainId) =>
+      categories.where((Category c) => c.group == mainId).toList();
 
   /// The main category a category sits under, or the category itself when it is
   /// already a main one.
@@ -964,9 +1058,15 @@ class MoneyData {
       by[main.id] = (by[main.id] ?? 0) + e.amount;
     }
     final List<MapEntry<Category, double>> rows = by.entries
-        .map((MapEntry<String, double> e) => MapEntry<Category, double>(categoryOf(e.key)!, e.value))
+        .map(
+          (MapEntry<String, double> e) =>
+              MapEntry<Category, double>(categoryOf(e.key)!, e.value),
+        )
         .toList();
-    rows.sort((MapEntry<Category, double> a, MapEntry<Category, double> b) => b.value.compareTo(a.value));
+    rows.sort(
+      (MapEntry<Category, double> a, MapEntry<Category, double> b) =>
+          b.value.compareTo(a.value),
+    );
     return rows;
   }
 
@@ -977,12 +1077,16 @@ class MoneyData {
       if (e.isIncome) continue;
       byCat[e.categoryId] = (byCat[e.categoryId] ?? 0) + e.amount;
     }
-    final List<MapEntry<Category, double>> rows = <MapEntry<Category, double>>[];
+    final List<MapEntry<Category, double>> rows =
+        <MapEntry<Category, double>>[];
     byCat.forEach((String id, double v) {
       final Category? c = categoryOf(id);
       if (c != null) rows.add(MapEntry<Category, double>(c, v));
     });
-    rows.sort((MapEntry<Category, double> a, MapEntry<Category, double> b) => b.value.compareTo(a.value));
+    rows.sort(
+      (MapEntry<Category, double> a, MapEntry<Category, double> b) =>
+          b.value.compareTo(a.value),
+    );
     return rows;
   }
 }
