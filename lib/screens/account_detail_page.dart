@@ -81,7 +81,18 @@ class _AccountDetail extends StatelessWidget {
         if (card && e.type == 'xfer' && e.toAccountId == account.id) e,
     ];
 
-    String ymd(DateTime v) =>
+    /// The row's name: its category first, then the merchant, then what kind of
+  /// movement it is. Never an empty title.
+  String _titleOf(MoneyData d, Entry e, bool ar) {
+    final String cat = d.categoryOf(e.categoryId)?.name(ar) ?? '';
+    if (cat.isNotEmpty) return cat;
+    if (e.merchant.isNotEmpty) return e.merchant;
+    if (e.description.isNotEmpty) return e.description;
+    if (e.isTransfer) return t.transfer;
+    return e.isIncome ? t.income : t.expense;
+  }
+
+  String ymd(DateTime v) =>
         '${v.year.toString().padLeft(4, '0')}-${v.month.toString().padLeft(2, '0')}-${v.day.toString().padLeft(2, '0')}';
 
     return Directionality(
@@ -140,7 +151,18 @@ class _AccountDetail extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+              // The two tiles are period figures, so the period is on the
+              // screen. Without this line a quiet period reads as a broken
+              // total while the list underneath shows a whole history.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                child: Text(
+                  '${t.income} · ${t.spent} · ${periodLabel(d.month, d.settings.monthStart, ar: ar)}',
+                  style: MoneyText.label(p),
+                ),
+              ),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.page),
                 child: Row(
@@ -182,11 +204,11 @@ class _AccountDetail extends StatelessWidget {
                       for (int i = 0; i < charges.length; i++)
                         MoneyRow(
                           showTop: i > 0,
-                          title: charges[i].merchant.isEmpty
-                              ? (d.categoryOf(charges[i].categoryId)?.name(ar) ?? '')
-                              : charges[i].merchant,
+                          // The category names the row; the merchant is a
+                          // detail beside the date, the same way Activity reads.
+                          title: _titleOf(d, charges[i], ar),
                           sub: <String>[
-                            d.categoryOf(charges[i].categoryId)?.name(ar) ?? '',
+                            charges[i].merchant,
                             shortDate(charges[i].date, ar: ar),
                           ].where((String s) => s.isNotEmpty).join(' · '),
                           amount: formatMoney(charges[i].amount),
@@ -238,11 +260,9 @@ class _AccountDetail extends StatelessWidget {
                       for (int i = 0; i < rows.take(12).length; i++)
                         MoneyRow(
                           showTop: i > 0,
-                          title: rows[i].merchant.isNotEmpty
-                              ? rows[i].merchant
-                              : (d.categoryOf(rows[i].categoryId)?.name(ar) ?? ''),
+                          title: _titleOf(d, rows[i], ar),
                           sub: <String>[
-                            d.categoryOf(rows[i].categoryId)?.name(ar) ?? '',
+                            rows[i].merchant,
                             shortDate(rows[i].date, ar: ar),
                             rows[i].time,
                           ].where((String s) => s.isNotEmpty).join(' · '),

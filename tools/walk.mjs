@@ -18,7 +18,8 @@ const url = process.argv[3] || 'http://localhost:8099/';
 // TAP_PROFILE reuses one browser profile, so a second run is a real cold
 // launch on the same saved storage rather than a reload in the same session.
 const prof = process.env.TAP_PROFILE || mkdtempSync(join(tmpdir(), 'tap-'));
-const chrome = spawn('google-chrome', [
+const ATTACH = process.env.TAP_ATTACH === '1';
+const chrome = ATTACH ? { kill() {} } : spawn('google-chrome', [
   '--headless=new',
   '--enable-unsafe-swiftshader',
   '--use-gl=angle',
@@ -96,7 +97,7 @@ ws.addEventListener('message', (ev) => {
 // Chrome's own screencast only fires on compositor frames and starves a canvas
 // app, so the film is taken frame by frame instead: one screenshot every 100ms
 // while the walk runs, which is a steady 8-10 frames a second.
-let filming = true;
+let filming = process.env.TAP_FILM === '1';
 const filmLoop = (async () => {
   while (filming) {
     try {

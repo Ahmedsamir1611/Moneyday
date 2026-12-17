@@ -272,7 +272,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   MoneyRow(
                     title: _rowTitle(d, byDay[day]![i], ar, t),
                     sub: <String>[
-                      d.categoryOf(byDay[day]![i].categoryId)?.name(ar) ?? '',
+                      byDay[day]![i].merchant,
                       _accountName(d, byDay[day]![i].accountId),
                       byDay[day]![i].time,
                     ].where((String s) => s.isNotEmpty).join(' · '),
@@ -410,8 +410,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
       final Account? to = d.accountOf(e.toAccountId);
       if (to != null && to.kind == 'card') return t.cardRepayment;
     }
+    // The category names the row, the way he reads his own list: "Groceries",
+    // then "Carrefour · CIB · 19:40" underneath. The merchant is a detail, not
+    // the title, and a row with no merchant still has its category to be called
+    // by.
+    final Category? cat = d.categoryOf(e.categoryId);
+    if (cat != null && cat.name(ar).isNotEmpty) return cat.name(ar);
     if (e.merchant.isNotEmpty) return e.merchant;
-    return d.categoryOf(e.categoryId)?.name(ar) ?? '';
+    if (e.description.isNotEmpty) return e.description;
+    if (e.isTransfer) return t.transfer;
+    if (e.isIncome) return t.income;
+    return t.expense;
   }
 
   /// The due line for a charge made on a credit card: its own date plus the
