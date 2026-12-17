@@ -408,12 +408,15 @@ class MoneyStore extends ChangeNotifier {
       baseline,
       settingsChanged: settingsChanged,
     );
-    // The guard 0.1.27 did not have. Nothing is sent that would remove a row
-    // the account holds or change a setting he did not change here.
+    // His own deletions travel with the save: the rows he removed here are
+    // dropped from the payload, and the guard is told about them so it does not
+    // mistake his deletion for a stale copy.
+    merged = applyRemovals(merged, removedRows);
     final String? refused = shrinkRefusal(
       merged,
       baseline,
       settingsChanged: settingsChanged,
+      removed: removedRows,
     );
     if (refused != null) return refused;
     if (!payloadDiffers(merged, remote)) return null;
@@ -437,10 +440,12 @@ class MoneyStore extends ChangeNotifier {
         theirs,
         settingsChanged: settingsChanged,
       );
+      merged = applyRemovals(merged, removedRows);
       final String? refusedAfter = shrinkRefusal(
         merged,
         theirs,
         settingsChanged: settingsChanged,
+        removed: removedRows,
       );
       if (refusedAfter != null) return refusedAfter;
       encoded = encodePayload(merged);
@@ -459,6 +464,7 @@ class MoneyStore extends ChangeNotifier {
           : (wrote.message ?? 'The account did not accept the save.');
     serverRev = wrote.rev;
     settingsChanged.clear();
+    removedRows.clear();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setInt(kRev, serverRev);
     return null;
@@ -1316,6 +1322,16 @@ class MoneyStore extends ChangeNotifier {
   /// rewrite his period or his name.
   final Set<String> settingsChanged = <String>{};
 
+  /// Rows he deleted on this device since the account was last written. A
+  /// deletion he made is allowed to leave the account; a row that simply is not
+  /// here any more is not. Without this the write guard would block his own
+  /// deletes, which would be worse than the bug it fixes.
+  final Map<String, Set<String>> removedRows = <String, Set<String>>{};
+
+  void noteRemoval(String key, String id) {
+    removedRows.putIfAbsent(key, () => <String>{}).add(id);
+  }
+
   void _schedulePush() {
     if (!signedIn || usingDemoData) return;
     _pushTimer?.cancel();
@@ -1400,6 +1416,7 @@ class MoneyStore extends ChangeNotifier {
   /// Add or replace an entry, and follow it to its month so the screen he
   /// lands on is the month he just wrote into.
   Future<void> deleteEntry(int id) async {
+    noteRemoval('entries', '$id');
     data.entries.removeWhere((Entry e) => e.id == id);
     notifyListeners();
     await persist();
@@ -1417,10 +1434,14 @@ class MoneyStore extends ChangeNotifier {
   Future<String?> deleteAccountEverywhere(String id) async {
     final int at = data.accounts.indexWhere((Account a) => a.id == id);
     if (at < 0) return null;
+    noteRemoval('accounts', id);
     final Account account = data.accounts.removeAt(at);
     final List<Entry> going = data.entries
         .where((Entry e) => e.accountId == id || e.toAccountId == id)
         .toList();
+    for (final Entry e in going) {
+      noteRemoval('entries', '${e.id}');
+    }
     data.entries.removeWhere(
       (Entry e) => e.accountId == id || e.toAccountId == id,
     );
@@ -1452,6 +1473,7 @@ class MoneyStore extends ChangeNotifier {
   Future<String?> deleteEntryEverywhere(int id) async {
     final int at = data.entries.indexWhere((Entry e) => e.id == id);
     if (at < 0) return null;
+    noteRemoval('entries', '$id');
     final Entry removed = data.entries.removeAt(at);
     notifyListeners();
     await persist();
@@ -1514,6 +1536,9 @@ class MoneyStore extends ChangeNotifier {
         .where((Entry e) => going.contains(e.id))
         .toList();
     if (removed.isEmpty) return null;
+    for (final int id in going) {
+      noteRemoval('entries', '$id');
+    }
     data.entries.removeWhere((Entry e) => going.contains(e.id));
     notifyListeners();
     await persist();
@@ -1686,6 +1711,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> deleteGoal(String id) async {
+    noteRemoval('goals', id);
     data.goals.removeWhere((Goal g) => g.id == id);
     notifyListeners();
     await persist();
@@ -2465,6 +2491,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> deleteBill(String id) async {
+    noteRemoval('bills', id);
     data.bills.removeWhere((Bill b) => b.id == id);
     notifyListeners();
     await persist();
@@ -2642,6 +2669,9 @@ class MoneyStore extends ChangeNotifier {
       bill,
       month,
     ).map((Entry e) => e.id).toSet();
+    for (final int id in ids) {
+      noteRemoval('entries', '$id');
+    }
     data.entries.removeWhere((Entry e) => ids.contains(e.id));
     notifyListeners();
     await persist();

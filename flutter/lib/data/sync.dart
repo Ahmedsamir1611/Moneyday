@@ -202,6 +202,9 @@ List<dynamic> _unionRows(
       // replace it or add a second one.
       if (theirs is List) continue;
     }
+    if (theirs is List && row is List) {
+      continue; // the account already holds this row; nothing to add
+    }
     if (theirs is List && row is Map) {
       // The account holds a row at this id in his own web-era shape, and the
       // device holds one in this app's shape. Two rows cannot share an id in
@@ -229,6 +232,11 @@ String _idOf(dynamic row) {
     final dynamic id = row['id'];
     if (id != null) return '$id';
   }
+  // A row in the web's own shape names itself in its first field. Without this
+  // every web-shaped row on the device was treated as a row with no id and
+  // appended beside the account's copy of the same row: the same account or
+  // the same purchase stored twice, which is what his document showed.
+  if (row is List && row.isNotEmpty) return '${row[0]}';
   return '';
 }
 
@@ -332,6 +340,7 @@ String? shrinkRefusal(
   Map<String, dynamic> merged,
   Map<String, dynamic> remote, {
   Set<String> settingsChanged = const <String>{},
+  Map<String, Set<String>> removed = const <String, Set<String>>{},
 }) {
   const Map<String, String> rowKeys = <String, String>{
     'accounts': 'account',
@@ -343,11 +352,17 @@ String? shrinkRefusal(
     final Set<String> onServer = _idsOf(remote[e.key]);
     if (onServer.isEmpty) continue;
     final Set<String> sending = _idsOf(merged[e.key]);
+    // A row he deleted on this device is meant to be gone: it is not a row
+    // this save would destroy. Only a row the device never removed counts.
+    final Set<String> his = removed[e.key] ?? const <String>{};
     final int missing = onServer
-        .where((String id) => !sending.contains(id))
+        .where((String id) => !sending.contains(id) && !his.contains(id))
         .length;
     if (missing > 0) {
-      return 'This save would have removed $missing ${e.value}${missing == 1 ? '' : 's'} the account holds, so it was not sent.';
+      final String what = missing == 1
+          ? e.value
+          : (e.value == 'entry' ? 'entries' : '${e.value}s');
+      return 'This save would have removed $missing $what the account holds, so it was not sent.';
     }
   }
   final dynamic rs = remote['settings'];
@@ -361,4 +376,29 @@ String? shrinkRefusal(
     }
   }
   return null;
+}
+
+/// Drops the rows he deleted on this device from a payload, so a save that
+/// carries his deletion removes exactly those rows and nothing else.
+Map<String, dynamic> applyRemovals(
+  Map<String, dynamic> payload,
+  Map<String, Set<String>> removed,
+) {
+  if (removed.isEmpty) return payload;
+  final Map<String, dynamic> out = <String, dynamic>{...payload};
+  removed.forEach((String key, Set<String> ids) {
+    final dynamic rows = out[key];
+    if (rows is! List) return;
+    out[key] = <dynamic>[
+      for (final dynamic row in rows)
+        if (!ids.any((String id) => _rowIdOf(row) == id)) row,
+    ];
+  });
+  return out;
+}
+
+String _rowIdOf(dynamic row) {
+  if (row is Map && row['id'] != null) return '${row['id']}';
+  if (row is List && row.isNotEmpty) return '${row[0]}';
+  return '';
 }
