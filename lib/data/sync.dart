@@ -457,9 +457,15 @@ Map<String, dynamic> payloadForWrite({
   Map<String, Set<String>> removed = const <String, Set<String>>{},
   Set<String> settingsChanged = const <String>{},
   Map<String, Set<String>> newRows = const <String, Set<String>>{},
+  bool categoriesChanged = false,
 }) {
   final Map<String, dynamic> out = <String, dynamic>{...rawRemote};
   for (final String key in local.keys) {
+    // Categories are written only when he changed one here. The app carries a
+    // built-in tree of its own, and sending it whenever it differs from the
+    // account is what replaced his ids with the app's canonical slugs and left
+    // 69 entries pointing at a category that no longer existed.
+    if (key == 'categories' && !categoriesChanged) continue;
     final dynamic mine = local[key];
     final dynamic theirs = decodedRemote[key];
     final bool differs = jsonEncode(mine) != jsonEncode(theirs);
@@ -471,8 +477,23 @@ Map<String, dynamic> payloadForWrite({
     // is not a change and is not sent. That is the difference between "the
     // phone's picture merged with the account" and "the account's copy plus his
     // change", and it is what keeps a stale phone from adding rows back.
+    // Categories go up whole when he changed one, because a category list with
+    // rows missing is a list that deletes them on the account. They are only
+    // sent at all when he changed one here (the guard at the top of the loop).
     final dynamic onlyHisChanges = mine is List && theirs is List
-        ? _changedRows(mine, theirs, newRows[key] ?? const <String>{})
+        ? (key == 'categories'
+              ? mine
+              : (key == 'entries'
+                    ? _changedRows(
+                        mine,
+                        theirs,
+                        newRows[key] ?? const <String>{},
+                      )
+                    : _changedRowsRaw(
+                        mine,
+                        theirs,
+                        newRows[key] ?? const <String>{},
+                      )))
         : mine;
     Map<String, dynamic> one = mergePayload(
       <String, dynamic>{key: onlyHisChanges},
@@ -520,6 +541,32 @@ List<dynamic> _changedRows(
     if (jsonEncode(_normalise(row)) != jsonEncode(_normalise(have))) {
       out.add(row); // a row he changed here
     }
+  }
+  return out;
+}
+
+/// The same for rows that are not entries: compared as they are, so a renamed
+/// category counts as a change and an untouched one does not.
+List<dynamic> _changedRowsRaw(
+  List<dynamic> mine,
+  List<dynamic> theirs,
+  Set<String> madeHere,
+) {
+  final Map<String, dynamic> byId = <String, dynamic>{};
+  for (final dynamic row in theirs) {
+    final String id = _idAny(row);
+    if (id.isNotEmpty) byId[id] = row;
+  }
+  final List<dynamic> out = <dynamic>[];
+  for (final dynamic row in mine) {
+    final String id = _idAny(row);
+    if (id.isEmpty) continue;
+    final dynamic have = byId[id];
+    if (have == null) {
+      if (madeHere.contains(id)) out.add(row);
+      continue;
+    }
+    if (jsonEncode(row) != jsonEncode(have)) out.add(row);
   }
   return out;
 }
