@@ -899,12 +899,8 @@ class MoneyRow extends StatelessWidget {
       ),
     );
     if (onTap == null && onLongPress == null) return row;
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: row,
-    );
+    // Every list row answers the finger the same way, whichever screen it is on.
+    return Pressable(onTap: onTap, onLongPress: onLongPress, child: row);
   }
 }
 

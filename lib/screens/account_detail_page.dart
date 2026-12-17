@@ -131,9 +131,13 @@ class _AccountDetail extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: <Widget>[
-                          Text(
-                            formatMoney(card ? owed : balance),
-                            style: MoneyText.base(p, size: 30, w: FontWeight.w800, color: Colors.white, height: 1.1, tracking: -0.02),
+                          AnimatedAmount(
+                            value: card ? owed : balance,
+                            fromZeroOnFirst: true,
+                            builder: (BuildContext c, double v) => Text(
+                              formatMoney(v),
+                              style: MoneyText.base(p, size: 30, w: FontWeight.w800, color: Colors.white, height: 1.1, tracking: -0.02),
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Text(currencyLabel(account.currency.isEmpty ? d.defaultCurrency : account.currency, ar),

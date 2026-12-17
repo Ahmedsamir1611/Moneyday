@@ -324,7 +324,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
             left: 0,
             right: 0,
             bottom: 96 + bottomInset(context),
-            child: Center(
+            // The bar rises into place rather than appearing, and it is in its
+            // final position from the first frame of that rise: nothing under
+            // it moves, and nothing waits for the animation.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              builder: (BuildContext c, double v, Widget? child) => Opacity(
+                opacity: v,
+                child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child),
+              ),
+              child: Center(
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: Space.page),
                 padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
@@ -379,6 +390,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ],
                 ),
               ),
+            ),
             ),
           ),
       ],

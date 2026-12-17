@@ -256,30 +256,38 @@ class HomeScreenB extends StatelessWidget {
             ],
           ),
         ),
-        CanvasSection(
-          label: t.insights,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: _Insight(
-                  label: t.vsLast,
-                  value: vsDelta == null ? '—' : '${vsDelta > 0 ? '+' : ''}$vsDelta%',
-                  color: vsDelta == null ? null : (vsDelta > 0 ? p.neg : p.pos),
-                  sub: lastSame > 0 ? '${t.lastMonthNote} ${formatMoney(lastSame)}' : null,
-                ),
-              ),
-              Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
-              Expanded(
-                child: _Insight(
-                  label: t.anSavings,
-                  value: savingsRate == null ? '—' : '$savingsRate%',
-                  sub: t.anOfIncome,
-                ),
-              ),
-            ],
+        // Insights only says something it actually knows. A comparison needs a
+        // prior period to compare against, and a savings rate needs income; a
+        // bare dash in either place reads as a broken screen, so the cell is
+        // dropped and, when neither has anything to say, so is the section.
+        if (vsDelta != null || savingsRate != null)
+          CanvasSection(
+            label: t.insights,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (vsDelta != null) ...<Widget>[
+                  Expanded(
+                    child: _Insight(
+                      label: t.vsLast,
+                      value: '${vsDelta > 0 ? '+' : ''}$vsDelta%',
+                      color: vsDelta > 0 ? p.neg : p.pos,
+                      sub: '${t.lastMonthNote} ${formatMoney(lastSame)}',
+                    ),
+                  ),
+                  Container(width: 1, height: 46, color: p.ring, margin: const EdgeInsets.symmetric(horizontal: 14)),
+                ],
+                if (savingsRate != null)
+                  Expanded(
+                    child: _Insight(
+                      label: t.anSavings,
+                      value: '$savingsRate%',
+                      sub: t.anOfIncome,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
         CanvasSection(
           label: t.comingUp,
           trailing: t.bills,

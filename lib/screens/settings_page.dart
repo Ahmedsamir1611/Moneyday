@@ -448,7 +448,7 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
     final bool ar = t.ar;
     return ListView(
       padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 10, Space.page, 28 + bottomInset(context)),
-      children: <Widget>[
+      children: staggerList(<Widget>[
         Row(
           children: <Widget>[
             GestureDetector(
@@ -695,7 +695,7 @@ class _SettingsPageState extends State<_SettingsPage> with WidgetsBindingObserve
         Divider(color: p.ring, height: 1),
         const SizedBox(height: 12),
         Text(t.closingLine, style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.45, tracking: 0)),
-      ],
+      ]),
     );
   }
 

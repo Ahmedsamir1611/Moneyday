@@ -229,7 +229,7 @@ class _AutomationPageState extends State<_AutomationPage> {
     final List<HeldSms> held = widget.store.sms.held;
     return ListView(
       padding: EdgeInsets.fromLTRB(Space.page, MediaQuery.of(context).padding.top + 10, Space.page, 28 + bottomInset(context)),
-      children: <Widget>[
+      children: staggerList(<Widget>[
         Row(
           children: <Widget>[
             GestureDetector(
@@ -281,7 +281,7 @@ class _AutomationPageState extends State<_AutomationPage> {
         Text(t.autoImportTitle.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         _import(p, t),
-      ],
+      ]),
     );
   }
 
