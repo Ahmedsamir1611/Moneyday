@@ -165,87 +165,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
             MonthBar(
               label: periodLabel(d.month, d.settings.monthStart, ar: ar),
             ),
-            if (_selecting) ...<Widget>[
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        t.selectedCount(_selected.length),
-                        style: MoneyText.base(
-                          p,
-                          size: 13,
-                          w: FontWeight.w700,
-                          color: p.ink,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => setState(() {
-                        if (_selected.length == rows.length) {
-                          _selected.clear();
-                        } else {
-                          _selected
-                            ..clear()
-                            ..addAll(rows.map((Entry e) => e.id));
-                        }
-                      }),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          t.selectAll,
-                          style: MoneyText.base(
-                            p,
-                            size: 12.5,
-                            w: FontWeight.w600,
-                            color: p.accentText,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: _selected.isEmpty
-                          ? null
-                          : () => _deleteSelected(p, t),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        child: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 20,
-                          color: p.neg,
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => setState(_selected.clear),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 6,
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: p.ink3,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            // Nothing here repeats the count or the actions while rows are
+            // ticked: the docked bar is the only place that says how many and
+            // the only place with the trash, always under his thumb.
             const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.page),
