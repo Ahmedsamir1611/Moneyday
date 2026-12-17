@@ -217,7 +217,10 @@ class MoneyStrings {
 
   /// The account panel once a session exists: what it reads and what it does
   /// not do.
-  String get accountReadOnly => ar ? 'متوصل. بيقرا من حسابك، ومش بيكتب فيه.' : 'Connected. Reading from your account, writing nothing.';
+  /// What Settings says about the session. It used to promise the app wrote
+  /// nothing, which stopped being true the day saving to the account landed -
+  /// and it is what made him ask whether the app saves at all.
+  String get accountReadOnly => ar ? 'متوصل. بيقرا من حسابك وبيحفظ فيه.' : 'Connected. Reading from your account and saving to it.';
   String get accountUnverified => ar ? 'متوصل، بس الإيميل لسه مش متأكد.' : 'Connected, but the email is not verified yet.';
   /// Says what it does: reads his data from the account again.
   String get reloadLabel => ar ? 'اقرا بياناتي من الحساب تاني' : 'Read my data from the account again';

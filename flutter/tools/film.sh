@@ -9,8 +9,8 @@ SRV=$!
 Xvfb :99 -screen 0 420x900x24 >/tmp/xvfb.log 2>&1 &
 XV=$!
 sleep 2
-DISPLAY=:99 google-chrome --no-sandbox --disable-gpu --disable-dev-shm-usage \
-  --remote-debugging-port=9333 --user-data-dir=/tmp/profX --window-size=390,844 \
+DISPLAY=:99 google-chrome --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run --no-default-browser-check --disable-sync --disable-features=PrivacySandboxSettings4,Translate --bwsi \
+  --remote-debugging-port=9333 --user-data-dir=/tmp/profX2 --window-size=390,844 \
   --window-position=0,0 --hide-scrollbars --app="http://localhost:8099/?demo=1&screen=activity&monthstart=25" \
   >/tmp/chrome.log 2>&1 &
 CH=$!

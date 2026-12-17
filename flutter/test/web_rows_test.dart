@@ -58,7 +58,7 @@ Map<String, dynamic> document() {
     hisAccount(7, 'CIB', 'bank', 0),
   ];
   final List<dynamic> entries = <dynamic>[
-    for (int i = 60; i <= 87; i++) demoEntry(i, 100.0 + i),
+    for (int i = 900; i <= 927; i++) demoEntry(i, 100.0 + i),
     for (int i = 1; i <= 71; i++) hisEntry(i, '20261129', 0, 31894, 2, 'Talabat'),
   ];
   final Map<String, dynamic> raw = <String, dynamic>{
@@ -175,5 +175,34 @@ void main() {
     expect(entries.length, 99, reason: 'one row per entry');
     expect(accounts.where((dynamic r) => r is List).length, 7);
     expect(entries.where((dynamic r) => r is List).length, 71);
+  });
+
+  test('his rows are never copied as objects, whichever key the copy is under', () {
+    // The account's copy as the server hands it: prefixed keys. The guard used
+    // to look only for the short key, find nothing, and write an object twin of
+    // every one of his rows. That is the duplicate that reached his document.
+    final Map<String, dynamic> raw = <String, dynamic>{
+      for (final MapEntry<String, dynamic> e in document().entries) e.key: jsonDecode(e.value as String),
+    };
+    final MoneyStore store = MoneyStore();
+    store.noteAccountCopy(raw);
+    store.data = MoneyStore.fromPayload(decodePayload(raw));
+    final Map<String, dynamic> local = store.localPayloadForAccount();
+    expect((local['accounts'] as List<dynamic>).length, 4,
+        reason: 'only the four sample accounts are ours to write');
+    expect((local['entries'] as List<dynamic>).length, 28,
+        reason: 'only the sample entries are ours to write');
+    for (final dynamic a in local['accounts'] as List<dynamic>) {
+      expect((a as Map<String, dynamic>)['id'], startsWith('a'),
+          reason: 'an id like 2 is one of his array rows, never written as an object');
+    }
+
+    // And the same when the copy has already been folded to short keys.
+    final MoneyStore folded = MoneyStore();
+    folded.noteAccountCopy(decodePayload(raw));
+    folded.data = MoneyStore.fromPayload(decodePayload(raw));
+    final Map<String, dynamic> local2 = folded.localPayloadForAccount();
+    expect((local2['accounts'] as List<dynamic>).length, 4);
+    expect((local2['entries'] as List<dynamic>).length, 28);
   });
 }
