@@ -96,7 +96,7 @@ Future<void> main() async {
       mergePayload(installALedger(), decodePayload(staleWrite.conflictData!)),
       <String, dynamic>{},
     );
-    final DataResult retried = await api.putData(token, base: staleWrite.conflictRev!, data: encodePayload(retryMerged));
+    final DataResult retried = await api.putData(token, base: staleWrite.conflictRev, data: encodePayload(retryMerged));
     print('install A retry: ok=${retried.ok} rev=${retried.rev} ${retried.message ?? ''}');
   }
 

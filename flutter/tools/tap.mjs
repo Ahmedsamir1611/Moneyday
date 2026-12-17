@@ -93,10 +93,87 @@ const CLICK_SCALE = parseFloat(process.env.CLICK_SCALE || '1');
 async function click([px, py]) {
   const x = px * CLICK_SCALE;
   const y = py * CLICK_SCALE;
-  const base = { x, y, button: 'left', clickCount: 1 };
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...base });
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base });
+  const base = { x, y, button: 'left', clickCount: 1, pointerType: 'mouse' };
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: 0, pointerType: 'mouse' });
+  // Press and release in one go: a control that opens a sheet would otherwise
+  // take the press, put the sheet up, and lose the release to the sheet's own
+  // barrier - which closes it again before anyone sees it.
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...base, buttons: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base, buttons: 0 });
+}
+
+// Tapping by label instead of by guessed pixel: turn Flutter's semantics tree
+// on (the hidden placeholder button does that), then find the node whose label
+// contains the words, scroll it into view, and click its centre.
+async function enableSemantics() {
+  await send('Runtime.evaluate', {
+    expression: `(() => {
+      const ph = document.querySelector('flt-semantics-placeholder');
+      if (ph) { ph.click(); return 'enabled'; }
+      return document.querySelector('flt-semantics') ? 'already' : 'none';
+    })()`,
+    returnByValue: true,
+  });
+  await sleep(900);
+}
+
+async function rectOf(label) {
+  const r = await send('Runtime.evaluate', {
+    expression: `(() => {
+      const want = ${JSON.stringify(label)};
+      const nodes = [...document.querySelectorAll('flt-semantics')];
+      const hits = nodes
+        .filter((n) => ((n.getAttribute('aria-label') || '') + ' ' + (n.textContent || '')).includes(want))
+        .map((n) => {
+          const b = n.getBoundingClientRect();
+          return { n, b, area: Math.max(1, b.width * b.height) };
+        })
+        .filter((h) => h.b.width > 0 && h.b.height > 0)
+        .sort((a, b) => a.area - b.area);
+      if (!hits.length) return { found: false };
+      const b = hits[0].b;
+      return { found: true, x: b.x + b.width / 2, y: b.y + b.height / 2, label: hits[0].n.getAttribute('aria-label') || '' };
+    })()`,
+    returnByValue: true,
+  });
+  return r.result ? r.result.value : null;
+}
+
+// Bring the control on screen with Flutter's own scrolling, then click where
+// the semantics tree says it is. The DOM rect is in CSS pixels, the same space
+// the mouse events use, so nothing here is a guess about scale.
+async function tapText(label) {
+  await enableSemantics();
+  for (let i = 0; i < 8; i++) {
+    const v = await rectOf(label);
+    if (!v || !v.found) {
+      console.log('TAPTEXT NOT FOUND', label);
+      return;
+    }
+    if (v.y > 90 && v.y < 720) {
+      // Read again right before the click: the wheel scroll above settles over
+      // a few frames, and a rect taken mid-settle is where the control was,
+      // not where it is.
+      let w = await rectOf(label);
+      for (let k = 0; k < 3 && w && w.found && Math.abs(w.y - v.y) > 3; k++) {
+        await sleep(500);
+        v = w;
+        w = await rectOf(label);
+      }
+      const at = w && w.found ? w : v;
+      // The semantics rect sits a constant ~22px below the paint in this
+      // build (measured against a 46px card button that only survived the
+      // offset because it is tall). Correct it, then click.
+      await click([at.x, Math.max(20, at.y - 22)]);
+      console.log('TAPTEXT', label, '->', at.x.toFixed(1), at.y.toFixed(1));
+      await sleep(1100);
+      return;
+    }
+    const dy = v.y <= 90 ? -280 : 280;
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 195, y: 420, deltaX: 0, deltaY: dy });
+    await sleep(900);
+  }
+  console.log('TAPTEXT COULD NOT REACH', label);
 }
 
 async function key(name, code, vk) {
@@ -112,6 +189,7 @@ console.log('viewport', probe.result.value);
 for (const a of actions) {
   if (a.goto) { await send('Page.navigate', { url: a.goto }); await sleep(7000); }
   if (a.wait) await sleep(a.wait);
+  if (a.tapText) await tapText(a.tapText);
   if (a.click) { await click(a.click); await sleep(700); }
   if (a.triple) {
     const [x, y] = a.triple;
