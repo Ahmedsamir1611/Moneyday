@@ -57,23 +57,14 @@ const Map<String, List<String>> _arabicAliases = <String, List<String>>{
   'جمعية': <String>['groups', 'people'],
 };
 
-/// The Arabic name of a glyph, from the word list above: the first Arabic word
-/// whose glyph list contains this name. A glyph with no Arabic word keeps its
-/// English name, because an invented translation is worse than a name he can
-/// still read.
-String? _arabicLabelFor(String name) {
-  for (final MapEntry<String, List<String>> e in _arabicAliases.entries) {
-    if (e.value.contains(name)) return e.key;
-  }
-  return null;
-}
 
-/// What is written under an icon, and what searching matches.
+/// What is written under an icon, and what searching matches: the icon's own
+/// English name, in both languages of the app. He asked for the names to stay
+/// English - the rest of the interface is Arabic, the icons' names are not -
+/// and English names are unique, so no two cells read the same.
 String iconLabel(String id, {required bool ar}) {
   final String name = id.startsWith('md:') ? id.substring(3) : id;
-  final String english = name.replaceAll('_', ' ');
-  if (!ar) return english;
-  return _arabicLabelFor(name) ?? english;
+  return name.replaceAll('_', ' ');
 }
 
 /// One icon picker for the whole app: search by name, see the mark at the size
@@ -318,7 +309,8 @@ List<String> _search(String raw) {
   if (q.isEmpty) {
     return <String>[
       ...kCategoryIcons,
-      for (final String name in kIconSet.keys) 'md:$name',
+      for (final String name in kIconSet.keys)
+        if (!kCategoryIcons.contains(name)) 'md:$name',
     ];
   }
   final List<String> words = <String>[q];
@@ -339,6 +331,7 @@ List<String> _search(String raw) {
     }
   }
   for (final String name in kIconSet.keys) {
+    if (kCategoryIcons.contains(name)) continue;
     final String id = 'md:$name';
     if (hit(id)) {
       if (seen.add(id)) out.add(id);

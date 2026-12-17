@@ -319,6 +319,11 @@ class _EntryPageState extends State<EntryPage> {
   /// list can filter without rebuilding the sheet itself.
   final ValueNotifier<String> _catQuery = ValueNotifier<String>('');
 
+  /// Which parents are open in the category picker. Same behaviour as the
+  /// category screen in Settings: a parent starts closed, its arrow opens it,
+  /// and the row itself picks the parent.
+  final Set<String> _openCats = <String>{};
+
   List<Category> get _cats {
     final bool income = _type == 'in';
     // Only sub-categories can be picked. A main category is a heading in the
@@ -1630,37 +1635,86 @@ class _EntryPageState extends State<EntryPage> {
                       c.ar.contains(q),
                 )
                 .toList();
-      if (shown.isEmpty) continue;
       if (q.isEmpty) {
+        // The parent is a row he can pick, with a 40x40 arrow that opens and
+        // closes the sub-categories underneath it. The arrow's tap never
+        // reaches the row.
+        final bool open = _openCats.contains(main.id);
+        final bool onMain = main.id == _effectiveCategoryId;
         rows.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 12, 6, 4),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  categoryIcon(main.icon.isNotEmpty ? main.icon : main.id),
-                  size: 15,
-                  color: p.ink3,
-                ),
-                const SizedBox(width: 8),
-                // Arabic letters do not take the label's letter-spacing, and the
-                // heading is never upper-cased: it is his own category name.
-                Text(
-                  main.name(ar),
-                  style: MoneyText.base(
-                    p,
-                    size: 11,
-                    w: FontWeight.w700,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: ar ? 0 : 0.06,
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _categoryId = main.id;
+                _pickedManually = true;
+              });
+              Navigator.of(ctx).pop();
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 50,
+              padding: const EdgeInsets.only(left: 6, right: 2),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 24,
+                    child: Center(
+                      child: _catGlyph(
+                        p,
+                        main,
+                        color: onMain ? p.accentText : p.ink2,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      main.name(ar),
+                      style: MoneyText.base(
+                        p,
+                        size: 13.5,
+                        w: FontWeight.w700,
+                        color: onMain ? p.accentText : p.ink,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                  if (kids.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          if (!_openCats.remove(main.id))
+                            _openCats.add(main.id);
+                        });
+                        onChanged?.call();
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        child: AnimatedRotation(
+                          turns: open ? 0.25 : 0,
+                          duration: const Duration(milliseconds: 160),
+                          child: Icon(
+                            ar
+                                ? Icons.chevron_left_rounded
+                                : Icons.chevron_right_rounded,
+                            size: 18,
+                            color: p.ink3,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         );
+        if (!open) continue;
       }
+      if (shown.isEmpty) continue;
       for (final Category c in shown) {
         final bool on = c.id == _effectiveCategoryId;
         rows.add(
