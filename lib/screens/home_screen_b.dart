@@ -235,7 +235,7 @@ class HomeScreenB extends StatelessWidget {
       // to scroll clear of the button as well as of the dock. 212 cleared the
       // dock and left the last row of the accounts block behind the button.
       padding: EdgeInsets.only(
-        bottom: Space.bottomClear + bottomInset(context),
+        bottom: Space.cardGap + bottomInset(context),
       ),
       children: <Widget>[
         TopBar(

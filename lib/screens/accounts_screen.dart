@@ -162,7 +162,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
-        bottom: Space.bottomClear + bottomInset(context),
+        bottom: Space.cardGap + bottomInset(context),
       ),
       children: <Widget>[
         TopBar(
@@ -350,7 +350,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
           )
         else
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            // The floating add button sits on the trailing edge of this band at
+            // rest; the rows keep its width clear, so no amount and no bar ends
+            // under the circle.
+            padding: EdgeInsetsDirectional.only(
+              start: Space.page,
+              end: Space.page + 78,
+            ),
             child: Column(
               children: <Widget>[
                 for (final Goal g in _d.goals)
