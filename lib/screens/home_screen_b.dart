@@ -249,83 +249,93 @@ class HomeScreenB extends StatelessWidget {
         // and there is nothing on this screen to do. This is the door: it makes
         // the first account here, and it is gone the moment one exists.
         if (d.accounts.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.page, 2, Space.page, 12),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(Radii.panel),
-                border: Border.all(color: p.ring),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Icon(
-                        Icons.account_balance_wallet_rounded,
-                        size: 18,
-                        color: p.accentText,
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Text(
-                          t.noAccountsTitle,
-                          style: MoneyText.base(
-                            p,
-                            size: 14.5,
-                            w: FontWeight.w700,
-                            height: 1.2,
-                            tracking: 0,
+          Semantics(
+            // Its own node, with its own children: without the container the
+            // whole card was merged into the page node and a screen reader read
+            // one long line, with nothing to press.
+            container: true,
+            explicitChildNodes: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Space.page, 2, Space.page, 12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(Radii.panel),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.account_balance_wallet_rounded,
+                          size: 18,
+                          color: p.accentText,
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            t.noAccountsTitle,
+                            style: MoneyText.base(
+                              p,
+                              size: 14.5,
+                              w: FontWeight.w700,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    t.noAccountsBody,
-                    style: MoneyText.base(
-                      p,
-                      size: 12,
-                      w: FontWeight.w500,
-                      color: p.ink2,
-                      height: 1.45,
-                      tracking: 0,
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Semantics(
-                    button: true,
-                    label: t.addAccount,
-                    child: GestureDetector(
+                    const SizedBox(height: 8),
+                    Text(
+                      t.noAccountsBody,
+                      style: MoneyText.base(
+                        p,
+                        size: 12,
+                        w: FontWeight.w500,
+                        color: p.ink2,
+                        height: 1.45,
+                        tracking: 0,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: t.addAccount,
                       onTap: () => showAccountSheet(context, store: store),
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 11,
-                        ),
-                        decoration: BoxDecoration(
-                          color: kAccent,
-                          borderRadius: BorderRadius.circular(Radii.chip),
-                        ),
-                        child: Text(
-                          t.addAccount,
-                          style: MoneyText.base(
-                            p,
-                            size: 13,
-                            w: FontWeight.w700,
-                            color: Colors.white,
-                            height: 1.1,
-                            tracking: 0,
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        onTap: () => showAccountSheet(context, store: store),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            color: kAccent,
+                            borderRadius: BorderRadius.circular(Radii.chip),
+                          ),
+                          child: Text(
+                            t.addAccount,
+                            style: MoneyText.base(
+                              p,
+                              size: 13,
+                              w: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1.1,
+                              tracking: 0,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -639,6 +649,9 @@ class HomeScreenB extends StatelessWidget {
         CanvasSection(
           label: t.comingUp,
           trailing: t.bills,
+          // The add button floats over this band on the trailing edge; the link
+          // stays clear of it, in Arabic as well as in English.
+          reserveEnd: 78,
           onTrailing: () => onSelectTab(3),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

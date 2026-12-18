@@ -5,6 +5,7 @@
 /// Home now carries the door: a card that says there are no accounts yet and a
 /// button that opens the new-account form. It goes as soon as one exists.
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
@@ -129,5 +130,42 @@ void main() {
     await _pump(tester, store, lang: 'ar');
     expect(find.text('لسه مفيش حسابات'), findsOneWidget);
     expect(find.text('أضف حساب'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader finds the card and can press the button', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    final MoneyStore store = await _store(
+      _data(accounts: <Account>[]),
+    );
+    await _pump(tester, store);
+
+    // The card is its own node, and the button is a button with a name.
+    expect(find.bySemanticsLabel('No accounts yet'), findsOneWidget);
+    expect(find.bySemanticsLabel('Add account'), findsOneWidget);
+    final SemanticsNode node = tester.getSemantics(
+      find.bySemanticsLabel('Add account'),
+    );
+    expect(node.hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(
+      node.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+      reason: 'a screen reader can press it, not only read it',
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the Arabic card and button are named in Arabic', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle handle = tester.ensureSemantics();
+    final MoneyStore store = await _store(
+      _data(accounts: <Account>[]),
+    );
+    await _pump(tester, store, lang: 'ar');
+    expect(find.bySemanticsLabel('لسه مفيش حسابات'), findsOneWidget);
+    expect(find.bySemanticsLabel('أضف حساب'), findsOneWidget);
+    handle.dispose();
   });
 }
