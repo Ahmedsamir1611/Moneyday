@@ -278,7 +278,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           t.noEntriesHint,
                           style: MoneyText.base(
                             p,
-                            size: 12,
+                            size: 14,
                             color: p.ink2,
                             height: 1.5,
                             tracking: 0,
@@ -465,7 +465,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             t.selectAll,
                             style: MoneyText.base(
                               p,
-                              size: 12.5,
+                              size: 13,
                               w: FontWeight.w600,
                               color: p.accentText,
                               height: 1.2,

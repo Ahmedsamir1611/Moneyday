@@ -112,7 +112,7 @@ class TopBar extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 14,
                       color: p.ink3,
                       height: 1.1,
                     ),
@@ -266,7 +266,7 @@ class PillButton extends StatelessWidget {
                 label!,
                 style: MoneyText.base(
                   p,
-                  size: 12.5,
+                  size: 13,
                   w: FontWeight.w600,
                   height: 1,
                 ),
@@ -505,7 +505,7 @@ class HeroCard extends StatelessWidget {
               contextLine!,
               style: MoneyText.base(
                 p,
-                size: 11.5,
+                size: 14,
                 w: FontWeight.w500,
                 color: Colors.white.withValues(alpha: 0.74),
                 height: 1.2,
@@ -530,7 +530,7 @@ class HeroCard extends StatelessWidget {
               progressLabel!,
               style: MoneyText.base(
                 p,
-                size: 11,
+                size: 13,
                 w: FontWeight.w600,
                 color: Colors.white.withValues(alpha: 0.74),
                 height: 1.2,
@@ -569,7 +569,7 @@ class HeroCard extends StatelessWidget {
               warningLine!,
               style: MoneyText.base(
                 p,
-                size: 11.5,
+                size: 13,
                 w: FontWeight.w600,
                 color: const Color(0xFFFFD9D9),
                 height: 1.2,
@@ -596,7 +596,7 @@ class HeroCard extends StatelessWidget {
                   '$footValue $currency',
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.92),
                     height: 1.1,
@@ -810,7 +810,7 @@ class GoalTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     color: const Color(0xA6FFFFFF),
                     height: 1.1,
                     tracking: 0,
@@ -824,7 +824,7 @@ class GoalTile extends StatelessWidget {
                   '· ${(pct * 100).round()}%',
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     color: const Color(0xA6FFFFFF),
                     height: 1.1,
                     tracking: 0,
@@ -1236,7 +1236,7 @@ class MoneyRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     color: p.ink3,
                     height: 1.2,
                     tracking: 0,
@@ -1269,7 +1269,7 @@ class MoneyRow extends StatelessWidget {
                     note,
                     style: MoneyText.base(
                       p,
-                      size: 10.5,
+                      size: 13,
                       w: FontWeight.w600,
                       color: p.ink3,
                       height: 1.2,
@@ -1373,7 +1373,7 @@ class DonutCard extends StatelessWidget {
                           caption,
                           style: MoneyText.base(
                             p,
-                            size: 10,
+                            size: 14,
                             color: p.ink3,
                             height: 1.1,
                             tracking: 0,
@@ -1409,7 +1409,7 @@ class DonutCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: MoneyText.base(
                                   p,
-                                  size: 12.5,
+                                  size: 14,
                                   color: p.ink2,
                                   height: 1.2,
                                   tracking: 0,
@@ -1421,7 +1421,7 @@ class DonutCard extends StatelessWidget {
                               formatMoney(rows[i].value),
                               style: MoneyText.base(
                                 p,
-                                size: 12.5,
+                                size: 13,
                                 w: FontWeight.w600,
                                 height: 1.2,
                                 tracking: 0,
@@ -1437,7 +1437,7 @@ class DonutCard extends StatelessWidget {
                           caption,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 14,
                             color: p.ink3,
                             height: 1.3,
                             tracking: 0,
@@ -1804,7 +1804,7 @@ class PlaceholderBody extends StatelessWidget {
                 note,
                 style: MoneyText.base(
                   p,
-                  size: 12.5,
+                  size: 14,
                   color: p.ink3,
                   height: 1.45,
                   tracking: 0,
@@ -1879,7 +1879,7 @@ class CanvasSection extends StatelessWidget {
                       value!,
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 13,
                         w: FontWeight.w600,
                         color: valueColor,
                         height: 1.1,
@@ -1901,7 +1901,7 @@ class CanvasSection extends StatelessWidget {
                             style: onTrailing == null
                                 ? MoneyText.base(
                                     p,
-                                    size: 12,
+                                    size: 13,
                                     w: FontWeight.w600,
                                     color: p.ink3,
                                     height: 1.1,
@@ -2051,7 +2051,7 @@ class CategoryShareRow extends StatelessWidget {
                 trailing!,
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 14,
                   color: p.ink3,
                   height: 1.2,
                   tracking: 0,
@@ -2066,7 +2066,7 @@ class CategoryShareRow extends StatelessWidget {
               '${(share * 100).round()}%',
               style: MoneyText.base(
                 p,
-                size: 11.5,
+                size: 14,
                 color: p.ink3,
                 height: 1.2,
                 tracking: 0,
@@ -2557,7 +2557,7 @@ class DayStrip extends StatelessWidget {
               '${int.parse(day.split('-').last)}',
               style: MoneyText.base(
                 p,
-                size: 11,
+                size: 13,
                 w: day == today ? FontWeight.w700 : FontWeight.w600,
                 color: day == today ? Colors.white : p.ink2,
                 height: 1,
@@ -2787,7 +2787,7 @@ class ToastPill extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 13,
                             w: FontWeight.w600,
                             height: 1.2,
                             tracking: 0,
