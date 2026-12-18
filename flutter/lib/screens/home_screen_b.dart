@@ -35,6 +35,13 @@ bool _quickFired = false;
 /// hairlines straight on the canvas, so the page has a hierarchy instead of
 /// five equal cards. One split bar for the categories, quick actions with
 /// colour and Expense leading, and a context line under the big number.
+/// The quick actions' own colours in the light theme. The mint and the
+/// sky-blue they used read at 2.9 and 2.5 to 1 on their own 10% wash, under the
+/// 4.5 floor; these are the same hues, deep enough to read: 5.6, 6.0 and 5.3.
+const Color kActionIncomeLight = Color(0xFF0B6B4F);
+const Color kActionTransferLight = Color(0xFF5B3FC9);
+const Color kActionBudgetLight = Color(0xFF186B82);
+
 class HomeScreenB extends StatelessWidget {
   const HomeScreenB({
     super.key,
@@ -450,7 +457,11 @@ class HomeScreenB extends StatelessWidget {
           // the card shows: spending out of money he already had is not an
           // overrun. It speaks only when this period's spending is past this
           // period's income, and it names that difference.
-          warningLine: d.spent > d.income
+          // The line speaks only when there is something real to compare
+          // against: income recorded in the period, or a budget set. Spending
+          // money is not a failure, and a man who has just started has no
+          // income to be over.
+          warningLine: d.overrunSpeaks
               ? (d.income <= 0
                     // Nothing recorded as income is not a share of zero.
                     ? t.overNoIncome(
@@ -474,11 +485,17 @@ class HomeScreenB extends StatelessWidget {
             Icons.swap_horiz_rounded,
             Icons.pie_chart_rounded,
           ],
+          // The four actions carry their words in their own colour on a 10%
+          // wash of it. In the light theme the mint and the sky-blue read at
+          // 2.9 and 2.5 to 1 - under the 4.5 floor - so the light theme uses
+          // deeper versions of the same hues: 5.6 and 5.3 to 1, and the violet
+          // goes to 6.0. The dark theme keeps the bright ones, which are
+          // already well clear.
           hues: <Color>[
             kAccent,
-            p.pos,
-            const Color(0xFF7B5CF0),
-            const Color(0xFF3FA9C9),
+            p.bright ? kActionIncomeLight : p.pos,
+            p.bright ? kActionTransferLight : const Color(0xFF7B5CF0),
+            p.bright ? kActionBudgetLight : const Color(0xFF3FA9C9),
           ],
         ),
         CanvasSection(

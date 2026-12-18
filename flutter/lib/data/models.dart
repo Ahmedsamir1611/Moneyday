@@ -911,6 +911,13 @@ class MoneyData {
     return out.take(count).toList();
   }
 
+  /// Whether the over/under line under the balance has anything real to
+  /// compare against. Spending money is not a failure: with no income recorded
+  /// in the period and no budget set, there is nothing to be over, and a new
+  /// account must not be greeted with "over by" on its first day.
+  bool get overrunSpeaks =>
+      (income > 0 || budgetTotal > 0) && spent > income;
+
   double get income => monthEntries
       .where((Entry e) => e.isIncome)
       .fold<double>(0, (double a, Entry e) => a + e.amount);
