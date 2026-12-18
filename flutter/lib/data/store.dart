@@ -3863,7 +3863,7 @@ MoneyData demoData({bool ar = false}) {
       // explain; Adobe is paused, so it has one that is switched off.
       Bill(
         id: 'b1',
-        name: 'Internet',
+        name: ar ? 'إنترنت' : 'Internet',
         amount: 450,
         sub: true,
         day: 18,
@@ -3878,8 +3878,20 @@ MoneyData demoData({bool ar = false}) {
         paidMonths: <String>[m],
         accountId: 'a2',
       ),
-      Bill(id: 'b3', name: 'Gym', amount: 700, day: 27, accountId: 'a1'),
-      Bill(id: 'b4', name: 'Rent', amount: 6000, day: 1, accountId: 'a1'),
+      Bill(
+        id: 'b3',
+        name: ar ? 'جيم' : 'Gym',
+        amount: 700,
+        day: 27,
+        accountId: 'a1',
+      ),
+      Bill(
+        id: 'b4',
+        name: ar ? 'إيجار' : 'Rent',
+        amount: 6000,
+        day: 1,
+        accountId: 'a1',
+      ),
       Bill(
         id: 'b5',
         name: 'Adobe',
