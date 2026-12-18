@@ -276,7 +276,13 @@ class MonthBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Space.page),
       child: Row(
         children: <Widget>[
-          _nav(context, Icons.chevron_left_rounded, onPrev, p, t.prevMonthLabel),
+          _nav(
+            context,
+            Icons.chevron_left_rounded,
+            onPrev,
+            p,
+            t.prevMonthLabel,
+          ),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -294,7 +300,13 @@ class MonthBar extends StatelessWidget {
               ),
             ),
           ),
-          _nav(context, Icons.chevron_right_rounded, onNext, p, t.nextMonthLabel),
+          _nav(
+            context,
+            Icons.chevron_right_rounded,
+            onNext,
+            p,
+            t.nextMonthLabel,
+          ),
         ],
       ),
     );
@@ -313,14 +325,14 @@ class MonthBar extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: p.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: p.ring),
-        ),
-        alignment: Alignment.center,
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: p.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: p.ring),
+          ),
+          alignment: Alignment.center,
           child: Icon(icon, size: 20, color: p.ink2),
         ),
       ),
@@ -1815,6 +1827,7 @@ class CanvasSection extends StatelessWidget {
     this.value,
     this.valueColor,
     this.top = 32,
+    this.reserveEnd = 0,
   });
 
   final String label;
@@ -1829,6 +1842,12 @@ class CanvasSection extends StatelessWidget {
   /// same colour rule as every other change figure.
   final Color? valueColor;
   final double top;
+
+  /// Room kept free on the trailing edge for the add button, which floats over
+  /// the bottom of every screen on that side - the left in Arabic, the right in
+  /// English. A section that sits low enough to land under it passes the
+  /// button's width here, so its link is never under the button.
+  final double reserveEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -1865,33 +1884,36 @@ class CanvasSection extends StatelessWidget {
                   ),
                 if (trailing != null) ...<Widget>[
                   if (value != null) const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: onTrailing,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          trailing!,
-                          style: onTrailing == null
-                              ? MoneyText.base(
-                                  p,
-                                  size: 12,
-                                  w: FontWeight.w600,
-                                  color: p.ink3,
-                                  height: 1.1,
-                                  tracking: 0,
-                                )
-                              : MoneyText.link(p),
-                        ),
-                        if (onTrailing != null) ...<Widget>[
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 15,
-                            color: p.accentText,
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: reserveEnd),
+                    child: GestureDetector(
+                      onTap: onTrailing,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            trailing!,
+                            style: onTrailing == null
+                                ? MoneyText.base(
+                                    p,
+                                    size: 12,
+                                    w: FontWeight.w600,
+                                    color: p.ink3,
+                                    height: 1.1,
+                                    tracking: 0,
+                                  )
+                                : MoneyText.link(p),
                           ),
+                          if (onTrailing != null) ...<Widget>[
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 15,
+                              color: p.accentText,
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ],
