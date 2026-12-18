@@ -1395,15 +1395,21 @@ class _BalancesBlockState extends State<_BalancesBlock>
     final Palette p = widget.p;
     final MoneyStrings t = widget.t;
     final MoneyData d = widget.d;
-    final List<Account> accounts = d.balanceAccounts;
+    // One currency, one total. The donut used to sum every balance as a raw
+    // number and dress the result in the display currency, so a 100 USD account
+    // became 100 pounds and the ring printed a different total from the hero
+    // directly above it. A total is always per currency, because there is no
+    // rate here to make it anything else; the other currencies are named on the
+    // hero's own line, each with its own figure.
+    final List<Account> accounts = d.balanceAccounts
+        .where((Account a) => d.currencyOfAccount(a.id) == d.moneyCurrency)
+        .toList();
     final Map<String, double> money = <String, double>{
       for (final Account a in accounts)
         if (d.balanceOfAccount(a) != null) a.id: d.balanceOfAccount(a)!,
     };
-    final double total = money.values.fold<double>(
-      0,
-      (double a, double b) => a + b,
-    );
+    // The hero's own number, so the two cannot disagree.
+    final double total = d.totalBalance;
     // Largest balance first, an account holding nothing at the bottom, and the
     // ring follows the same order so the donut and the list read the same way
     // round.

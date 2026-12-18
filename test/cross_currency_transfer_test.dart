@@ -43,6 +43,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   _automationRule();
+  _oneTotalPerCurrency();
 
   test('200 pounds does not arrive as 200 dollars', () {
     final MoneyData d = _data(entries: <Entry>[_crossCurrencyTransfer()]);
@@ -121,6 +122,40 @@ void _automationRule() {
       d.accountsInCurrency('').length,
       3,
       reason: 'a message with no currency does not restrict the list',
+    );
+  });
+}
+
+/// One currency, one total. The donut and the hero print the same figure, and
+/// the foreign balance is named on its own line rather than summed in.
+void _oneTotalPerCurrency() {
+  test('the ring and the hero cannot print two totals for one currency', () {
+    final MoneyData d = _data(
+      entries: <Entry>[
+        Entry(
+          id: 'e-usd',
+          date: '2026-12-18',
+          amount: 100,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'usd',
+          month: '2026-12',
+        ),
+      ],
+    );
+    // The dollar account is not part of the pound total, and the pound total is
+    // the one figure both surfaces read.
+    final List<Account> ring = d.balanceAccounts
+        .where((Account a) => d.currencyOfAccount(a.id) == d.moneyCurrency)
+        .toList();
+    final double ringTotal =
+        ring.fold<double>(0, (double a, Account x) => a + (d.balanceOfAccount(x) ?? 0));
+    expect(ringTotal, d.totalBalance);
+    expect(ringTotal, 12300, reason: 'CIB 11,800 plus Cash 500, and no dollars');
+    expect(
+      d.otherMoneyCurrencies.map((MapEntry<String, double> e) => e.key).toList(),
+      <String>['USD'],
+      reason: 'the dollar balance is named on its own line, with its own code',
     );
   });
 }
