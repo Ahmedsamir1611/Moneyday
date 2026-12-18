@@ -1939,7 +1939,7 @@ class CategoryBar extends StatelessWidget {
     super.key,
     required this.values,
     required this.total,
-    this.height = 12,
+    this.height = 14,
     this.colors,
   });
   final List<double> values;
@@ -2503,77 +2503,81 @@ class DayStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
-    final double cellWidth = ar ? 48 : 40;
+    // Seven days, filling the card edge to edge. This was a horizontal list
+    // with fixed 40-point cells: it took its content's width, stopped short of
+    // the card's inner edge and dropped the seventh day.
+    final List<String> shown = days.take(7).toList();
     return SizedBox(
       height: 58,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
-        physics: const BouncingScrollPhysics(),
-        itemCount: days.length,
-        itemBuilder: (BuildContext context, int i) {
-          final String day = days[i];
-          return SizedBox(
-            width: cellWidth,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: <Widget>[
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _weekday(day),
-                    maxLines: 1,
-                    style: MoneyText.base(
-                      p,
-                      size: 9.5,
-                      w: FontWeight.w600,
-                      color: day == today ? p.accentText : p.ink3,
-                      height: 1.1,
-                      tracking: 0.02,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: day == today ? kAccent : Colors.transparent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      '${int.tryParse(day.substring(8)) ?? 1}',
-                      style: MoneyText.base(
-                        p,
-                        size: 11.5,
-                        w: day == today ? FontWeight.w700 : FontWeight.w500,
-                        color: day == today ? Colors.white : p.ink2,
-                        height: 1,
-                        tracking: 0,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  width: 4,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: dueDays.contains(day) ? p.neg : Colors.transparent,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < shown.length; i++)
+            Expanded(
+              child: KeyedSubtree(
+                key: ValueKey<String>('day-cell-$i'),
+                child: _cell(p, shown[i]),
+              ),
             ),
-          );
-        },
+        ],
       ),
     );
   }
 
+  Widget _cell(Palette p, String day) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      children: <Widget>[
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _weekday(day),
+            maxLines: 1,
+            style: MoneyText.base(
+              p,
+              size: 9.5,
+              w: FontWeight.w600,
+              color: day == today ? p.accentText : p.ink3,
+              height: 1.1,
+              tracking: 0.02,
+            ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: day == today ? kAccent : Colors.transparent,
+            shape: BoxShape.circle,
+          ),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              '${int.parse(day.split('-').last)}',
+              style: MoneyText.base(
+                p,
+                size: 11,
+                w: day == today ? FontWeight.w700 : FontWeight.w600,
+                color: day == today ? Colors.white : p.ink2,
+                height: 1,
+                tracking: 0,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          width: 4,
+          height: 4,
+          decoration: BoxDecoration(
+            color: dueDays.contains(day) ? p.neg : Colors.transparent,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ],
+    );
+  }
   String _weekday(String ymd) {
     final List<String> parts = ymd.split('-');
     final DateTime date = DateTime(
@@ -2584,6 +2588,8 @@ class DayStrip extends StatelessWidget {
     final int idx = date.weekday % 7; // DateTime: Mon=1 … Sun=7
     return (ar ? kWeekdaysAr : kWeekdaysEn)[idx];
   }
+
+
 }
 
 /// Two readings of the same data, as screen-level tabs: two labels over a
