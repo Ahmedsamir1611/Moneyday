@@ -594,6 +594,12 @@ class _EntryPageState extends State<EntryPage> {
                         style: MoneyText.base(
                           p,
                           size: 12,
+                          // Medium, not Regular: the hint carries Arabic
+                          // diacritics and letter pairs that Regular at 12pt on
+                          // the dark canvas lets the eye drop (آ reads as ا,
+                          // س as ض). The weight carries them without moving a
+                          // single line of layout.
+                          w: FontWeight.w500,
                           color: _keypad && _expr.isNotEmpty ? p.ink2 : p.ink3,
                           height: 1.4,
                           tracking: 0,

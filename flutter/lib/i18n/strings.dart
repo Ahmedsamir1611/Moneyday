@@ -200,11 +200,11 @@ class MoneyStrings {
     if (ar) {
       // Arabic counts in three bands: one, two, then the plural for 3 to 10,
       // and the singular again from 11. "7 يوم" is wrong; it is "7 أيام".
-      if (days == 1) return 'فاضل في الدورة يوم واحد، $perDay في اليوم';
-      if (days == 2) return 'يومين فاضلين في الدورة، $perDay في اليوم';
+      if (days == 1) return 'باقي في الدورة يوم واحد، $perDay في اليوم';
+      if (days == 2) return 'باقي في الدورة يومين، $perDay في اليوم';
       final int rest = days % 100;
       final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
-      return '$days $unit فاضلة في الدورة، $perDay في اليوم';
+      return 'باقي في الدورة $days $unit، $perDay في اليوم';
     }
     return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day of it';
   }
@@ -214,11 +214,11 @@ class MoneyStrings {
   /// spread, and a negative daily number is not advice.
   String daysLeftOnly(int days) {
     if (ar) {
-      if (days == 1) return 'فاضل في الدورة يوم واحد';
-      if (days == 2) return 'فاضلين في الدورة يومين';
+      if (days == 1) return 'باقي في الدورة يوم واحد';
+      if (days == 2) return 'باقي في الدورة يومين';
       final int rest = days % 100;
       final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
-      return 'فاضلة في الدورة $days $unit';
+      return 'باقي في الدورة $days $unit';
     }
     return '$days ${days == 1 ? 'day' : 'days'} left this cycle';
   }
@@ -1630,7 +1630,7 @@ class MoneyStrings {
   String get nextBatch =>
       ar ? 'الشاشة دي في الدفعة الجاية' : 'This screen comes in the next batch';
   String get demoNote => ar
-      ? 'بيانات تجريبية لحد ما نربط الـ API'
+      ? 'بيانات تجريبية لحد ما نربط حسابك'
       : 'Demo data until the API is wired';
 
   /// Said once, on the launch that removes the sample rows an earlier build
