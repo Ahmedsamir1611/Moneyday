@@ -10,6 +10,7 @@
 library;
 
 import '../i18n/strings.dart';
+import 'format.dart';
 import 'models.dart';
 
 /// What a row is called. A repayment onto a card has no merchant and no
@@ -33,6 +34,29 @@ String entryRowTitle(MoneyData d, Entry e, MoneyStrings t) {
   if (e.description.isNotEmpty) return e.description;
   if (e.isIncome) return t.income;
   return t.expense;
+}
+
+/// The account line under a row: which account the money moved in or out of,
+/// and, on a transfer, both ends of it.
+///
+/// One end is not the story. "CIB" under a transfer says where the money came
+/// from and leaves him guessing where it went, and the destination is on the
+/// entry already (`toAccountId`), so nothing has to be looked up to print it.
+/// When the two accounts hold different currencies the destination's currency
+/// is named too, because the figure on the row is the source account's and a
+/// bare number would be read as the wrong money.
+String entryAccountLine(MoneyData d, Entry e, MoneyStrings t) {
+  final String from = d.accountOf(e.accountId)?.name ?? '';
+  if (!e.isTransfer) return from;
+  final Account? to = d.accountOf(e.toAccountId);
+  if (to == null || to.name.isEmpty) return from;
+  final String fromCur = d.currencyOfAccount(e.accountId);
+  final String toCur = d.currencyOfAccount(e.toAccountId);
+  final String toName = toCur == fromCur
+      ? to.name
+      : '${to.name} (${currencyLabel(toCur, t.ar)})';
+  if (from.isEmpty) return toName;
+  return '$from \u2192 $toName';
 }
 
 /// Everything a row answers to: the words printed on it in both languages,
@@ -65,5 +89,8 @@ String entrySearchText(
     e.time,
     e.tags.join(' '),
     accountName,
+    // Both ends of a transfer, so the destination he can see is the
+    // destination he can type.
+    if (e.isTransfer) d.accountOf(e.toAccountId)?.name ?? '',
   ].join(' ').toLowerCase();
 }

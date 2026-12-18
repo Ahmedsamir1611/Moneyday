@@ -322,9 +322,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         leaving: _gone.containsKey(byDay[day]![i].id),
                         child: MoneyRow(
                           title: entryRowTitle(d, byDay[day]![i], t),
+                          // Both ends of a transfer: "CIB -> Cash", and the
+                          // second account's currency when the two differ. The
+                          // row used to name the source and stop, which left a
+                          // transfer looking like a spend out of one account.
                           sub: <String>[
                             byDay[day]![i].merchant,
-                            _accountName(d, byDay[day]![i].accountId),
+                            entryAccountLine(d, byDay[day]![i], t),
                             byDay[day]![i].time,
                           ].where((String s) => s.isNotEmpty).join(' · '),
                           // The unit, on every row: a display currency of USD
