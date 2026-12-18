@@ -1844,40 +1844,85 @@ class Dock extends StatelessWidget {
             children: <Widget>[
               for (int i = 0; i < labels.length; i++)
                 Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == index,
+                  child: _DockTab(
                     label: labels[i],
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(i),
-                      child: Center(
-                        child: Container(
-                          width: 46,
-                          height: 36,
-                          alignment: Alignment.center,
-                          // The chosen tab sits on a filled accent oval, the way
-                          // the bar he pointed at does it, and its icon is drawn
-                          // in white on top of that fill. The other tabs have
-                          // nothing behind them.
-                          decoration: i == index
-                              ? BoxDecoration(
-                                  color: kAccent,
-                                  borderRadius: BorderRadius.circular(999),
-                                )
-                              : null,
-                          child: Icon(
-                            icons[i],
-                            size: 24,
-                            color: i == index ? Colors.white : p.ink3,
-                          ),
-                        ),
-                      ),
-                    ),
+                    icon: icons[i],
+                    selected: i == index,
+                    ink: p.ink3,
+                    onTap: () => onChanged(i),
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One tab of the dock. The accent oval settles under the icon rather than
+/// appearing whole, and the tab gives a little under the finger, so a tap is
+/// answered before the next screen arrives. Both are short enough to be felt
+/// and not watched: nothing here delays the switch.
+class _DockTab extends StatefulWidget {
+  const _DockTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.ink,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color ink;
+  final VoidCallback onTap;
+
+  @override
+  State<_DockTab> createState() => _DockTabState();
+}
+
+class _DockTabState extends State<_DockTab> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: Center(
+          child: AnimatedScale(
+            scale: _down ? 0.9 : 1,
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              width: 46,
+              height: 36,
+              alignment: Alignment.center,
+              // The chosen tab sits on a filled accent oval, the way the bar he
+              // pointed at does it, and its icon is drawn in white on top of
+              // that fill. The other tabs have nothing behind them.
+              decoration: BoxDecoration(
+                color: widget.selected ? kAccent : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              duration: const Duration(milliseconds: 170),
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                widget.icon,
+                size: 24,
+                color: widget.selected ? Colors.white : widget.ink,
+              ),
+            ),
           ),
         ),
       ),
