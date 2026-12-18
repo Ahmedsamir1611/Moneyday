@@ -554,7 +554,8 @@ class _MoneydayAppState extends State<MoneydayApp>
             brightness: _store.lightTheme ? Brightness.light : Brightness.dark,
           ),
         ),
-        home: AnimatedBuilder(
+        home: _withReviewInsets(
+          AnimatedBuilder(
           animation: _store,
           builder: (BuildContext context, Widget? _) {
             // The lock comes before everything, including the gate: a locked app
@@ -638,29 +639,38 @@ class _MoneydayAppState extends State<MoneydayApp>
               },
               child: shell,
             );
-            if (_inset > 0 || _topInset > 0 || _textScale > 0) {
-              final MediaQueryData m = MediaQuery.of(context);
-              shell = MediaQuery(
-                data: m.copyWith(
-                  padding: m.padding.copyWith(
-                    bottom: _inset,
-                    top: _topInset > 0 ? _topInset : m.padding.top,
-                  ),
-                  viewPadding: m.viewPadding.copyWith(
-                    bottom: _inset,
-                    top: _topInset > 0 ? _topInset : m.viewPadding.top,
-                  ),
-                  textScaler: _textScale > 0
-                      ? TextScaler.linear(_textScale)
-                      : m.textScaler,
-                ),
-                child: shell,
-              );
-            }
             return shell;
           },
         ),
+        ),
       ),
+    );
+  }
+
+  /// Capture-only: applies ?inset=, ?topinset= and ?textscale= to every route,
+  /// the lock, the tour and the gate included. Inert unless the URL asks.
+  Widget _withReviewInsets(Widget child) {
+    if (_inset <= 0 && _topInset <= 0 && _textScale <= 0) return child;
+    return Builder(
+      builder: (BuildContext context) {
+        final MediaQueryData m = MediaQuery.of(context);
+        return MediaQuery(
+          data: m.copyWith(
+            padding: m.padding.copyWith(
+              bottom: _inset,
+              top: _topInset > 0 ? _topInset : m.padding.top,
+            ),
+            viewPadding: m.viewPadding.copyWith(
+              bottom: _inset,
+              top: _topInset > 0 ? _topInset : m.viewPadding.top,
+            ),
+            textScaler: _textScale > 0
+                ? TextScaler.linear(_textScale)
+                : m.textScaler,
+          ),
+          child: child,
+        );
+      },
     );
   }
 }
