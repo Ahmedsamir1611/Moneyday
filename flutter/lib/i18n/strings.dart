@@ -333,8 +333,9 @@ class MoneyStrings {
   // One subtitle per tab, under the tab's own name in the header.
   String get subBills =>
       ar ? 'فواتير واشتراكات انت ضفتها.' : 'Bills and subscriptions you added.';
-  String get subBudgets =>
-      ar ? 'حدود حددتها لكل تصنيف.' : 'Limits you set for each category.';
+  // Short enough to fit the header on one line at his phone's width: the
+  // longer sentence was cut off mid-word ("Limits you set for each c...").
+  String get subBudgets => ar ? 'حدود لكل تصنيف.' : 'Limits per category.';
   String get subAccounts =>
       ar ? 'كل حساب فيه كام.' : 'What each account holds.';
 
@@ -1416,6 +1417,22 @@ class MoneyStrings {
       : 'Opening balance plus everything you log gives the current balance.';
   String get openingBalance => ar ? 'الرصيد الافتتاحي' : 'Opening balance';
   String get addAccount => ar ? 'أضف حساب' : 'Add account';
+  /// When a bill starts and when it stops. A rent or a subscription has no end;
+  /// a loan or an installment plan runs a set number of months and then stops.
+  String get startsLabel => ar ? 'يبدأ' : 'Starts';
+  String get endsLabel => ar ? 'ينتهي' : 'Ends';
+  String get endsNever => ar ? 'مفيش نهاية' : 'No end';
+
+  /// A bill made before starts existed has no first period: it has always been
+  /// there, and it stays that way until he gives it one.
+  String get startsAlways => ar ? 'من الأول' : 'Since always';
+  String get endsAfter => ar ? 'بعد شهور' : 'After months';
+  String get endsOn => ar ? 'في تاريخ' : 'On a date';
+  String get monthsUnit => ar ? 'شهر' : 'months';
+  String billMonths(int n) => ar
+      ? (n == 1 ? 'شهر واحد' : (n == 2 ? 'شهرين' : '$n شهور'))
+      : (n == 1 ? '1 month' : '$n months');
+
 
   /// The first run on an empty account: Home said nothing about what to do,
   /// so the only way to make the first account was to find the Accounts tab.

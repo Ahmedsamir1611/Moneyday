@@ -40,6 +40,14 @@ bool reviewSignIn = false;
 /// Pushes the Settings page at startup, so a capture can show it without a tap.
 bool reviewSettings = false;
 
+/// Review only: a name to draw on the account card, and whether the badge is
+/// on, so a capture can show the card as he sees it rather than empty.
+String reviewProfileName = '';
+bool reviewVerified = false;
+
+/// Review only: open the name and phone editor on launch.
+bool reviewIdentity = false;
+
 /// Draws the app in this accent for a capture, instead of the saved one.
 String reviewAccent = '';
 

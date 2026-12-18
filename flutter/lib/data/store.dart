@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/tokens.dart';
 import '../review.dart';
+import 'account_scope.dart';
 import 'api.dart';
 import 'csv.dart';
 import 'models.dart';
@@ -62,6 +63,11 @@ class MoneyStore extends ChangeNotifier {
   /// The automation's banks: senders, apps, rules, switches and the account
   /// each one writes into. One entry per bank, as the page shows them.
   static const String kAuto = 'money-tracker.automation-banks.v1';
+
+  /// His name and phone as this device holds them. They are the device's own
+  /// record, not part of the account payload, so a refresh or a save cannot
+  /// overwrite them with an empty value from the server.
+  static const String kProfile = 'money-tracker.profile.v1';
 
   static const String kEmail = 'money-tracker.account-email.v1';
   static const String kVerified = 'money-tracker.account-verified.v1';
@@ -237,6 +243,72 @@ class MoneyStore extends ChangeNotifier {
     }
   }
 
+  /// Sets the device document aside when the account signing in is not the one
+  /// it came from, so no account ever inherits another's ledger.
+  ///
+  /// Returns null when the document may be merged (it is this account's, or it
+  /// was just set aside), or a sentence to show when the copy could not be
+  /// written - in which case nothing is cleared and nothing is merged.
+  Future<String?> scopeDocumentToAccount() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String account = accountEmail.trim().toLowerCase();
+    if (account.isEmpty) return null;
+    final String owner = prefs.getString(kDocOwner) ?? '';
+    final String lastAddress = prefs.getString(kEmail) ?? '';
+    final OwnerVerdict verdict = ownerVerdict(
+      stored: owner,
+      lastAddress: lastAddress,
+      account: account,
+      hasDocument: allKeys.any((String k) => prefs.getString(k) != null),
+    );
+    if (verdict == OwnerVerdict.same) return null;
+    if (verdict == OwnerVerdict.adopt) {
+      await prefs.setString(kDocOwner, account);
+      return null;
+    }
+    // Another account's document. Keep it whole, in its own key, and read it
+    // back before anything is removed: a copy that cannot be read is not a copy.
+    final Map<String, dynamic> held = <String, dynamic>{
+      for (final String key in allKeys)
+        if (prefs.getString(key) != null) key: prefs.getString(key),
+    };
+    final String from = (owner.isEmpty ? lastAddress : owner).toLowerCase();
+    final String stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+    final String stashKey = '$kStashPrefix$from.$stamp';
+    final String heldJson = jsonEncode(held);
+    if (held.isNotEmpty) {
+      await prefs.setString(stashKey, heldJson);
+      final String? back = prefs.getString(stashKey);
+      if (back == null || back != heldJson) {
+        return 'This phone holds another account\'s data and a copy of it could '
+            'not be written, so nothing was opened. Nothing was deleted.';
+      }
+      // A file as well, when this build can write one: the key survives a
+      // reinstall of the app's storage, the file survives the app.
+      await saveBackup('account-$from-$stamp.json', heldJson);
+      for (final String key in allKeys) {
+        await prefs.remove(key);
+      }
+    }
+    data = emptyData();
+    _profileName = '';
+    _profilePhone = '';
+    await prefs.remove(kProfile);
+    loaded = false;
+    demoPendingClear = false;
+    demoCleared = false;
+    serverRev = -1;
+    _lastRemote = <String, dynamic>{};
+    settingsChanged.clear();
+    await prefs.setString(kDocOwner, account);
+    notifyListeners();
+    return null;
+  }
+
   /// Reads the account's data and makes it this device's data. Read-only: it
   /// never writes to the account, so a load cannot change what is on the
   /// server. Returns null when the account answered, or what went wrong.
@@ -269,6 +341,15 @@ class MoneyStore extends ChangeNotifier {
       if (r.unreachable) return 'Could not reach the account.';
       return r.message ?? 'Could not read the account.';
     }
+    // Whose document is this device holding? A phone that already carries one
+    // account's ledger must not hand it to a different account that signs in
+    // here: the old document is set aside, never deleted, and this account
+    // starts empty.
+    final String? scopeError = await scopeDocumentToAccount();
+    if (scopeError != null) {
+      notifyListeners();
+      return scopeError;
+    }
     final dynamic raw = r.payload!['data'];
     // The server keys are the prefixed ones ("money-tracker.accounts.v1") and
     // everything here works in the short names. This used to decode them under
@@ -294,6 +375,9 @@ class MoneyStore extends ChangeNotifier {
     final String keptPeriod = data.month;
     final bool wasLoaded = loaded;
     data = fromPayload(merged);
+    // The account's payload has no name and no phone in it; the device's own
+    // record is what fills them, so a refresh cannot empty them.
+    _applyProfile();
     if (wasLoaded && keptPeriod.isNotEmpty) data.month = keptPeriod;
     serverRev = r.rev;
     // The badge is the account's own record, never the ledger's settings: a
@@ -822,6 +906,11 @@ class MoneyStore extends ChangeNotifier {
   /// the field, and a value he types is what the app shows from then on.
   Future<void> setProfile({String? name, String? phone}) async {
     data.settings = data.settings.copyWith(name: name, phone: phone);
+    // Kept on the device in its own key as well as in settings: the settings
+    // payload is the account's, and it carries neither field, so without this
+    // a refresh or a relaunch read back as empty and the save looked lost.
+    _profileName = name ?? _profileName;
+    _profilePhone = phone ?? _profilePhone;
     // A name he typed here is a change of his, so it travels to the account.
     settingsChanged.add('name');
     settingsChanged.add('phone');
@@ -976,6 +1065,22 @@ class MoneyStore extends ChangeNotifier {
       }
       usingDemoData = false;
     }
+    // His name and phone live in their own key on the device; settings carries
+    // neither, so they are read here and put back into the data.
+    final String? profileRaw = prefs.getString(kProfile);
+    if (profileRaw != null && profileRaw.isNotEmpty) {
+      try {
+        final dynamic j = jsonDecode(profileRaw);
+        if (j is Map<String, dynamic>) {
+          _profileName = '${j['name'] ?? ''}';
+          _profilePhone = '${j['phone'] ?? ''}';
+        }
+      } catch (_) {
+        // A blob this build cannot read leaves the profile empty rather than
+        // guessing at it.
+      }
+    }
+    _applyProfile();
     accountToken = prefs.getString(kToken) ?? '';
     accountEmail = prefs.getString(kEmail) ?? '';
     accountVerified = prefs.getBool(kVerified) ?? false;
@@ -1402,6 +1507,13 @@ class MoneyStore extends ChangeNotifier {
 
   Future<void> signOut() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    // What happens to the ledger on this phone is decided here, not left to be
+    // inherited: it stays, and it is marked as the account it came from, so a
+    // different account signing in next sets it aside instead of taking it.
+    if ((prefs.getString(kDocOwner) ?? '').isEmpty &&
+        accountEmail.trim().isNotEmpty) {
+      await prefs.setString(kDocOwner, accountEmail.trim().toLowerCase());
+    }
     await prefs.remove(kToken);
     await prefs.remove(kSession);
     await prefs.remove(kEmail);
@@ -1431,6 +1543,22 @@ class MoneyStore extends ChangeNotifier {
   /// and a failed push is retried by the next save or the next sign-in.
   Timer? _pushTimer;
   String lastSyncError = '';
+
+  /// His name and phone, as typed here. Read back at launch and after every
+  /// account read, so nothing the server returns can empty them.
+  String _profileName = '';
+  String _profilePhone = '';
+
+  /// Puts the device's own name and phone back into settings. Called after
+  /// every payload is parsed into the data, and from the launch read.
+  void applyDeviceProfile() => _applyProfile();
+
+  void _applyProfile() {
+    data.settings = data.settings.copyWith(
+      name: _profileName,
+      phone: _profilePhone,
+    );
+  }
 
   /// Where the background write stands. Nothing draws a spinner from this on
   /// every save; the screens use it to say when they last matched the server.
@@ -1594,6 +1722,13 @@ class MoneyStore extends ChangeNotifier {
     await prefs.setString(kSms, jsonEncode(sms.toJson()));
     await prefs.setString(kAuto, jsonEncode(auto.toJson()));
     await prefs.setString(kDemo, usingDemoData ? '1' : '0');
+    await prefs.setString(
+      kProfile,
+      jsonEncode(<String, String>{
+        'name': _profileName,
+        'phone': _profilePhone,
+      }),
+    );
     _paidMarksReported = true;
     syncState = 'saved locally';
   }

@@ -161,7 +161,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: 430 + bottomInset(context)),
+      padding: EdgeInsets.only(
+        bottom: Space.cardGap + bottomInset(context),
+      ),
       children: <Widget>[
         TopBar(
           title: t.accounts,
@@ -232,6 +234,18 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   style: MoneyText.label(p),
                 ),
               ),
+              // Transfer lives here rather than as a full-width button at the
+              // end of the list: a wide action under a floating button is a
+              // button half covered. Two links, one weight, neither of them the
+              // screen's primary action.
+              if (accounts.length > 1) ...<Widget>[
+                GestureDetector(
+                  onTap: () =>
+                      showEntryPage(context, store: widget.store, type: 'xfer'),
+                  child: Text(t.transferTitle, style: MoneyText.link(p)),
+                ),
+                const SizedBox(width: 16),
+              ],
               GestureDetector(
                 onTap: () => _openAccount(null),
                 child: Text(t.addAccount, style: MoneyText.link(p)),
@@ -298,41 +312,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
               ],
             ),
           ),
-        if (accounts.length > 1)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.page, 16, Space.page, 0),
-            child: GestureDetector(
-              onTap: () =>
-                  showEntryPage(context, store: widget.store, type: 'xfer'),
-              child: Container(
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: p.ring),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Icon(Icons.swap_horiz_rounded, size: 18, color: p.ink2),
-                    const SizedBox(width: 8),
-                    Text(
-                      t.transfer,
-                      style: MoneyText.base(
-                        p,
-                        size: 13.5,
-                        w: FontWeight.w600,
-                        color: p.ink2,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         const SizedBox(height: 22),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page),
@@ -341,9 +320,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
               Expanded(
                 child: Text(t.goal.toUpperCase(), style: MoneyText.label(p)),
               ),
-              GestureDetector(
-                onTap: () => _openGoal(null),
-                child: Text(t.addGoal, style: MoneyText.link(p)),
+              // The floating add button sits on this trailing edge at the
+              // bottom of the list; the link keeps its width clear so it is
+              // never half under the circle.
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 78),
+                child: GestureDetector(
+                  onTap: () => _openGoal(null),
+                  child: Text(t.addGoal, style: MoneyText.link(p)),
+                ),
               ),
             ],
           ),
@@ -365,7 +350,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
           )
         else
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            // The floating add button sits on the trailing edge of this band at
+            // rest; the rows keep its width clear, so no amount and no bar ends
+            // under the circle.
+            padding: EdgeInsetsDirectional.only(
+              start: Space.page,
+              end: Space.page + 78,
+            ),
             child: Column(
               children: <Widget>[
                 for (final Goal g in _d.goals)

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/store.dart';
-import '../screens/profile_page.dart';
 import '../screens/settings_page.dart';
 import '../data/format.dart';
 import 'motion.dart';
@@ -186,7 +185,7 @@ class ProfileButton extends StatelessWidget {
         child: GestureDetector(
           onTap: store == null
               ? null
-              : () => showProfilePage(context, store: store),
+              : () => showSettingsPage(context, store: store),
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 42,
@@ -2467,7 +2466,7 @@ class _LinePainter extends CustomPainter {
     if (t >= 1) return full;
     final Path out = Path();
     for (final dynamic m in full.computeMetrics()) {
-      out.addPath(m.extractPath(0, (m.length as double) * t), Offset.zero);
+      out.addPath(m.extractPath(0.0, m.length * t), Offset.zero);
     }
     return out;
   }

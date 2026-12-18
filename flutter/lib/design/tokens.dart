@@ -139,6 +139,18 @@ class Space {
   static const double s6 = 32;
   static const double page = 18; // --pad-page
   static const double cardGap = 16; // --gap-card
+
+  /// What the bottom of a list has to clear: the dock (90) plus the add button
+  /// above it (56) plus one gap. It was 430, which left a band of empty screen
+  /// taller than a card on every screen; the button also hides while the list
+  /// moves, so the clearance is for the state it is in when the list stops.
+  static const double bottomClear = 162;
+
+  /// The band the dock and the add button own at the bottom of every screen:
+  /// the dock's 90 plus the button's 56 plus one gap. A scrolling screen keeps
+  /// its viewport above this, so no amount, link or row can end up under the
+  /// button at rest, whichever block happens to land there.
+  static const double dockBand = 154;
 }
 
 /// The canvas gradient: one linear base plus two radial glows, the same layers

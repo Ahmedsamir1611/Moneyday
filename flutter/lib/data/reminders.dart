@@ -251,6 +251,8 @@ class Reminders {
     int slot = 0;
     for (final Bill b in bills) {
       if (b.paused || b.skippedMonth == month || b.isPaidFor(month)) continue;
+      // A bill that has not started, or has ended, says nothing at all.
+      if (!b.activeIn(month)) continue;
       final String due = b.dueIn(month);
       final DateTime dueDay = DateTime(
         int.parse(due.substring(0, 4)),

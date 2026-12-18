@@ -308,7 +308,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: 430 + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.cardGap + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.analysis,
@@ -325,7 +325,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        MonthBar(label: monthLabel(d.month, ar: ar)),
+        MonthBar(
+          // The label describes the period the numbers describe. It read the
+          // calendar month ("November 2026") over a 25 Nov - 24 Dec period, and
+          // the arrows had no handler, so the screen could not move either.
+          label: periodLabel(d.month, d.settings.monthStart, ar: ar),
+          onPrev: () => widget.store.shiftMonth(-1),
+          onNext: () => widget.store.shiftMonth(1),
+        ),
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page),

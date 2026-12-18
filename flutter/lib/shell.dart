@@ -151,20 +151,31 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                 notificationPredicate: (ScrollNotification n) =>
                                     n.depth == 0,
                                 onRefresh: _pullFromAccount,
-                                child: IndexedStack(
-                                  index: _tab,
-                                  children: <Widget>[
-                                    HomeScreenB(
-                                      store: widget.store,
-                                      onOpenActivity: () => _goTo(1),
-                                      onSelectTab: _goTo,
-                                    ),
-                                    ActivityScreen(store: widget.store),
-                                    AnalysisScreen(store: widget.store),
-                                    BillsScreen(store: widget.store),
-                                    BudgetScreen(store: widget.store),
-                                    AccountsScreen(store: widget.store),
-                                  ],
+                                // The dock and the add button own a band at
+                                // the bottom of every screen. The screens end
+                                // above it, so no amount, link or row can sit
+                                // under the button at rest - which is what
+                                // happened on Home's rows and Activity's due
+                                // notes before this.
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: Space.dockBand,
+                                  ),
+                                  child: IndexedStack(
+                                    index: _tab,
+                                    children: <Widget>[
+                                      HomeScreenB(
+                                        store: widget.store,
+                                        onOpenActivity: () => _goTo(1),
+                                        onSelectTab: _goTo,
+                                      ),
+                                      ActivityScreen(store: widget.store),
+                                      AnalysisScreen(store: widget.store),
+                                      BillsScreen(store: widget.store),
+                                      BudgetScreen(store: widget.store),
+                                      AccountsScreen(store: widget.store),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

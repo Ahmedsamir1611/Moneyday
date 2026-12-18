@@ -150,7 +150,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(
-            bottom: 430 + bottomInset(context) + (_selecting ? 84 : 0),
+            bottom: Space.cardGap + bottomInset(context) + (_selecting ? 84 : 0),
           ),
           children: <Widget>[
             TopBar(

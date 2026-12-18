@@ -481,11 +481,22 @@ class Bill {
     this.paused = false,
     this.accountId = '',
     this.categoryId = '',
+    this.startMonth = '',
+    this.endMonth = '',
   });
   final String id;
   final String name;
   final double amount;
   final bool sub;
+
+  /// The period this bill starts in, `yyyy-MM`. Empty means "no start": every
+  /// bill made before this existed keeps firing as it always did.
+  final String startMonth;
+
+  /// The last period this bill falls due in, `yyyy-MM`. Empty means no end.
+  /// When it is past, the bill stops reminding and stops appearing in Coming
+  /// up; it is not deleted and its history stays.
+  final String endMonth;
 
   /// Day of the month the bill falls due, clamped to short months.
   final int day;
@@ -502,6 +513,22 @@ class Bill {
   final String categoryId;
 
   bool isPaidFor(String month) => paidMonths.contains(month);
+
+  /// Whether this bill falls due at all in [month] (`yyyy-MM`). Both ends are
+  /// honoured: a bill that starts next month is not due this one, and a plan
+  /// that ran twelve months is finished after the twelfth.
+  bool activeIn(String month) {
+    if (month.isEmpty) return true;
+    if (startMonth.isNotEmpty && month.compareTo(startMonth) < 0) return false;
+    if (endMonth.isNotEmpty && month.compareTo(endMonth) > 0) return false;
+    return true;
+  }
+
+  /// True once the window has closed: no more reminders, no more Coming up.
+  bool endedBy(String today) {
+    if (endMonth.isEmpty || today.length < 7) return false;
+    return today.substring(0, 7).compareTo(endMonth) > 0;
+  }
 
   /// The web app's row for a bill: `[id, name, amount, day, account, sub,
   /// paid months, paused, keys]`, with the paid months joined by `|`.
@@ -534,6 +561,8 @@ class Bill {
     String? skippedMonth,
     double? amount,
     String? categoryId,
+    String? startMonth,
+    String? endMonth,
   }) => Bill(
     id: id,
     name: name,
@@ -545,6 +574,8 @@ class Bill {
     paused: paused ?? this.paused,
     accountId: accountId,
     categoryId: categoryId ?? this.categoryId,
+    startMonth: startMonth ?? this.startMonth,
+    endMonth: endMonth ?? this.endMonth,
   );
 
   /// The due date inside [month], never past the end of a short month.
@@ -558,18 +589,26 @@ class Bill {
   }
 
   /// The next time this bill falls due, on or after [today] (`yyyy-MM-dd`).
+  /// Empty when its window has closed or has not opened yet.
   String nextDue(String today) {
-    final String month = today.substring(0, 7);
-    final String here = dueIn(month);
-    if (here.compareTo(today) >= 0) return here;
-    final List<String> p = month.split('-');
-    int y = int.parse(p.first);
-    int m = int.parse(p.last) + 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
+    String month = today.substring(0, 7);
+    if (startMonth.isNotEmpty && month.compareTo(startMonth) < 0) {
+      month = startMonth;
     }
-    return dueIn('$y-${m.toString().padLeft(2, '0')}');
+    for (int guard = 0; guard < 240; guard++) {
+      if (!activeIn(month)) return '';
+      final String here = dueIn(month);
+      if (here.compareTo(today) >= 0) return here;
+      final List<String> p = month.split('-');
+      int y = int.parse(p.first);
+      int m = int.parse(p.last) + 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      month = '$y-${m.toString().padLeft(2, '0')}';
+    }
+    return '';
   }
 
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
@@ -585,6 +624,8 @@ class Bill {
     paused: _bool(j['pz']),
     accountId: _str(j['ac']),
     categoryId: _str(j['cat']),
+    startMonth: _str(j['st']),
+    endMonth: _str(j['en']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -598,6 +639,8 @@ class Bill {
     if (paused) 'pz': true,
     if (accountId.isNotEmpty) 'ac': accountId,
     if (categoryId.isNotEmpty) 'cat': categoryId,
+    if (startMonth.isNotEmpty) 'st': startMonth,
+    if (endMonth.isNotEmpty) 'en': endMonth,
   };
 }
 
