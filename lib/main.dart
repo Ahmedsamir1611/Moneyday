@@ -176,6 +176,9 @@ class _MoneydayAppState extends State<MoneydayApp>
     // grace period and it asks again, a glance at another app and it does not.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)
       appLock.onPaused();
+    // Coming back to the front is when a bank message that arrived while the
+    // app was closed can become an entry: there is no background reader.
+    if (state == AppLifecycleState.resumed) _store.readSmsNow();
   }
 
   @override

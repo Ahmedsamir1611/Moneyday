@@ -2481,6 +2481,34 @@ class MoneyStore extends ChangeNotifier {
   /// message it cannot read is held, with the reader's own reason, until he
   /// teaches it. A sender never seen before makes its own account, named from
   /// the message, so the Accounts list and this page show one model.
+  /// When the app last read the phone's messages on its own. Null until it has.
+  DateTime? lastAutoRead;
+
+  /// Reads the senders he allowed and records what is new.
+  ///
+  /// There is no background reader in this app: Android would need a broadcast
+  /// receiver and a foreground service, and the phone's own battery rules make
+  /// that unreliable. So this runs when the app comes to the front, which is
+  /// the moment a message he received while the app was closed can become an
+  /// entry. It is the same ingest the manual import uses, so nothing can be
+  /// written here that the review screen would not have written.
+  Future<int> readSmsNow() async {
+    if (!SmsInbox.granted) return 0;
+    final List<String> senders = <String>[
+      for (final AutoBank b in auto.banks)
+        if (b.sms && b.accountId.isNotEmpty) ...b.senders,
+    ];
+    if (senders.isEmpty) return 0;
+    final List<SmsMessage> got = await SmsInbox.readNow(
+      senders: senders,
+      since: sms.armedAt,
+    );
+    lastAutoRead = DateTime.now();
+    if (got.isEmpty) return 0;
+    final SmsIngestReport report = await ingestSms(got);
+    return report.written;
+  }
+
   Future<SmsIngestReport> ingestSms(
     List<SmsMessage> messages, {
     bool fromInbox = false,

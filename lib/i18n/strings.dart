@@ -441,6 +441,12 @@ class MoneyStrings {
   String get smsEnable => ar ? 'اسمح' : 'Allow';
   String get smsReading => ar ? 'بيقرا...' : 'Reading...';
   String get smsNever => ar ? 'لسه مقرتش' : 'Not checked yet';
+
+  /// The truth about when the phone is read. There is no background reader, so
+  /// the page says so rather than letting a switch on a screen imply one.
+  String get smsReadsWhenOpen => ar
+      ? 'بيقرأ الرسايل الجديدة كل مرة ترجع للتطبيق. مفيش قراءة والتطبيق مقفول.'
+      : 'New messages are read each time you come back to the app. Nothing is read while it is closed.';
   String smsLastCheck(String when) =>
       ar ? 'آخر قراءة $when' : 'Last check $when';
 

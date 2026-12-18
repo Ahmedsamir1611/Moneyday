@@ -1209,6 +1209,21 @@ class _AutomationPageState extends State<_AutomationPage> {
                     tracking: 0,
                   ),
                 ),
+                const SizedBox(height: 4),
+                // When the phone is read, in his words. The switch above turns
+                // recording on; it does not turn on a background reader, and
+                // saying so is the difference between a feature and a claim.
+                Text(
+                  t.smsReadsWhenOpen,
+                  style: MoneyText.base(
+                    p,
+                    size: 10.5,
+                    w: FontWeight.w500,
+                    color: p.ink3,
+                    height: 1.3,
+                    tracking: 0,
+                  ),
+                ),
                 if (last != null) ...<Widget>[
                   const SizedBox(height: 2),
                   // What the phone actually said about the last read: refused,
