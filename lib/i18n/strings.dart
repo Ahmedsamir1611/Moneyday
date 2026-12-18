@@ -1455,6 +1455,12 @@ class MoneyStrings {
       : 'A bill is paid from an account in its own currency ($currency).';
 
   /// Spending in another currency, said in words rather than left out.
+  /// The budget screen counts one currency. Money spent in another one under
+  /// a budgeted category is named here, never folded in and never dropped.
+  String budgetOtherCurrency(String figures) => ar
+      ? 'فيه كمان $figures اتصرفوا الشهر ده في فئات ليها ميزانية، ومش محسوبين فيها.'
+      : 'Another $figures was spent this month in budgeted categories, and is not counted in the budget.';
+
   String plusSpent(String figure) =>
       ar ? 'وكمان $figure' : 'plus $figure';
 

@@ -493,9 +493,9 @@ class HomeScreenB extends StatelessWidget {
                 ? (d.income <= 0
                       // Nothing recorded as income is not a share of zero.
                       ? t.overNoIncome(
-                          '${formatMoney(d.spent - d.income)} ${t.currency}',
+                          '${formatMoney(d.spent - d.income)} ${currencyLabel(d.moneyCurrency, ar)}',
                         )
-                      : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
+                      : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${currencyLabel(d.moneyCurrency, ar)}')}')
                 : null,
             cells: <MapEntry<String, String>>[
               MapEntry<String, String>(t.income, formatMoney(d.income)),
@@ -610,7 +610,7 @@ class HomeScreenB extends StatelessWidget {
                           ),
                           color: d.budgetSpent > d.budgetTotal ? p.neg : null,
                           sub:
-                              '${t.currency} · ${t.insightDaysLeft(d.daysLeft)}',
+                              '${currencyLabel(d.moneyCurrency, ar)} · ${t.insightDaysLeft(d.daysLeft)}',
                         ),
                       ),
                       Container(
@@ -1520,8 +1520,8 @@ class _BalancesBlockState extends State<_BalancesBlock>
                             const SizedBox(height: 1),
                             Text(
                               chosen == null
-                                  ? t.currency
-                                  : '${t.currency} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
+                                  ? currencyLabel(widget.d.moneyCurrency, widget.ar)
+                                  : '${currencyLabel(widget.d.moneyCurrency, widget.ar)} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
                               style: MoneyText.base(
                                 p,
                                 size: 9.5,

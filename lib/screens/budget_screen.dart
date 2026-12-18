@@ -254,14 +254,41 @@ class _BudgetScreenState extends State<BudgetScreen> {
           _BudgetHero(
             label: left < 0 ? t.overBy : t.leftToSpend,
             value: formatMoney(left.abs()),
-            currency: t.currency,
+            // The currency the figures are actually in, not a fixed EGP: a
+            // display setting of USD used to leave every one of these labelled
+            // in pounds.
+            currency: currencyLabel(d.moneyCurrency, ar),
             ratio: total <= 0 ? 0 : spentInBudgeted / total,
             budgetedLabel: t.budgeted,
-            budgetedValue: '${formatMoney(total)} ${t.currency}',
+            budgetedValue:
+                '${formatMoney(total)} ${currencyLabel(d.moneyCurrency, ar)}',
             spentLabel: t.spent,
-            spentValue: '${formatMoney(spentInBudgeted)} ${t.currency}',
+            spentValue:
+                '${formatMoney(spentInBudgeted)} ${currencyLabel(d.moneyCurrency, ar)}',
             negative: left < 0,
             ar: ar,
+          ),
+        // A budget is one currency. Spending in another one under a budgeted
+        // category is named here rather than silently missing from the spend.
+        if (total > 0 && d.budgetSpendInOtherCurrencies.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, 12),
+            child: Text(
+              t.budgetOtherCurrency(
+                <String>[
+                  for (final MapEntry<String, double> o
+                      in d.budgetSpendInOtherCurrencies)
+                    '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
+                ].join(' · '),
+              ),
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                color: p.ink3,
+                height: 1.35,
+                tracking: 0,
+              ),
+            ),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),

@@ -829,15 +829,44 @@ class MoneyData {
   /// This period's rows in the currency the money is in. A display currency no
   /// account is held in used to empty this list, which zeroed the hero and hid
   /// the where-it-went block.
-  bool _inMoneyCurrency(Entry e) =>
-      currencyOfAccount(e.accountId) == moneyCurrency;
+  bool _inCurrency(Entry e, String currency) =>
+      currencyOfAccount(e.accountId) == currency;
 
-  List<Entry> get monthEntries => entries
+  /// This period's entries filed against accounts held in [currency]. One
+  /// place decides what a period holds, so every total built on it is in one
+  /// currency and no figure crosses a currency boundary.
+  List<Entry> _periodEntries(String currency) => entries
       .where(
         (Entry e) =>
-            inPeriod(month, e) && !e.isTransfer && _inMoneyCurrency(e),
+            inPeriod(month, e) && !e.isTransfer && _inCurrency(e, currency),
       )
       .toList();
+
+  List<Entry> get monthEntries => _periodEntries(moneyCurrency);
+
+  /// Spending this period under a category that carries a budget, in a
+  /// currency the budget screen is not counting. The budget is one currency,
+  /// so this money is not folded into it - and it is not dropped in silence
+  /// either: the screen names it.
+  List<MapEntry<String, double>> get budgetSpendInOtherCurrencies {
+    final Map<String, double> by = <String, double>{};
+    for (final Entry e in entries) {
+      if (!inPeriod(month, e) || e.isTransfer || e.isIncome) continue;
+      final String cur = currencyOfAccount(e.accountId);
+      if (cur == moneyCurrency) continue;
+      if (!_underABudget(e.categoryId)) continue;
+      by[cur] = (by[cur] ?? 0) + e.amount;
+    }
+    final List<MapEntry<String, double>> out = <MapEntry<String, double>>[
+      for (final MapEntry<String, double> e in by.entries)
+        if (e.value > 0.0001) e,
+    ];
+    out.sort(
+      (MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.compareTo(a.value),
+    );
+    return out;
+  }
 
   /// The first and last day of the period he is looking at.
   DateTime get periodStart => periodStartOf(month, monthStart);
@@ -900,7 +929,7 @@ class MoneyData {
   /// spent while the money is sitting under its own children.
   double get budgetSpent {
     double spent = 0;
-    for (final Entry e in monthEntries) {
+    for (final Entry e in _periodEntries(moneyCurrency)) {
       if (e.isIncome) continue;
       if (!_underABudget(e.categoryId)) continue;
       spent += e.amount;

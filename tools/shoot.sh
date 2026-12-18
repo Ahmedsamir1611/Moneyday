@@ -12,7 +12,7 @@ while [ $# -gt 0 ]; do
   NAME=$1; Q=$2; shift 2
   PROF=$(mktemp -d)
   google-chrome --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
-    --user-data-dir="$PROF" --window-size=390,844 --force-device-scale-factor=2 \
+    --user-data-dir="$PROF" --window-size=364,2200 --force-device-scale-factor=2 \
     --virtual-time-budget=12000 --run-all-compositor-stages-before-draw \
     --screenshot="/downloads/$NAME.png" "http://localhost:$PORT/?$Q" >/tmp/chrome.log 2>&1
   echo "$NAME $(stat -c%s /downloads/$NAME.png 2>/dev/null || echo MISSING)"

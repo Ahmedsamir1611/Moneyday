@@ -376,6 +376,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     p: p,
                     t: t,
                     ar: ar,
+                    // A goal is a plan in the money he has, so the card says
+                    // which currency its figures are in - the same one the
+                    // sheet that made it named.
+                    currency: currencyLabel(_d.moneyCurrency, ar),
                     onTap: () => _openGoal(g),
                   ),
               ],
@@ -1941,6 +1945,7 @@ class _GoalRow extends StatelessWidget {
     required this.p,
     required this.t,
     required this.ar,
+    required this.currency,
     required this.onTap,
   });
 
@@ -1948,6 +1953,7 @@ class _GoalRow extends StatelessWidget {
   final Palette p;
   final MoneyStrings t;
   final bool ar;
+  final String currency;
   final VoidCallback onTap;
 
   @override
@@ -2009,7 +2015,7 @@ class _GoalRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      formatMoney(goal.target),
+                      '${formatMoney(goal.target)} $currency',
                       style: MoneyText.base(
                         p,
                         size: 12.5,
