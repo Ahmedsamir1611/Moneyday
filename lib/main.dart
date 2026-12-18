@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -17,6 +18,7 @@ import 'data/auto_notice.dart';
 import 'data/reminders.dart';
 import 'data/sms_inbox.dart';
 import 'data/store.dart';
+import 'data/supabase.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'i18n/strings.dart';
@@ -113,6 +115,9 @@ Future<void> main() async {
   reviewSelectFirst = q['select'] == '1';
   reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
+  // The account's client, started once. It tolerates having no network: the
+  // app opens on the cache either way.
+  unawaited(startSupabase());
   runApp(
     MoneydayApp(
       palette: (q['theme'] ?? savedTheme) == 'light'
@@ -241,6 +246,13 @@ class _MoneydayAppState extends State<MoneydayApp>
       setState(() => _onboarded = reviewNoTour || (seen && !reviewOnboard));
     });
     _store.load().then((_) async {
+      // The account's database, when there is a session. The cache is already
+      // what the screens are reading by now, so this is a background refresh
+      // rather than a wait: nothing on a screen blocks on the network.
+      if (hasSupabaseSession) {
+        _store.engineFactory = buildEngine;
+        unawaited(_store.connectAccount());
+      }
       if (!askedLang) _store.uiLang = _store.data.settings.lang;
       if (!askedTheme)
         _store.lightTheme = _store.data.settings.theme == 'light';

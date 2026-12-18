@@ -1745,6 +1745,42 @@ class MoneyStore extends ChangeNotifier {
 
   void attachEngine(SyncEngine e) => engine = e;
 
+  /// How the engine is built for a signed-in user. A function rather than a
+  /// direct call so a test can hand in a fake remote and prove the cutover
+  /// without a network.
+  SyncEngine? Function(Ledger ledger)? engineFactory;
+
+  /// The device's ledger, as the cache holds it. Kept here so the projection
+  /// and the engine read the same rows.
+  Ledger? ledgerCache;
+
+  /// The cutover: build the engine for the signed-in user, attach it, sync, and
+  /// show what came back.
+  ///
+  /// A guest has no engine and this does nothing: a guest's data never leaves
+  /// the device. Returns false when there is no session, which is the guest
+  /// path rather than an error.
+  Future<bool> connectAccount() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final Ledger ledger = ledgerCache ?? LocalCache.load(prefs);
+    ledgerCache = ledger;
+    final SyncEngine? built =
+        (engineFactory ?? (Ledger l) => null)(ledger);
+    if (built == null) return false;
+    attachEngine(built);
+    final SyncReport report = await built.sync();
+    // What the database holds is what the screens show: the projection is the
+    // one path from rows to the model.
+    data = projectLedger(
+      ledger,
+      settings: data.settings,
+      month: data.month,
+    );
+    notifyListeners();
+    if (report.error.isNotEmpty) lastSyncError = report.error;
+    return true;
+  }
+
   /// The row a screen-level change becomes, or null for a table this seam does
   /// not carry yet (categories, bills' paid months, budgets - each has its own
   /// write path and its own slice).
