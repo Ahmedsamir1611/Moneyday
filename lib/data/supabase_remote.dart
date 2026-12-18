@@ -1,0 +1,163 @@
+/// The Supabase adapter, written out so it does not have to be discovered.
+///
+/// This file is not part of the tested package (it imports `supabase_flutter`,
+/// which the reference package does not depend on). Copy it into
+/// `lib/data/supabase_remote.dart` in the app and add
+/// `supabase_flutter: ^2` to pubspec.yaml.
+///
+/// It implements the six calls the engine makes. Nothing else in the app should
+/// talk to Supabase directly: the engine is the only writer, and it is the thing
+/// the 54 checks cover.
+library;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'ledger.dart';
+import 'remote.dart';
+
+class SupabaseRemote implements Remote {
+  SupabaseRemote(this.client);
+
+  final SupabaseClient client;
+
+  /// Rows changed since a watermark, oldest first, paged.
+  ///
+  /// `updated_at` is set by a trigger, so it is always there to order by. The
+  /// engine subtracts a minute from the watermark before calling this, which is
+  /// why a row written by a slow transaction cannot be missed.
+  @override
+  Future<List<Row>> selectSince(String table, String sinceIso, {int limit = 500}) async {
+    final List<Map<String, dynamic>> rows = await client
+        .from(table)
+        .select()
+        .gt('updated_at', sinceIso)
+        .order('updated_at', ascending: true)
+        .limit(limit);
+    return <Row>[for (final Map<String, dynamic> r in rows) Row.from(r)];
+  }
+
+  /// One row by its identity, or null when the policy hides it.
+  ///
+  /// The filter is a map, not an id: a budget is named by its category and a
+  /// bill period by its bill and month. `.match()` applies all of them as
+  /// equality, which is the same statement PostgREST would build for an id.
+  @override
+  Future<Row?> selectOne(String table, Row match) async {
+    final List<Map<String, dynamic>> rows =
+        await client.from(table).select().match(match.cast<String, Object>()).limit(1);
+    return rows.isEmpty ? null : Row.from(rows.first);
+  }
+
+  /// Insert, and return the row as stored (with its rev).
+  ///
+  /// A retried insert is recognised by its primary key: the database refuses the
+  /// duplicate and this returns null, which the engine reads as "already there,
+  /// and that is what we wanted".
+  @override
+  Future<Row?> insert(String table, Row row) async {
+    try {
+      final Map<String, dynamic> written =
+          await client.from(table).insert(row).select().single();
+      return Row.from(written);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') return null; // duplicate key: the write already landed
+      throw _fail(e);
+    }
+  }
+
+  /// Update only if the row is still at [expectedRev].
+  ///
+  /// This is the whole anti-overwrite rule. The row is filtered by id and by the
+  /// revision the device read; if another device wrote first, the filter matches
+  /// nothing, `.select()` comes back empty, and the engine knows.
+  @override
+  Future<Row?> update(String table, Row match, Row patch, int expectedRev) async {
+    try {
+      final List<Map<String, dynamic>> written = await client
+          .from(table)
+          .update(patch)
+          .match(match.cast<String, Object>())
+          .eq('rev', expectedRev)
+          .select();
+      return written.isEmpty ? null : Row.from(written.first);
+    } on PostgrestException catch (e) {
+      throw _fail(e);
+    }
+  }
+
+  /// Insert or update on a key. Used for a bill period, whose identity is the
+  /// pair (bill_id, period), and for a budget, whose identity is the category.
+  @override
+  Future<Row?> upsert(String table, Row row, String onConflict) async {
+    try {
+      final Map<String, dynamic> written =
+          await client.from(table).upsert(row, onConflict: onConflict).select().single();
+      return Row.from(written);
+    } on PostgrestException catch (e) {
+      throw _fail(e);
+    }
+  }
+
+  /// The database's refusals, sorted into the two kinds the engine treats
+  /// differently: retry later, or stop and tell the user.
+  Object _fail(PostgrestException e) {
+    switch (e.code) {
+      // 42501 is the row-level policy refusing. It is not a network problem and
+      // a retry will not fix it: something in the row is not the caller's.
+      case '42501':
+        return RemoteRejected('42501', 'That change is not allowed on this account.');
+      // Foreign key and check constraint: the row does not fit the ledger, for
+      // example a transfer with no second account.
+      case '23503':
+        return RemoteRejected('23503', 'That change points at something that does not exist.');
+      case '23514':
+        return RemoteRejected('23514', 'That change is not a valid row.');
+      case '23502':
+        return RemoteRejected('23502', 'A required field is missing.');
+      // A column or a table that is not there is schema drift, not bad signal.
+      // Treating it as "offline" is how a broken schema looks like a weak
+      // connection forever: the app retries, the user sees nothing, and the
+      // real fault is never mentioned.
+      case '42703':
+        return RemoteRejected('42703', 'The database is missing a column this app expects.');
+      case '42P01':
+        return RemoteRejected('42P01', 'The database is missing a table this app expects.');
+      default:
+        // Everything else - a timeout, a 5xx, a dropped connection - is worth
+        // another try, so it stays in the outbox.
+        return RemoteUnavailable(e.message);
+    }
+  }
+}
+
+/// Sign-in, and the one row the app reads before anything else.
+///
+/// The profile row is created by the database when the user is created, so there
+/// is no sign-up path here: the app signs in, and reads.
+class Session {
+  Session(this.client);
+
+  final SupabaseClient client;
+
+  Future<void> signIn(String email, String password) =>
+      client.auth.signInWithPassword(email: email, password: password);
+
+  Future<void> signOut() => client.auth.signOut();
+
+  bool get signedIn => client.auth.currentSession != null;
+
+  String get userId => client.auth.currentUser!.id;
+
+  Future<Row> profile() async {
+    final Map<String, dynamic> row =
+        await client.from('profiles').select().eq('id', userId).single();
+    return Row.from(row);
+  }
+
+  /// Settings are columns: send only what changed. Two devices editing different
+  /// settings never meet, and there is no whole-document write to get wrong.
+  Future<void> saveSettings(Row changed) async {
+    if (changed.isEmpty) return;
+    await client.from('profiles').update(changed).eq('id', userId);
+  }
+}

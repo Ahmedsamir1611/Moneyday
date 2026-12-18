@@ -64,6 +64,10 @@ class _AutomationPageState extends State<_AutomationPage> {
     // running it here costs nothing and covers any path that forgot.
     widget.store.seedAutoBanks();
     widget.store.saveAuto();
+    // The senders the phone holds messages from, so a bank our catalog has
+    // never heard of is offered here instead of being read and dropped. It is
+    // a list of who wrote, not a read of what they said: nothing is written.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _discoverSenders());
     // Opening this screen reads nothing. His phone's messages are read when he
     // presses Import, and only then: a page that reads on open shows him
     // messages he did not ask for and marks them imported before he has seen
@@ -160,7 +164,10 @@ class _AutomationPageState extends State<_AutomationPage> {
     setState(() => _refused = !ok);
     // Reading is armed the moment he allows it, so the switch is not the only
     // thing standing between him and a reader that works.
-    if (ok) await widget.store.resumeReader();
+    if (ok) {
+      await widget.store.resumeReader();
+      await _discoverSenders();
+    }
     widget.store.showToast(
       ok ? t.autoAllowedNow : (kIsWeb ? t.autoWebNoReading : t.autoNotAllowed),
     );
@@ -278,6 +285,7 @@ class _AutomationPageState extends State<_AutomationPage> {
         // the reading side. It is not a log of what was written.
         Text(t.autoBanksLabel.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
+        if (_unclaimed.isNotEmpty) _suggestions(p, t),
         _banks(p, t),
         const SizedBox(height: 14),
         _addBank(p, t),
@@ -393,6 +401,106 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// mark the Accounts list gives it.
   /// One card per bank, the shape the web automation page uses: what it reads,
   /// where its money goes, the senders it accepts, and the way to take it off.
+  /// The senders this phone has messages from. Read when the page opens, so
+  /// the suggestions are there before he presses anything, and again after a
+  /// permission is granted.
+  List<SmsSenderCount> _found = const <SmsSenderCount>[];
+
+  Future<void> _discoverSenders() async {
+    // The permission is the phone's answer, asked now rather than remembered:
+    // a cold start that trusted a memory said "needs permission" for a
+    // permission that was granted.
+    await SmsInbox.refreshPermission();
+    if (!mounted) return;
+    setState(() {});
+    if (!SmsInbox.granted) return;
+    final List<SmsSenderCount> found = await SmsInbox.scanSenders();
+    if (!mounted) return;
+    setState(() => _found = found);
+  }
+
+  /// The senders the phone holds messages from that no bank on this page
+  /// claims. They are the banks the catalog does not know about, and they used
+  /// to be read and then dropped in silence.
+  List<SmsSenderCount> get _unclaimed {
+    final Set<String> claimed = <String>{};
+    for (final AutoBank b in widget.store.auto.banks) {
+      for (final String s in b.senders) {
+        claimed.add(senderKey(s));
+      }
+    }
+    for (final SmsSource s in widget.store.sms.sources) {
+      claimed.add(senderKey(s.sender));
+    }
+    return <SmsSenderCount>[
+      for (final SmsSenderCount f in _found)
+        if (!claimed.contains(senderKey(f.address))) f,
+    ];
+  }
+
+  Widget _suggestions(Palette p, MoneyStrings t) {
+    final List<SmsSenderCount> found = _unclaimed;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(t.autoSuggestedTitle.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 8),
+          for (final SmsSenderCount f in found)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(Radii.panel),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        t.autoSuggested(f.count, f.address),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          w: FontWeight.w600,
+                          height: 1.3,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () async {
+                        await widget.store.addBankForSender(f.address);
+                        if (mounted) setState(() {});
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Text(
+                        t.autoSuggestedAdd,
+                        style: MoneyText.base(
+                          p,
+                          size: 12,
+                          w: FontWeight.w700,
+                          color: p.accentText,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _banks(Palette p, MoneyStrings t) {
     final List<AutoBank> banks = widget.store.auto.banks;
     if (banks.isEmpty) {
@@ -1328,7 +1436,13 @@ class _AutomationPageState extends State<_AutomationPage> {
                         ? t.smsNoPermissionAtRead
                         : (SmsInbox.scannedCount == 0
                               ? t.smsNothingAtAll
-                              : '${t.smsScanLine(SmsInbox.scannedCount, SmsInbox.readCount)} · ${t.smsSkipped(SmsInbox.otpDropped, SmsInbox.noAmountCount)}'),
+                              : t.smsScanLine(
+                                  SmsInbox.scannedCount,
+                                  SmsInbox.otpDropped,
+                                  SmsInbox.withAmountCount,
+                                  SmsInbox.noAmountCount,
+                                  SmsInbox.unreturnedCount,
+                                )),
                     style: MoneyText.base(
                       p,
                       size: 10.5,

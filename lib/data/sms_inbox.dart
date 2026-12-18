@@ -52,6 +52,12 @@ class SmsInbox {
   /// instead of leaving him with a zero.
   static int scannedCount = 0;
   static int otpDropped = 0;
+
+  /// Of the messages kept, how many carry a money figure and how many do not.
+  static int withAmountCount = 0;
+
+  /// Rows the phone walked but did not hand over, so the counts add up.
+  static int unreturnedCount = 0;
   static int noAmountCount = 0;
   static int skippedSender = 0;
   static bool channelAnswered = false;
@@ -128,6 +134,7 @@ class SmsInbox {
       }
       otpDropped = 0;
       noAmountCount = 0;
+      withAmountCount = 0;
       final List<SmsMessage> out = <SmsMessage>[];
       for (final dynamic row in raw) {
         if (row is! Map) continue;
@@ -153,6 +160,13 @@ class SmsInbox {
       readCount = out.length;
       scannedCount = scanned;
       noAmountCount = out.where((SmsMessage m) => m.amount == null).length;
+      withAmountCount = out.length - noAmountCount;
+      // What the phone walked and never handed over - the limit, or rows it
+      // could not read. Counted so the line on the page adds up: walked =
+      // codes + kept + this. It used to be invisible, and the four numbers on
+      // the screen described three different sets.
+      unreturnedCount =
+          (scanned - (raw.length + skippedSender)).clamp(0, scanned);
       // The phone's own verdict, kept as a verdict: refused, failed, or read.
       if (!channelAnswered) {
         lastOutcome = SmsRead.noPermission;

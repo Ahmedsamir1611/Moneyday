@@ -1,0 +1,56 @@
+/// The account's database, and the one place the app learns where it is.
+///
+/// The publishable key is meant to be in a client: it identifies the project,
+/// it does not authorise anything on its own. What a session may read and write
+/// is decided by the row-level policies on the project, not by this file.
+library;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'ledger.dart';
+import 'supabase_remote.dart';
+import 'sync_engine.dart';
+
+const String kSupabaseUrl = 'https://kgzwyfjllqduttngwheh.supabase.co';
+const String kSupabaseKey = 'sb_publishable_CNYNgvKBWVD7KD1OBhY4Ug_f56l9tdm';
+
+/// Start the client once, before anything asks for a session.
+///
+/// It is deliberately tolerant: a device with no network still opens, and the
+/// cache is what the screens read until a sync succeeds.
+Future<void> startSupabase() async {
+  try {
+    await Supabase.initialize(url: kSupabaseUrl, anonKey: kSupabaseKey);
+  } catch (_) {
+    // No client means no session, which means guest mode: the app still runs on
+    // the device's own data rather than refusing to open.
+  }
+}
+
+/// The signed-in user's id, or empty when there is no session.
+String get supabaseUserId {
+  try {
+    return Supabase.instance.client.auth.currentUser?.id ?? '';
+  } catch (_) {
+    return '';
+  }
+}
+
+bool get hasSupabaseSession => supabaseUserId.isNotEmpty;
+
+/// The engine for the signed-in user, or null when nobody is signed in.
+///
+/// Null is the guest path and the whole point of returning it rather than
+/// throwing: a guest's data never leaves the device, so there is nothing for an
+/// engine to sync.
+SyncEngine? buildEngine(Ledger ledger) {
+  if (!hasSupabaseSession) return null;
+  try {
+    return SyncEngine(
+      ledger: ledger,
+      remote: SupabaseRemote(Supabase.instance.client),
+    );
+  } catch (_) {
+    return null;
+  }
+}

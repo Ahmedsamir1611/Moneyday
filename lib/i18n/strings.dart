@@ -487,9 +487,34 @@ class MoneyStrings {
 
   /// What a scan looked at, and why it kept what it kept. A zero on its own
   /// tells him nothing; these are the numbers he can read back to us.
-  String smsScanLine(int scanned, int read) => ar
-      ? 'بص على $scanned رسالة · $read فيها مبالغ'
-      : 'Looked at $scanned messages · $read had amounts';
+  /// The read, as one sentence whose numbers add up.
+  ///
+  /// Every figure here is part of the same set: what the phone walked, how many
+  /// of those were codes it dropped, how many were kept with a money figure and
+  /// how many without, and - only when it is not zero - how many the phone did
+  /// not hand over. The old line called the kept messages "messages with
+  /// amounts" and then counted the ones without an amount inside that same
+  /// number, so the three figures added up to more messages than were read.
+  String smsScanLine(
+    int walked,
+    int codes,
+    int withAmount,
+    int noAmount,
+    int unreturned,
+  ) {
+    if (ar) {
+      final String base =
+          'بص على $walked رسالة: $withAmount فيها مبلغ، $noAmount من غير مبلغ، واتخطى $codes كود.';
+      return unreturned > 0
+          ? '$base و$unreturned ما وصلوش من التليفون.'
+          : base;
+    }
+    final String base =
+        'Looked at $walked messages: $withAmount had an amount, $noAmount had none, $codes were codes.';
+    return unreturned > 0
+        ? '$base $unreturned never came back from the phone.'
+        : base;
+  }
   String smsSkipped(int codes, int noAmount) => ar
       ? 'اتخطى $codes كود، و$noAmount من غير مبلغ'
       : 'Skipped $codes codes, $noAmount with no amount';
@@ -860,6 +885,17 @@ class MoneyStrings {
       : 'Messages will wait: nothing is written until you pick an account below.';
   String get autoRemoveBank => ar ? 'شيل البنك ده' : 'Remove this bank';
   String get autoAddBank => ar ? 'ضيف بنك' : 'Add a bank';
+  /// A sender the phone holds messages from, which no bank on the page claims.
+  /// It is offered as a bank rather than dropped, because a bank he uses that
+  /// is not in our catalog is still his bank.
+  String autoSuggested(int count, String sender) => ar
+      ? '$sender · $count رسالة · مش مربوط ببنك'
+      : '$sender · $count messages · not linked to a bank';
+
+  String get autoSuggestedTitle => ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';
+
+  String get autoSuggestedAdd => ar ? 'ضيفه' : 'Add';
+
   String get autoNoBanks => ar
       ? 'لسه مفيش بنوك. ضيف بنك تحت، أو ضيف حساب من شاشة الحسابات وهو بيظهر هنا لوحده.'
       : 'No banks yet. Add one below, or add an account from the Accounts screen and it appears here by itself.';

@@ -696,6 +696,28 @@ class MoneyStore extends ChangeNotifier {
   /// Brings the bank list up to date with his accounts and the senders the
   /// reader has seen. Idempotent: it only ever adds what is missing and never
   /// moves a bank off the account he chose.
+  /// A sender the phone holds messages from, added as a bank of his own.
+  ///
+  /// The catalog is not the world: a bank, a wallet or a card issuer he uses
+  /// that we never listed still writes to his phone, and its messages were
+  /// being read and then dropped because no bank claimed the sender. This is
+  /// the way back from that - one tap, and the sender becomes a bank he can
+  /// point at an account.
+  Future<AutoBank> addBankForSender(String sender, {String name = ''}) async {
+    final String key = senderKey(sender);
+    final String slug = key
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final String id = 'custom:${slug.isEmpty ? 'sender' : slug}';
+    final AutoBank b = auto.ensure(id, en: name.isEmpty ? sender : name);
+    if (b.senders.isEmpty) b.senders.add(sender);
+    seedAutoBanks();
+    await persist();
+    notifyListeners();
+    return b;
+  }
+
   void seedAutoBanks() {
     // A bank pointed at an account that is gone is a bank that writes nowhere:
     // it keeps its place on the page and says so, the way the web page does.
@@ -1060,6 +1082,10 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     _loadSmsReader(prefs);
+    // Ask the phone what it actually allows, without holding the launch on a
+    // platform call: a channel that does not answer must never stop the app
+    // opening, and the page asks again itself before it draws the permission.
+    unawaited(SmsInbox.refreshPermission());
     accent = reviewAccent.isNotEmpty ? reviewAccent : data.settings.accent;
     applyAccent(accentById(accent));
     // Where this device left off, and anything guest mode kept for the account.
@@ -2644,6 +2670,10 @@ class MoneyStore extends ChangeNotifier {
   /// drains what arrived while it was closed, then starts the service again so
   /// a phone that killed it recovers instead of going quiet.
   Future<int> resumeReader() async {
+    // The permission lives in the phone, not in this process. A cold start
+    // began with `granted` false and the page drew "needs permission" for a
+    // permission that was granted, until something happened to ask again.
+    unawaited(SmsInbox.refreshPermission());
     if (!readerWanted) {
       readerArmed = false;
       return 0;
