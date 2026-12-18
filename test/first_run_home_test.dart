@@ -168,4 +168,21 @@ void main() {
     expect(find.bySemanticsLabel('أضف حساب'), findsOneWidget);
     handle.dispose();
   });
+
+  // One condition, one screen: with no accounts at all, Home is the empty card
+  // and the four actions. It used to show that card plus a full balance card
+  // reading 0, 0, 0 over a cycle that did not exist - which is what he saw
+  // after deleting his last account.
+  testWidgets('with no accounts there is no balance card and no cycle', (
+    WidgetTester tester,
+  ) async {
+    final MoneyStore s = await _store(_data(accounts: <Account>[]));
+    await _pump(tester, s);
+    expect(find.text('No accounts yet'), findsOneWidget);
+    expect(find.text('BALANCE'), findsNothing, reason: 'no balance exists');
+    expect(find.text('Day 18 of 31'), findsNothing);
+    expect(find.text('Nothing spent this month yet'), findsNothing);
+    expect(find.text('Expense'), findsOneWidget, reason: 'the actions stay');
+    await tester.pump(const Duration(seconds: 3));
+  });
 }

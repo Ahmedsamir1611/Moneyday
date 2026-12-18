@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'accounts_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/motion.dart';
@@ -2022,6 +2023,49 @@ class _EntryPageState extends State<EntryPage> {
                 ),
               ),
               const SizedBox(height: 10),
+              // A transfer needs a second account. With only one, this sheet
+              // used to open empty - a blank panel with its title pinned at the
+              // bottom edge - so a man with one account who tried a transfer
+              // reached a dead end with nothing telling him why.
+              if (!widget.store.data.accounts.any((Account a) => a.id != exclude)) ...<Widget>[
+                Text(
+                  t.transferNeedsSecond,
+                  style: MoneyText.base(
+                    p,
+                    size: 13,
+                    color: p.ink2,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(c).pop();
+                    showAccountSheet(context, store: widget.store, account: null);
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: kAccent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      t.addAccount,
+                      style: MoneyText.base(
+                        p,
+                        size: 13.5,
+                        w: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               for (final Account a in widget.store.data.accounts)
                 if (a.id != exclude)
                   GestureDetector(

@@ -307,6 +307,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       context,
                       store: widget.store,
                       account: a,
+                      // The page carries the same two actions the long press
+                      // opens, so they are findable without guessing.
+                      // One visible door: the edit sheet, which carries
+                      // Delete at its foot with the account's name and how many
+                      // entries go with it. The long press still opens the same
+                      // sheet as a shortcut.
+                      onEdit: () {
+                        Navigator.of(context).pop();
+                        _openAccount(a);
+                      },
                     ),
                     onLongPress: () => _openAccount(a),
                   ),

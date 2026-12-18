@@ -1425,6 +1425,9 @@ class MoneyStrings {
       : 'Opening balance plus everything you log gives the current balance.';
   String get openingBalance => ar ? 'الرصيد الافتتاحي' : 'Opening balance';
   String get addAccount => ar ? 'أضف حساب' : 'Add account';
+  String get transferNeedsSecond => ar
+      ? 'التحويل محتاج حساب تاني. ضيف حساب الأول وبعدين حوّل بينهم.'
+      : 'A transfer needs a second account. Add one first, then move money between them.';
 
   /// When a bill starts and when it stops. A rent or a subscription has no end;
   /// a loan or an installment plan runs a set number of months and then stops.

@@ -20,6 +20,8 @@ Future<void> showAccountDetail(
   BuildContext context, {
   required MoneyStore store,
   required Account account,
+  VoidCallback? onEdit,
+  VoidCallback? onDelete,
 }) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
@@ -29,14 +31,30 @@ Future<void> showAccountDetail(
         strings: scope.strings,
         rtl: scope.rtl,
         store: store,
-        child: _AccountDetail(store: store, account: account),
+        child: _AccountDetail(
+          store: store,
+          account: account,
+          onEdit: onEdit,
+          onDelete: onDelete,
+        ),
       ),
     ),
   );
 }
 
 class _AccountDetail extends StatelessWidget {
-  const _AccountDetail({required this.store, required this.account});
+  const _AccountDetail({
+    required this.store,
+    required this.account,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  /// The visible way to change or remove this account. Editing used to be a
+  /// long press on the row and nothing else, so anyone who typed the opening
+  /// balance wrong had to guess; the long press stays as a shortcut.
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   final MoneyStore store;
   final Account account;
@@ -115,7 +133,22 @@ class _AccountDetail extends StatelessWidget {
               TopBar(
                 title: account.name,
                 subtitle: _kindLabel(t, account.kind),
-                actions: <Widget>[],
+                actions: <Widget>[
+                  if (onEdit != null)
+                    PillButton(
+                      icon: Icons.edit_rounded,
+                      semanticLabel: t.editAccount,
+                      onTap: onEdit,
+                    ),
+                  if (onDelete != null) ...<Widget>[
+                    const SizedBox(width: 8),
+                    PillButton(
+                      icon: Icons.delete_outline_rounded,
+                      semanticLabel: t.delete,
+                      onTap: onDelete,
+                    ),
+                  ],
+                ],
                 leading: _mark(p, account),
               ),
               const SizedBox(height: 4),
