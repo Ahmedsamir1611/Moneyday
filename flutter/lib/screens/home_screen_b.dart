@@ -677,7 +677,7 @@ class HomeScreenB extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: MoneyText.base(
                                 p,
-                                size: 12.5,
+                                size: 14,
                                 w: FontWeight.w500,
                                 height: 1.25,
                                 tracking: 0,
@@ -689,7 +689,7 @@ class HomeScreenB extends StatelessWidget {
                             formatMoney(e.amount),
                             style: MoneyText.base(
                               p,
-                              size: 12.5,
+                              size: 13,
                               w: FontWeight.w600,
                               height: 1.25,
                               tracking: 0,
@@ -768,7 +768,7 @@ class HomeScreenB extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: MoneyText.base(
                                 p,
-                                size: 12.5,
+                                size: 14,
                                 w: FontWeight.w500,
                                 color: p.ink2,
                                 height: 1.2,
@@ -787,7 +787,7 @@ class HomeScreenB extends StatelessWidget {
                               textAlign: TextAlign.end,
                               style: MoneyText.base(
                                 p,
-                                size: 11.5,
+                                size: 13,
                                 w: FontWeight.w600,
                                 color: p.ink3,
                                 height: 1.2,
@@ -900,7 +900,7 @@ class _Insight extends StatelessWidget {
                 sub!,
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 14,
                   color: p.ink3,
                   height: 1.2,
                   tracking: 0,
@@ -1080,7 +1080,7 @@ class _Actions extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: MoneyText.base(
                           p,
-                          size: 12.5,
+                          size: 13,
                           w: FontWeight.w600,
                           color: Colors.white,
                           height: 1,
@@ -1119,7 +1119,7 @@ class _Actions extends StatelessWidget {
                           maxLines: 1,
                           style: MoneyText.base(
                             p,
-                            size: 9.5,
+                            size: 13,
                             w: FontWeight.w600,
                             color: hues[i],
                             height: 1,
@@ -1182,7 +1182,7 @@ class _GoalBlock extends StatelessWidget {
                 '${(pct * 100).round()}%',
                 style: MoneyText.base(
                   p,
-                  size: 12,
+                  size: 13,
                   w: FontWeight.w600,
                   color: p.ink3,
                   height: 1.2,
@@ -1201,7 +1201,7 @@ class _GoalBlock extends StatelessWidget {
                 '${formatMoney(saved)} $currency',
                 style: MoneyText.base(
                   p,
-                  size: 12.5,
+                  size: 13,
                   w: FontWeight.w600,
                   color: p.ink,
                   height: 1.2,
@@ -1214,7 +1214,7 @@ class _GoalBlock extends StatelessWidget {
               ofLabel,
               style: MoneyText.base(
                 p,
-                size: 12.5,
+                size: 14,
                 color: p.ink3,
                 height: 1.2,
                 tracking: 0,
@@ -1227,7 +1227,7 @@ class _GoalBlock extends StatelessWidget {
                 '${formatMoney(target)} $currency',
                 style: MoneyText.base(
                   p,
-                  size: 12.5,
+                  size: 14,
                   color: p.ink3,
                   height: 1.2,
                   tracking: 0,
@@ -1507,7 +1507,7 @@ class _BalancesBlockState extends State<_BalancesBlock>
                                   : '${t.currency} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
                               style: MoneyText.base(
                                 p,
-                                size: 9.5,
+                                size: 13,
                                 w: FontWeight.w600,
                                 color: p.ink3,
                                 height: 1.1,
@@ -1604,7 +1604,7 @@ class _BalancesBlockState extends State<_BalancesBlock>
                   textAlign: TextAlign.right,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.2,
