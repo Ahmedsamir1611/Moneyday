@@ -172,8 +172,13 @@ class MoneyStrings {
 
   /// The overrun line when nothing has been recorded as income: there is no
   /// denominator to be a share of, and saying "of 0 income" is nonsense.
+  ///
+  /// The Arabic says the same two things as the English, in the same order, in
+  /// Egyptian Arabic: he has gone past his income by this much, and no income
+  /// is recorded this month. "زيادة" alone read as "an increase", and "ومع"
+  /// made a sentence that did not parse.
   String overNoIncome(String amount) => ar
-      ? 'زيادة $amount ومفيش دخل متسجل الشهر ده'
+      ? 'أكتر من الدخل بـ $amount، ومفيش دخل متسجل الشهر ده'
       : 'Over by $amount with no income recorded this month';
 
   /// Under an overspent hero: what the overspend is measured against.

@@ -41,4 +41,26 @@ void main() {
     expect(ar.overBy, isNot('زيادة'));
     expect(ar.overBy, contains('الدخل'));
   });
+
+  test('the Arabic overrun line parses, and says both things', () {
+    // It read "زيادة 350 ج.م ومع مفيش دخل متسجل الشهر ده": "زيادة" is an
+    // increase, and the و+مع joined two clauses into a sentence that does not
+    // parse. The number stays where it was.
+    final MoneyStrings ar = MoneyStrings('ar');
+    final String line = ar.overNoIncome('350 ج.م');
+    expect(line, contains('350'));
+    expect(line, contains('أكتر من الدخل'));
+    expect(line, contains('مفيش دخل متسجل'));
+    expect(line, isNot(contains('ومع')));
+    expect(line, isNot(contains('زيادة')));
+    expect(
+      line.indexOf('350') < line.indexOf('مفيش'),
+      isTrue,
+      reason: 'the number comes first, as it does in English',
+    );
+    // And the English says the same two things in the same order.
+    final MoneyStrings en = MoneyStrings('en');
+    final String english = en.overNoIncome('350 EGP');
+    expect(english.indexOf('350') < english.indexOf('no income'), isTrue);
+  });
 }
