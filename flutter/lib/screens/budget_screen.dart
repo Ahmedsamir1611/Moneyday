@@ -664,7 +664,7 @@ class _GroupHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 2),
+      padding: const EdgeInsets.only(top: 20, bottom: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -684,55 +684,14 @@ class _GroupHead extends StatelessWidget {
                   main.name(ar),
                   style: MoneyText.base(
                     p,
-                    size: 11,
+                    size: 12.5,
                     w: FontWeight.w700,
-                    color: p.ink3,
+                    color: p.ink2,
                     height: 1.2,
                     tracking: ar ? 0 : 0.06,
                   ),
                 ),
               ),
-              if (limit > 0)
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        formatMoney(spent),
-                        style: MoneyText.base(
-                          p,
-                          size: 11.5,
-                          w: FontWeight.w600,
-                          color: p.ink3,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                      Text(
-                        ' ${t.ofLabel} ',
-                        style: MoneyText.base(
-                          p,
-                          size: 11,
-                          color: p.ink3,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                      Text(
-                        formatMoney(limit),
-                        style: MoneyText.base(
-                          p,
-                          size: 11.5,
-                          w: FontWeight.w600,
-                          color: p.ink3,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
           // The group gets the same track, fill and foot line its children have,
@@ -797,10 +756,14 @@ class _BudgetRow extends StatelessWidget {
         : '${formatMoney(left)} ${t.leftInCat}';
 
     return Container(
+      // A child of the group above it: one step in, and the hairline starts
+      // where the step does, so the two levels are told apart by shape before
+      // any number is read.
+      margin: const EdgeInsetsDirectional.only(start: 14),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: p.ring)),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      padding: const EdgeInsetsDirectional.only(top: 11, bottom: 11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
