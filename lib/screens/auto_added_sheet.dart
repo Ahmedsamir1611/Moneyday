@@ -221,7 +221,12 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
                             Directionality(
                               textDirection: TextDirection.ltr,
                               child: Text(
-                                '${e.isIncome ? '+' : '-'}${formatMoney(e.amount)}',
+                                // The rows in this list can be in more than one
+                                // currency - a message filed into a dollar
+                                // wallet sits beside one filed into a pound
+                                // account - so the figure says which it is.
+                                '${e.isIncome ? '+' : '-'}${formatMoney(e.amount)} '
+                                '${currencyLabel(widget.store.data.currencyOfAccount(e.accountId), ar)}',
                                 style: MoneyText.base(
                                   p,
                                   size: 13,
