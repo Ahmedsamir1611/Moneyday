@@ -261,7 +261,13 @@ class MoneyStore extends ChangeNotifier {
       account: account,
       hasDocument: allKeys.any((String k) => prefs.getString(k) != null),
     );
-    if (verdict == OwnerVerdict.same) return null;
+    if (verdict == OwnerVerdict.same) {
+      // Its own document: stamp it with the owner it was matched by, so the
+      // next account on this phone is compared against a real owner rather
+      // than against the address the last sign-in happened to leave behind.
+      if (owner.isEmpty) await prefs.setString(kDocOwner, account);
+      return null;
+    }
     if (verdict == OwnerVerdict.adopt) {
       await prefs.setString(kDocOwner, account);
       return null;
