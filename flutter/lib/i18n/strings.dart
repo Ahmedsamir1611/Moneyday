@@ -1128,9 +1128,9 @@ class MoneyStrings {
   String get lockResetSignIn =>
       ar ? 'ادخل واعمل رقم جديد' : 'Sign in and set a new passcode';
   // ---- Passcode reset by emailed code ----
-  String get resetPwTitle => ar ? 'باسورد جديد' : 'New password';
+  String get resetPwTitle => ar ? 'كلمة السر الجديدة' : 'New password';
   String get resetPwIntro => ar
-      ? 'بنفس الطريقة: كود على إيميل حسابك، وبعدها باسورد جديد. الكود بيروح على الإيميل اللي على حسابك.'
+      ? 'بنفس الطريقة: كود على إيميل حسابك، وبعدها كلمة السر الجديدة. الكود بيروح على الإيميل اللي على حسابك.'
       : 'The same way: a code to your account email, then a new password. The code goes to the address on your account.';
   String get resetPwLabel => ar ? 'كلمة السر الجديدة' : 'New password';
   String get resetPwConfirm => ar ? 'كلمة السر تاني' : 'New password again';
@@ -1144,7 +1144,7 @@ class MoneyStrings {
   String get resetPwDoneBody => ar
       ? 'ادخل بكلمة السر الجديدة من شاشة الدخول.'
       : 'Sign in with the new password from the sign-in screen.';
-  String get resetPasscodeStart => ar ? 'نسيت الباسكود' : 'Reset your passcode';
+  String get resetPasscodeStart => ar ? 'نسيت الرقم السري' : 'Reset your passcode';
   String get resetPwStart => ar ? 'نسيت كلمة السر' : 'Reset your password';
   String get resetCodeTitle => ar ? 'اكتب الكود' : 'Enter the code';
 
@@ -1251,7 +1251,7 @@ class MoneyStrings {
   String get lockAgain => ar ? 'الرقم تاني' : 'New passcode again';
   String get lockSave => ar ? 'حفظ' : 'Save';
   String get lockNeedsSix =>
-      ar ? 'الرقم لازم 6 أرقام.' : 'The passcode is six digits.';
+      ar ? 'الرقم لازم ٦ أرقام.' : 'The passcode is six digits.';
   String get lockMismatch =>
       ar ? 'الرقمين مش زي بعض.' : 'The two passcodes do not match.';
 

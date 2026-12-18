@@ -170,7 +170,11 @@ class _EntryPageState extends State<EntryPage> {
   String _timeLabel() {
     final int h = _when.hour % 12 == 0 ? 12 : _when.hour % 12;
     final String mm = _when.minute.toString().padLeft(2, '0');
-    final String ap = _when.hour < 12 ? 'AM' : 'PM';
+    // The same words the time picker uses: م and ص in Arabic, AM and PM in
+    // English. Digits stay Latin, as they do everywhere in the app.
+    final String ap = _when.hour < 12
+        ? (widget.t.ar ? 'ص' : 'AM')
+        : (widget.t.ar ? 'م' : 'PM');
     return '$h:$mm $ap';
   }
 
