@@ -113,6 +113,7 @@ Future<void> main() async {
   reviewSelectFirst = q['select'] == '1';
   reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
+  reviewSignedOut = q['signedout'] == '1';
   runApp(
     MoneydayApp(
       palette: (q['theme'] ?? savedTheme) == 'light'
@@ -264,6 +265,10 @@ class _MoneydayAppState extends State<MoneydayApp>
         _store.loadDemo();
         _store.session = 'account';
       }
+      // Review hook: ?signedout=1, applied after the seed so a seeded launch
+      // can still be signed out. `gate=1` alone cannot do it: the seed signs
+      // the session back in on its next line.
+      if (reviewSignedOut) _store.session = '';
       // Review hook: ?hero=over|left draws the Home hero for a design check.
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
       if (reviewProfileName.isNotEmpty) {

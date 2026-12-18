@@ -124,6 +124,11 @@ bool reviewNoTour = false;
 /// has already seen it, so both locales can be captured.
 bool reviewOnboard = false;
 
+/// Review hook: `?signedout=1` keeps the session out even when the seed is
+/// loaded, so the gate, the lock and sign-in can be captured with a ledger
+/// behind them instead of an empty first-run install.
+bool reviewSignedOut = false;
+
 /// Review hook: `?multicur=1` adds one account held in dollars, so the
 /// per-currency split can be looked at without inventing data by hand.
 bool reviewMultiCurrency = false;
