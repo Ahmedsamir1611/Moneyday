@@ -124,6 +124,10 @@ bool reviewNoTour = false;
 /// has already seen it, so both locales can be captured.
 bool reviewOnboard = false;
 
+/// Review hook: `?acct=1` opens the first account's detail page after the seed,
+/// so a screen reachable only by a tap can still be looked at.
+bool reviewAccountDetail = false;
+
 /// Review hook: `?manycur=1` seeds eight accounts in eight currencies, so the
 /// currency breakdown can be looked at with more slices than a person is
 /// likely to have rather than with the two the sample data carries.

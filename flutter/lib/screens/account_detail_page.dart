@@ -169,7 +169,7 @@ class _AccountDetail extends StatelessWidget {
                         card ? t.cardDue : t.balance,
                         style: MoneyText.base(
                           p,
-                          size: 12.5,
+                          size: 13,
                           w: FontWeight.w600,
                           color: Colors.white.withValues(alpha: 0.78),
                           height: 1.2,
@@ -226,7 +226,7 @@ class _AccountDetail extends StatelessWidget {
                             : '${t.cardAvailable} ${formatMoney(balance)}',
                         style: MoneyText.base(
                           p,
-                          size: 11.5,
+                          size: 14,
                           w: FontWeight.w500,
                           color: Colors.white.withValues(alpha: 0.85),
                           height: 1.35,
@@ -438,7 +438,7 @@ class _AccountDetail extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: MoneyText.base(
                 p,
-                size: 10,
+                size: 14,
                 w: FontWeight.w500,
                 color: p.ink3,
                 height: 1.2,
@@ -453,7 +453,7 @@ class _AccountDetail extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: MoneyText.base(
               p,
-              size: 10.5,
+              size: 13,
               w: FontWeight.w600,
               color: p.ink3,
               height: 1.2,

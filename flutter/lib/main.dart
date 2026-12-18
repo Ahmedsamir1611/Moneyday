@@ -21,6 +21,7 @@ import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'i18n/strings.dart';
 import 'review.dart';
+import 'screens/account_detail_page.dart';
 import 'screens/lock_page.dart';
 import 'screens/review_ladder.dart';
 import 'screens/onboarding_page.dart';
@@ -117,6 +118,7 @@ Future<void> main() async {
   reviewSignedOut = q['signedout'] == '1';
   reviewLadder = q['ladder'] == '1';
   reviewManyCurrencies = q['manycur'] == '1';
+  reviewAccountDetail = q['acct'] == '1';
   runApp(
     MoneydayApp(
       palette: (q['theme'] ?? savedTheme) == 'light'

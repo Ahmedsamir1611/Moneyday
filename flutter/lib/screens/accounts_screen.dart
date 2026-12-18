@@ -64,6 +64,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
   @override
   void initState() {
     super.initState();
+    if (reviewAccountDetail && _d.accounts.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showAccountDetail(context, store: widget.store, account: _d.accounts.first);
+      });
+    }
     if (reviewCustomBank) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
