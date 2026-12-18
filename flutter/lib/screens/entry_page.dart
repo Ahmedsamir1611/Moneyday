@@ -1935,7 +1935,9 @@ class _EntryPageState extends State<EntryPage> {
                     ),
                   ),
                 ),
-                if (current != null)
+                if (current != null &&
+                    widget.store.data.currencyOfAccount(current.id) !=
+                        widget.store.data.defaultCurrency)
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
@@ -2116,19 +2118,24 @@ class _EntryPageState extends State<EntryPage> {
                               ),
                             ),
                           ),
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              widget.store.data.currencyOfAccount(a.id),
-                              style: MoneyText.base(
-                                p,
-                                size: 11.5,
-                                color: p.ink3,
-                                height: 1.2,
-                                tracking: 0,
+                          // The currency is named only when it is not the one
+                          // the app counts in; on the usual account it would
+                          // repeat the same three letters on every row.
+                          if (widget.store.data.currencyOfAccount(a.id) !=
+                              widget.store.data.defaultCurrency)
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                widget.store.data.currencyOfAccount(a.id),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 11.5,
+                                  color: p.ink3,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
                               ),
                             ),
-                          ),
                           const SizedBox(width: 8),
                           // One account per entry, so one tick: only the account
                           // this picker is choosing carries the mark.
