@@ -760,12 +760,17 @@ class MoneyStore extends ChangeNotifier {
   /// The country only picks the default currency; the currency stays its own
   /// setting, so choosing a country does not overwrite a currency he set.
   Future<void> setCountry(String code, {required String currency}) async {
+    // Both keys travel: a country he picked is his choice, and the currency it
+    // brought with it is part of the same choice.
+    settingsChanged.add('country');
+    settingsChanged.add('cur');
     data.settings = data.settings.copyWith(country: code, currency: currency);
     notifyListeners();
     await persist();
   }
 
   Future<void> setAccent(String accentId) async {
+    settingsChanged.add('accent');
     accent = accentId;
     applyAccent(accentById(accentId));
     data.settings = data.settings.copyWith(accent: accentId);
@@ -774,6 +779,10 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> setLang(String lang) async {
+    // His language is his, not the account's default. Without this mark the
+    // account's "en" wins at the next load and the app forgets the choice on
+    // every launch - which for an Arabic-first user reads as the app losing him.
+    settingsChanged.add('lang');
     uiLang = lang;
     data.settings = data.settings.copyWith(lang: lang);
     notifyListeners();
@@ -821,6 +830,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> setAvatar(String base64Jpeg) async {
+    settingsChanged.add('avatar');
     data.settings = data.settings.copyWith(avatar: base64Jpeg);
     notifyListeners();
     await persist();

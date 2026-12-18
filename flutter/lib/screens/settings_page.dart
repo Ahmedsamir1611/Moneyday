@@ -667,146 +667,64 @@ class _SettingsPageState extends State<_SettingsPage>
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
     final bool ar = t.ar;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        Space.page,
-        MediaQuery.of(context).padding.top + 10,
-        Space.page,
-        28 + bottomInset(context),
-      ),
-      children: staggerList(<Widget>[
-        Row(
-          children: <Widget>[
-            Semantics(
-              button: true,
-              label: t.backLabel,
-              child: GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: p.surface2,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: p.ring),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    size: 18,
-                    color: p.ink2,
+    // The page was one merged node: a screen reader read the whole of Settings
+    // as a single long line with nothing to move through and nothing to press.
+    // Its own container with explicit children makes every control a node of
+    // its own.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          Space.page,
+          MediaQuery.of(context).padding.top + 10,
+          Space.page,
+          28 + bottomInset(context),
+        ),
+        children: staggerList(<Widget>[
+          Row(
+            children: <Widget>[
+              Semantics(
+                button: true,
+                label: t.backLabel,
+                child: GestureDetector(
+                  onTap: () => Navigator.of(context).pop(),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Icon(
+                      Icons.arrow_back_rounded,
+                      size: 18,
+                      color: p.ink2,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              t.optionsTitle,
-              style: MoneyText.base(
-                p,
-                size: 16,
-                w: FontWeight.w700,
-                height: 1.2,
-                tracking: -0.01,
+              const SizedBox(width: 10),
+              Text(
+                t.optionsTitle,
+                style: MoneyText.base(
+                  p,
+                  size: 16,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        // Where he asked for it: his categories, in Settings, as the first
-        // thing on the page rather than behind another menu.
-        GestureDetector(
-          onTap: () => showCategoryTree(context, store),
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: p.surface2,
-              borderRadius: BorderRadius.circular(Radii.control),
-              border: Border.all(color: p.ring),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: p.accentWash,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.category_outlined,
-                    size: 18,
-                    color: p.accentText,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        t.categoriesTitle,
-                        style: MoneyText.base(
-                          p,
-                          size: 13.5,
-                          w: FontWeight.w700,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        t.categoriesSub,
-                        style: MoneyText.base(
-                          p,
-                          size: 11,
-                          color: p.ink3,
-                          height: 1.35,
-                          tracking: 0,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-                  size: 18,
-                  color: p.ink3,
-                ),
-              ],
-            ),
+            ],
           ),
-        ),
-        const SizedBox(height: 22),
-        // What a dismissed banner leaves behind: the same count, the same two
-        // actions, so nothing sits on the phone without a way to move it.
-        const SizedBox(height: 22),
-        Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        Row(
-          children: <Widget>[
-            Expanded(child: _themeTile(p, t, light: true)),
-            const SizedBox(width: 12),
-            Expanded(child: _themeTile(p, t, light: false)),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(t.accentLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        _accentRow(p),
-        const SizedBox(height: 22),
-        if (store.autoWrittenEntries.isNotEmpty) ...<Widget>[
-          Text(
-            t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(),
-            style: MoneyText.label(p),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 20),
+          // Where he asked for it: his categories, in Settings, as the first
+          // thing on the page rather than behind another menu.
           GestureDetector(
-            onTap: () => showAutoAddedSheet(context, store),
+            onTap: () => showCategoryTree(context, store),
             behavior: HitTestBehavior.opaque,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -817,347 +735,444 @@ class _SettingsPageState extends State<_SettingsPage>
               ),
               child: Row(
                 children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      t.autoAddedBody,
-                      style: MoneyText.base(
-                        p,
-                        size: 12,
-                        color: p.ink2,
-                        height: 1.35,
-                        tracking: 0,
-                      ),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.accentWash,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.category_outlined,
+                      size: 18,
+                      color: p.accentText,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Icon(Icons.chevron_right_rounded, size: 18, color: p.ink3),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          t.categoriesTitle,
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w700,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          t.categoriesSub,
+                          style: MoneyText.base(
+                            p,
+                            size: 11,
+                            color: p.ink3,
+                            height: 1.35,
+                            tracking: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    ar
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 18,
+                    color: p.ink3,
+                  ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 22),
-        ],
-        Text(t.countryCurrencyLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: PickerField(
-                palette: p,
-                value: countryName(store.data.settings.country, ar),
-                icon: Icons.public_rounded,
-                onTap: () async {
-                  final List<String> codes = kCountryCurrency.keys.toList();
-                  final int? picked = await showPickerList(
-                    context,
-                    title: t.countryLabel,
-                    options: <String>[
-                      for (final String c in codes) countryName(c, ar),
-                    ],
-                    selected: codes
-                        .indexOf(store.data.settings.country)
-                        .clamp(0, codes.length - 1),
-                    p: p,
-                    t: t,
-                    ar: ar,
-                    store: store,
-                  );
-                  if (picked == null) return;
-                  // The country picks the default currency for new accounts and
-                  // entries. Nothing already recorded moves.
-                  await store.setCountry(
-                    codes[picked],
-                    currency:
-                        kCountryCurrency[codes[picked]] ??
-                        store.data.settings.currency,
-                  );
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PickerField(
-                palette: p,
-                value: currencyLabel(store.data.settings.currency, ar),
-                icon: Icons.payments_rounded,
-                onTap: () async {
-                  final int? picked = await showPickerList(
-                    context,
-                    title: t.currencyLabel,
-                    options: kCurrencies,
-                    selected: kCurrencies
-                        .indexOf(store.data.settings.currency)
-                        .clamp(0, kCurrencies.length - 1),
-                    p: p,
-                    t: t,
-                    ar: ar,
-                    store: store,
-                  );
-                  if (picked != null)
-                    await store.setCurrency(kCurrencies[picked]);
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Text(t.monthStartLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        PickerField(
-          palette: p,
-          value: t.dayOfMonth(store.data.settings.monthStart),
-          icon: Icons.event_repeat_rounded,
-          onTap: () async {
-            final int? picked = await showPickerList(
-              context,
-              title: t.monthStartLabel,
-              options: <String>[for (int i = 1; i <= 28; i++) t.dayOfMonth(i)],
-              selected: (store.data.settings.monthStart - 1).clamp(0, 27),
-              p: p,
-              t: t,
-              ar: ar,
-              store: store,
-            );
-            if (picked != null) await store.setMonthStart(picked + 1);
-          },
-        ),
-        if (store.data.settings.monthStart != 1) ...<Widget>[
-          const SizedBox(height: 8),
-          // The same range the header shows, from the same function, so the
-          // setting and the screen it drives read as one thing.
-          Text(
-            periodLabel(
-              store.data.month,
-              store.data.settings.monthStart,
-              ar: ar,
-            ),
-            style: MoneyText.base(
-              p,
-              size: 13,
-              w: FontWeight.w700,
-              color: p.accentText,
-              height: 1.3,
-              tracking: 0,
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text(
-          t.monthStartBody,
-          style: MoneyText.base(
-            p,
-            size: 11.5,
-            color: p.ink3,
-            height: 1.45,
-            tracking: 0,
-          ),
-        ),
-        const SizedBox(height: 22),
-        Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        Container(
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(Radii.panel),
-            border: Border.all(color: p.ring),
-          ),
-          child: Column(
+          // What a dismissed banner leaves behind: the same count, the same two
+          // actions, so nothing sits on the phone without a way to move it.
+          const SizedBox(height: 22),
+          Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Row(
             children: <Widget>[
-              _langRow(
-                p,
-                t,
-                'English',
-                store.uiLang != 'ar',
-                () => store.setLang('en'),
+              Expanded(child: _themeTile(p, t, light: true)),
+              const SizedBox(width: 12),
+              Expanded(child: _themeTile(p, t, light: false)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(t.accentLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          _accentRow(p),
+          const SizedBox(height: 22),
+          if (store.autoWrittenEntries.isNotEmpty) ...<Widget>[
+            Text(
+              t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(),
+              style: MoneyText.label(p),
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () => showAutoAddedSheet(context, store),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(Radii.control),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        t.autoAddedBody,
+                        style: MoneyText.base(
+                          p,
+                          size: 12,
+                          color: p.ink2,
+                          height: 1.35,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: p.ink3),
+                  ],
+                ),
               ),
-              Divider(color: p.ring, height: 1),
-              _langRow(
-                p,
-                t,
-                'العربية',
-                store.uiLang == 'ar',
-                () => store.setLang('ar'),
+            ),
+            const SizedBox(height: 22),
+          ],
+          Text(t.countryCurrencyLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: PickerField(
+                  palette: p,
+                  value: countryName(store.data.settings.country, ar),
+                  icon: Icons.public_rounded,
+                  onTap: () async {
+                    final List<String> codes = kCountryCurrency.keys.toList();
+                    final int? picked = await showPickerList(
+                      context,
+                      title: t.countryLabel,
+                      options: <String>[
+                        for (final String c in codes) countryName(c, ar),
+                      ],
+                      selected: codes
+                          .indexOf(store.data.settings.country)
+                          .clamp(0, codes.length - 1),
+                      p: p,
+                      t: t,
+                      ar: ar,
+                      store: store,
+                    );
+                    if (picked == null) return;
+                    // The country picks the default currency for new accounts and
+                    // entries. Nothing already recorded moves.
+                    await store.setCountry(
+                      codes[picked],
+                      currency:
+                          kCountryCurrency[codes[picked]] ??
+                          store.data.settings.currency,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PickerField(
+                  palette: p,
+                  value: currencyLabel(store.data.settings.currency, ar),
+                  icon: Icons.payments_rounded,
+                  onTap: () async {
+                    final int? picked = await showPickerList(
+                      context,
+                      title: t.currencyLabel,
+                      options: kCurrencies,
+                      selected: kCurrencies
+                          .indexOf(store.data.settings.currency)
+                          .clamp(0, kCurrencies.length - 1),
+                      p: p,
+                      t: t,
+                      ar: ar,
+                      store: store,
+                    );
+                    if (picked != null)
+                      await store.setCurrency(kCurrencies[picked]);
+                  },
+                ),
               ),
             ],
           ),
-        ),
-        // The lock sits with the other things about this phone, not above his
-        // money and appearance settings.
-        if (store.signedIn) ...<Widget>[
-          Text(t.lockLabel.toUpperCase(), style: MoneyText.label(p)),
-          const SizedBox(height: 10),
-          _lockPanel(p, t),
           const SizedBox(height: 22),
-        ],
-        const SizedBox(height: 22),
-        Text(t.dataLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(Radii.panel),
-            border: Border.all(color: p.ring),
+          Text(t.monthStartLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          PickerField(
+            palette: p,
+            value: t.dayOfMonth(store.data.settings.monthStart),
+            icon: Icons.event_repeat_rounded,
+            onTap: () async {
+              final int? picked = await showPickerList(
+                context,
+                title: t.monthStartLabel,
+                options: <String>[
+                  for (int i = 1; i <= 28; i++) t.dayOfMonth(i),
+                ],
+                selected: (store.data.settings.monthStart - 1).clamp(0, 27),
+                p: p,
+                t: t,
+                ar: ar,
+                store: store,
+              );
+              if (picked != null) await store.setMonthStart(picked + 1);
+            },
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      t.savedSpaceLabel,
+          if (store.data.settings.monthStart != 1) ...<Widget>[
+            const SizedBox(height: 8),
+            // The same range the header shows, from the same function, so the
+            // setting and the screen it drives read as one thing.
+            Text(
+              periodLabel(
+                store.data.month,
+                store.data.settings.monthStart,
+                ar: ar,
+              ),
+              style: MoneyText.base(
+                p,
+                size: 13,
+                w: FontWeight.w700,
+                color: p.accentText,
+                height: 1.3,
+                tracking: 0,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            t.monthStartBody,
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              color: p.ink3,
+              height: 1.45,
+              tracking: 0,
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.panel),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              children: <Widget>[
+                _langRow(
+                  p,
+                  t,
+                  'English',
+                  store.uiLang != 'ar',
+                  () => store.setLang('en'),
+                ),
+                Divider(color: p.ring, height: 1),
+                _langRow(
+                  p,
+                  t,
+                  'العربية',
+                  store.uiLang == 'ar',
+                  () => store.setLang('ar'),
+                ),
+              ],
+            ),
+          ),
+          // The lock sits with the other things about this phone, not above his
+          // money and appearance settings.
+          if (store.signedIn) ...<Widget>[
+            Text(t.lockLabel.toUpperCase(), style: MoneyText.label(p)),
+            const SizedBox(height: 10),
+            _lockPanel(p, t),
+            const SizedBox(height: 22),
+          ],
+          const SizedBox(height: 22),
+          Text(t.dataLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.panel),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        t.savedSpaceLabel,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          color: p.ink2,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _size(store.data),
+                      textDirection: TextDirection.ltr,
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
-                        color: p.ink2,
+                        size: 13.5,
+                        w: FontWeight.w700,
                         height: 1.2,
                         tracking: 0,
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _action(
+                        p,
+                        _copied
+                            ? t.copiedToast
+                            : (_copyFailed ? t.copyFailed : t.copyCsv),
+                        _copy,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _action(
+                        p,
+                        _shareState ?? t.downloadCsv,
+                        _download,
+                        solid: true,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                // The way in: the file the web app wrote, read before anything is
+                // written, with what is already here marked.
+                _action(p, t.csvImportTitle, () => _importCsv(p, t)),
+                const SizedBox(height: 10),
+                // The rescue copies the app writes before it clears anything are
+                // only worth having if he can put one back.
+                _action(p, t.restoreLabel, () => _restore(p, t)),
+                const SizedBox(height: 12),
+                Text(
+                  t.storageNote,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
                   ),
-                  Text(
-                    _size(store.data),
-                    textDirection: TextDirection.ltr,
+                ),
+                if (store.saveFailed) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: p.neg.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.neg.withValues(alpha: 0.45)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          t.notSavedTitle,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w700,
+                            color: p.neg,
+                            height: 1.3,
+                            tracking: 0,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          t.notSavedBody,
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            color: p.ink2,
+                            height: 1.4,
+                            tracking: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(t.aboutLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.panel),
+              border: Border.all(color: p.ring),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    t.versionLabel,
                     style: MoneyText.base(
                       p,
-                      size: 13.5,
-                      w: FontWeight.w700,
+                      size: 12.5,
+                      color: p.ink2,
                       height: 1.2,
                       tracking: 0,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _action(
-                      p,
-                      _copied
-                          ? t.copiedToast
-                          : (_copyFailed ? t.copyFailed : t.copyCsv),
-                      _copy,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _action(
-                      p,
-                      _shareState ?? t.downloadCsv,
-                      _download,
-                      solid: true,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // The way in: the file the web app wrote, read before anything is
-              // written, with what is already here marked.
-              _action(p, t.csvImportTitle, () => _importCsv(p, t)),
-              const SizedBox(height: 10),
-              // The rescue copies the app writes before it clears anything are
-              // only worth having if he can put one back.
-              _action(p, t.restoreLabel, () => _restore(p, t)),
-              const SizedBox(height: 12),
-              Text(
-                t.storageNote,
-                style: MoneyText.base(
-                  p,
-                  size: 11.5,
-                  color: p.ink3,
-                  height: 1.45,
-                  tracking: 0,
                 ),
-              ),
-              if (store.saveFailed) ...<Widget>[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  decoration: BoxDecoration(
-                    color: p.neg.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.neg.withValues(alpha: 0.45)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        t.notSavedTitle,
-                        style: MoneyText.base(
-                          p,
-                          size: 12.5,
-                          w: FontWeight.w700,
-                          color: p.neg,
-                          height: 1.3,
-                          tracking: 0,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        t.notSavedBody,
-                        style: MoneyText.base(
-                          p,
-                          size: 11.5,
-                          color: p.ink2,
-                          height: 1.4,
-                          tracking: 0,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
-        Text(t.aboutLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(Radii.panel),
-            border: Border.all(color: p.ring),
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  t.versionLabel,
+                Text(
+                  kAppVersion,
+                  textDirection: TextDirection.ltr,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
-                    color: p.ink2,
+                    size: 13,
+                    w: FontWeight.w700,
                     height: 1.2,
                     tracking: 0,
                   ),
                 ),
-              ),
-              Text(
-                kAppVersion,
-                textDirection: TextDirection.ltr,
-                style: MoneyText.base(
-                  p,
-                  size: 13,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        // The account belongs at the foot of the screen: it is where he ends
-        // up, not the first thing he is told about this phone.
-        const SizedBox(height: 22),
-        Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
-        _accountPanel(p, t),
-        const SizedBox(height: 22),
-      ]),
+          // The account belongs at the foot of the screen: it is where he ends
+          // up, not the first thing he is told about this phone.
+          const SizedBox(height: 22),
+          Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          _accountPanel(p, t),
+          const SizedBox(height: 22),
+        ]),
+      ),
     );
   }
 
@@ -1197,67 +1212,77 @@ class _SettingsPageState extends State<_SettingsPage>
             ),
           ),
           const SizedBox(height: 12),
-          GestureDetector(
-            onTap: () async {
-              if (!appLock.on) {
-                await showLockSetup(context, palette: p, strings: t);
-              } else {
-                await showLockSetup(
-                  context,
-                  palette: p,
-                  strings: t,
-                  changing: true,
-                );
-              }
-              if (mounted) setState(() {});
-            },
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: p.surface2,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.ring),
-              ),
-              child: Text(
-                appLock.on ? t.lockChange : t.lockTurnOn,
-                style: MoneyText.base(
-                  p,
-                  size: 12.5,
-                  w: FontWeight.w700,
-                  color: p.ink2,
-                  height: 1.2,
-                  tracking: 0,
+          Semantics(
+            container: true,
+            button: true,
+            label: appLock.on ? t.lockChange : t.lockTurnOn,
+            excludeSemantics: true,
+            child: GestureDetector(
+              onTap: () async {
+                if (!appLock.on) {
+                  await showLockSetup(context, palette: p, strings: t);
+                } else {
+                  await showLockSetup(
+                    context,
+                    palette: p,
+                    strings: t,
+                    changing: true,
+                  );
+                }
+                if (mounted) setState(() {});
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.ring),
+                ),
+                child: Text(
+                  appLock.on ? t.lockChange : t.lockTurnOn,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w700,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
                 ),
               ),
             ),
           ),
           if (appLock.on) ...<Widget>[
             const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    t.lockBioRow,
-                    style: MoneyText.base(
-                      p,
-                      size: 12.5,
-                      w: FontWeight.w600,
-                      height: 1.2,
-                      tracking: 0,
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      t.lockBioRow,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
                     ),
                   ),
-                ),
-                Switch(
-                  value: appLock.bio,
-                  activeThumbColor: kAccent,
-                  onChanged: (bool v) async {
-                    await appLock.setBio(v);
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ],
+                  Switch(
+                    value: appLock.bio,
+                    activeThumbColor: kAccent,
+                    onChanged: (bool v) async {
+                      await appLock.setBio(v);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 6),
             GestureDetector(
@@ -1708,28 +1733,36 @@ class _SettingsPageState extends State<_SettingsPage>
     bool on,
     VoidCallback onTap,
   ) {
-    return GestureDetector(
+    return Semantics(
+      container: true,
+      button: true,
+      selected: on,
+      label: label,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                label,
-                style: MoneyText.base(
-                  p,
-                  size: 13.5,
-                  w: on ? FontWeight.w700 : FontWeight.w600,
-                  height: 1.2,
-                  tracking: 0,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  label,
+                  style: MoneyText.base(
+                    p,
+                    size: 13.5,
+                    w: on ? FontWeight.w700 : FontWeight.w600,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
                 ),
               ),
-            ),
-            if (on) Icon(Icons.check_rounded, size: 18, color: p.accentText),
-          ],
+              if (on) Icon(Icons.check_rounded, size: 18, color: p.accentText),
+            ],
+          ),
         ),
       ),
     );

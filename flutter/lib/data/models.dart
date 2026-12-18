@@ -700,6 +700,9 @@ class Settings {
     'theme': theme,
     'accent': accent,
     'monthStart': monthStart,
+    // A picture travels only when there is one: an empty key on every save
+    // would be a change of the account's settings that he did not make, and the
+    // save that changes nothing has to stay byte-identical.
     if (avatar.isNotEmpty) 'avatar': avatar,
   };
 }
