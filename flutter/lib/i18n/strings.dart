@@ -1431,6 +1431,10 @@ class MoneyStrings {
   String get autoNeedsPermissionFirst => ar
       ? 'القراءة محتاجة إذن رسايل البنك الأول.'
       : 'Reading needs the bank-message permission first.';
+  String get currentBalance => ar ? 'الرصيد الحالي' : 'Current balance';
+  String get balanceIsToday => ar
+      ? 'ده رصيد النهارده، مش رصيد الشهر اللي بتشوفه.'
+      : 'This is today\'s balance, not the balance of the month you are viewing.';
   String get transferNeedsSecond => ar
       ? 'التحويل محتاج حساب تاني. ضيف حساب الأول وبعدين حوّل بينهم.'
       : 'A transfer needs a second account. Add one first, then move money between them.';

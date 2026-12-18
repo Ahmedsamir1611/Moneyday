@@ -183,6 +183,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return sorted;
   }
 
+  /// Every money figure on this screen carries its unit. A man whose display
+  /// currency is USD and whose account is EGP could not tell whether 150 was
+  /// dollars or pounds.
+  String _money(String amount) =>
+      '$amount ${currencyLabel(widget.store.data.moneyCurrency, MoneyStrings(widget.store.uiLang).ar)}';
+
   @override
   Widget build(BuildContext context) {
     final MoneyScope scope = MoneyScope.of(context);
@@ -380,7 +386,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   Expanded(
                     child: _Stat(
                       label: t.income,
-                      value: formatMoney(income),
+                      value: _money(formatMoney(income)),
                       color: p.pos,
                     ),
                   ),
@@ -391,7 +397,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     margin: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   Expanded(
-                    child: _Stat(label: t.spent, value: formatMoney(spent)),
+                    child: _Stat(label: t.spent, value: _money(formatMoney(spent))),
                   ),
                 ],
               ),
@@ -406,7 +412,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   Expanded(
                     child: _Stat(
                       label: t.anNet,
-                      value: formatMoney(net),
+                      value: _money(formatMoney(net)),
                       color: net < 0 ? p.neg : p.pos,
                     ),
                   ),
@@ -438,7 +444,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     Expanded(
                       child: _Stat(
                         label: _incomeMode ? t.dailyIncome : t.dailySpend,
-                        value: formatMoney(daily),
+                        value: _money(formatMoney(daily)),
                         sub: t.overDays(coveredDays),
                         color: _incomeMode ? p.pos : null,
                       ),
@@ -534,7 +540,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                           ? ''
                           : biggestTop[i].merchant,
                     ].where((String s) => s.isNotEmpty).join(' · '),
-                    amount: formatMoney(biggestTop[i].amount),
+                    amount: _money(formatMoney(biggestTop[i].amount)),
                     isIncome: _incomeMode,
                     showTop: i > 0,
                   ),
@@ -767,7 +773,7 @@ class _TrendRow extends StatelessWidget {
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
-                formatMoney(value),
+                '${formatMoney(value)} ${currencyLabel(MoneyStore.active?.data.moneyCurrency ?? 'EGP', MoneyScope.of(context).rtl)}',
                 textAlign: TextAlign.end,
                 style: MoneyText.base(
                   p,

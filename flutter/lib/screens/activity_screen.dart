@@ -327,7 +327,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             _accountName(d, byDay[day]![i].accountId),
                             byDay[day]![i].time,
                           ].where((String s) => s.isNotEmpty).join(' · '),
-                          amount: formatMoney(byDay[day]![i].amount),
+                          // The unit, on every row: a display currency of USD
+                          // with an EGP account left a bare 150 that could be
+                          // either.
+                          amount:
+                              '${formatMoney(byDay[day]![i].amount)} ${currencyLabel(d.currencyOfAccount(byDay[day]![i].accountId), t.ar)}',
                           isIncome: byDay[day]![i].isIncome,
                           neutral: byDay[day]![i].isTransfer,
                           // A charge on a credit card says when it falls due, the

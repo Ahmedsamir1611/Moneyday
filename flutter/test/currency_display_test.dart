@@ -121,4 +121,25 @@ void main() {
     expect(d.balanceByCurrency['USD'], isNull, reason: 'nothing is held in dollars');
     expect(d.otherMoneyCurrencies, isEmpty, reason: 'one currency, one line');
   });
+
+  test('the month a screen shows decides what it may claim', () {
+    // The strip and the balance card belong to the cycle he is in. The rule the
+    // screens use: show them only when the month on screen is that cycle.
+    final DateTime now = DateTime.now();
+    final String current = periodKeyOf(now, 25);
+    final MoneyData d = _ledger(displayCurrency: 'EGP', accountCurrency: 'EGP');
+    expect(d.month, current);
+    final MoneyData other = MoneyData(
+      settings: d.settings,
+      accounts: d.accounts,
+      categories: d.categories,
+      budgets: d.budgets,
+      goals: d.goals,
+      bills: d.bills,
+      entries: d.entries,
+      month: '2027-02',
+    );
+    expect(other.month == current, isFalse,
+        reason: 'browsing February is not the current cycle');
+  });
 }

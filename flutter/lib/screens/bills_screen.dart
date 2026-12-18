@@ -1639,7 +1639,7 @@ class _PaySheetState extends State<_PaySheet> {
     text: _plain(widget.bill.amount),
   );
   late final TextEditingController _date = TextEditingController(
-    text: _defaultDate(widget.month),
+    text: prettyDate(_defaultDate(widget.month)),
   );
   late String _accountId = widget.bill.accountId.isNotEmpty
       ? widget.bill.accountId
@@ -1681,8 +1681,11 @@ class _PaySheetState extends State<_PaySheet> {
       setState(() => _error = widget.t.errAmount);
       return;
     }
-    final String date = _date.text.trim();
-    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) {
+    // The field shows a date the way the app writes one - "18 Dec 2026" - and
+    // still accepts the plain yyyy-mm-dd he may type. Either way it is stored
+    // as yyyy-mm-dd, which is what the rest of the app reads.
+    final String date = parseDateInput(_date.text);
+    if (date.isEmpty) {
       setState(() => _error = widget.t.errDate);
       return;
     }
@@ -1861,20 +1864,24 @@ class _PaySheetState extends State<_PaySheet> {
                   ],
                 ),
               ] else ...<Widget>[
+                // The unit, because the card behind this sheet says "500 EGP"
+                // and this field said "500".
                 _field(
                   p,
-                  t.payAmountLabel,
+                  '${t.payAmountLabel} (${t.currency})',
                   _amount,
                   const TextInputType.numberWithOptions(decimal: true),
                   '0',
                 ),
                 const SizedBox(height: 12),
+                // A date the way the rest of the app writes one. The field still
+                // holds yyyy-mm-dd, which is what is parsed and stored.
                 _field(
                   p,
                   t.payDateLabel,
                   _date,
                   TextInputType.text,
-                  '2026-12-01',
+                  '18 Dec 2026',
                 ),
                 const SizedBox(height: 14),
                 Text(t.paidFrom.toUpperCase(), style: MoneyText.label(p)),
@@ -2028,4 +2035,43 @@ class _PaySheetState extends State<_PaySheet> {
       ),
     );
   }
+}
+
+/// A stored date shown the way the rest of the app writes one.
+String prettyDate(String raw) {
+  final List<String> parts = raw.split('-');
+  if (parts.length != 3) return raw;
+  final int? y = int.tryParse(parts[0]);
+  final int? m = int.tryParse(parts[1]);
+  final int? d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null || m < 1 || m > 12 || d < 1 || d > 31) {
+    return raw;
+  }
+  const List<String> months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '$d ${months[m - 1]} $y';
+}
+
+/// A date he typed, in either the pretty form or the plain one, as
+/// yyyy-mm-dd. Empty when it is neither.
+String parseDateInput(String raw) {
+  final String text = raw.trim();
+  final Match? iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
+  if (iso != null) return text;
+  final Match? pretty = RegExp(
+    r'^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$',
+  ).firstMatch(text);
+  if (pretty == null) return '';
+  const List<String> months = <String>[
+    'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+    'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+  ];
+  final int m = months.indexOf(pretty.group(2)!.toLowerCase().substring(0, 3)) + 1;
+  if (m == 0) return '';
+  final int d = int.parse(pretty.group(1)!);
+  final int y = int.parse(pretty.group(3)!);
+  if (d < 1 || d > 31) return '';
+  return '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
 }

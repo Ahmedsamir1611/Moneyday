@@ -213,6 +213,13 @@ class HomeScreenB extends StatelessWidget {
         ? ((d.income - d.spent) / d.income * 100).round()
         : null;
 
+    // The cycle he is actually in, and whether the screen is showing it. A
+    // balance card and a next-fourteen-days strip belong to today, not to a
+    // month he is browsing: showing today's balance under February's heading,
+    // or December's dates under it, told him two things that were not true.
+    final String currentPeriod = periodKeyOf(now, d.settings.monthStart);
+    final bool onCurrentCycle = d.month == currentPeriod;
+
     // Coming up: the next fourteen days, then what falls due inside them.
     final String todayKey = _ymd(now);
     final List<String> strip = <String>[
@@ -431,7 +438,9 @@ class HomeScreenB extends StatelessWidget {
             // spend, the way the old card read it. The bad news - how far over the
             // cycle is - sits below in small warning text, not in the big number:
             // a large negative under "left over" told him nothing he could act on.
-            label: t.balance,
+            // In another month the figure is still today's balance, so the card
+          // says so instead of implying it belongs to the month on screen.
+          label: onCurrentCycle ? t.balance : t.currentBalance,
             value: formatMoney(d.totalBalance),
             valueNumber: d.totalBalance,
             // The code of the currency the figure is in, not the one chosen for
@@ -692,6 +701,7 @@ class HomeScreenB extends StatelessWidget {
               ],
             ),
           ),
+        if (onCurrentCycle)
         CanvasSection(
           label: t.comingUp,
           trailing: t.bills,
