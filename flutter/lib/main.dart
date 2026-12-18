@@ -190,6 +190,12 @@ class _MoneydayAppState extends State<MoneydayApp>
   /// dock, the Add button and the scroll padding can be seen clear of it.
   double _inset = 0;
 
+  /// Capture-only hooks (uncommitted, for the design review): ?topinset=44
+  /// pretends the phone reports a status bar of that height, and ?textscale=2
+  /// draws the app at that text scale. Both are inert without the URL.
+  double _topInset = 0;
+  double _textScale = 0;
+
   /// Whether he has seen the first-run tour on this install. Read before the
   /// first frame so the app never paints the shell and then covers it.
   bool _onboarded = true;
@@ -205,6 +211,8 @@ class _MoneydayAppState extends State<MoneydayApp>
   void initState() {
     super.initState();
     _inset = double.tryParse(Uri.base.queryParameters['inset'] ?? '') ?? 0;
+    _topInset = double.tryParse(Uri.base.queryParameters['topinset'] ?? '') ?? 0;
+    _textScale = double.tryParse(Uri.base.queryParameters['textscale'] ?? '') ?? 0;
     WidgetsBinding.instance.addObserver(this);
     appLock.load();
     _store.uiLang = widget.lang;
@@ -630,12 +638,21 @@ class _MoneydayAppState extends State<MoneydayApp>
               },
               child: shell,
             );
-            if (_inset > 0) {
+            if (_inset > 0 || _topInset > 0 || _textScale > 0) {
               final MediaQueryData m = MediaQuery.of(context);
               shell = MediaQuery(
                 data: m.copyWith(
-                  padding: m.padding.copyWith(bottom: _inset),
-                  viewPadding: m.viewPadding.copyWith(bottom: _inset),
+                  padding: m.padding.copyWith(
+                    bottom: _inset,
+                    top: _topInset > 0 ? _topInset : m.padding.top,
+                  ),
+                  viewPadding: m.viewPadding.copyWith(
+                    bottom: _inset,
+                    top: _topInset > 0 ? _topInset : m.viewPadding.top,
+                  ),
+                  textScaler: _textScale > 0
+                      ? TextScaler.linear(_textScale)
+                      : m.textScaler,
                 ),
                 child: shell,
               );
