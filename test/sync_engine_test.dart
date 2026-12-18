@@ -301,6 +301,62 @@ void main() {
     check(h.engine.visible('bill_periods', key) == null, 'and it stays unpaid');
   });
 
+  test('an upsert of a known row carries its revision, so a conflict is heard',
+      () async {
+    // The second lost revision: upsert sent rev 0 for a row the ledger already
+    // held at rev 3, so the database took it as a new row and overwrote what
+    // the other device had written - with no conflict and no notice.
+    final Harness h = Harness();
+    h.remote.putAt(
+        'budgets', <String, dynamic>{'category_id': 'c1', 'amount': 100}, 3);
+    await h.engine.sync();
+    final String key = rowKey('budgets', <String, dynamic>{'category_id': 'c1'});
+    check(h.ledger.byId('budgets', key)!.rev == 3, 'the row came down at rev 3');
+
+    // Another device writes while this one is holding rev 3.
+    h.remote.putAt(
+        'budgets', <String, dynamic>{'category_id': 'c1', 'amount': 500}, 4);
+
+    final SyncOp op = h.engine.upsert(
+        'budgets', <String, dynamic>{'category_id': 'c1', 'amount': 250},
+        onConflict: 'category_id');
+    check(op.kind == TableOp.update, 'a known row goes up as an update');
+    check(op.expectedRev == 3, 'naming the revision this device last saw');
+
+    final SyncReport r = await h.engine.sync();
+    check(r.conflicts == 1, 'the write is refused as a conflict');
+    check(
+        h.ledger.notices.any((Notice n) =>
+            n.table == 'budgets' && n.kind == 'conflict'),
+        'and he is told, rather than the other device losing its change');
+    check(
+        (h.ledger.byId('budgets', key)!.row['amount'] as num) == 500,
+        'the copy from the account is the one that stays');
+  });
+
+  test('a row this device has never seen still goes up as an upsert', () async {
+    final Harness h = Harness();
+    final SyncOp op = h.engine.upsert(
+        'budgets', <String, dynamic>{'category_id': 'c9', 'amount': 100},
+        onConflict: 'category_id');
+    check(op.kind == TableOp.upsert, 'a new row is an upsert: there is no revision to lose');
+    check(op.expectedRev == 0, 'with no revision named');
+    await h.engine.sync();
+    check(h.remote.store['budgets']!.length == 1, 'and it lands');
+  });
+
+  test('two upserts before a sync are one operation', () async {
+    final Harness h = Harness();
+    h.engine.upsert('budgets', <String, dynamic>{'category_id': 'c1', 'amount': 100},
+        onConflict: 'category_id');
+    h.engine.upsert('budgets', <String, dynamic>{'category_id': 'c1', 'amount': 250},
+        onConflict: 'category_id');
+    check(h.ledger.outbox.length == 1, 'two keystrokes are one operation');
+    await h.engine.sync();
+    check((h.remote.store['budgets']!.values.first['amount'] as num) == 250,
+        'carrying the newer amount');
+  });
+
   test('a table with no updated_at is a schema error, not bad signal', () async {
     // A table with no updated_at answers 42703 on the real database. It must be
     // reported as an error, and it must not stop the other tables syncing.

@@ -144,15 +144,38 @@ class SyncEngine {
   /// Insert or update on a key. Used for a bill period, whose identity is the
   /// pair (bill_id, period), and for a budget, whose identity is the category.
   SyncOp upsert(String table, Row row, {required String onConflict}) {
-    ledger.put(table, row);
+    final String key = rowKey(table, row);
+    final LedgerRow? known = ledger.byId(table, key);
+
+    // A second change before the first one is sent is one operation, not two:
+    // two would each name a revision the other invalidates, and the second
+    // would come back as a conflict that is really just two keystrokes.
+    for (final SyncOp queued in ledger.outbox) {
+      if (queued.table != table || queued.rowId != key || queued.parked) continue;
+      if (queued.kind == TableOp.insert ||
+          queued.kind == TableOp.update ||
+          queued.kind == TableOp.upsert) {
+        queued.row.addAll(row);
+        ledger.put(table, row, rev: known?.rev ?? 0);
+        return queued;
+      }
+    }
+
+    // A row the ledger already holds is an update that carries its revision.
+    // Sending it as an upsert told the database the row was new and overwrote
+    // whatever the account had written since, with no conflict and no word -
+    // the second lost revision. Only a row this device has never seen goes up
+    // as an upsert, where there is no revision to lose.
     final SyncOp op = SyncOp(
       id: _nextOpId(),
       table: table,
-      kind: TableOp.upsert,
+      kind: known == null ? TableOp.upsert : TableOp.update,
       row: Row.from(row),
       match: rowMatch(table, row),
+      expectedRev: known?.rev ?? 0,
       onConflict: onConflict,
     );
+    ledger.put(table, row, rev: known?.rev ?? 0);
     ledger.outbox.add(op);
     return op;
   }
