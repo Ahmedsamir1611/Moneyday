@@ -833,7 +833,7 @@ class HomeScreenB extends StatelessWidget {
               name: d.goals.first.name,
               saved: d.goals.first.saved,
               target: d.goals.first.target,
-              currency: t.currency,
+              currency: currencyLabel(d.moneyCurrency, ar),
               ofLabel: t.ofLabel,
             ),
           ),
@@ -1192,7 +1192,7 @@ class _GoalBlock extends StatelessWidget {
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
-                formatMoney(saved),
+                '${formatMoney(saved)} $currency',
                 style: MoneyText.base(
                   p,
                   size: 12.5,
