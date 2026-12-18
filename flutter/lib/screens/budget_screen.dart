@@ -280,7 +280,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     t.cancel,
                     style: MoneyText.base(
                       p,
-                      size: 12.5,
+                      size: 13,
                       w: FontWeight.w600,
                       color: p.ink3,
                       height: 1.2,
@@ -295,7 +295,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     t.saveBudgets,
                     style: MoneyText.base(
                       p,
-                      size: 12.5,
+                      size: 13,
                       w: FontWeight.w700,
                       color: p.accentText,
                       height: 1.2,
@@ -333,7 +333,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             t.budgetsHint,
             style: MoneyText.base(
               p,
-              size: 12,
+              size: 14,
               w: FontWeight.w500,
               color: p.ink3,
               height: 1.45,
@@ -363,7 +363,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         t.budgetsEmpty,
                         style: MoneyText.base(
                           p,
-                          size: 12.5,
+                          size: 14,
                           color: p.ink2,
                           height: 1.45,
                           tracking: 0,
@@ -586,7 +586,7 @@ class _BudgetHero extends StatelessWidget {
                 budgetedLabel,
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 14,
                   w: FontWeight.w500,
                   color: Colors.white.withValues(alpha: 0.82),
                   height: 1.2,
@@ -600,7 +600,7 @@ class _BudgetHero extends StatelessWidget {
                   budgetedValue,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 13,
                     w: FontWeight.w700,
                     color: Colors.white,
                     height: 1.2,
@@ -613,7 +613,7 @@ class _BudgetHero extends StatelessWidget {
                 spentLabel,
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 14,
                   w: FontWeight.w500,
                   color: Colors.white.withValues(alpha: 0.82),
                   height: 1.2,
@@ -627,7 +627,7 @@ class _BudgetHero extends StatelessWidget {
                   spentValue,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 13,
                     w: FontWeight.w700,
                     color: Colors.white,
                     height: 1.2,
@@ -685,7 +685,7 @@ class _GroupHead extends StatelessWidget {
                   main.name(ar),
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w700,
                     color: p.ink2,
                     height: 1.2,
@@ -704,7 +704,7 @@ class _GroupHead extends StatelessWidget {
                     formatMoney(spent),
                     style: MoneyText.base(
                       p,
-                      size: 12,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.2,
@@ -716,7 +716,7 @@ class _GroupHead extends StatelessWidget {
                       ' ${t.ofLabel} ',
                       style: MoneyText.base(
                         p,
-                        size: 11.5,
+                        size: 14,
                         color: p.ink3,
                         height: 1.2,
                         tracking: 0,
@@ -726,7 +726,7 @@ class _GroupHead extends StatelessWidget {
                       formatMoney(limit),
                       style: MoneyText.base(
                         p,
-                        size: 12,
+                        size: 14,
                         w: FontWeight.w400,
                         color: p.ink3,
                         height: 1.2,
@@ -757,7 +757,7 @@ class _GroupHead extends StatelessWidget {
                 textAlign: TextAlign.end,
                 style: MoneyText.base(
                   p,
-                  size: 11,
+                  size: 14,
                   color: (limit - spent) < 0 ? p.neg : p.ink3,
                   height: 1.2,
                   tracking: 0,
@@ -852,7 +852,7 @@ class _BudgetRow extends StatelessWidget {
                     formatMoney(spent),
                     style: MoneyText.base(
                       p,
-                      size: 12.5,
+                      size: 13,
                       w: FontWeight.w600,
                       height: 1.2,
                       tracking: 0,
@@ -863,7 +863,7 @@ class _BudgetRow extends StatelessWidget {
                       ' ${t.ofLabel} ',
                       style: MoneyText.base(
                         p,
-                        size: 12,
+                        size: 14,
                         color: p.ink3,
                         height: 1.2,
                         tracking: 0,
@@ -873,7 +873,7 @@ class _BudgetRow extends StatelessWidget {
                       formatMoney(limit),
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 14,
                         w: FontWeight.w500,
                         color: p.ink3,
                         height: 1.2,
@@ -897,7 +897,7 @@ class _BudgetRow extends StatelessWidget {
               textAlign: TextAlign.end,
               style: MoneyText.base(
                 p,
-                size: 11.5,
+                size: 14,
                 w: FontWeight.w500,
                 color: footColor,
                 height: 1.2,
@@ -978,7 +978,7 @@ class _EditRow extends StatelessWidget {
                   hintText: t.noBudget,
                   hintStyle: MoneyText.base(
                     p,
-                    size: 12,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.3,

@@ -358,7 +358,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   t.anEmpty,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 14,
                     color: p.ink3,
                     height: 1.45,
                     tracking: 0,
@@ -467,7 +467,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   t.anEmpty,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 14,
                     color: p.ink3,
                     height: 1.45,
                     tracking: 0,
@@ -560,7 +560,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   t.anEmpty,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 14,
                     color: p.ink3,
                     height: 1.45,
                     tracking: 0,
@@ -647,7 +647,7 @@ class _Stat extends StatelessWidget {
               sub!,
               style: MoneyText.base(
                 p,
-                size: 11,
+                size: 14,
                 color: p.ink3,
                 height: 1.2,
                 tracking: 0,
@@ -734,7 +734,7 @@ class _TrendRow extends StatelessWidget {
                     delta! > 0
                         ? Icons.north_east_rounded
                         : Icons.south_east_rounded,
-                    size: 12,
+                    size: 14,
                     color: deltaColor,
                   ),
                   const SizedBox(width: 2),
@@ -742,7 +742,7 @@ class _TrendRow extends StatelessWidget {
                     '${delta!.abs()}%',
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 13,
                       w: FontWeight.w600,
                       color: deltaColor,
                       height: 1.2,
@@ -759,7 +759,7 @@ class _TrendRow extends StatelessWidget {
                 '0%',
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 13,
                   w: FontWeight.w600,
                   color: p.ink3,
                   height: 1.2,
