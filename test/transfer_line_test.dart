@@ -8,6 +8,7 @@
 /// bare 200 could be either.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/entry_search.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:moneyday/design/theme.dart';
@@ -27,7 +28,9 @@ MoneyData _data({String toCurrency = 'EGP'}) {
     month: month,
     accounts: <Account>[
       Account(id: 'a1', name: 'CIB', opening: 12500, currency: 'EGP'),
-      Account(id: 'a2', name: 'Cash', opening: 300, currency: toCurrency),
+      // His two accounts: both of the kind cash, and neither of them named
+      // for its kind. A row that printed the kind would say "CIB -> Cash".
+      Account(id: 'a2', name: 'Wallet', opening: 300, currency: toCurrency),
     ],
     categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
     budgets: <String, double>{},
@@ -70,6 +73,43 @@ Future<void> _pump(WidgetTester tester, MoneyData data, {String lang = 'en'}) as
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('the arrow follows the names: Latin reads right, Arabic reads left', () {
+    final MoneyData latin = _data();
+    final Entry t = latin.entries.first;
+    final String line = entryAccountLine(latin, t, const MoneyStrings('ar'));
+    expect(line, contains('CIB \u2192 Wallet'));
+
+    // The same transfer between two Arabic-named accounts: now the line is read
+    // right to left and the arrow mirrors with it.
+    final MoneyData arabic = MoneyData(
+      settings: Settings(monthStart: 1),
+      month: latin.month,
+      accounts: <Account>[
+        Account(id: 'a1', name: 'البنك', opening: 0, currency: 'EGP'),
+        Account(id: 'a2', name: 'المحفظة', opening: 0, currency: 'EGP'),
+      ],
+      categories: <Category>[],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[
+        Entry(
+          id: 't-1',
+          date: t.date,
+          amount: 200,
+          type: 'xfer',
+          accountId: 'a1',
+          toAccountId: 'a2',
+          month: latin.month,
+          time: '18:36',
+        ),
+      ],
+    );
+    final String arLine =
+        entryAccountLine(arabic, arabic.entries.first, const MoneyStrings('ar'));
+    expect(arLine, contains('البنك \u2190 المحفظة'));
+  });
+
   testWidgets('a transfer row names where the money went', (
     WidgetTester tester,
   ) async {
@@ -81,15 +121,17 @@ void main() {
       findsWidgets,
     );
     expect(
-      find.textContaining('Cash'),
+      find.textContaining('Wallet'),
       findsOneWidget,
       reason: 'the destination account is on the row',
     );
     final String line = tester
         .widgetList<Text>(find.textContaining('CIB'))
         .map((Text t) => t.data ?? '')
-        .firstWhere((String s) => s.contains('Cash'));
+        .firstWhere((String s) => s.contains('Wallet'));
     expect(line, contains('\u2192'), reason: 'an arrow between the two ends');
+    expect(line, contains('CIB \u2192 Wallet'), reason: 'named by account, not by kind');
+    expect(line, isNot(contains('Cash')), reason: 'the kind is not an account name');
   });
 
   testWidgets('a transfer across two currencies says which one it is', (
@@ -97,7 +139,7 @@ void main() {
   ) async {
     await _pump(tester, _data(toCurrency: 'USD'));
     final Iterable<String> lines = tester
-        .widgetList<Text>(find.textContaining('Cash'))
+        .widgetList<Text>(find.textContaining('Wallet'))
         .map((Text t) => t.data ?? '');
     final String line = lines.firstWhere((String s) => s.contains('CIB'));
     expect(
@@ -112,11 +154,20 @@ void main() {
   ) async {
     await _pump(tester, _data(toCurrency: 'USD'), lang: 'ar');
     final Iterable<String> lines = tester
-        .widgetList<Text>(find.textContaining('Cash'))
+        .widgetList<Text>(find.textContaining('Wallet'))
         .map((Text t) => t.data ?? '');
     expect(
-      lines.any((String s) => s.contains('CIB') && s.contains('\u2192')),
+      lines.any((String s) => s.contains('CIB') && s.contains('Wallet')),
       isTrue,
+      reason: 'both ends are still on the line in Arabic',
+    );
+    // The arrow follows the direction the NAMES are written, not the language
+    // of the screen. CIB and Wallet are Latin, so inside an Arabic screen they
+    // are still read left to right and the arrow keeps pointing right.
+    expect(
+      lines.any((String s) => s.contains('CIB \u2192 Wallet')),
+      isTrue,
+      reason: 'two Latin names read left to right on an Arabic screen',
     );
   });
 }

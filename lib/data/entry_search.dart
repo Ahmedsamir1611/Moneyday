@@ -46,6 +46,10 @@ String entryRowTitle(MoneyData d, Entry e, MoneyStrings t) {
 /// is named too, because the figure on the row is the source account's and a
 /// bare number would be read as the wrong money.
 String entryAccountLine(MoneyData d, Entry e, MoneyStrings t) {
+  // The account's NAME, never its kind: his accounts are called "CIB" and
+  // "Wallet", and both are of the kind cash. Printing the kind would read
+  // "CIB -> Cash" where he expects "CIB -> Wallet", which looks deliberate and
+  // is wrong.
   final String from = d.accountOf(e.accountId)?.name ?? '';
   if (!e.isTransfer) return from;
   final Account? to = d.accountOf(e.toAccountId);
@@ -56,7 +60,42 @@ String entryAccountLine(MoneyData d, Entry e, MoneyStrings t) {
       ? to.name
       : '${to.name} (${currencyLabel(toCur, t.ar)})';
   if (from.isEmpty) return toName;
-  return '$from \u2192 $toName';
+  return _directional('$from', toName);
+}
+
+/// Two names and an arrow between them, laid out in the direction the names are
+/// written rather than the direction of the screen.
+///
+/// The arrow has to point the way the line is read, and which way that is
+/// depends on the names, not on the language of the app: "CIB" and "Wallet" are
+/// Latin, so inside an Arabic screen they are still read left to right, and a
+/// left-pointing arrow would point back at where the money came from. Two
+/// Arabic names are read right to left, and there the arrow mirrors.
+///
+/// The whole line is wrapped in a first-strong isolate (U+2068 ... U+2069), so
+/// the two names and the arrow are laid out as one unit inside whatever
+/// paragraph they land in, instead of being reordered against each other.
+String _directional(String from, String to) {
+  final bool rtl = _startsRtl(from) || _startsRtl(to);
+  final String arrow = rtl ? '\u2190' : '\u2192';
+  return '\u2068$from $arrow $to\u2069';
+}
+
+/// True when the first letter of [text] is one that reads right to left.
+bool _startsRtl(String text) {
+  for (final int rune in text.runes) {
+    final bool arabic =
+        (rune >= 0x0600 && rune <= 0x06FF) || // Arabic
+        (rune >= 0x0750 && rune <= 0x077F) || // Arabic supplement
+        (rune >= 0x0590 && rune <= 0x05FF) || // Hebrew
+        (rune >= 0xFB50 && rune <= 0xFDFF) || // Arabic presentation A
+        (rune >= 0xFE70 && rune <= 0xFEFF); // Arabic presentation B
+    if (arabic) return true;
+    final bool latin =
+        (rune >= 0x41 && rune <= 0x5A) || (rune >= 0x61 && rune <= 0x7A);
+    if (latin) return false;
+  }
+  return false;
 }
 
 /// Everything a row answers to: the words printed on it in both languages,
