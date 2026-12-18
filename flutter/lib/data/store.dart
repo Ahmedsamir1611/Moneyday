@@ -144,7 +144,7 @@ class MoneyStore extends ChangeNotifier {
   /// refuses to send any of it: [loadFromAccount] drops it before the merge and
   /// [pushToAccount] returns early while it is in place.
   void loadDemo() {
-    data = demoData();
+    data = demoData(ar: uiLang == 'ar');
     usingDemoData = true;
     loaded = true;
     notifyListeners();
@@ -3494,7 +3494,7 @@ String _prev(String month, int n) {
   return '$y-${m.toString().padLeft(2, '0')}';
 }
 
-MoneyData demoData() {
+MoneyData demoData({bool ar = false}) {
   final String m = MoneyStore.currentMonth();
   final String d = '$m-';
   return MoneyData(
@@ -3510,7 +3510,9 @@ MoneyData demoData() {
       ),
       Account(
         id: 'a2',
-        name: 'Cash',
+        // The seed speaks the language of the launch: an Arabic review of a
+        // sheet full of English sample data reads as a broken sheet.
+        name: ar ? 'كاش' : 'Cash',
         kind: 'cash',
         opening: 3200,
         currency: 'EGP',
