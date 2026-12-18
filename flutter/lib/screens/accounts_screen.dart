@@ -173,7 +173,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ),
         const SizedBox(height: 4),
         _AccountsHero(
-          label: t.totalAcross,
+          label: t.yourMoney,
           value: formatMoney(total),
           valueNumber: total,
           currency: currencyLabel(headlineCurrency, ar),
@@ -181,48 +181,22 @@ class _AccountsScreenState extends State<AccountsScreen> {
           negative: total < 0,
           ar: ar,
         ),
-        // Each other currency on its own line: a total across currencies would
-        // be a number that means nothing.
+        // A count, not a list. The amounts are the account rows directly
+        // below, so naming them here printed the same eight rows twice on one
+        // screen, and the copy was taller than the thing it summarised.
         if (otherCurrencies.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 12, Space.page, 2),
-            child: Row(
-              children: <Widget>[
-                Text(
-                  '${t.alsoHeld}  ',
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    w: FontWeight.w500,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-                Expanded(
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: <Widget>[
-                      for (final String cur in otherCurrencies)
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            '${formatMoney(_d.balanceByCurrency[cur] ?? 0)} ${currencyLabel(cur, ar)}',
-                            style: MoneyText.base(
-                              p,
-                              size: 12,
-                              w: FontWeight.w600,
-                              color: p.ink2,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+            child: Text(
+              t.otherCurrenciesLine(otherCurrencies.length),
+              style: MoneyText.base(
+                p,
+                size: ar ? kArabicMinSize : 13,
+                w: FontWeight.w500,
+                color: p.ink3,
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ),
         Padding(

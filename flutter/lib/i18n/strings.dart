@@ -41,7 +41,16 @@ class MoneyStrings {
       : 'Your month runs from this day to the day before it in the next one. Day 1 is the calendar month.';
 
   /// Over the totals of accounts held in another currency, under the main one.
-  String get alsoHeld => ar ? 'كمان معاك' : 'Also held';
+  /// A count and no money: every figure is in the account rows directly below,
+  /// and repeating them printed the same list twice on one screen.
+  String otherCurrenciesLine(int n) {
+    if (n == 1) {
+      return ar ? 'وحساب واحد بعملة تانية' : 'and 1 account in another currency';
+    }
+    return ar
+        ? 'و$n حسابات بعملات تانية'
+        : 'and $n accounts in other currencies';
+  }
 
   /// The bank picker in the add-account sheet.
   String get bankLabel => ar ? 'البنك' : 'Bank';
@@ -1425,7 +1434,11 @@ class MoneyStrings {
   String get errSameAccount =>
       ar ? 'اختار حسابين مختلفين.' : 'Pick two different accounts.';
 
-  String get totalAcross => ar ? 'إجمالي كل الحسابات' : 'Total across accounts';
+  /// The hero on Accounts. It is his money in the currency that holds it, not
+  /// the sum of every account: another currency is never added to it, and a
+  /// card is a debt rather than money he has. Both were true under the old
+  /// words, which claimed a total of all of them.
+  String get yourMoney => ar ? 'فلوسك' : 'Your money';
   String get accountsHint => ar
       ? 'الرصيد الافتتاحي زائد كل اللي بتسجله بيدي الرصيد الحالي.'
       : 'Opening balance plus everything you log gives the current balance.';
