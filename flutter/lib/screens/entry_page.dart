@@ -209,7 +209,7 @@ class _EntryPageState extends State<EntryPage> {
             ),
             headerHelpStyle: MoneyText.base(
               p,
-              size: 12,
+              size: 13,
               w: FontWeight.w600,
               color: p.ink3,
               height: 1.2,
@@ -217,7 +217,7 @@ class _EntryPageState extends State<EntryPage> {
             ),
             weekdayStyle: MoneyText.base(
               p,
-              size: 12.5,
+              size: 13,
               w: FontWeight.w600,
               color: p.ink3,
               height: 1.2,
@@ -593,7 +593,7 @@ class _EntryPageState extends State<EntryPage> {
                         textAlign: t.ar ? TextAlign.right : TextAlign.left,
                         style: MoneyText.base(
                           p,
-                          size: 12,
+                          size: 14,
                           // Medium, not Regular: the hint carries Arabic
                           // diacritics and letter pairs that Regular at 12pt on
                           // the dark canvas lets the eye drop (آ reads as ا,
@@ -684,7 +684,7 @@ class _EntryPageState extends State<EntryPage> {
                                       tag,
                                       style: MoneyText.base(
                                         p,
-                                        size: 12,
+                                        size: 13,
                                         w: FontWeight.w600,
                                         color: p.ink2,
                                         height: 1.2,
@@ -694,7 +694,7 @@ class _EntryPageState extends State<EntryPage> {
                                     const SizedBox(width: 6),
                                     Icon(
                                       Icons.close_rounded,
-                                      size: 12,
+                                      size: 14,
                                       color: p.ink3,
                                     ),
                                   ],
@@ -743,7 +743,7 @@ class _EntryPageState extends State<EntryPage> {
                         _error,
                         style: MoneyText.base(
                           p,
-                          size: 12.5,
+                          size: 13,
                           w: FontWeight.w600,
                           color: p.neg,
                           height: 1.4,
@@ -767,7 +767,7 @@ class _EntryPageState extends State<EntryPage> {
                                   overflow: TextOverflow.ellipsis,
                                   style: MoneyText.base(
                                     p,
-                                    size: 12.5,
+                                    size: 14,
                                     w: FontWeight.w500,
                                     color: p.ink2,
                                     height: 1.3,
@@ -904,7 +904,7 @@ class _EntryPageState extends State<EntryPage> {
                       overflow: TextOverflow.ellipsis,
                       style: MoneyText.base(
                         p,
-                        size: 11.5,
+                        size: 14,
                         color: p.ink2,
                         height: 1.2,
                         tracking: 0,
@@ -986,7 +986,7 @@ class _EntryPageState extends State<EntryPage> {
                           overflow: TextOverflow.ellipsis,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 13,
                             w: _type == items[i].key
                                 ? FontWeight.w700
                                 : FontWeight.w600,
@@ -1065,7 +1065,7 @@ class _EntryPageState extends State<EntryPage> {
               widget.store.data.currencyOfAccount(_accountId),
               style: MoneyText.base(
                 p,
-                size: 12.5,
+                size: 13,
                 w: FontWeight.w600,
                 color: p.ink2,
                 height: 1.2,
@@ -1556,7 +1556,7 @@ class _EntryPageState extends State<EntryPage> {
                                           '${suggested.name(ar)}  ·  ${t.suggestedBecause}',
                                           style: MoneyText.base(
                                             p,
-                                            size: 12.5,
+                                            size: 13,
                                             w: FontWeight.w600,
                                             color: p.accentText,
                                             height: 1.25,
@@ -1816,7 +1816,7 @@ class _EntryPageState extends State<EntryPage> {
                             main.name(ar),
                             style: MoneyText.base(
                               p,
-                              size: 11.5,
+                              size: 14,
                               w: FontWeight.w500,
                               color: p.ink3,
                               height: 1.2,
@@ -1954,7 +1954,7 @@ class _EntryPageState extends State<EntryPage> {
                       widget.store.data.currencyOfAccount(current.id),
                       style: MoneyText.base(
                         p,
-                        size: 11.5,
+                        size: 14,
                         color: p.ink3,
                         height: 1.2,
                         tracking: 0,
@@ -2139,7 +2139,7 @@ class _EntryPageState extends State<EntryPage> {
                                 widget.store.data.currencyOfAccount(a.id),
                                 style: MoneyText.base(
                                   p,
-                                  size: 11.5,
+                                  size: 14,
                                   color: p.ink3,
                                   height: 1.2,
                                   tracking: 0,
