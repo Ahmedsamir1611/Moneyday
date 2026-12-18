@@ -692,6 +692,49 @@ class _GroupHead extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              // The group keeps its own figures, in heading weight: lighter
+              // than the children's, so the row still reads as a heading and
+              // the numbers are there for anyone who wants them.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    formatMoney(spent),
+                    style: MoneyText.base(
+                      p,
+                      size: 12,
+                      w: FontWeight.w500,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                  if (limit > 0) ...<Widget>[
+                    Text(
+                      ' ${t.ofLabel} ',
+                      style: MoneyText.base(
+                        p,
+                        size: 11.5,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                    Text(
+                      formatMoney(limit),
+                      style: MoneyText.base(
+                        p,
+                        size: 12,
+                        w: FontWeight.w400,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
           // The group gets the same track, fill and foot line its children have,
@@ -700,18 +743,24 @@ class _GroupHead extends StatelessWidget {
             const SizedBox(height: 8),
             Bar(value: limit <= 0 ? 0 : spent / limit, height: 6),
             const SizedBox(height: 6),
-            Text(
-              (limit - spent) < 0
-                  ? '${t.overBy} ${formatMoney((limit - spent).abs())}'
-                  : (limit - spent) == 0
-                  ? t.atLimit
-                  : '${formatMoney(limit - spent)} ${t.leftInCat}',
-              style: MoneyText.base(
-                p,
-                size: 11,
-                color: (limit - spent) < 0 ? p.neg : p.ink3,
-                height: 1.2,
-                tracking: 0,
+            // Sits on the bar's trailing end, where the fill stops, so the
+            // number answers the bar instead of floating at the other edge.
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                (limit - spent) < 0
+                    ? '${t.overBy} ${formatMoney((limit - spent).abs())}'
+                    : (limit - spent) == 0
+                    ? t.atLimit
+                    : '${formatMoney(limit - spent)} ${t.leftInCat}',
+                textAlign: TextAlign.end,
+                style: MoneyText.base(
+                  p,
+                  size: 11,
+                  color: (limit - spent) < 0 ? p.neg : p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
               ),
             ),
           ],
@@ -840,15 +889,19 @@ class _BudgetRow extends StatelessWidget {
             Bar(value: ratio, height: 5, fill: ratio >= 0.8 ? p.warn : kAccent),
           ],
           const SizedBox(height: 6),
-          Text(
-            foot,
-            style: MoneyText.base(
-              p,
-              size: 11.5,
-              w: FontWeight.w500,
-              color: footColor,
-              height: 1.2,
-              tracking: 0,
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(
+              foot,
+              textAlign: TextAlign.end,
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                w: FontWeight.w500,
+                color: footColor,
+                height: 1.2,
+                tracking: 0,
+              ),
             ),
           ),
         ],
