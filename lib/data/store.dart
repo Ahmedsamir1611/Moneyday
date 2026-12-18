@@ -19,6 +19,8 @@ import 'period.dart';
 import 'ledger.dart';
 import 'local_cache.dart';
 import 'projection.dart';
+import 'row_map.dart';
+import 'sync_engine.dart';
 import 'auto_notice.dart';
 import 'reminders.dart';
 import 'sms_inbox.dart';
@@ -1690,6 +1692,7 @@ class MoneyStore extends ChangeNotifier {
 
   void noteEdit(String key, String id) {
     editedRows.putIfAbsent(key, () => <String>{}).add(id);
+    _engineWrite(key, id, removed: false);
   }
 
   bool _edited(String key, String id) =>
@@ -1697,10 +1700,78 @@ class MoneyStore extends ChangeNotifier {
 
   void noteNewRow(String key, String id) {
     newRows.putIfAbsent(key, () => <String>{}).add(id);
+    _engineWrite(key, id, removed: false);
   }
 
   void noteRemoval(String key, String id) {
     removedRows.putIfAbsent(key, () => <String>{}).add(id);
+    _engineWrite(key, id, removed: true);
+  }
+
+  /// The engine, when one is attached. Every mutation above already says which
+  /// row it touched, so this is the one seam the sync needs: nothing else in
+  /// the store has to learn about rows.
+  ///
+  /// Attaching it is a deliberate act, because until a remote exists the
+  /// document is still the only place a save lands.
+  SyncEngine? engine;
+
+  void attachEngine(SyncEngine e) => engine = e;
+
+  /// The row a screen-level change becomes, or null for a table this seam does
+  /// not carry yet (categories, bills' paid months, budgets - each has its own
+  /// write path and its own slice).
+  Row? _rowOf(String key, String id) {
+    switch (key) {
+      case 'entries':
+        for (final Entry e in data.entries) {
+          if (e.id == id) return entryRow(e);
+        }
+        return null;
+      case 'accounts':
+        for (final Account a in data.accounts) {
+          if (a.id == id) return accountRow(a);
+        }
+        return null;
+      case 'goals':
+        for (final Goal g in data.goals) {
+          if (g.id == id) return goalRow(g);
+        }
+        return null;
+      case 'bills':
+        for (final Bill b in data.bills) {
+          if (b.id == id) return billRow(b);
+        }
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  /// Send one change through the engine. A row the ledger has never seen is an
+  /// insert; one it holds is an update carrying its revision. A failure here
+  /// never breaks the save that caused it: the document is still written, and
+  /// the next sync reads the ledger.
+  void _engineWrite(String key, String id, {required bool removed}) {
+    final SyncEngine? e = engine;
+    if (e == null || usingDemoData) return;
+    try {
+      final Row? row = _rowOf(key, id);
+      if (removed) {
+        if (row == null) return;
+        e.remove(key, rowKey(key, row));
+        return;
+      }
+      if (row == null) return;
+      if (e.ledger.byId(key, rowKey(key, row)) == null) {
+        e.insert(key, row);
+      } else {
+        e.update(key, rowKey(key, row), row);
+      }
+    } catch (_) {
+      // The save already landed; a sync that cannot queue is reported by the
+      // engine's own notices, not by refusing the user's edit.
+    }
   }
 
   void _schedulePush() {
