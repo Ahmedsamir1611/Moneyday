@@ -1676,6 +1676,9 @@ class Dock extends StatelessWidget {
     required this.index,
     required this.onChanged,
   });
+
+  /// The names are still passed in: they are what a screen reader reads for a
+  /// tab that now has no text under it.
   final List<String> labels;
   final List<IconData> icons;
   final int index;
@@ -1686,88 +1689,61 @@ class Dock extends StatelessWidget {
     final Palette p = MoneyScope.of(context).palette;
     final double safe = bottomInset(context);
     return Positioned(
-      left: 12,
-      right: 12,
-      bottom: 10 + safe,
-      child: Container(
-        height: 68,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        decoration: BoxDecoration(
-          color: p.dock,
-          borderRadius: BorderRadius.circular(Radii.panel),
-          border: Border.all(color: p.ring),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: const Color(0xE6030822),
-              blurRadius: 40,
-              spreadRadius: -22,
-              offset: const Offset(0, 18),
-            ),
-          ],
-        ),
-        child: Row(
-          children: <Widget>[
-            for (int i = 0; i < labels.length; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(i),
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    children: <Widget>[
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          // The chosen tab lifts a little and grows a touch as
-                          // he moves, so the bar answers the tap instead of only
-                          // recolouring after it.
-                          AnimatedScale(
-                            scale: i == index ? 1.14 : 1,
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutBack,
-                            child: Icon(
-                              icons[i],
-                              size: 20,
-                              color: i == index ? kAccent : p.ink3,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              labels[i],
-                              maxLines: 1,
-                              style: MoneyText.base(
-                                p,
-                                size: 9.5,
-                                w: i == index
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: i == index ? kAccent : p.ink3,
-                                height: 1,
-                                tracking: 0,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (i == index)
-                        Positioned(
-                          top: 0,
-                          child: Container(
-                            width: 16,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: kAccent,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
+      // Inset from the sides and off the bottom edge, like the bar he pointed
+      // at: a pill that floats over the screen rather than a strip glued to it.
+      left: 20,
+      right: 20,
+      bottom: 16 + safe,
+      child: Semantics(
+        container: true,
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: p.dock,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: p.ring),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: const Color(0xE6030822),
+                blurRadius: 40,
+                spreadRadius: -22,
+                offset: const Offset(0, 18),
+              ),
+            ],
+          ),
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < labels.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == index,
+                    label: labels[i],
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(i),
+                      child: Center(
+                        child: AnimatedScale(
+                          // The chosen tab lifts and grows a touch; colour and
+                          // weight are the only other thing that changes. No
+                          // underline, no dot: the bar he pointed at has none.
+                          scale: i == index ? 1.16 : 1,
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            icons[i],
+                            size: i == index ? 26 : 24,
+                            color: i == index ? kAccent : p.ink3,
                           ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
