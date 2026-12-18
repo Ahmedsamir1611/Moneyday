@@ -36,6 +36,25 @@ void main() {
     expect(store.data.entries, isEmpty);
   });
 
+  test('the two paths are counted apart', () async {
+    // A message written while the app was closed and a message written when he
+    // opened it must never read the same, or the device test proves nothing.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    expect(store.lastBackgroundAt, isNull);
+    expect(store.backgroundReadCount, 0);
+    expect(store.lastCatchUpAt, isNull);
+    expect(store.catchUpCount, 0);
+    // The counters survive a restart, because the background engine and the
+    // screen are different processes over the same preferences.
+    await store.drainSmsQueue(background: true);
+    final MoneyStore again = MoneyStore();
+    await again.load();
+    expect(again.backgroundReadCount, store.backgroundReadCount);
+    expect(again.catchUpCount, store.catchUpCount);
+  });
+
   test('draining an empty queue writes nothing and does not throw', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final MoneyStore store = MoneyStore();

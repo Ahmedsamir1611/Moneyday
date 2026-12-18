@@ -1168,6 +1168,11 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// What the phone says, in his words: whether it may read messages, when it
   /// last looked, and how many it got. This is the line that turns "it did not
   /// work" into something he can read back to us.
+  /// A time as he reads one: hours and minutes, the same shape as the status
+  /// line above it.
+  String _clockOf(DateTime at) =>
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+
   Widget _smsStatus(Palette p, MoneyStrings t) {
     // Only drawn once reading is allowed, so it never repeats the permission
     // card above it.
@@ -1234,6 +1239,46 @@ class _AutomationPageState extends State<_AutomationPage> {
                     tracking: 0,
                   ),
                 ),
+                // What the reader itself wrote, and when. This is the line that
+                // tells him whether closing the app still records: a time from
+                // while it was closed is proof, and a time from the moment he
+                // opened it is the catch-up, labelled as such.
+                if (widget.store.readerWanted) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.store.lastBackgroundAt == null
+                        ? t.smsNoBackgroundYet
+                        : t.smsLastBackground(
+                            _clockOf(widget.store.lastBackgroundAt!),
+                            widget.store.backgroundReadCount,
+                          ),
+                    style: MoneyText.base(
+                      p,
+                      size: 10.5,
+                      w: FontWeight.w600,
+                      color: p.ink2,
+                      height: 1.3,
+                      tracking: 0,
+                    ),
+                  ),
+                  if (widget.store.lastCatchUpAt != null) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      t.smsCaughtUp(
+                        _clockOf(widget.store.lastCatchUpAt!),
+                        widget.store.catchUpCount,
+                      ),
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        w: FontWeight.w500,
+                        color: p.ink3,
+                        height: 1.3,
+                        tracking: 0,
+                      ),
+                    ),
+                  ],
+                ],
                 if (widget.store.readerWanted && !SmsInbox.batteryExempt) ...<Widget>[
                   const SizedBox(height: 6),
                   Text(

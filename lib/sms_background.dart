@@ -22,6 +22,6 @@ Future<void> smsBackgroundMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   final MoneyStore store = MoneyStore();
   await store.load();
-  await store.drainSmsQueue();
+  await store.drainSmsQueue(background: true);
   await SmsInbox.serviceFinished();
 }

@@ -1059,6 +1059,7 @@ class MoneyStore extends ChangeNotifier {
         auto = AutoBook();
       }
     }
+    _loadSmsReader(prefs);
     accent = reviewAccent.isNotEmpty ? reviewAccent : data.settings.accent;
     applyAccent(accentById(accent));
     // Where this device left off, and anything guest mode kept for the account.
@@ -2569,11 +2570,68 @@ class MoneyStore extends ChangeNotifier {
   /// A phone that kills the service leaves messages in the queue rather than
   /// losing them: they are drained here, on the next open, so a kill does not
   /// leave a hole in his spending. Returns how many became entries.
-  Future<int> drainSmsQueue() async {
+  Future<int> drainSmsQueue({bool background = false}) async {
     final List<SmsMessage> parked = await SmsInbox.takeQueue();
     if (parked.isEmpty) return 0;
     final SmsIngestReport report = await ingestSms(parked, fromInbox: true);
+    // Who wrote it matters more than how many: a message written by the reader
+    // while the app was closed proves the reader works, and one written when he
+    // opened the app proves only that the queue was drained. They are kept
+    // apart so the page can never let the second look like the first.
+    final DateTime now = DateTime.now();
+    if (background) {
+      lastBackgroundAt = now;
+      backgroundReadCount += report.written;
+    } else {
+      lastCatchUpAt = now;
+      catchUpCount += report.written;
+    }
+    await _persistSmsReader();
+    notifyListeners();
     return report.written;
+  }
+
+  /// When the reader last wrote something with the app closed, and how many.
+  DateTime? lastBackgroundAt;
+  int backgroundReadCount = 0;
+
+  /// When opening the app caught messages up, and how many. Never mixed with
+  /// the line above.
+  DateTime? lastCatchUpAt;
+  int catchUpCount = 0;
+
+  static const String kSmsReader = 'money-tracker.smsReader.v1';
+
+  Future<void> _persistSmsReader() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        kSmsReader,
+        jsonEncode(<String, dynamic>{
+          'bgAt': lastBackgroundAt?.toIso8601String() ?? '',
+          'bgCount': backgroundReadCount,
+          'cuAt': lastCatchUpAt?.toIso8601String() ?? '',
+          'cuCount': catchUpCount,
+        }),
+      );
+    } catch (_) {
+      // A counter that cannot be written is not worth failing a save over.
+    }
+  }
+
+  void _loadSmsReader(SharedPreferences prefs) {
+    final String? raw = prefs.getString(kSmsReader);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final dynamic j = jsonDecode(raw);
+      if (j is! Map) return;
+      lastBackgroundAt = DateTime.tryParse('${j['bgAt'] ?? ''}');
+      backgroundReadCount = (j['bgCount'] as num?)?.toInt() ?? 0;
+      lastCatchUpAt = DateTime.tryParse('${j['cuAt'] ?? ''}');
+      catchUpCount = (j['cuCount'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      // Unreadable counters read as none, which is the honest answer.
+    }
   }
 
   /// Whether the reader is armed on the phone right now, and whether the phone

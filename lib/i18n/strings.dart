@@ -445,6 +445,21 @@ class MoneyStrings {
   /// The truth about when the phone is read. There is no background reader, so
   /// the page says so rather than letting a switch on a screen imply one.
   /// The reader is armed and the phone will leave it alone.
+  /// The read that proves the reader works: written while the app was closed.
+  String smsLastBackground(String when, int count) => ar
+      ? 'آخر قراية والتطبيق مقفول: $when · $count'
+      : 'Last read with the app closed: $when · $count';
+
+  String get smsNoBackgroundYet => ar
+      ? 'لسه مفيش قراية والتطبيق مقفول.'
+      : 'Nothing read with the app closed yet.';
+
+  /// The catch-up, labelled as what it is: messages written when he opened the
+  /// app, which proves the queue was drained and NOT that the reader works.
+  String smsCaughtUp(String when, int count) => ar
+      ? 'لما فتحت التطبيق اتقروا: $count ($when)'
+      : 'Caught up when you opened the app: $count ($when)';
+
   String get smsReaderOn => ar
       ? 'القراءة شغالة في الخلفية.'
       : 'Reading runs in the background.';
