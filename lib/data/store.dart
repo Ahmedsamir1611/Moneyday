@@ -16,6 +16,9 @@ import 'csv.dart';
 import 'format.dart';
 import 'models.dart';
 import 'period.dart';
+import 'ledger.dart';
+import 'local_cache.dart';
+import 'projection.dart';
 import 'auto_notice.dart';
 import 'reminders.dart';
 import 'sms_inbox.dart';
@@ -1031,6 +1034,20 @@ class MoneyStore extends ChangeNotifier {
       usingDemoData = prefs.getString(kDemo) == '1';
       adoptBillCategories();
       if (billCategoriesAdopted > 0) await persist();
+    } else {
+      // No document on this device, but the ledger cache may hold what the
+      // last save put there. This is the offline launch: the rows are read
+      // through the same projection the sync uses, so a device that came up
+      // from the cache shows the same numbers as one that pulled.
+      final Ledger cached = LocalCache.load(prefs);
+      if (cached.visible('entries').isNotEmpty ||
+          cached.visible('accounts').isNotEmpty) {
+        data = projectLedger(
+          cached,
+          settings: data.settings,
+          month: data.month,
+        );
+      }
     }
     final String? autoRaw = prefs.getString(kAuto);
     if (autoRaw != null && autoRaw.isNotEmpty) {
@@ -1798,6 +1815,15 @@ class MoneyStore extends ChangeNotifier {
       }),
     );
     _paidMarksReported = true;
+    // The cache the sync will read from is kept warm from here, so it never
+    // needs its own write path and can never drift from the document. The seed
+    // is not mirrored: demo rows are not his data, and a cache holding them
+    // would be restored as if they were.
+    if (!usingDemoData) {
+      final Ledger cached = Ledger();
+      seedLedger(cached, data);
+      await LocalCache.save(prefs, cached);
+    }
     syncState = 'saved locally';
   }
 
