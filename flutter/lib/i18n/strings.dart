@@ -16,7 +16,7 @@ class MoneyStrings {
   String get budgets => ar ? 'الميزانية' : 'Budget';
   String get accounts => ar ? 'الحسابات' : 'Accounts';
 
-  String get leftToSpend => ar ? 'فاضل تصرفه' : 'Left to spend';
+  String get leftToSpend => ar ? 'باقي تصرفه' : 'Left to spend';
 
   /// What is left of the month's money. "أكتر من الداخل" read as "more than
   /// the income", which is not what the number means: it is what remains.
@@ -88,7 +88,7 @@ class MoneyStrings {
   String get today => ar ? 'النهاردة' : 'Today';
   String get yesterday => ar ? 'امبارح' : 'Yesterday';
   String get daily => ar ? 'متوسط اليوم' : 'Daily average';
-  String daysLeft(int n) => ar ? '$n يوم فاضل' : '$n days left';
+  String daysLeft(int n) => ar ? 'باقي $n يوم' : '$n days left';
 
   // Analysis, from the app's own dictionary (anFlow, anNet, anSavings...).
   String get anRange => ar ? 'المدة' : 'Range';
@@ -140,7 +140,7 @@ class MoneyStrings {
   String get billsTitle =>
       ar ? 'الفواتير والاشتراكات' : 'Bills and subscriptions';
   String get billsHint => ar
-      ? 'إنت اللي بتضيفها بنفسك. مفيش حاجة بتتقرأ من بنك.'
+      ? 'إنت اللي بتضيفها بنفسك. مفيش حاجة بتتقرأ من البنك.'
       : 'You add these yourself. Nothing is detected from a bank.';
   String get billKind => ar ? 'فاتورة' : 'Bill';
   String get subscription => ar ? 'اشتراك' : 'Subscription';
@@ -227,7 +227,7 @@ class MoneyStrings {
       ar ? 'يوم $day من $total' : 'Day $day of $total';
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
-  String get leftInCat => ar ? 'فاضل' : 'left';
+  String get leftInCat => ar ? 'باقي' : 'left';
   String get saveBudgets => ar ? 'احفظ الميزانية' : 'Save budgets';
   String get budgetsEmpty => ar
       ? 'مفيش ميزانية لسه. حدد مبلغ لأي تصنيف تبدأ تتابعه.'
@@ -333,7 +333,7 @@ class MoneyStrings {
 
   // One subtitle per tab, under the tab's own name in the header.
   String get subBills =>
-      ar ? 'فواتير واشتراكات انت ضفتها.' : 'Bills and subscriptions you added.';
+      ar ? 'فواتير واشتراكات إنت ضفتها.' : 'Bills and subscriptions you added.';
   // Short enough to fit the header on one line at his phone's width: the
   // longer sentence was cut off mid-word ("Limits you set for each c...").
   String get subBudgets => ar ? 'حدود لكل تصنيف.' : 'Limits per category.';
@@ -535,14 +535,14 @@ class MoneyStrings {
       : 'Accounts with no money yet are not in the pie';
 
   /// Insights that say something he cannot already see.
-  String get insightBudgetLeft => ar ? 'فاضل من الميزانية' : 'Budget left';
+  String get insightBudgetLeft => ar ? 'باقي من الميزانية' : 'Budget left';
   String insightDaysLeft(int n) {
     if (ar) {
       if (n == 0) return 'خلصت الأيام';
-      if (n == 1) return 'يوم واحد فاضل';
-      if (n == 2) return 'يومين فاضلين';
-      if (n >= 3 && n <= 10) return '$n أيام فاضلة';
-      return '$n يوم فاضل';
+      if (n == 1) return 'باقي يوم واحد';
+      if (n == 2) return 'باقي يومين';
+      if (n >= 3 && n <= 10) return 'باقي $n أيام';
+      return 'باقي $n يوم';
     }
     if (n == 0) return 'No days left';
     return n == 1 ? '1 day left' : '$n days left';
@@ -1194,8 +1194,8 @@ class MoneyStrings {
     final int m = seconds ~/ 60;
     if (ar) {
       return m > 0
-          ? 'فاضل للكود ${_arMinutes(m)}'
-          : 'فاضل للكود ${_arSeconds(seconds)}';
+          ? 'باقي للكود ${_arMinutes(m)}'
+          : 'باقي للكود ${_arSeconds(seconds)}';
     }
     return m > 0
         ? 'The code has $m:${(seconds % 60).toString().padLeft(2, '0')} left'
@@ -1210,7 +1210,7 @@ class MoneyStrings {
       ? 'لو مفيش حاجة وصلت في دقيقتين، اطلب كود تاني.'
       : 'If nothing has come in a couple of minutes, ask for another one.';
   String resetWrong(int left) => ar
-      ? 'الكود غلط. فاضل ${left < 0 ? 0 : left} محاولات.'
+      ? 'الكود غلط. باقي ${left < 0 ? 0 : left} محاولات.'
       : 'Wrong code. ${left < 0 ? 0 : left} tries left.';
   String get resetExpired => ar
       ? 'الكود ده انتهى. اطلب واحد تاني.'
@@ -1557,7 +1557,7 @@ class MoneyStrings {
 
   /// What is still owed on a charge a repayment only part-paid, so a row never
   /// implies more is due than the header says.
-  String cardLeftOn(String amount) => ar ? 'فاضل $amount' : '$amount left';
+  String cardLeftOn(String amount) => ar ? 'باقي $amount' : '$amount left';
   String get cardChargesLabel => ar ? 'المشتريات' : 'Charges';
   String get cardRepaymentsLabel => ar ? 'السداد' : 'Repayments';
   String get recentTransactions => ar ? 'آخر الحركات' : 'Recent transactions';
