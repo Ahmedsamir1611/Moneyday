@@ -5,6 +5,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../design/components.dart';
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../review.dart';
@@ -357,14 +358,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      t.budgetsEmpty,
-                      style: MoneyText.base(
-                        p,
-                        size: 12.5,
-                        color: p.ink2,
-                        height: 1.45,
-                        tracking: 0,
+                    FadeIn(
+                      child: Text(
+                        t.budgetsEmpty,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          color: p.ink2,
+                          height: 1.45,
+                          tracking: 0,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),

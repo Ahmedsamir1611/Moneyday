@@ -213,20 +213,18 @@ class HomeScreenB extends StatelessWidget {
         _ymd(DateTime(now.year, now.month, now.day + i)),
     ];
     final List<Bill> upcoming =
-        d.bills
-            .where((Bill b) => !b.paused && b.skippedMonth != d.month)
-            .where((Bill b) {
-              final String due = b.nextDue(todayKey);
-              // A bill outside its own window is not coming up: not before it
-              // starts, and not after it ends.
-              if (due.isEmpty) return false;
-              return strip.contains(due);
-            })
-            .toList()
-          ..sort(
-            (Bill a, Bill b) =>
-                a.nextDue(todayKey).compareTo(b.nextDue(todayKey)),
-          );
+        d.bills.where((Bill b) => !b.paused && b.skippedMonth != d.month).where(
+          (Bill b) {
+            final String due = b.nextDue(todayKey);
+            // A bill outside its own window is not coming up: not before it
+            // starts, and not after it ends.
+            if (due.isEmpty) return false;
+            return strip.contains(due);
+          },
+        ).toList()..sort(
+          (Bill a, Bill b) =>
+              a.nextDue(todayKey).compareTo(b.nextDue(todayKey)),
+        );
     final Set<String> dueDays = <String>{
       for (final Bill b in upcoming) b.nextDue(todayKey),
     };
@@ -483,14 +481,16 @@ class HomeScreenB extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (ring.isEmpty)
-                Text(
-                  t.noSpendingYet,
-                  style: MoneyText.base(
-                    p,
-                    size: 12.5,
-                    color: p.ink3,
-                    height: 1.4,
-                    tracking: 0,
+                FadeIn(
+                  child: Text(
+                    t.noSpendingYet,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      color: p.ink3,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
                   ),
                 )
               else ...<Widget>[
@@ -681,14 +681,16 @@ class HomeScreenB extends StatelessWidget {
               if (upcoming.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    t.nothingDue,
-                    style: MoneyText.base(
-                      p,
-                      size: 12.5,
-                      color: p.ink3,
-                      height: 1.45,
-                      tracking: 0,
+                  child: FadeIn(
+                    child: Text(
+                      t.nothingDue,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        color: p.ink3,
+                        height: 1.45,
+                        tracking: 0,
+                      ),
                     ),
                   ),
                 )
