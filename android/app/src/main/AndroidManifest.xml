@@ -9,6 +9,15 @@
     <!-- Reading bank messages to record entries. Asked at the moment he turns
          message reading on, never at launch. -->
     <uses-permission android:name="android.permission.READ_SMS"/>
+    <!-- Messages that arrive while the app is closed. The receiver parks them
+         and the service writes them, so the feature is the same on every phone
+         rather than only while a screen is open. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- Asked from inside the app, with the reason on screen. Without it a
+         phone that optimises battery kills the reader without a word. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- The app lock can be opened with the phone's fingerprint or face. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
@@ -16,6 +25,20 @@
         android:label="Moneyday"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- The receiver is exported because the system is the sender, and it
+             is guarded so nothing else can fire it. -->
+        <receiver
+            android:name=".SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".SmsService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

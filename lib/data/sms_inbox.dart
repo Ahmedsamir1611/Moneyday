@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
@@ -174,6 +176,95 @@ class SmsInbox {
   /// left. Nothing is stored and nothing is written: this is the list he picks
   /// his banks from, so it comes from the messages themselves rather than from
   /// the accounts the app already knows.
+  // ---------------------------------------------------- the background reader --
+
+  /// Messages the phone parked while the app was closed, as the phone stored
+  /// them. Taking the queue empties it, so a message is written once.
+  static Future<List<SmsMessage>> takeQueue() async {
+    if (kIsWeb) return const <SmsMessage>[];
+    try {
+      final dynamic raw = await _channel.invokeMethod<dynamic>('takeQueue');
+      if (raw is! String || raw.isEmpty || raw == '[]') return const <SmsMessage>[];
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! List) return const <SmsMessage>[];
+      return <SmsMessage>[
+        for (final dynamic item in decoded)
+          if (item is Map)
+            SmsMessage(
+              address: '${item['address'] ?? ''}',
+              body: '${item['body'] ?? ''}',
+              date: DateTime.fromMillisecondsSinceEpoch(
+                (item['date'] as num?)?.toInt() ?? 0,
+              ),
+              isOtpOnly: false,
+            ),
+      ];
+    } catch (_) {
+      return const <SmsMessage>[];
+    }
+  }
+
+  /// How many messages are waiting on the phone. Used by the page to say that
+  /// something is waiting rather than that nothing arrived.
+  static Future<int> queueSize() async {
+    if (kIsWeb) return 0;
+    try {
+      return (await _channel.invokeMethod<int>('queueSize')) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Whether the phone will leave the reader alone, and whether it can still be
+  /// asked. Read on every device: the answer is the phone's.
+  static bool batteryExempt = false;
+  static bool batteryCanAsk = false;
+
+  static Future<void> refreshBatteryState() async {
+    if (kIsWeb) return;
+    try {
+      final dynamic raw = await _channel.invokeMethod<dynamic>('batteryState');
+      if (raw is Map) {
+        batteryExempt = raw['exempt'] == true;
+        batteryCanAsk = raw['canAsk'] == true;
+      }
+    } catch (_) {
+      batteryExempt = false;
+      batteryCanAsk = false;
+    }
+  }
+
+  static Future<void> requestBatteryExemption() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('requestBatteryExemption');
+    } catch (_) {
+      // The page keeps saying reading is limited, which is the truth either way.
+    }
+  }
+
+  static Future<void> startService() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('startService');
+    } catch (_) {}
+  }
+
+  static Future<void> stopService() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('stopService');
+    } catch (_) {}
+  }
+
+  /// The background engine has finished its write and the service can go.
+  static Future<void> serviceFinished() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('serviceFinished');
+    } catch (_) {}
+  }
+
   static Future<List<SmsSenderCount>> scanSenders({
     int limit = 500,
     DateTime? since,

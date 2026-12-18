@@ -444,6 +444,26 @@ class MoneyStrings {
 
   /// The truth about when the phone is read. There is no background reader, so
   /// the page says so rather than letting a switch on a screen imply one.
+  /// The reader is armed and the phone will leave it alone.
+  String get smsReaderOn => ar
+      ? 'القراءة شغالة في الخلفية.'
+      : 'Reading runs in the background.';
+
+  /// Armed, but the phone may kill it. Said plainly, with the reason, so a
+  /// silent stop is never mistaken for a reader that is working.
+  String get smsReaderLimited => ar
+      ? 'القراءة شغالة، بس الموبايل ممكن يقفلها عشان توفير البطارية. اسمح للتطبيق يشتغل في الخلفية عشان تفضل شغالة.'
+      : 'Reading is on, but the phone may stop it to save battery. Allow the app to run in the background so it keeps working.';
+
+  /// The reason, in plain words, before the phone's own dialog appears.
+  String get smsBatteryWhy => ar
+      ? 'عشان نقرا رسايل البنك والتطبيق مقفول، لازم الموبايل ما يقفلش التطبيق. من غير كده القراءة بتقف من غير ما تعرف.'
+      : 'To read bank messages while the app is closed, the phone has to stop closing it. Without that, reading stops and you are not told.';
+
+  String get smsBatteryAllow => ar
+      ? 'اسمح بالشغل في الخلفية'
+      : 'Allow background running';
+
   String get smsReadsWhenOpen => ar
       ? 'بيقرأ الرسايل الجديدة كل مرة ترجع للتطبيق. مفيش قراءة والتطبيق مقفول.'
       : 'New messages are read each time you come back to the app. Nothing is read while it is closed.';

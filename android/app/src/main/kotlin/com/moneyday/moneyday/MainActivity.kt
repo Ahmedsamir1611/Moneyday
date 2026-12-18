@@ -1,6 +1,7 @@
 package com.moneyday.moneyday
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -69,6 +70,25 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         )
                     }
+                }
+                "takeQueue" -> result.success(SmsQueue.take(this))
+                "queueSize" -> result.success(SmsQueue.size(this))
+                "startService" -> {
+                    SmsService.start(this)
+                    result.success(true)
+                }
+                "stopService" -> {
+                    SmsService.stop(this)
+                    result.success(true)
+                }
+                "serviceFinished" -> {
+                    result.success(true)
+                    SmsService.stop(this)
+                }
+                "batteryState" -> result.success(batteryState())
+                "requestBatteryExemption" -> {
+                    requestBatteryExemption()
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }
@@ -312,6 +332,42 @@ class MainActivity : FlutterFragmentActivity() {
             // A provider that will not answer still gives us the file itself.
         }
         return uri.lastPathSegment ?: "file.csv"
+    }
+
+    /**
+     * Whether this phone will leave the reader alone. Asked on every device,
+     * not only the ones known to be strict: the answer is the phone's, and
+     * guessing it from the manufacturer is how a feature silently stops.
+     */
+    private fun batteryState(): Map<String, Any?> {
+        val manager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val exempt = manager.isIgnoringBatteryOptimizations(packageName)
+        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+        return mapOf("exempt" to exempt, "canAsk" to canAsk)
+    }
+
+    /**
+     * The exemption, asked from inside the app. Android shows its own dialog
+     * naming the app; the screen explains why before this is called, because a
+     * dialog with no reason reads as the app asking for a favour.
+     */
+    private fun requestBatteryExemption() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val manager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (manager.isIgnoringBatteryOptimizations(packageName)) return
+        try {
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            ).setData(Uri.fromParts("package", packageName, null))
+            startActivity(intent)
+        } catch (e: Throwable) {
+            // Some builds refuse that intent. The list of optimised apps is the
+            // fallback, and the page keeps saying reading is limited.
+            try {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (ignored: Throwable) {
+            }
+        }
     }
 
     private fun hasPermission(): Boolean =

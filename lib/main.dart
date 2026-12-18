@@ -178,7 +178,12 @@ class _MoneydayAppState extends State<MoneydayApp>
       appLock.onPaused();
     // Coming back to the front is when a bank message that arrived while the
     // app was closed can become an entry: there is no background reader.
-    if (state == AppLifecycleState.resumed) _store.readSmsNow();
+    if (state == AppLifecycleState.resumed) {
+      // Catch up on what arrived while the app was closed, then arm the reader
+      // again: a phone that killed the service recovers here instead of going
+      // quiet and looking like it is still working.
+      _store.resumeReader();
+    }
   }
 
   @override

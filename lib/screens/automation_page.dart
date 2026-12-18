@@ -158,6 +158,9 @@ class _AutomationPageState extends State<_AutomationPage> {
     final bool ok = await SmsInbox.ask();
     if (!mounted) return;
     setState(() => _refused = !ok);
+    // Reading is armed the moment he allows it, so the switch is not the only
+    // thing standing between him and a reader that works.
+    if (ok) await widget.store.resumeReader();
     widget.store.showToast(
       ok ? t.autoAllowedNow : (kIsWeb ? t.autoWebNoReading : t.autoNotAllowed),
     );
@@ -1210,20 +1213,63 @@ class _AutomationPageState extends State<_AutomationPage> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                // When the phone is read, in his words. The switch above turns
-                // recording on; it does not turn on a background reader, and
-                // saying so is the difference between a feature and a claim.
+                // What the reader is actually doing, not what the switch says:
+                // running with the phone's leave, running but killable, or
+                // waiting to be turned on. A silent stop must never look like
+                // work.
                 Text(
-                  t.smsReadsWhenOpen,
+                  !widget.store.readerWanted
+                      ? t.smsReadsWhenOpen
+                      : (SmsInbox.batteryExempt
+                            ? t.smsReaderOn
+                            : t.smsReaderLimited),
                   style: MoneyText.base(
                     p,
                     size: 10.5,
                     w: FontWeight.w500,
-                    color: p.ink3,
+                    color: widget.store.readerWanted && !SmsInbox.batteryExempt
+                        ? p.neg
+                        : p.ink3,
                     height: 1.3,
                     tracking: 0,
                   ),
                 ),
+                if (widget.store.readerWanted && !SmsInbox.batteryExempt) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(
+                    t.smsBatteryWhy,
+                    style: MoneyText.base(
+                      p,
+                      size: 10.5,
+                      w: FontWeight.w500,
+                      color: p.ink3,
+                      height: 1.3,
+                      tracking: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: () async {
+                      await SmsInbox.requestBatteryExemption();
+                      // The answer comes back from the phone's own dialog, so
+                      // the state is read again rather than assumed.
+                      await SmsInbox.refreshBatteryState();
+                      if (mounted) setState(() {});
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Text(
+                      t.smsBatteryAllow,
+                      style: MoneyText.base(
+                        p,
+                        size: 11.5,
+                        w: FontWeight.w700,
+                        color: p.accentText,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ],
                 if (last != null) ...<Widget>[
                   const SizedBox(height: 2),
                   // What the phone actually said about the last read: refused,

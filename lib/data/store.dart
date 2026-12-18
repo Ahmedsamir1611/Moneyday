@@ -2492,6 +2492,41 @@ class MoneyStore extends ChangeNotifier {
   /// the moment a message he received while the app was closed can become an
   /// entry. It is the same ingest the manual import uses, so nothing can be
   /// written here that the review screen would not have written.
+  /// Writes what the phone parked while the app was closed, and arms the
+  /// reader again.
+  ///
+  /// A phone that kills the service leaves messages in the queue rather than
+  /// losing them: they are drained here, on the next open, so a kill does not
+  /// leave a hole in his spending. Returns how many became entries.
+  Future<int> drainSmsQueue() async {
+    final List<SmsMessage> parked = await SmsInbox.takeQueue();
+    if (parked.isEmpty) return 0;
+    final SmsIngestReport report = await ingestSms(parked, fromInbox: true);
+    return report.written;
+  }
+
+  /// Whether the reader is armed on the phone right now, and whether the phone
+  /// would let it run. The page reads this instead of assuming.
+  bool readerArmed = false;
+  bool get readerWanted =>
+      SmsInbox.granted && auto.banks.any((AutoBank b) => b.sms && b.accountId.isNotEmpty);
+
+  /// Called when the app comes to the front and when reading is turned on:
+  /// drains what arrived while it was closed, then starts the service again so
+  /// a phone that killed it recovers instead of going quiet.
+  Future<int> resumeReader() async {
+    if (!readerWanted) {
+      readerArmed = false;
+      return 0;
+    }
+    final int written = await drainSmsQueue();
+    await SmsInbox.startService();
+    await SmsInbox.refreshBatteryState();
+    readerArmed = true;
+    notifyListeners();
+    return written;
+  }
+
   Future<int> readSmsNow() async {
     if (!SmsInbox.granted) return 0;
     final List<String> senders = <String>[

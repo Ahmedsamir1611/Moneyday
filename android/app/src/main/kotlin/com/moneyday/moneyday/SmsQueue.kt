@@ -1,0 +1,59 @@
+package com.moneyday.moneyday
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Messages that arrived while the app was not running.
+ *
+ * The receiver cannot write into the ledger: the rules about what may be
+ * written - the one-time codes that are never kept, the senders he allowed,
+ * the messages it could not read - live in Dart, in one place. So the receiver
+ * parks each message here and the service hands the queue to the same ingest
+ * the review screen uses.
+ *
+ * The queue is bounded: a phone that receives hundreds of messages while the
+ * app is dead must not turn into an unbounded blob of text.
+ */
+object SmsQueue {
+    private const val KEY = "moneyday.sms.queue.v1"
+    private const val LIMIT = 200
+
+    @Synchronized
+    fun append(context: Context, address: String, body: String, at: Long) {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val current = read(prefs)
+        current.put(
+            JSONObject()
+                .put("address", address)
+                .put("body", body)
+                .put("date", at)
+        )
+        while (current.length() > LIMIT) current.remove(0)
+        prefs.edit().putString(KEY, current.toString()).apply()
+    }
+
+    @Synchronized
+    fun take(context: Context): String {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val all = read(prefs)
+        prefs.edit().putString(KEY, "[]").apply()
+        return all.toString()
+    }
+
+    @Synchronized
+    fun size(context: Context): Int {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        return read(prefs).length()
+    }
+
+    private fun read(prefs: android.content.SharedPreferences): JSONArray {
+        val raw = prefs.getString(KEY, null) ?: return JSONArray()
+        return try {
+            JSONArray(raw)
+        } catch (e: Throwable) {
+            JSONArray()
+        }
+    }
+}
