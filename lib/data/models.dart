@@ -788,9 +788,6 @@ class MoneyData {
     return defaultCurrency;
   }
 
-  bool _inDefaultCurrency(Entry e) =>
-      currencyOfAccount(e.accountId) == defaultCurrency;
-
   /// The other currencies his accounts hold, if any.
   List<String> get otherCurrencies {
     final Set<String> out = <String>{};
@@ -811,10 +808,16 @@ class MoneyData {
 
   /// The entries of the period he is looking at: no transfers, and only the
   /// currency every total on these screens is kept in.
+  /// This period's rows in the currency the money is in. A display currency no
+  /// account is held in used to empty this list, which zeroed the hero and hid
+  /// the where-it-went block.
+  bool _inMoneyCurrency(Entry e) =>
+      currencyOfAccount(e.accountId) == moneyCurrency;
+
   List<Entry> get monthEntries => entries
       .where(
         (Entry e) =>
-            inPeriod(month, e) && !e.isTransfer && _inDefaultCurrency(e),
+            inPeriod(month, e) && !e.isTransfer && _inMoneyCurrency(e),
       )
       .toList();
 
@@ -916,9 +919,45 @@ class MoneyData {
       .fold<double>(0, (double a, Entry e) => a + e.amount);
   double get balance => income - spent;
 
-  /// The balance in the default currency. Money in another currency is not
-  /// added to it; [balanceByCurrency] carries each one on its own.
-  double get totalBalance => balanceByCurrency[defaultCurrency] ?? 0;
+  /// The currency the money is actually in: the one he set when it holds
+  /// anything, otherwise the one that holds the most. A display setting must
+  /// never make money that exists read as zero, so the screens show the money's
+  /// own currency and say which it is, rather than the empty total of a
+  /// currency no account is held in.
+  String get moneyCurrency {
+    final Map<String, double> byCur = balanceByCurrency;
+    if (byCur.isEmpty) return defaultCurrency;
+    if (byCur.containsKey(defaultCurrency)) return defaultCurrency;
+    String best = defaultCurrency;
+    double bestValue = -1;
+    for (final MapEntry<String, double> e in byCur.entries) {
+      if (e.value.abs() > bestValue) {
+        bestValue = e.value.abs();
+        best = e.key;
+      }
+    }
+    return best;
+  }
+
+  /// The currencies other than [moneyCurrency] that hold money, largest first,
+  /// so a second currency is shown on its own line rather than folded in.
+  List<MapEntry<String, double>> get otherMoneyCurrencies {
+    final Map<String, double> byCur = balanceByCurrency;
+    final String main = moneyCurrency;
+    final List<MapEntry<String, double>> out = <MapEntry<String, double>>[
+      for (final MapEntry<String, double> e in byCur.entries)
+        if (e.key != main && e.value.abs() > 0.0001) e,
+    ];
+    out.sort(
+      (MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.abs().compareTo(a.value.abs()),
+    );
+    return out;
+  }
+
+  /// The balance in the currency the money is in. Money in another currency is
+  /// not added to it; [balanceByCurrency] carries each one on its own.
+  double get totalBalance => balanceByCurrency[moneyCurrency] ?? 0;
 
   /// Every currency's balance, kept apart. A transfer between two accounts in
   /// different currencies is left out rather than guessed at, because turning
