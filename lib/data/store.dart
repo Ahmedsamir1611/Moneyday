@@ -1458,6 +1458,11 @@ class MoneyStore extends ChangeNotifier {
             x.date == e.date &&
             x.type == e.type &&
             (x.amount - e.amount).abs() < 0.005 &&
+            // The same money in a different currency is a different payment:
+            // 60 pounds and 60 dollars on the same day at the same shop are
+            // two rows, and dropping one loses money he spent.
+            data.currencyOfAccount(x.accountId) ==
+                data.currencyOfAccount(e.accountId) &&
             x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase(),
       );
       if (there) continue;
@@ -2992,6 +2997,12 @@ class MoneyStore extends ChangeNotifier {
       // not make.
       if (name.isEmpty || e.merchant.trim().toLowerCase() != name) return false;
       if ((e.amount - bill.amount).abs() > 0.005) return false;
+      // The money has to be the bill's money. A 60 pound expense at a shop
+      // called iCloud is not a payment of a 60 dollar bill, and marking it paid
+      // is the one error this screen must not make.
+      if (data.currencyOfAccount(e.accountId) != data.currencyOfBill(bill)) {
+        return false;
+      }
       if (bill.accountId.isNotEmpty &&
           e.accountId.isNotEmpty &&
           e.accountId != bill.accountId)
