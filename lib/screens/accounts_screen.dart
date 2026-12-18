@@ -18,7 +18,6 @@ import '../design/category_pic.dart';
 import '../i18n/strings.dart';
 import '../review.dart';
 import 'entry_page.dart';
-import 'settings_page.dart';
 
 /// Accounts, in the approved B language.
 ///
@@ -161,14 +160,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(
-        bottom: Space.cardGap + bottomInset(context),
-      ),
+      padding: EdgeInsets.only(bottom: Space.cardGap + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.accounts,
           subtitle: t.subAccounts,
-          actions: <Widget>[SettingsButton(store: widget.store)],
+          actions: <Widget>[const ProfileButton()],
         ),
         const SizedBox(height: 4),
         _AccountsHero(

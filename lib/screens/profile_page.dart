@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
+import '../data/attachments.dart';
 
 import '../data/store.dart';
 import '../design/motion.dart';
@@ -43,11 +47,20 @@ class ProfileHeaderBlock extends StatelessWidget {
     required this.store,
     required this.onTap,
     this.compact = false,
+    this.onPickPhoto,
+    this.onRemovePhoto,
   });
 
   final MoneyStore store;
   final VoidCallback? onTap;
   final bool compact;
+
+  /// When set, the circle carries a camera badge. Only the Profile page passes
+  /// it: the block on Settings is a door, not an editor.
+  final VoidCallback? onPickPhoto;
+
+  /// When set and there is a picture, the block offers to go back to initials.
+  final VoidCallback? onRemovePhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -73,25 +86,90 @@ class ProfileHeaderBlock extends StatelessWidget {
     final Widget block = Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Container(
-          width: compact ? 72 : 84,
-          height: compact ? 72 : 84,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: kAccent.withValues(alpha: 0.14),
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            initials,
-            style: MoneyText.base(
-              p,
-              size: compact ? 24 : 28,
-              w: FontWeight.w700,
-              color: p.accentText,
-              height: 1,
-              tracking: 0,
+        Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Container(
+              width: compact ? 72 : 84,
+              height: compact ? 72 : 84,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: kAccent.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: store.avatarKey.isEmpty
+                  ? Text(
+                      initials,
+                      style: MoneyText.base(
+                        p,
+                        size: compact ? 24 : 28,
+                        w: FontWeight.w700,
+                        color: p.accentText,
+                        height: 1,
+                        tracking: 0,
+                      ),
+                    )
+                  : FutureBuilder<Uint8List?>(
+                      future: readPicture(store.avatarKey),
+                      builder:
+                          (BuildContext c, AsyncSnapshot<Uint8List?> snap) {
+                            final Uint8List? bytes = snap.data;
+                            if (bytes == null) {
+                              // Nothing under the key: initials, not an empty
+                              // circle.
+                              return Text(
+                                initials,
+                                style: MoneyText.base(
+                                  p,
+                                  size: compact ? 24 : 28,
+                                  w: FontWeight.w700,
+                                  color: p.accentText,
+                                  height: 1,
+                                  tracking: 0,
+                                ),
+                              );
+                            }
+                            return ClipOval(
+                              child: Image.memory(
+                                bytes,
+                                width: compact ? 72 : 84,
+                                height: compact ? 72 : 84,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                              ),
+                            );
+                          },
+                    ),
             ),
-          ),
+            if (onPickPhoto != null)
+              Positioned(
+                bottom: -2,
+                right: -2,
+                child: Semantics(
+                  button: true,
+                  label: t.profileAddPhoto,
+                  child: GestureDetector(
+                    onTap: onPickPhoto,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kAccent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.surface, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.photo_camera_rounded,
+                        size: 15,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
         Text(
@@ -185,9 +263,15 @@ class _ProfilePageState extends State<ProfilePage> {
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
     final bool ar = t.ar;
+    // The sheet opens on what the row shows, not on a different source: the
+    // review seed is the only case where the two could drift, and a field that
+    // opens empty over a row that has a value is the defect this page exists
+    // to end.
     final String current = phone
         ? widget.store.data.settings.phone
-        : widget.store.data.settings.name;
+        : (widget.store.data.settings.name.trim().isEmpty
+              ? reviewProfileName.trim()
+              : widget.store.data.settings.name);
     final TextEditingController c = TextEditingController(text: current);
     final String label = phone ? t.profilePhoneLabel : t.profileNameLabel;
     await showModalBottomSheet<void>(
@@ -302,6 +386,32 @@ class _ProfilePageState extends State<ProfilePage> {
     c.dispose();
   }
 
+  /// The picture goes to the app's attachment store and the record keeps only
+  /// its key, so nothing binary ever reaches the ledger document.
+  Future<void> _pickPhoto() async {
+    final MoneyStrings t = _t;
+    final PickedPicture got = await pickPicture();
+    if (!mounted) return;
+    if (got.cancelled) return;
+    if (!got.ok) {
+      widget.store.showToast(got.error);
+      return;
+    }
+    final String old = widget.store.avatarKey;
+    await widget.store.setAvatar(got.key);
+    if (old.isNotEmpty && old != got.key) await deletePicture(old);
+    if (!mounted) return;
+    widget.store.showToast(t.profilePhotoSaved);
+  }
+
+  Future<void> _removePhoto() async {
+    final String old = widget.store.avatarKey;
+    await widget.store.setAvatar('');
+    if (old.isNotEmpty) await deletePicture(old);
+    if (!mounted) return;
+    widget.store.showToast(_t.profilePhotoRemoved);
+  }
+
   Future<void> _changePassword() async {
     final String? bad = await widget.store.requestPasswordReset();
     if (!mounted) return;
@@ -382,7 +492,32 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
               const SizedBox(height: 18),
-              FadeIn(child: ProfileHeaderBlock(store: store, onTap: null)),
+              FadeIn(
+                child: ProfileHeaderBlock(
+                  store: store,
+                  onTap: null,
+                  onPickPhoto: canPickPicture ? _pickPhoto : null,
+                  onRemovePhoto: store.avatarKey.isEmpty ? null : _removePhoto,
+                ),
+              ),
+              if (canPickPicture)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: store.avatarKey.isEmpty
+                          ? _pickPhoto
+                          : _removePhoto,
+                      behavior: HitTestBehavior.opaque,
+                      child: Text(
+                        store.avatarKey.isEmpty
+                            ? t.profileAddPhoto
+                            : t.profileRemovePhoto,
+                        style: MoneyText.link(p),
+                      ),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 22),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.page),

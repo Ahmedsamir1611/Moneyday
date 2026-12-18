@@ -12,7 +12,6 @@ import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../review.dart';
-import 'settings_page.dart';
 
 /// Bills and subscriptions, in the approved B language.
 ///
@@ -168,7 +167,7 @@ class _BillsScreenState extends State<BillsScreen> {
         TopBar(
           title: t.bills,
           subtitle: t.subBills,
-          actions: <Widget>[SettingsButton(store: widget.store)],
+          actions: <Widget>[const ProfileButton()],
         ),
         const SizedBox(height: 4),
         MonthBar(

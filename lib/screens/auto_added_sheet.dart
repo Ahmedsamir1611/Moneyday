@@ -29,7 +29,12 @@ Future<void> showAutoAddedSheet(BuildContext context, MoneyStore store) {
 }
 
 class _AutoAddedSheet extends StatefulWidget {
-  const _AutoAddedSheet({required this.store, required this.p, required this.t, required this.ar});
+  const _AutoAddedSheet({
+    required this.store,
+    required this.p,
+    required this.t,
+    required this.ar,
+  });
 
   final MoneyStore store;
   final Palette p;
@@ -62,13 +67,31 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         backgroundColor: p.sheet,
-        title: Text(t.autoAddedRemoveTitle(rows.length), style: MoneyText.base(p, size: 16, w: FontWeight.w700, height: 1.25, tracking: 0)),
+        title: Text(
+          t.autoAddedRemoveTitle(rows.length),
+          style: MoneyText.base(
+            p,
+            size: 16,
+            w: FontWeight.w700,
+            height: 1.25,
+            tracking: 0,
+          ),
+        ),
         content: Text(
           t.autoAddedRemoveBody(accounts.join('، ')),
-          style: MoneyText.base(p, size: 13, color: p.ink2, height: 1.45, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 13,
+            color: p.ink2,
+            height: 1.45,
+            tracking: 0,
+          ),
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel),
+          ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(t.autoAddedRemove, style: TextStyle(color: p.neg)),
@@ -95,8 +118,15 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
     return Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
       child: Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.86),
-        padding: EdgeInsets.fromLTRB(Space.page, 12, Space.page, 14 + MediaQuery.paddingOf(context).bottom),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+        ),
+        padding: EdgeInsets.fromLTRB(
+          Space.page,
+          12,
+          Space.page,
+          14 + MediaQuery.paddingOf(context).bottom,
+        ),
         decoration: BoxDecoration(
           color: p.sheet,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
@@ -112,13 +142,34 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
               child: Container(
                 width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(
+                  color: p.ring,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
             ),
             const SizedBox(height: 14),
-            Text(t.autoAddedTitle(rows.length), style: MoneyText.base(p, size: 17, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+            Text(
+              t.autoAddedTitle(rows.length),
+              style: MoneyText.base(
+                p,
+                size: 17,
+                w: FontWeight.w700,
+                height: 1.2,
+                tracking: -0.01,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text(t.autoAddedBody, style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.45, tracking: 0)),
+            Text(
+              t.autoAddedBody,
+              style: MoneyText.base(
+                p,
+                size: 12,
+                color: p.ink3,
+                height: 1.45,
+                tracking: 0,
+              ),
+            ),
             const SizedBox(height: 12),
             Flexible(
               child: SingleChildScrollView(
@@ -127,7 +178,9 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
                     for (final Entry e in rows)
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
-                        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.ring))),
+                        decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: p.ring)),
+                        ),
                         child: Row(
                           children: <Widget>[
                             Expanded(
@@ -135,17 +188,31 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    e.merchant.isEmpty ? _accountName(e.accountId) : e.merchant,
+                                    e.merchant.isEmpty
+                                        ? _accountName(e.accountId)
+                                        : e.merchant,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, height: 1.2, tracking: 0),
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 13.5,
+                                      w: FontWeight.w600,
+                                      height: 1.2,
+                                      tracking: 0,
+                                    ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     '${e.date} · ${_accountName(e.accountId)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.2, tracking: 0),
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 11.5,
+                                      color: p.ink3,
+                                      height: 1.2,
+                                      tracking: 0,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -155,7 +222,14 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
                               textDirection: TextDirection.ltr,
                               child: Text(
                                 '${e.isIncome ? '+' : '-'}${formatMoney(e.amount)}',
-                                style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: e.isIncome ? p.pos : p.ink, height: 1.2, tracking: 0),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 13,
+                                  w: FontWeight.w700,
+                                  color: e.isIncome ? p.pos : p.ink,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
                               ),
                             ),
                           ],
@@ -180,7 +254,17 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: p.ring),
                       ),
-                      child: Text(t.autoAddedKeep, style: MoneyText.base(p, size: 13.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                      child: Text(
+                        t.autoAddedKeep,
+                        style: MoneyText.base(
+                          p,
+                          size: 13.5,
+                          w: FontWeight.w600,
+                          color: p.ink2,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -193,8 +277,21 @@ class _AutoAddedSheetState extends State<_AutoAddedSheet> {
                     child: Container(
                       height: 46,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: p.neg, borderRadius: BorderRadius.circular(14)),
-                      child: Text(t.autoAddedRemove, style: MoneyText.base(p, size: 13.5, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                      decoration: BoxDecoration(
+                        color: p.neg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        t.autoAddedRemove,
+                        style: MoneyText.base(
+                          p,
+                          size: 13.5,
+                          w: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ),
                 ),

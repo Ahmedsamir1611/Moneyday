@@ -20,7 +20,12 @@ import 'passcode.dart';
 /// six dots and a number pad - the same two pieces the setup screen uses, in
 /// the same places, so the gesture he learns once works everywhere.
 class LockPage extends StatefulWidget {
-  const LockPage({super.key, required this.lock, required this.palette, required this.strings});
+  const LockPage({
+    super.key,
+    required this.lock,
+    required this.palette,
+    required this.strings,
+  });
 
   final AppLock lock;
   final Palette palette;
@@ -54,7 +59,8 @@ class _LockPageState extends State<LockPage> {
   Future<void> _biometric() async {
     final MoneyStrings t = widget.strings;
     try {
-      final bool can = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
+      final bool can =
+          await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
       if (!can) {
         setState(() {
           _error = t.lockBioUnavailable;
@@ -155,7 +161,14 @@ class _LockPageState extends State<LockPage> {
     if (widget.lock.on && (asked == 'reset' || asked == 'resetcode')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          showPasswordReset(context, palette: widget.palette, strings: widget.strings, mode: ResetMode.passcode, lock: widget.lock, alreadySent: asked == 'resetcode');
+          showPasswordReset(
+            context,
+            palette: widget.palette,
+            strings: widget.strings,
+            mode: ResetMode.passcode,
+            lock: widget.lock,
+            alreadySent: asked == 'resetcode',
+          );
         }
       });
     }
@@ -205,9 +218,29 @@ class _LockPageState extends State<LockPage> {
                   const Spacer(),
                   const BrandMark(size: 50),
                   const SizedBox(height: 18),
-                  Text(t.lockTitle, textAlign: TextAlign.center, style: MoneyText.base(p, size: 22, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                  Text(
+                    t.lockTitle,
+                    textAlign: TextAlign.center,
+                    style: MoneyText.base(
+                      p,
+                      size: 22,
+                      w: FontWeight.w700,
+                      height: 1.2,
+                      tracking: -0.01,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  Text(t.lockBody, textAlign: TextAlign.center, style: MoneyText.base(p, size: 12.5, color: p.ink3, height: 1.45, tracking: 0)),
+                  Text(
+                    t.lockBody,
+                    textAlign: TextAlign.center,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      color: p.ink3,
+                      height: 1.45,
+                      tracking: 0,
+                    ),
+                  ),
                   const SizedBox(height: 26),
                   // The dots sit just above the pad, where the thumb already is.
                   if (_byCode)
@@ -237,19 +270,43 @@ class _LockPageState extends State<LockPage> {
                           color: p.surface2,
                           border: Border.all(color: kAccent, width: 1.6),
                         ),
-                        child: Icon(Icons.fingerprint_rounded, size: 38, color: p.accentText),
+                        child: Icon(
+                          Icons.fingerprint_rounded,
+                          size: 38,
+                          color: p.accentText,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(t.lockBioTap, textAlign: TextAlign.center, style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.3, tracking: 0)),
+                    Text(
+                      t.lockBioTap,
+                      textAlign: TextAlign.center,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w600,
+                        color: p.ink2,
+                        height: 1.3,
+                        tracking: 0,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     SizedBox(
                       height: 34,
                       child: Center(
-                        child: Text(_error,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: MoneyText.base(p, size: 11.5, w: FontWeight.w600, color: p.neg, height: 1.25, tracking: 0)),
+                        child: Text(
+                          _error,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            w: FontWeight.w600,
+                            color: p.neg,
+                            height: 1.25,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                     GestureDetector(
@@ -262,9 +319,21 @@ class _LockPageState extends State<LockPage> {
                         height: 44,
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
-                        child: Text(t.lockUsePasscode,
-                            style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.ring),
+                        ),
+                        child: Text(
+                          t.lockUsePasscode,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w600,
+                            color: p.ink2,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -280,11 +349,31 @@ class _LockPageState extends State<LockPage> {
                             _byCode = false;
                             _error = '';
                           }),
-                          child: Text(t.lockUseBio, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.accentText, height: 1.2, tracking: 0)),
+                          child: Text(
+                            t.lockUseBio,
+                            style: MoneyText.base(
+                              p,
+                              size: 13,
+                              w: FontWeight.w600,
+                              color: p.accentText,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
                         ),
                       TextButton(
                         onPressed: () => _forgot(p, t),
-                        child: Text(t.lockForgot, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                        child: Text(
+                          t.lockForgot,
+                          style: MoneyText.base(
+                            p,
+                            size: 13,
+                            w: FontWeight.w600,
+                            color: p.ink3,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -301,6 +390,12 @@ class _LockPageState extends State<LockPage> {
   /// A forgotten passcode costs an emailed code, not his data: the code proves
   /// it is him, and then he chooses a new passcode.
   void _forgot(Palette p, MoneyStrings t) {
-    showPasswordReset(context, palette: p, strings: t, mode: ResetMode.passcode, lock: widget.lock);
+    showPasswordReset(
+      context,
+      palette: p,
+      strings: t,
+      mode: ResetMode.passcode,
+      lock: widget.lock,
+    );
   }
 }

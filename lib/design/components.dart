@@ -1,11 +1,13 @@
-import 'dart:convert';
-
 import 'dart:math' as math;
+
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/attachments.dart';
 import '../data/store.dart';
+import '../review.dart';
 import '../screens/settings_page.dart';
 import '../data/format.dart';
 import 'motion.dart';
@@ -127,10 +129,6 @@ class TopBar extends StatelessWidget {
             store: MoneyStore.active ?? MoneyScope.of(context).store,
           ),
           const SizedBox(width: 8),
-          SettingsButton(
-            store: MoneyStore.active ?? MoneyScope.of(context).store,
-          ),
-          const SizedBox(width: 8),
           const ProfileButton(),
         ],
       ),
@@ -151,13 +149,27 @@ class ProfileButton extends StatelessWidget {
     final MoneyStrings t = scope.strings;
     final MoneyStore? store = MoneyStore.active;
     final Settings? s = store?.data.settings;
-    final String avatar = s?.avatar ?? '';
-    final String name = (s?.name ?? '').trim();
+    // The picture is a key into the app's attachment store, never bytes in the
+    // ledger document. A record written before this build carried base64 in
+    // settings.avatar; that is ignored rather than copied forward.
+    final String avatar = store?.avatarKey ?? '';
+    final String name = (s?.name ?? '').trim().isEmpty
+        ? reviewProfileName.trim()
+        : (s?.name ?? '').trim();
+    // Two initials, exactly as the profile block draws them, so the circle in
+    // the header is the same circle the page shows.
     final String initial = name.isEmpty
-        ? '?'
-        : name.characters.first.toUpperCase();
-    final Widget face = avatar.isEmpty
-        ? Text(
+        ? ''
+        : name
+              .split(RegExp(r'\s+'))
+              .take(2)
+              .map((String w) => w.characters.first)
+              .join();
+    final Widget initials = initial.isEmpty
+        // No name yet: a person, not a question mark, which read as a broken
+        // initial rather than an empty one.
+        ? Icon(Icons.person_rounded, size: 20, color: p.accentText)
+        : Text(
             initial,
             style: MoneyText.base(
               p,
@@ -167,15 +179,26 @@ class ProfileButton extends StatelessWidget {
               height: 1.1,
               tracking: 0,
             ),
-          )
-        : ClipOval(
-            child: Image.memory(
-              base64Decode(avatar),
-              width: 42,
-              height: 42,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            ),
+          );
+    final Widget face = avatar.isEmpty
+        ? initials
+        : FutureBuilder<Uint8List?>(
+            future: readPicture(avatar),
+            builder: (BuildContext c, AsyncSnapshot<Uint8List?> snap) {
+              final Uint8List? bytes = snap.data;
+              // Nothing under the key: the initials stand in rather than an
+              // empty circle.
+              if (bytes == null) return initials;
+              return ClipOval(
+                child: Image.memory(
+                  bytes,
+                  width: 42,
+                  height: 42,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              );
+            },
           );
     return Semantics(
       button: true,

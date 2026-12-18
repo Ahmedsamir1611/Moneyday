@@ -269,6 +269,7 @@ class MoneyStrings {
 
   /// What a screen reader says for the round back button, in both languages.
   String get backLabel => ar ? 'رجوع' : 'Back';
+
   /// The month arrows on Activity and Home. They moved the period but said
   /// nothing to a screen reader, so they are named for what they do.
   String get prevMonthLabel => ar ? 'الشهر السابق' : 'Previous month';
@@ -906,6 +907,10 @@ class MoneyStrings {
   // not invent either.
   String get profileAddName => ar ? 'ضيف اسمك' : 'Add your name';
   String get profileAddPhone => ar ? 'ضيف رقمك' : 'Add your phone';
+  String get profileAddPhoto => ar ? 'ضيف صورة' : 'Add a photo';
+  String get profileRemovePhoto => ar ? 'شيل الصورة' : 'Remove photo';
+  String get profilePhotoSaved => ar ? 'اتحفظت الصورة' : 'Photo saved';
+  String get profilePhotoRemoved => ar ? 'اتشالت الصورة' : 'Photo removed';
   String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
   String get edit => ar ? 'عدّل' : 'Edit';
   String get profileNameLabel => ar ? 'الاسم' : 'Name';
@@ -1418,6 +1423,7 @@ class MoneyStrings {
       : 'Opening balance plus everything you log gives the current balance.';
   String get openingBalance => ar ? 'الرصيد الافتتاحي' : 'Opening balance';
   String get addAccount => ar ? 'أضف حساب' : 'Add account';
+
   /// When a bill starts and when it stops. A rent or a subscription has no end;
   /// a loan or an installment plan runs a set number of months and then stops.
   String get startsLabel => ar ? 'يبدأ' : 'Starts';
@@ -1433,7 +1439,6 @@ class MoneyStrings {
   String billMonths(int n) => ar
       ? (n == 1 ? 'شهر واحد' : (n == 2 ? 'شهرين' : '$n شهور'))
       : (n == 1 ? '1 month' : '$n months');
-
 
   /// The first run on an empty account: Home said nothing about what to do,
   /// so the only way to make the first account was to find the Accounts tab.

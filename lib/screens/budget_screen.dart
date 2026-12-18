@@ -9,7 +9,6 @@ import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../review.dart';
-import 'settings_page.dart';
 
 /// Budgets, in the approved B language.
 ///
@@ -248,7 +247,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         TopBar(
           title: t.budgets,
           subtitle: t.subBudgets,
-          actions: <Widget>[SettingsButton(store: widget.store)],
+          actions: <Widget>[const ProfileButton()],
         ),
         const SizedBox(height: 4),
         if (total > 0)

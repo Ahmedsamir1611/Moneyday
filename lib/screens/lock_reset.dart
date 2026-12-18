@@ -32,12 +32,24 @@ Future<void> showPasswordReset(
     backgroundColor: Colors.transparent,
     isDismissible: true,
     enableDrag: true,
-    builder: (BuildContext c) => _ResetSheet(palette: palette, strings: strings, mode: mode, lock: lock, alreadySent: alreadySent),
+    builder: (BuildContext c) => _ResetSheet(
+      palette: palette,
+      strings: strings,
+      mode: mode,
+      lock: lock,
+      alreadySent: alreadySent,
+    ),
   );
 }
 
 class _ResetSheet extends StatefulWidget {
-  const _ResetSheet({required this.palette, required this.strings, required this.mode, this.lock, this.alreadySent = false});
+  const _ResetSheet({
+    required this.palette,
+    required this.strings,
+    required this.mode,
+    this.lock,
+    this.alreadySent = false,
+  });
   final Palette palette;
   final MoneyStrings strings;
   final ResetMode mode;
@@ -230,24 +242,31 @@ class _ResetSheetState extends State<_ResetSheet> {
     final String title = _done
         ? t.resetPwDoneTitle
         : _proved && _isPassword
-            ? t.resetPwTitle
-            : _sent
-                ? t.resetCodeTitle
-                : (_isPassword ? t.resetPwStart : t.resetPasscodeStart);
+        ? t.resetPwTitle
+        : _sent
+        ? t.resetCodeTitle
+        : (_isPassword ? t.resetPwStart : t.resetPasscodeStart);
     final String body = _done
         ? t.resetPwDone
         : _proved && _isPassword
-            ? t.resetPwIntro
-            : _sent
-                ? t.resetSentWhere
-                : (_isPassword ? t.resetPwIntro : t.resetIntro);
+        ? t.resetPwIntro
+        : _sent
+        ? t.resetSentWhere
+        : (_isPassword ? t.resetPwIntro : t.resetIntro);
 
     return Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Container(
-          padding: EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20 + bottomInset(context)),
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            18,
+            Space.page,
+            20 + bottomInset(context),
+          ),
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -257,12 +276,39 @@ class _ResetSheetState extends State<_ResetSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title, style: MoneyText.base(p, size: 18, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+              Text(
+                title,
+                style: MoneyText.base(
+                  p,
+                  size: 18,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: -0.01,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text(body, style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.45, tracking: 0)),
+              Text(
+                body,
+                style: MoneyText.base(
+                  p,
+                  size: 12,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+              ),
               const SizedBox(height: 16),
               if (_done) ...<Widget>[
-                Text(t.resetPwDoneBody, style: MoneyText.base(p, size: 12, color: p.pos, height: 1.4, tracking: 0)),
+                Text(
+                  t.resetPwDoneBody,
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.pos,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                ),
                 const SizedBox(height: 14),
                 _button(p, t.closeLabel, () => Navigator.of(context).pop()),
               ] else if (_proved && _isPassword) ...<Widget>[
@@ -275,11 +321,29 @@ class _ResetSheetState extends State<_ResetSheet> {
                 _field(p, t.resetCodeLabel, _code, true, true),
                 if (_masked(_email.text.trim()).isNotEmpty) ...<Widget>[
                   const SizedBox(height: 8),
-                  Text(t.resetSentTo(_masked(_email.text.trim())), style: MoneyText.base(p, size: 11.5, color: p.ink2, height: 1.35, tracking: 0)),
+                  Text(
+                    t.resetSentTo(_masked(_email.text.trim())),
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink2,
+                      height: 1.35,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
                 if (codeLeft > 0) ...<Widget>[
                   const SizedBox(height: 8),
-                  Text(t.resetCodeLeft(codeLeft), style: MoneyText.base(p, size: 11.5, color: p.ink3, height: 1.3, tracking: 0)),
+                  Text(
+                    t.resetCodeLeft(codeLeft),
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink3,
+                      height: 1.3,
+                      tracking: 0,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 8),
                 // A disabled action, not a heading: muted and light while the
@@ -302,11 +366,29 @@ class _ResetSheetState extends State<_ResetSheet> {
                     ),
                   ),
                 ),
-                Text(t.resetNothingYet, style: MoneyText.base(p, size: 11, color: p.ink3, height: 1.4, tracking: 0)),
+                Text(
+                  t.resetNothingYet,
+                  style: MoneyText.base(
+                    p,
+                    size: 11,
+                    color: p.ink3,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                ),
               ],
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 10),
-                Text(_error, style: MoneyText.base(p, size: 11.5, color: p.neg, height: 1.35, tracking: 0)),
+                Text(
+                  _error,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.neg,
+                    height: 1.35,
+                    tracking: 0,
+                  ),
+                ),
               ],
               if (!_done) ...<Widget>[
                 const SizedBox(height: 16),
@@ -315,17 +397,17 @@ class _ResetSheetState extends State<_ResetSheet> {
                   _busy
                       ? t.authWait
                       : _proved && _isPassword
-                          ? t.resetPwSave
-                          : _sent
-                              ? t.resetCheck
-                              : t.resetSend,
+                      ? t.resetPwSave
+                      : _sent
+                      ? t.resetCheck
+                      : t.resetSend,
                   _busy
                       ? null
                       : _proved && _isPassword
-                          ? _savePassword
-                          : _sent
-                              ? _check
-                              : _send,
+                      ? _savePassword
+                      : _sent
+                      ? _check
+                      : _send,
                 ),
                 const SizedBox(height: 8),
                 // The way back to the keypad, for anyone who opened this by
@@ -357,8 +439,21 @@ class _ResetSheetState extends State<_ResetSheet> {
         height: 46,
         width: double.infinity,
         alignment: Alignment.center,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: p.ring)),
-        child: Text(label, style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: p.ring),
+        ),
+        child: Text(
+          label,
+          style: MoneyText.base(
+            p,
+            size: 13,
+            w: FontWeight.w600,
+            color: p.ink2,
+            height: 1.2,
+            tracking: 0,
+          ),
+        ),
       ),
     );
   }
@@ -371,16 +466,32 @@ class _ResetSheetState extends State<_ResetSheet> {
         height: 50,
         width: double.infinity,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: onTap == null ? p.surface2 : kAccent, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+          color: onTap == null ? p.surface2 : kAccent,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Text(
           label,
-          style: MoneyText.base(p, size: 14, w: FontWeight.w700, color: onTap == null ? p.ink3 : Colors.white, height: 1.2, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 14,
+            w: FontWeight.w700,
+            color: onTap == null ? p.ink3 : Colors.white,
+            height: 1.2,
+            tracking: 0,
+          ),
         ),
       ),
     );
   }
 
-  Widget _field(Palette p, String label, TextEditingController c, bool numeric, bool spaced) {
+  Widget _field(
+    Palette p,
+    String label,
+    TextEditingController c,
+    bool numeric,
+    bool spaced,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -389,16 +500,36 @@ class _ResetSheetState extends State<_ResetSheet> {
         Container(
           height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            color: p.surface2,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.ring),
+          ),
           child: Center(
             child: TextField(
               controller: c,
-              obscureText: !numeric && (label == t.resetPwLabel || label == t.resetPwConfirm || label == t.passwordLabel),
-              keyboardType: numeric ? TextInputType.number : TextInputType.emailAddress,
+              obscureText:
+                  !numeric &&
+                  (label == t.resetPwLabel ||
+                      label == t.resetPwConfirm ||
+                      label == t.passwordLabel),
+              keyboardType: numeric
+                  ? TextInputType.number
+                  : TextInputType.emailAddress,
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.left,
-              style: MoneyText.base(p, size: numeric ? 18 : 14, w: FontWeight.w600, height: 1.2, tracking: spaced ? 6 : 0),
-              decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none, counterText: ''),
+              style: MoneyText.base(
+                p,
+                size: numeric ? 18 : 14,
+                w: FontWeight.w600,
+                height: 1.2,
+                tracking: spaced ? 6 : 0,
+              ),
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                counterText: '',
+              ),
             ),
           ),
         ),

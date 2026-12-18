@@ -4,7 +4,6 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
-import 'settings_page.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -313,7 +312,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         TopBar(
           title: t.analysis,
           subtitle: '$modeWord · ${t.rangeLabel(_range)}',
-          actions: <Widget>[SettingsButton(store: widget.store)],
+          actions: <Widget>[const ProfileButton()],
         ),
         const SizedBox(height: 6),
         Padding(
