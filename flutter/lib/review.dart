@@ -124,6 +124,11 @@ bool reviewNoTour = false;
 /// has already seen it, so both locales can be captured.
 bool reviewOnboard = false;
 
+/// Review hook: `?ladder=1` draws the small-type ladder: three strings that
+/// have been misread at small sizes, set at nine sizes in the app's own
+/// face and weights, so the Arabic floor can be measured rather than guessed.
+bool reviewLadder = false;
+
 /// Review hook: `?signedout=1` keeps the session out even when the seed is
 /// loaded, so the gate, the lock and sign-in can be captured with a ledger
 /// behind them instead of an empty first-run install.

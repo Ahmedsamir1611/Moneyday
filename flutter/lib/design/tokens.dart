@@ -107,6 +107,24 @@ Accent accentById(String id) {
   return kAccentIndigo;
 }
 
+/// The smallest size Arabic can be set at in this app, measured rather than
+/// guessed.
+///
+/// On 18 Dec 2026 three strings were misread at small sizes by three different
+/// readers: الفواتير read as الفواطر (ت against ط), فلوسك as فلوضك (س against
+/// ض), and الآلة الحاسبة as الالة الحاسبة (the madda vanishing). `?ladder=1`
+/// sets all three in this face, at the app's own weights, on the dark canvas.
+/// Read at 1x: the two bold and semibold strings stop being ambiguous at 13,
+/// the medium hint at 14, because the madda is the last mark to survive.
+///
+/// So: Arabic at semibold or heavier holds at 13; anything lighter, and
+/// anything carrying a diacritic, needs 14. Below that the app is asking a
+/// reader to reconstruct a letter from a shape that no longer distinguishes it,
+/// and that is a defect, not a taste. Where a screen cannot afford the size,
+/// change the weight or the words, never the floor.
+const double kArabicMinSize = 14;
+const double kArabicMinBoldSize = 13;
+
 /// The accent the app is drawing with right now. The store sets it from the
 /// saved choice before the first frame and again whenever he picks another
 /// one, and the whole tree repaints on that change, so every screen, every

@@ -22,6 +22,7 @@ import 'design/tokens.dart';
 import 'i18n/strings.dart';
 import 'review.dart';
 import 'screens/lock_page.dart';
+import 'screens/review_ladder.dart';
 import 'screens/onboarding_page.dart';
 import 'screens/auto_added_sheet.dart';
 import 'screens/reminder_ask.dart';
@@ -114,6 +115,7 @@ Future<void> main() async {
   reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
   reviewSignedOut = q['signedout'] == '1';
+  reviewLadder = q['ladder'] == '1';
   runApp(
     MoneydayApp(
       palette: (q['theme'] ?? savedTheme) == 'light'
@@ -568,6 +570,7 @@ class _MoneydayAppState extends State<MoneydayApp>
             // Only an account holder has a passcode: guest mode has nothing
             // behind a lock, so a guest who backgrounds the app comes back to it
             // open rather than to a passcode screen he never set.
+            if (reviewLadder) return const ReviewLadder();
             if (appLock.loaded &&
                 appLock.on &&
                 !appLock.unlocked &&
