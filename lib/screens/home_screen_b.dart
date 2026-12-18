@@ -203,6 +203,10 @@ class HomeScreenB extends StatelessWidget {
     double lastSame = 0;
     for (final Entry e in d.entries) {
       if (e.type != 'out' || e.month != prevMonth) continue;
+      // One currency only: the figure it is compared against is in the money's
+      // currency, and adding a dollar month to a pound one would be a
+      // percentage of nothing.
+      if (d.currencyOfAccount(e.accountId) != d.moneyCurrency) continue;
       if (periodDayOf(e.date, prevMonth, d.monthStart) > day) continue;
       lastSame += e.amount;
     }

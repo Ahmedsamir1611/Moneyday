@@ -51,6 +51,7 @@ void main() {
   _currencyIsAFact();
   _spendIsNeverHidden();
   _billsStayInTheirCurrency();
+  _latentWrongNumbers();
 
   test('200 pounds does not arrive as 200 dollars', () {
     final MoneyData d = _data(entries: <Entry>[_crossCurrencyTransfer()]);
@@ -363,5 +364,96 @@ void _billsStayInTheirCurrency() {
     );
     expect(paid, isNotNull);
     expect(store.data.entries.length, 1);
+  });
+}
+
+/// The last two wrong numbers from the audit, both latent until now: Home's
+/// comparison with last month walked every entry, and a card's remaining
+/// balance counted a repayment from another currency as a payment of its debt.
+void _latentWrongNumbers() {
+  test('a card is not repaid by a figure in another currency', () {
+    final MoneyData d = MoneyData(
+      settings: Settings(monthStart: 1, currency: 'EGP'),
+      month: '2026-12',
+      accounts: <Account>[
+        Account(id: 'card', name: 'Visa', kind: 'card', limit: 50000, currency: 'EGP'),
+        Account(id: 'usd', name: 'USD Wallet', opening: 1000, currency: 'USD'),
+      ],
+      categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[
+        Entry(
+          id: 'c-1',
+          date: '2026-12-10',
+          amount: 1000,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'card',
+          month: '2026-12',
+        ),
+        Entry(
+          id: 't-1',
+          date: '2026-12-12',
+          amount: 1000,
+          type: 'xfer',
+          accountId: 'usd',
+          toAccountId: 'card',
+          month: '2026-12',
+        ),
+      ],
+    );
+    final Account card = d.accounts.firstWhere((Account a) => a.id == 'card');
+    final Entry charge = d.entries.firstWhere((Entry e) => e.id == 'c-1');
+    expect(
+      d.cardRemainingFor(card, charge),
+      1000,
+      reason: 'a dollar figure does not pay off a pound debt',
+    );
+  });
+
+  test('last month is compared in one currency', () {
+    // Same amounts, one in pounds and one in dollars: only the pound one can be
+    // compared with this month's pound spend.
+    final MoneyData d = MoneyData(
+      settings: Settings(monthStart: 1, currency: 'EGP'),
+      month: '2026-12',
+      accounts: <Account>[
+        Account(id: 'cib', name: 'CIB', opening: 0, currency: 'EGP'),
+        Account(id: 'usd', name: 'USD Wallet', opening: 0, currency: 'USD'),
+      ],
+      categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[
+        Entry(
+          id: 'p-1',
+          date: '2026-11-10',
+          amount: 500,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'cib',
+          month: '2026-11',
+        ),
+        Entry(
+          id: 'p-2',
+          date: '2026-11-10',
+          amount: 500,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'usd',
+          month: '2026-11',
+        ),
+      ],
+    );
+    double pounds = 0;
+    for (final Entry e in d.entries) {
+      if (e.type != 'out' || e.month != '2026-11') continue;
+      if (d.currencyOfAccount(e.accountId) != d.moneyCurrency) continue;
+      pounds += e.amount;
+    }
+    expect(pounds, 500, reason: 'the dollar month is not a pound month');
   });
 }

@@ -1319,14 +1319,22 @@ class MoneyData {
   /// arithmetic result: the charge keeps its own date and stays on the screen.
   double cardRemainingFor(Account card, Entry charge) {
     if (charge.type != 'out' || charge.accountId != card.id) return 0;
+    // The card holds one currency, and a repayment only reduces what it owes
+    // when it is in that currency: a figure from another one is not a payment
+    // against this debt, it is a number with no rate behind it.
+    final String cur = currencyOfAccount(card.id);
+    bool sameCurrency(Entry e) => currencyOfAccount(e.accountId) == cur;
     final List<Entry> spends =
         entries
-            .where((Entry e) => e.type == 'out' && e.accountId == card.id)
+            .where((Entry e) =>
+                e.type == 'out' && e.accountId == card.id && sameCurrency(e))
             .toList()
           ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
     double paid = 0;
     for (final Entry e in entries) {
-      if (e.type == 'xfer' && e.toAccountId == card.id) paid += e.amount;
+      if (e.type == 'xfer' && e.toAccountId == card.id && sameCurrency(e)) {
+        paid += e.amount;
+      }
       if (e.type == 'in' && e.accountId == card.id) paid += e.amount;
     }
     for (final Entry e in spends) {
