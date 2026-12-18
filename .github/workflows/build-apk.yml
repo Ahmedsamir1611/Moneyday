@@ -52,10 +52,9 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.MONEYDAY_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.MONEYDAY_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.MONEYDAY_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.MONEYDAY_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS; do
             if [ -z "${!v:-}" ]; then echo "missing secret: $v" >&2; exit 1; fi
           done
           mkdir -p "$GITHUB_WORKSPACE/signing"
@@ -63,8 +62,25 @@ jobs:
           printf 'storeFile=%s\n' "$GITHUB_WORKSPACE/signing/moneyday-release.jks" > flutter/android/key.properties
           printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD" >> flutter/android/key.properties
           printf 'keyAlias=%s\n' "$KEY_ALIAS" >> flutter/android/key.properties
-          printf 'keyPassword=%s\n' "$KEY_PASSWORD" >> flutter/android/key.properties
+          # A PKCS12 store has one password, and keytool ignores -keypass when it
+          # writes one: the key is opened with the store password. Writing a
+          # different keyPassword here is what made the 0.1.67 run fail at
+          # packageRelease with "Given final block not properly padded".
+          printf 'keyPassword=%s\n' "$KEYSTORE_PASSWORD" >> flutter/android/key.properties
           chmod 600 flutter/android/key.properties
+
+      # The certificate every published build must carry. Checked here, before
+      # the ten-minute build, so a wrong keystore or a wrong password stops in
+      # seconds instead of at packageRelease.
+      - name: Check the keystore is the release certificate
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.MONEYDAY_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keytool -list -v -keystore "$GITHUB_WORKSPACE/signing/moneyday-release.jks" -storepass "$KEYSTORE_PASSWORD" > /tmp/ks.txt
+          grep -qi "81:6F:1A:AC:6F:7B:DB:B2:D0:6E:BF:76:45:D4:6D:BC:56:9D:87:FA:FE:27:12:E4:76:4D:56:B0:19:60:97:BA" /tmp/ks.txt \
+            || { echo "the keystore's certificate is not the release certificate" >&2; exit 1; }
+          echo "keystore opens and carries the release certificate"
 
       - run: flutter pub get
         working-directory: flutter
