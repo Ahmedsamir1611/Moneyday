@@ -487,6 +487,7 @@ class _BillLine extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     meta.join(' · '),
+                    key: const ValueKey<String>('bill-meta'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(

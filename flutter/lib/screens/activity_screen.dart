@@ -327,6 +327,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             _accountName(d, byDay[day]![i].accountId),
                             byDay[day]![i].time,
                           ].where((String s) => s.isNotEmpty).join(' · '),
+                          // The same parts laid out by the row rather than
+                          // joined into one string, so Arabic starts with the
+                          // merchant at the right edge.
+                          subParts: <String>[
+                            byDay[day]![i].merchant,
+                            _accountName(d, byDay[day]![i].accountId),
+                            byDay[day]![i].time,
+                          ].where((String s) => s.isNotEmpty).toList(),
                           // The unit, on every row: a display currency of USD
                           // with an EGP account left a bare 150 that could be
                           // either.

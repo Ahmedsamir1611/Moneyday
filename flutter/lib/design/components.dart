@@ -1135,12 +1135,59 @@ class SectionHead extends StatelessWidget {
   }
 }
 
+/// A row's second line, as parts rather than one string.
+///
+/// A joined string of Latin names and digits is a single left-to-right island
+/// inside an Arabic paragraph: its first part lands at the left edge whatever
+/// the paragraph does, so an Arabic reader meets the time first and the
+/// merchant last. Widgets in a row are ordered by the row, which is what a
+/// reader expects in both languages. The first part takes the slack, because
+/// the first part is the one that can be a long name.
+class MetaLine extends StatelessWidget {
+  const MetaLine({super.key, required this.parts, this.size = 14});
+
+  final List<String> parts;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final TextStyle style = MoneyText.base(
+      p,
+      size: size,
+      color: p.ink3,
+      height: 1.2,
+      tracking: 0,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int i = 0; i < parts.length; i++) ...<Widget>[
+          if (i > 0) Text(' · ', style: style),
+          if (i == 0)
+            Expanded(
+              child: Text(
+                parts[i],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            )
+          else
+            Text(parts[i], maxLines: 1, style: style),
+        ],
+      ],
+    );
+  }
+}
+
 /// One transaction row: plain glyph, title, sub, amount.
 class MoneyRow extends StatelessWidget {
   const MoneyRow({
     super.key,
     required this.title,
     required this.sub,
+    this.subParts,
     required this.amount,
     required this.isIncome,
     this.icon,
@@ -1154,6 +1201,13 @@ class MoneyRow extends StatelessWidget {
   });
   final String title;
   final String sub;
+
+  /// The sub line as separate parts, when the order of those parts has to
+  /// follow the reading direction. A joined string is one left-to-right island
+  /// inside an Arabic paragraph, so its first part lands at the left edge
+  /// whatever the paragraph does; widgets in a row are ordered by the row
+  /// itself, which is what a reader expects in both languages.
+  final List<String>? subParts;
   final String amount;
   final bool isIncome;
 
@@ -1230,18 +1284,69 @@ class MoneyRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MoneyText.base(
-                    p,
-                    size: 14,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: 0,
+                if (subParts != null && subParts!.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      for (int i = 0; i < subParts!.length; i++) ...<Widget>[
+                        if (i > 0)
+                          Text(
+                            ' · ',
+                            style: MoneyText.base(
+                              p,
+                              size: 14,
+                              color: p.ink3,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
+                        // The first part is the one that can be a name, so it
+                        // takes the slack and the rest keep their natural
+                        // width: a long merchant is worth truncating, an
+                        // account name or a time is not.
+                        if (i == 0)
+                          Expanded(
+                            child: Text(
+                              subParts![i],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MoneyText.base(
+                                p,
+                                size: 14,
+                                color: p.ink3,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                          )
+                        else
+                          Text(
+                            subParts![i],
+                            maxLines: 1,
+                            style: MoneyText.base(
+                              p,
+                              size: 14,
+                              color: p.ink3,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
+                      ],
+                    ],
+                  )
+                else
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MoneyText.base(
+                      p,
+                      size: 14,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

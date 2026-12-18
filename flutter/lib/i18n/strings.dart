@@ -121,8 +121,14 @@ class MoneyStrings {
   String get monthWord => ar ? 'الشهر' : 'month';
   String get noChange => ar ? 'زي الشهر اللي فات' : 'Same as last month';
 
-  String rangeLabel(int months) =>
-      months == 1 ? '1 $monthWord' : '$months $anMonthsShort';
+  // One month is not "1 month": Arabic does not put the numeral on one, and it
+  // does not take the article either, so the chip and the header read شهر
+  // beside 3 شهور rather than "the month 1".
+  String rangeLabel(int months) => months == 1
+      ? (ar ? 'شهر' : '1 month')
+      : ar
+      ? '$months $anMonthsShort'
+      : '$months months';
 
   // Home's Insights and Coming up, from the same dictionary (insights,
   // biggest, vsLast, daily, comingUp, nothingDue, dueLabel, dueToday, paid).
