@@ -283,6 +283,22 @@ class PillButton extends StatelessWidget {
   }
 }
 
+/// A chevron that follows the reading direction.
+///
+/// The month arrows and a link's tail both point the way the reader's eye
+/// travels. Flutter does not mirror icon glyphs, so a Row that mirrors puts
+/// the "previous" button on the right in Arabic while its arrow still points
+/// left, which reads as "forward".
+IconData chevronForward(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+    ? Icons.chevron_left_rounded
+    : Icons.chevron_right_rounded;
+
+IconData chevronBack(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+    ? Icons.chevron_right_rounded
+    : Icons.chevron_left_rounded;
+
 /// .mt-monthbar: 40px round nav either side of the month name.
 class MonthBar extends StatelessWidget {
   const MonthBar({super.key, required this.label, this.onPrev, this.onNext});
@@ -298,13 +314,7 @@ class MonthBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Space.page),
       child: Row(
         children: <Widget>[
-          _nav(
-            context,
-            Icons.chevron_left_rounded,
-            onPrev,
-            p,
-            t.prevMonthLabel,
-          ),
+          _nav(context, chevronBack(context), onPrev, p, t.prevMonthLabel),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -322,13 +332,7 @@ class MonthBar extends StatelessWidget {
               ),
             ),
           ),
-          _nav(
-            context,
-            Icons.chevron_right_rounded,
-            onNext,
-            p,
-            t.nextMonthLabel,
-          ),
+          _nav(context, chevronForward(context), onNext, p, t.nextMonthLabel),
         ],
       ),
     );
@@ -1123,7 +1127,7 @@ class SectionHead extends StatelessWidget {
                 Text(link!, style: MoneyText.link(p)),
                 const SizedBox(width: 2),
                 Icon(
-                  Icons.chevron_right_rounded,
+                  chevronForward(context),
                   size: 15,
                   color: p.accentText,
                 ),
@@ -1912,7 +1916,7 @@ class CanvasSection extends StatelessWidget {
                           if (onTrailing != null) ...<Widget>[
                             const SizedBox(width: 2),
                             Icon(
-                              Icons.chevron_right_rounded,
+                              chevronForward(context),
                               size: 15,
                               color: p.accentText,
                             ),
