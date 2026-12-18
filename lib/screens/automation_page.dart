@@ -157,10 +157,26 @@ class _AutomationPageState extends State<_AutomationPage> {
     final MoneyStrings t = MoneyStrings(widget.store.uiLang);
     final bool ok = await SmsInbox.ask();
     if (!mounted) return;
-    setState(() {});
+    setState(() => _refused = !ok);
     widget.store.showToast(
       ok ? t.autoAllowedNow : (kIsWeb ? t.autoWebNoReading : t.autoNotAllowed),
     );
+  }
+
+  /// True once he has refused the permission on this screen. Android shows the
+  /// prompt once and then never again, so the same button cannot be offered a
+  /// second time: it becomes the route to the system settings, which is the
+  /// only place left that can turn it on.
+  bool _refused = false;
+
+  /// The button under the permission card: ask the first time, open the
+  /// settings after a refusal.
+  Future<void> _permissionAction() async {
+    if (_refused) {
+      await SmsInbox.openSystemSettings();
+      return;
+    }
+    await _allow();
   }
 
   @override
@@ -1094,7 +1110,7 @@ class _AutomationPageState extends State<_AutomationPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
               GestureDetector(
-                onTap: _allow,
+                onTap: _permissionAction,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -1106,7 +1122,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     borderRadius: BorderRadius.circular(Radii.control),
                   ),
                   child: Text(
-                    t.smsEnable,
+                    _refused ? t.autoOpenSettings : t.smsEnable,
                     style: MoneyText.base(
                       p,
                       size: 12,

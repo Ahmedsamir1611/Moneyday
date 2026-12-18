@@ -285,6 +285,11 @@ class MoneyStrings {
   String get autoNotAllowed => ar
       ? 'القراءة لسه مقفولة. تقدر تفتحها من إعدادات الموبايل.'
       : 'Reading is still off. You can turn it on in the phone settings.';
+  /// After a refusal, the only route left is the system settings: Android does
+  /// not show the prompt a second time.
+  String get autoOpenSettings =>
+      ar ? 'افتح إعدادات الموبايل' : 'Open phone settings';
+
   String get autoWebNoReading => ar
       ? 'قراءة رسائل البنك بتحصل على الموبايل، مش على الويب.'
       : 'Bank messages are read on the phone, not on the web.';
