@@ -42,6 +42,30 @@ jobs:
       - name: Give Gradle the memory a runner has
         run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' flutter/android/gradle.properties
 
+      # The release keystore lives in repo secrets, not in the tree: the
+      # keystore bytes as base64, plus its alias and two passwords. This step
+      # materialises it outside the checkout and writes android/key.properties,
+      # which the release signing config reads. If any secret is missing the
+      # build must fail here rather than quietly sign with a debug key.
+      - name: Materialise the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONEYDAY_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MONEYDAY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MONEYDAY_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MONEYDAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v:-}" ]; then echo "missing secret: $v" >&2; exit 1; fi
+          done
+          mkdir -p "$GITHUB_WORKSPACE/signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/signing/moneyday-release.jks"
+          printf 'storeFile=%s\n' "$GITHUB_WORKSPACE/signing/moneyday-release.jks" > flutter/android/key.properties
+          printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD" >> flutter/android/key.properties
+          printf 'keyAlias=%s\n' "$KEY_ALIAS" >> flutter/android/key.properties
+          printf 'keyPassword=%s\n' "$KEY_PASSWORD" >> flutter/android/key.properties
+          chmod 600 flutter/android/key.properties
+
       - run: flutter pub get
         working-directory: flutter
       # The repo's rule: version.dart is generated from pubspec, and nothing else
