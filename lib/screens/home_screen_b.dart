@@ -230,7 +230,9 @@ class HomeScreenB extends StatelessWidget {
       // The add button floats above the dock, so the last block has to be able
       // to scroll clear of the button as well as of the dock. 212 cleared the
       // dock and left the last row of the accounts block behind the button.
-      padding: EdgeInsets.only(bottom: 430 + bottomInset(context)),
+      padding: EdgeInsets.only(
+        bottom: Space.bottomClear + bottomInset(context),
+      ),
       children: <Widget>[
         TopBar(
           title: t.home,
@@ -404,46 +406,51 @@ class HomeScreenB extends StatelessWidget {
           onNext: () => store.shiftMonth(1),
         ),
         const SizedBox(height: 14),
-        HeroCard(
-          // The hero is what he has, and what a day of the rest of the cycle can
-          // spend, the way the old card read it. The bad news - how far over the
-          // cycle is - sits below in small warning text, not in the big number:
-          // a large negative under "left over" told him nothing he could act on.
-          label: t.balance,
-          value: formatMoney(d.totalBalance),
-          valueNumber: d.totalBalance,
-          currency: t.currency,
-          // Says which money it is: what this cycle has left, a day at a time -
-          // and when the cycle has nothing left, it says only how many days are
-          // left rather than printing a negative daily figure.
-          contextLine: periodLeft <= 0
-              ? t.daysLeftOnly(daysLeft)
-              : t.daysLeftCycle(
-                  '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
-                  daysLeft,
-                ),
-          progressLabel: t.dayOfCycle(
-            math.min(d.daysElapsed, periodDays),
-            periodDays,
+        // The hero sits on the same side margin as every card under it. It was
+        // full-bleed, which put two different margins on one screen.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.page),
+          child: HeroCard(
+            // The hero is what he has, and what a day of the rest of the cycle can
+            // spend, the way the old card read it. The bad news - how far over the
+            // cycle is - sits below in small warning text, not in the big number:
+            // a large negative under "left over" told him nothing he could act on.
+            label: t.balance,
+            value: formatMoney(d.totalBalance),
+            valueNumber: d.totalBalance,
+            currency: t.currency,
+            // Says which money it is: what this cycle has left, a day at a time -
+            // and when the cycle has nothing left, it says only how many days are
+            // left rather than printing a negative daily figure.
+            contextLine: periodLeft <= 0
+                ? t.daysLeftOnly(daysLeft)
+                : t.daysLeftCycle(
+                    '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
+                    daysLeft,
+                  ),
+            progressLabel: t.dayOfCycle(
+              math.min(d.daysElapsed, periodDays),
+              periodDays,
+            ),
+            progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
+            // The warning is about the period it sits on, not about the balance
+            // the card shows: spending out of money he already had is not an
+            // overrun. It speaks only when this period's spending is past this
+            // period's income, and it names that difference.
+            warningLine: d.spent > d.income
+                ? (d.income <= 0
+                      // Nothing recorded as income is not a share of zero.
+                      ? t.overNoIncome(
+                          '${formatMoney(d.spent - d.income)} ${t.currency}',
+                        )
+                      : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
+                : null,
+            cells: <MapEntry<String, String>>[
+              MapEntry<String, String>(t.income, formatMoney(d.income)),
+              MapEntry<String, String>(t.spent, formatMoney(d.spent)),
+            ],
+            negative: false,
           ),
-          progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
-          // The warning is about the period it sits on, not about the balance
-          // the card shows: spending out of money he already had is not an
-          // overrun. It speaks only when this period's spending is past this
-          // period's income, and it names that difference.
-          warningLine: d.spent > d.income
-              ? (d.income <= 0
-                    // Nothing recorded as income is not a share of zero.
-                    ? t.overNoIncome(
-                        '${formatMoney(d.spent - d.income)} ${t.currency}',
-                      )
-                    : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
-              : null,
-          cells: <MapEntry<String, String>>[
-            MapEntry<String, String>(t.income, formatMoney(d.income)),
-            MapEntry<String, String>(t.spent, formatMoney(d.spent)),
-          ],
-          negative: false,
         ),
         const SizedBox(height: 4),
         _Actions(

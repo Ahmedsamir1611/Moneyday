@@ -333,8 +333,9 @@ class MoneyStrings {
   // One subtitle per tab, under the tab's own name in the header.
   String get subBills =>
       ar ? 'فواتير واشتراكات انت ضفتها.' : 'Bills and subscriptions you added.';
-  String get subBudgets =>
-      ar ? 'حدود حددتها لكل تصنيف.' : 'Limits you set for each category.';
+  // Short enough to fit the header on one line at his phone's width: the
+  // longer sentence was cut off mid-word ("Limits you set for each c...").
+  String get subBudgets => ar ? 'حدود لكل تصنيف.' : 'Limits per category.';
   String get subAccounts =>
       ar ? 'كل حساب فيه كام.' : 'What each account holds.';
 

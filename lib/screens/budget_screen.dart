@@ -242,7 +242,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: 430 + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.bottomClear + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.budgets,
@@ -350,7 +350,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
                 decoration: BoxDecoration(
                   color: p.surface2,
-                  borderRadius: BorderRadius.circular(Radii.control),
+                  // The same radius as every other card; it was a capsule.
+                  borderRadius: BorderRadius.circular(Radii.panel),
                   border: Border.all(color: p.ring),
                 ),
                 child: Column(
@@ -367,22 +368,28 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Container(
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: kAccent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        t.addBudget,
-                        style: MoneyText.base(
-                          p,
-                          size: 13,
-                          w: FontWeight.w700,
-                          color: Colors.white,
-                          height: 1.2,
-                          tracking: 0,
+                    // A button the size of its words, inside the card's own
+                    // padding, not a banner across the whole card.
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: kAccent,
+                          borderRadius: BorderRadius.circular(Radii.chip),
+                        ),
+                        child: Text(
+                          t.addBudget,
+                          style: MoneyText.base(
+                            p,
+                            size: 13,
+                            w: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
                         ),
                       ),
                     ),
