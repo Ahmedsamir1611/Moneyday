@@ -1725,17 +1725,24 @@ class Dock extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onChanged(i),
                       child: Center(
-                        child: AnimatedScale(
-                          // The chosen tab lifts and grows a touch; colour and
-                          // weight are the only other thing that changes. No
-                          // underline, no dot: the bar he pointed at has none.
-                          scale: i == index ? 1.16 : 1,
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOutBack,
+                        child: Container(
+                          width: 46,
+                          height: 36,
+                          alignment: Alignment.center,
+                          // The chosen tab sits on a filled accent oval, the way
+                          // the bar he pointed at does it, and its icon is drawn
+                          // in white on top of that fill. The other tabs have
+                          // nothing behind them.
+                          decoration: i == index
+                              ? BoxDecoration(
+                                  color: kAccent,
+                                  borderRadius: BorderRadius.circular(999),
+                                )
+                              : null,
                           child: Icon(
                             icons[i],
-                            size: i == index ? 26 : 24,
-                            color: i == index ? kAccent : p.ink3,
+                            size: 24,
+                            color: i == index ? Colors.white : p.ink3,
                           ),
                         ),
                       ),
@@ -1984,15 +1991,15 @@ class CategoryShareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Container(
-      constraints: const BoxConstraints(minHeight: 44),
+      constraints: const BoxConstraints(minHeight: Space.rowTall),
       decoration: BoxDecoration(
         border: showTop ? Border(top: BorderSide(color: p.ring)) : null,
       ),
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: const EdgeInsets.symmetric(vertical: Space.s3),
       child: Row(
         children: <Widget>[
           if (icon != null)
-            SizedBox(width: 18, child: Icon(icon, size: 15, color: color))
+            SizedBox(width: 22, child: Icon(icon, size: 18, color: color))
           else
             Container(
               width: 8,

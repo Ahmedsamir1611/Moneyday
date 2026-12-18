@@ -907,6 +907,7 @@ class MoneyStrings {
   String get profileAddName => ar ? 'ضيف اسمك' : 'Add your name';
   String get profileAddPhone => ar ? 'ضيف رقمك' : 'Add your phone';
   String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
+  String get edit => ar ? 'عدّل' : 'Edit';
   String get profileNameLabel => ar ? 'الاسم' : 'Name';
   String get profilePhoneLabel => ar ? 'رقم الموبايل' : 'Phone';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
