@@ -1,0 +1,391 @@
+/// Pull, push, and what happens when two devices disagree.
+///
+/// The rules, in the order they matter:
+///
+/// 1. A screen never waits for the network. A save changes the ledger and
+///    appends one operation; the network is somebody else's problem.
+/// 2. A write names one row and the revision it read. There is no call that
+///    sends a whole ledger, so a stale phone cannot replace one.
+/// 3. A pull never overwrites a row that still has an operation in the outbox.
+/// 4. A tombstone outlives the row: a stale server copy cannot bring a deleted
+///    row back, and neither can a stale phone.
+///
+/// Every row is named by [rowKey], never by `row['id']`: a budget has no id, and
+/// a bill period's identity is a pair. Assuming an id put both tables under the
+/// key `null` and kept only the last row of each.
+library;
+
+import 'ledger.dart';
+import 'remote.dart';
+
+/// Tables the app syncs, in the order a first pull should fetch them, so a
+/// category exists before the entries that point at it.
+const List<String> kSyncedTables = <String>[
+  'profiles',
+  'accounts',
+  'categories',
+  'bills',
+  'entries',
+  'bill_periods',
+  'budgets',
+  'goals',
+];
+
+/// How long the pull reaches back past the watermark. `updated_at` is the
+/// transaction's start time, so a transaction that began before the watermark
+/// and committed after it would otherwise be missed. Re-reading a minute is
+/// harmless because the merge is by identity.
+const Duration kOverlap = Duration(minutes: 1);
+
+/// Retry ladder. Five tries, then the change is parked and the screen says so.
+const List<Duration> kBackoff = <Duration>[
+  Duration(seconds: 2),
+  Duration(seconds: 8),
+  Duration(seconds: 30),
+  Duration(minutes: 2),
+  Duration(minutes: 10),
+];
+
+class SyncReport {
+  SyncReport({
+    this.pushed = 0,
+    this.pulled = 0,
+    this.conflicts = 0,
+    this.parked = 0,
+    this.offline = false,
+    this.error = '',
+  });
+
+  int pushed;
+  int pulled;
+  int conflicts;
+  int parked;
+  bool offline;
+  String error;
+
+  bool get ok => error.isEmpty;
+}
+
+class SyncEngine {
+  SyncEngine({
+    required this.ledger,
+    required this.remote,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final Ledger ledger;
+  final Remote remote;
+  final DateTime Function() _clock;
+
+  int _opSeq = 0;
+
+  // ---------------------------------------------------------------- writes --
+
+  /// A new row. The id is the client's, made before the network is asked
+  /// anything, so the row exists on the phone first.
+  SyncOp insert(String table, Row row) {
+    ledger.put(table, row, pending: true);
+    final SyncOp op = SyncOp(
+      id: _nextOpId(),
+      table: table,
+      kind: TableOp.insert,
+      row: Row.from(row),
+      match: rowMatch(table, row),
+    );
+    ledger.outbox.add(op);
+    return op;
+  }
+
+  /// A change to one row, carrying the revision the device last saw.
+  ///
+  /// Several edits to the same row before a sync collapse into the one
+  /// operation that is already queued. Two separate operations would each name
+  /// the same revision, and the second would find the row moved on - which is
+  /// not a conflict at all, just two keystrokes.
+  SyncOp update(String table, String key, Row patch) {
+    final LedgerRow? current = ledger.byId(table, key);
+    if (current == null) {
+      throw StateError('update of a row the ledger does not hold: $table/$key');
+    }
+    current.row.addAll(patch);
+    current.pending = true;
+
+    for (final SyncOp queued in ledger.outbox) {
+      if (queued.table != table || queued.rowId != key || queued.parked) continue;
+      if (queued.kind == TableOp.update || queued.kind == TableOp.insert) {
+        queued.row.addAll(patch);
+        return queued;
+      }
+    }
+
+    final SyncOp op = SyncOp(
+      id: _nextOpId(),
+      table: table,
+      kind: TableOp.update,
+      row: Row.from(patch),
+      match: rowMatch(table, current.row),
+      expectedRev: current.rev,
+    );
+    ledger.outbox.add(op);
+    return op;
+  }
+
+  /// Removing a row: a tombstone through an update, never a delete. There is no
+  /// delete grant on the database at all.
+  SyncOp remove(String table, String key) {
+    final LedgerRow? current = ledger.byId(table, key);
+    if (current == null) {
+      throw StateError('remove of a row the ledger does not hold: $table/$key');
+    }
+    ledger.rememberTombstone(table, key, current.rev + 1);
+    return update(table, key, <String, dynamic>{'deleted_at': _clock().toUtc().toIso8601String()});
+  }
+
+  /// Insert or update on a key. Used for a bill period, whose identity is the
+  /// pair (bill_id, period), and for a budget, whose identity is the category.
+  SyncOp upsert(String table, Row row, {required String onConflict}) {
+    ledger.put(table, row);
+    final SyncOp op = SyncOp(
+      id: _nextOpId(),
+      table: table,
+      kind: TableOp.upsert,
+      row: Row.from(row),
+      match: rowMatch(table, row),
+      onConflict: onConflict,
+    );
+    ledger.outbox.add(op);
+    return op;
+  }
+
+  String _nextOpId() => 'op-${_clock().microsecondsSinceEpoch}-${_opSeq++}';
+
+  // ------------------------------------------------------------------ sync --
+
+  /// Push what is waiting, then pull what changed. Safe to call often; it does
+  /// nothing when there is nothing to do.
+  Future<SyncReport> sync() async {
+    final SyncReport report = SyncReport();
+    try {
+      await _push(report);
+      await _pull(report);
+    } on RemoteUnavailable catch (e) {
+      report.offline = true;
+      report.error = e.message;
+    } on RemoteRejected catch (e) {
+      report.error = e.message;
+    }
+    return report;
+  }
+
+  Future<void> _push(SyncReport report) async {
+    // A copy: the loop removes from the real list.
+    for (final SyncOp op in List<SyncOp>.of(ledger.outbox)) {
+      if (op.parked) continue;
+      final DateTime? due = op.nextAttempt;
+      if (due != null && due.isAfter(_clock())) continue;
+
+      try {
+        final bool done = await _pushOne(op, report);
+        if (done) {
+          ledger.outbox.remove(op);
+          report.pushed++;
+          _settle(op);
+        }
+      } on RemoteUnavailable {
+        _retryLater(op, report);
+        rethrow; // stop the run: keep the order, and do not hammer the network
+      } on RemoteRejected catch (e) {
+        // The server refused it and a retry will not help: park it and say so.
+        op.parked = true;
+        report.parked++;
+        ledger.notices.add(Notice(op.table, op.rowId, 'parked', e.message));
+      }
+    }
+  }
+
+  /// True when the operation is finished with: written, or already there.
+  Future<bool> _pushOne(SyncOp op, SyncReport report) async {
+    switch (op.kind) {
+      case TableOp.insert:
+        final Row? written = await remote.insert(op.table, op.row);
+        if (written != null) {
+          _adopt(op.table, written);
+          return true;
+        }
+        // A retried insert whose first attempt landed: the row exists, and that
+        // is the outcome we wanted. Adopt what the server holds.
+        final Row? existing = await remote.selectOne(op.table, op.match);
+        if (existing != null) {
+          _adopt(op.table, existing);
+          return true;
+        }
+        return false;
+
+      case TableOp.update:
+        final Row? written =
+            await remote.update(op.table, op.match, op.row, op.expectedRev);
+        if (written != null) {
+          _adopt(op.table, written);
+          return true;
+        }
+        // Nobody to write to: the row moved on. The server's copy wins, and the
+        // screen is told what changed.
+        final Row? theirs = await remote.selectOne(op.table, op.match);
+        report.conflicts++;
+        if (theirs == null) {
+          // Hidden by the policy or gone: forget it locally, without pretending
+          // it was our write.
+          ledger.table(op.table).remove(op.rowId);
+          ledger.notices.add(Notice(op.table, op.rowId, 'conflict',
+              'This row is no longer on the server.'));
+          return true;
+        }
+        _conflict(op, theirs);
+        return true;
+
+      case TableOp.upsert:
+        final Row? written =
+            await remote.upsert(op.table, op.row, op.onConflict);
+        if (written != null) {
+          _adopt(op.table, written);
+          return true;
+        }
+        return false;
+    }
+  }
+
+  /// Take the server's version of a row, and tell the screen what was lost.
+  void _conflict(SyncOp op, Row theirs) {
+    final LedgerRow? mine = ledger.byId(op.table, op.rowId);
+    final List<String> changed = <String>[];
+    for (final String key in op.row.keys) {
+      final String was = '${op.row[key]}';
+      final String now = '${theirs[key]}';
+      if (was != now) changed.add('$key: $was → $now');
+    }
+    ledger.put(op.table, theirs, rev: (theirs['rev'] as num?)?.toInt() ?? 0);
+    ledger.notices.add(Notice(
+      op.table,
+      op.rowId,
+      'conflict',
+      changed.isEmpty
+          ? 'Updated from your other device.'
+          : 'Updated from your other device: ${changed.join(', ')}',
+    ));
+    mine?.pending = false;
+  }
+
+  void _adopt(String table, Row written) {
+    final String key = rowKey(table, written);
+    final int rev = (written['rev'] as num?)?.toInt() ?? 0;
+    ledger.put(table, written, rev: rev);
+    // Anything still queued for this row now names the revision the server
+    // just gave it: an insert followed by an edit is one row, not a conflict.
+    for (final SyncOp queued in ledger.outbox) {
+      if (queued.table == table && queued.rowId == key && queued.kind == TableOp.update) {
+        queued.expectedRev = rev;
+      }
+    }
+  }
+
+  void _settle(SyncOp op) {
+    // A row is still pending if anything else in the queue touches it.
+    final bool more = ledger.outbox.any((SyncOp o) => o.rowId == op.rowId && o != op);
+    final LedgerRow? row = ledger.byId(op.table, op.rowId);
+    if (row != null) row.pending = more;
+  }
+
+  void _retryLater(SyncOp op, SyncReport report) {
+    op.tries++;
+    if (op.tries >= kBackoff.length) {
+      op.parked = true;
+      report.parked++;
+      ledger.notices.add(Notice(op.table, op.rowId, 'parked',
+          'This change has not been saved yet. It will be tried again when you ask.'));
+      return;
+    }
+    op.nextAttempt = _clock().add(kBackoff[op.tries - 1]);
+  }
+
+  Future<void> _pull(SyncReport report) async {
+    for (final String table in kSyncedTables) {
+      try {
+        await _pullTable(table, report);
+      } on RemoteRejected catch (e) {
+        // One table the database will not answer for - a column that is not
+        // there, a table that was never created - must not blind the rest of
+        // the sync. It is reported as an error, not as bad signal.
+        if (report.error.isEmpty) report.error = '$table: ${e.message}';
+      }
+    }
+  }
+
+  Future<void> _pullTable(String table, SyncReport report) async {
+    final String? mark = ledger.watermarks[table];
+    DateTime cursor = mark == null
+        ? DateTime.utc(2000)
+        : DateTime.parse(mark).toUtc().subtract(kOverlap);
+    String newest = mark ?? '';
+
+    while (true) {
+      final List<Row> rows = await remote.selectSince(
+        table,
+        cursor.toIso8601String(),
+        limit: 500,
+      );
+      if (rows.isEmpty) break;
+      for (final Row row in rows) {
+        _mergeRow(table, row);
+        report.pulled++;
+        final String stamp = '${row['updated_at'] ?? ''}';
+        if (stamp.compareTo(newest) > 0) newest = stamp;
+        final DateTime? at = DateTime.tryParse(stamp);
+        if (at != null && at.isAfter(cursor)) cursor = at.toUtc();
+      }
+      if (rows.length < 500) break;
+    }
+    if (newest.isNotEmpty) ledger.watermarks[table] = newest;
+  }
+
+  void _mergeRow(String table, Row row) {
+    final String key = rowKey(table, row);
+    final int rev = (row['rev'] as num?)?.toInt() ?? 0;
+
+    // A local change that has not been sent is newer than anything arriving.
+    if (ledger.isPending(table, key)) return;
+
+    final int? grave = ledger.tombstones[table]?[key];
+    final bool deleted = row['deleted_at'] != null;
+
+    if (deleted) {
+      ledger.rememberTombstone(table, key, rev);
+      ledger.table(table).remove(key);
+      return;
+    }
+    // A live row that we know was deleted, and not newer than the tombstone:
+    // a stale copy. It does not come back.
+    if (grave != null && rev <= grave) return;
+    // A row that really is newer than its tombstone was written after the
+    // deletion, so the deletion is superseded and the row stands.
+    if (grave != null) ledger.tombstones[table]!.remove(key);
+
+    ledger.put(table, row, rev: rev);
+  }
+
+  // ------------------------------------------------------------------ read --
+
+  /// A row as the screen shows it, or null when it is tombstoned.
+  Row? visible(String table, String key) {
+    if (ledger.tombstones[table]?[key] != null) return null;
+    final Row? row = ledger.byId(table, key)?.row;
+    if (row == null || row['deleted_at'] != null) return null;
+    return row;
+  }
+
+  /// Take the notices, and clear them: each is shown once.
+  List<Notice> takeNotices() {
+    final List<Notice> out = List<Notice>.of(ledger.notices);
+    ledger.notices.clear();
+    return out;
+  }
+}
