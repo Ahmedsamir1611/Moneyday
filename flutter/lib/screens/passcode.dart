@@ -39,7 +39,9 @@ class PasscodeDots extends StatelessWidget {
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 420),
       builder: (BuildContext context, double t, Widget? child) {
-        final double dx = shake == 0 ? 0 : math.sin(t * math.pi * 6) * (1 - t) * 9;
+        final double dx = shake == 0
+            ? 0
+            : math.sin(t * math.pi * 6) * (1 - t) * 9;
         return Transform.translate(offset: Offset(dx, 0), child: child);
       },
       child: Opacity(
@@ -55,7 +57,10 @@ class PasscodeDots extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: i < filled ? on : Colors.transparent,
-                  border: Border.all(color: i < filled ? on : p.ink3, width: 1.6),
+                  border: Border.all(
+                    color: i < filled ? on : p.ink3,
+                    width: 1.6,
+                  ),
                 ),
               ),
           ],
@@ -95,12 +100,24 @@ class PasscodeKeypad extends StatelessWidget {
           height: 56,
           alignment: Alignment.center,
           margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: p.surface2, border: Border.all(color: p.ring)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: p.surface2,
+            border: Border.all(color: p.ring),
+          ),
           child: icon != null
               ? Icon(icon, size: 20, color: p.ink2)
-              : Text(label,
+              : Text(
+                  label,
                   textDirection: TextDirection.ltr,
-                  style: MoneyText.base(p, size: 22, w: FontWeight.w600, height: 1.1, tracking: 0)),
+                  style: MoneyText.base(
+                    p,
+                    size: 22,
+                    w: FontWeight.w600,
+                    height: 1.1,
+                    tracking: 0,
+                  ),
+                ),
         ),
       ),
     );
@@ -117,25 +134,27 @@ class PasscodeKeypad extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (final List<String> row in <List<String>>[
-          <String>['1', '2', '3'],
-          <String>['4', '5', '6'],
-          <String>['7', '8', '9'],
-        ])
+            <String>['1', '2', '3'],
+            <String>['4', '5', '6'],
+            <String>['7', '8', '9'],
+          ])
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                for (final String d in row) _key(d, onTap: () => onDigit(d)),
+              ],
+            ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[for (final String d in row) _key(d, onTap: () => onDigit(d))],
+            children: <Widget>[
+              if (onCheck != null)
+                _key('', onTap: onCheck, icon: Icons.check_rounded)
+              else
+                const SizedBox(width: 84, height: 66),
+              _key('0', onTap: () => onDigit('0')),
+              _key('', onTap: onDelete, icon: Icons.backspace_outlined),
+            ],
           ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            if (onCheck != null)
-              _key('', onTap: onCheck, icon: Icons.check_rounded)
-            else
-              const SizedBox(width: 84, height: 66),
-            _key('0', onTap: () => onDigit('0')),
-            _key('', onTap: onDelete, icon: Icons.backspace_outlined),
-          ],
-        ),
         ],
       ),
     );
@@ -145,7 +164,12 @@ class PasscodeKeypad extends StatelessWidget {
 /// The line under the dots: what went wrong, or what to do next. It always
 /// occupies the same height, so the pad never jumps when a message appears.
 class PasscodeNote extends StatelessWidget {
-  const PasscodeNote({super.key, required this.p, required this.text, this.bad = false});
+  const PasscodeNote({
+    super.key,
+    required this.p,
+    required this.text,
+    this.bad = false,
+  });
   final Palette p;
   final String text;
   final bool bad;
@@ -159,7 +183,14 @@ class PasscodeNote extends StatelessWidget {
           text,
           textAlign: TextAlign.center,
           maxLines: 2,
-          style: MoneyText.base(p, size: 12, w: bad ? FontWeight.w600 : FontWeight.w500, color: bad ? p.neg : p.ink3, height: 1.3, tracking: 0),
+          style: MoneyText.base(
+            p,
+            size: 12,
+            w: bad ? FontWeight.w600 : FontWeight.w500,
+            color: bad ? p.neg : p.ink3,
+            height: 1.3,
+            tracking: 0,
+          ),
         ),
       ),
     );
@@ -202,7 +233,13 @@ class PasscodeEntry extends StatelessWidget {
         const SizedBox(height: 6),
         PasscodeNote(p: p, text: note, bad: bad),
         const SizedBox(height: 4),
-        PasscodeKeypad(p: p, onDigit: onDigit, onDelete: onDelete, onCheck: onCheck, enabled: enabled),
+        PasscodeKeypad(
+          p: p,
+          onDigit: onDigit,
+          onDelete: onDelete,
+          onCheck: onCheck,
+          enabled: enabled,
+        ),
       ],
     );
   }

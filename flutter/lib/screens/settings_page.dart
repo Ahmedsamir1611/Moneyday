@@ -18,6 +18,7 @@ import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
 import 'automation_page.dart';
+import 'profile_page.dart';
 import 'category_tree_page.dart';
 import '../design/theme.dart';
 import 'lock_setup.dart';
@@ -92,8 +93,7 @@ class _SettingsPageState extends State<_SettingsPage>
     if (reviewIdentity) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final Palette p = store.lightTheme ? Palette.light : Palette.dark;
-        _editIdentity(p, MoneyStrings(store.uiLang), store.data.settings);
+        showProfilePage(context, store: widget.store);
       });
     }
     // Review hook: ?locksetup=1 opens the passcode sheet, and
@@ -649,9 +649,7 @@ class _SettingsPageState extends State<_SettingsPage>
     return AnimatedBuilder(
       animation: store,
       builder: (BuildContext ctx, Widget? _) {
-        final Palette palette = store.lightTheme
-            ? Palette.light
-            : Palette.dark;
+        final Palette palette = store.lightTheme ? Palette.light : Palette.dark;
         final MoneyStrings strings = MoneyStrings(store.uiLang);
         return Directionality(
           textDirection: strings.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -729,17 +727,15 @@ class _SettingsPageState extends State<_SettingsPage>
             ],
           ),
           const SizedBox(height: 20),
-          // The account belongs at the foot of the screen: it is where he ends
-          // up, not the first thing he is told about this phone.
-          const SizedBox(height: 22),
-          Text(t.accountLabel.toUpperCase(), style: MoneyText.label(p)),
-          const SizedBox(height: 10),
-          _accountCard(p, t),
-          if (store.signedIn) ...<Widget>[
-            const SizedBox(height: 10),
-            _passwordRow(p, t),
-          ],
-          const SizedBox(height: 22),
+          // Who this is, at the top and centred: the block he taps to reach the
+          // account's own page. Change password lives there now, with the rest
+          // of the account, rather than twice on two screens.
+          ProfileHeaderBlock(
+            store: widget.store,
+            compact: true,
+            onTap: () => showProfilePage(context, store: widget.store),
+          ),
+          const SizedBox(height: 26),
           Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
           Row(
@@ -1372,278 +1368,6 @@ class _SettingsPageState extends State<_SettingsPage>
   /// instead of showing an email and a verified tick it does not have.
   /// His name and phone, typed by him. Nothing is prefilled and nothing is
   /// invented: an empty field stays empty.
-  Future<void> _editIdentity(Palette p, MoneyStrings t, Settings s) async {
-    final TextEditingController name = TextEditingController(text: s.name);
-    final TextEditingController phone = TextEditingController(text: s.phone);
-    await showModalBottomSheet<void>(
-      useSafeArea: true,
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Directionality(
-          textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(
-              Space.page,
-              18,
-              Space.page,
-              18 + bottomInset(ctx),
-            ),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(22),
-              ),
-              border: Border.all(color: p.ring),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  t.profileEditTitle,
-                  style: MoneyText.base(
-                    p,
-                    size: 15,
-                    w: FontWeight.w700,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        store.accountEmail.isEmpty
-                            ? t.accountNone
-                            : store.accountEmail,
-                        textDirection: TextDirection.ltr,
-                        style: MoneyText.base(
-                          p,
-                          size: 12.5,
-                          color: p.ink2,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                    ),
-                    if (store.accountVerified) ...<Widget>[
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 16,
-                        color: p.accentText,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _field(p, t, name, t.profileNameLabel),
-                const SizedBox(height: 10),
-                _field(p, t, phone, t.profilePhoneLabel, numeric: true),
-                const SizedBox(height: 14),
-                GestureDetector(
-                  onTap: () async {
-                    await widget.store.setProfile(
-                      name: name.text.trim(),
-                      phone: phone.text.trim(),
-                    );
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: kAccent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      t.save,
-                      style: MoneyText.base(
-                        p,
-                        size: 13.5,
-                        w: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    name.dispose();
-    phone.dispose();
-  }
-
-  Widget _field(
-    Palette p,
-    MoneyStrings t,
-    TextEditingController c,
-    String label, {
-    bool numeric = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(label, style: MoneyText.label(p)),
-        const SizedBox(height: 6),
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: p.surface2,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: p.ring),
-          ),
-          child: Center(
-            child: TextField(
-              controller: c,
-              keyboardType: numeric ? TextInputType.phone : TextInputType.text,
-              textDirection: numeric ? TextDirection.ltr : null,
-              style: MoneyText.base(
-                p,
-                size: 14,
-                w: FontWeight.w600,
-                height: 1.2,
-                tracking: 0,
-              ),
-              decoration: const InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-
-  Widget _accountCard(Palette p, MoneyStrings t) {
-    final Settings s = store.data.settings;
-    final String name = (reviewProfileName.isNotEmpty
-            ? reviewProfileName
-            : s.name)
-        .trim();
-    final String initials = name.isEmpty
-        ? '?'
-        : name
-              .split(RegExp(r'\s+'))
-              .take(2)
-              .map((String w) => w.characters.first)
-              .join();
-    final String address = store.signedIn || store.accountNeedsReauth
-        ? store.accountEmail
-        : t.accountNone;
-    return Semantics(
-      container: true,
-      button: true,
-      label: '${name.isEmpty ? t.profileAddName : name}, $address',
-      child: GestureDetector(
-        onTap: () => _editIdentity(p, t, s),
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(Radii.panel),
-            border: Border.all(color: p.ring),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.accentWash,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.accentLine),
-                ),
-                child: Text(
-                  initials,
-                  style: MoneyText.base(
-                    p,
-                    size: 16,
-                    w: FontWeight.w700,
-                    color: p.accentText,
-                    height: 1.1,
-                    tracking: 0,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            name.isEmpty ? t.profileAddName : name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: MoneyText.base(
-                              p,
-                              size: 14.5,
-                              w: FontWeight.w700,
-                              color: name.isEmpty ? p.ink2 : p.ink,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                        if (store.accountVerified) ...<Widget>[
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 15,
-                            color: p.accentText,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      address,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: MoneyText.base(
-                        p,
-                        size: 11.5,
-                        color: p.ink3,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                t.ar
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
-                size: 18,
-                color: p.ink3,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _signOut() async {
     final Palette p = store.lightTheme ? Palette.light : Palette.dark;
     final MoneyStrings t = MoneyStrings(store.uiLang);
@@ -1657,15 +1381,6 @@ class _SettingsPageState extends State<_SettingsPage>
     if (!ok) return;
     await store.signOut();
     if (mounted) Navigator.of(context).pop();
-  }
-
-  /// The app has no way to set a password inside a session, so this sends the
-  /// reset link the account already knows how to send, and says so.
-  Future<void> _changePassword() async {
-    final String? bad = await store.requestPasswordReset();
-    if (!mounted) return;
-    final MoneyStrings t = MoneyStrings(store.uiLang);
-    store.showToast(bad ?? t.resetSent);
   }
 
   Future<bool> _confirm(
@@ -1774,50 +1489,6 @@ class _SettingsPageState extends State<_SettingsPage>
       ),
     );
     return yes ?? false;
-  }
-  Widget _passwordRow(Palette p, MoneyStrings t) {
-    return Semantics(
-      container: true,
-      button: true,
-      label: t.changePassword,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: _changePassword,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(Radii.panel),
-            border: Border.all(color: p.ring),
-          ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  t.changePassword,
-                  style: MoneyText.base(
-                    p,
-                    size: 13,
-                    w: FontWeight.w600,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-              ),
-              Icon(
-                t.ar
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
-                size: 18,
-                color: p.ink3,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _accentRow(Palette p) {

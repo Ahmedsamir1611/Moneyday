@@ -16,7 +16,11 @@ import '../i18n/strings.dart';
 /// what is due, when, what is left of the limit, its charges with their own
 /// state, and the repayments that cleared them. Editing is a long press on the
 /// row, so looking at an account never opens a form.
-Future<void> showAccountDetail(BuildContext context, {required MoneyStore store, required Account account}) {
+Future<void> showAccountDetail(
+  BuildContext context, {
+  required MoneyStore store,
+  required Account account,
+}) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
     appPageRoute<void>(
@@ -53,7 +57,8 @@ class _AccountDetail extends StatelessWidget {
     double monthOut = 0;
     final List<Entry> rows = <Entry>[];
     for (final Entry e in d.entries) {
-      final bool mine = e.accountId == account.id || e.toAccountId == account.id;
+      final bool mine =
+          e.accountId == account.id || e.toAccountId == account.id;
       if (!mine) continue;
       if (e.type == 'in' && e.accountId == account.id) balance += e.amount;
       if (e.type == 'out' && e.accountId == account.id) balance -= e.amount;
@@ -67,7 +72,10 @@ class _AccountDetail extends StatelessWidget {
       }
       rows.add(e);
     }
-    rows.sort((Entry a, Entry b) => b.date == a.date ? b.id.compareTo(a.id) : b.date.compareTo(a.date));
+    rows.sort(
+      (Entry a, Entry b) =>
+          b.date == a.date ? b.id.compareTo(a.id) : b.date.compareTo(a.date),
+    );
 
     final double owed = card ? d.cardOwed(account) : 0;
     final double available = card ? d.cardAvailable(account) : 0;
@@ -82,17 +90,17 @@ class _AccountDetail extends StatelessWidget {
     ];
 
     /// The row's name: its category first, then the merchant, then what kind of
-  /// movement it is. Never an empty title.
-  String _titleOf(MoneyData d, Entry e, bool ar) {
-    final String cat = d.categoryOf(e.categoryId)?.name(ar) ?? '';
-    if (cat.isNotEmpty) return cat;
-    if (e.merchant.isNotEmpty) return e.merchant;
-    if (e.description.isNotEmpty) return e.description;
-    if (e.isTransfer) return t.transfer;
-    return e.isIncome ? t.income : t.expense;
-  }
+    /// movement it is. Never an empty title.
+    String _titleOf(MoneyData d, Entry e, bool ar) {
+      final String cat = d.categoryOf(e.categoryId)?.name(ar) ?? '';
+      if (cat.isNotEmpty) return cat;
+      if (e.merchant.isNotEmpty) return e.merchant;
+      if (e.description.isNotEmpty) return e.description;
+      if (e.isTransfer) return t.transfer;
+      return e.isIncome ? t.income : t.expense;
+    }
 
-  String ymd(DateTime v) =>
+    String ymd(DateTime v) =>
         '${v.year.toString().padLeft(4, '0')}-${v.month.toString().padLeft(2, '0')}-${v.day.toString().padLeft(2, '0')}';
 
     return Directionality(
@@ -116,7 +124,9 @@ class _AccountDetail extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: <Color>[kAccent, kAccentSecond]),
+                    gradient: LinearGradient(
+                      colors: <Color>[kAccent, kAccentSecond],
+                    ),
                     borderRadius: BorderRadius.circular(Radii.panel),
                   ),
                   child: Column(
@@ -124,7 +134,14 @@ class _AccountDetail extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         card ? t.cardDue : t.balance,
-                        style: MoneyText.base(p, size: 12.5, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.2, tracking: 0),
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          w: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.78),
+                          height: 1.2,
+                          tracking: 0,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Row(
@@ -136,20 +153,52 @@ class _AccountDetail extends StatelessWidget {
                             fromZeroOnFirst: true,
                             builder: (BuildContext c, double v) => Text(
                               formatMoney(v),
-                              style: MoneyText.base(p, size: 30, w: FontWeight.w800, color: Colors.white, height: 1.1, tracking: -0.02),
+                              style: MoneyText.base(
+                                p,
+                                size: 30,
+                                w: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.1,
+                                tracking: -0.02,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Text(currencyLabel(account.currency.isEmpty ? d.defaultCurrency : account.currency, ar),
-                              style: MoneyText.base(p, size: 13, w: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8), height: 1.1, tracking: 0)),
+                          Text(
+                            currencyLabel(
+                              account.currency.isEmpty
+                                  ? d.defaultCurrency
+                                  : account.currency,
+                              ar,
+                            ),
+                            style: MoneyText.base(
+                              p,
+                              size: 13,
+                              w: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.8),
+                              height: 1.1,
+                              tracking: 0,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
                       Text(
                         card
-                            ? (nextDue == null ? t.cardDueNow : t.cardDueOn(shortDate(ymd(nextDue), ar: ar)))
+                            ? (nextDue == null
+                                  ? t.cardDueNow
+                                  : t.cardDueOn(
+                                      shortDate(ymd(nextDue), ar: ar),
+                                    ))
                             : '${t.cardAvailable} ${formatMoney(balance)}',
-                        style: MoneyText.base(p, size: 11.5, w: FontWeight.w500, color: Colors.white.withValues(alpha: 0.85), height: 1.35, tracking: 0),
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.85),
+                          height: 1.35,
+                          tracking: 0,
+                        ),
                       ),
                     ],
                   ),
@@ -175,10 +224,14 @@ class _AccountDetail extends StatelessWidget {
                     // the card shows what was spent and what is left, and the
                     // tiles share the width between however many there are.
                     if (!card) ...<Widget>[
-                      Expanded(child: _cell(p, t.income, formatMoney(monthIn), p.pos)),
+                      Expanded(
+                        child: _cell(p, t.income, formatMoney(monthIn), p.pos),
+                      ),
                       const SizedBox(width: 10),
                     ],
-                    Expanded(child: _cell(p, t.spent, formatMoney(monthOut), p.ink)),
+                    Expanded(
+                      child: _cell(p, t.spent, formatMoney(monthOut), p.ink),
+                    ),
                     if (card) ...<Widget>[
                       const SizedBox(width: 10),
                       Expanded(
@@ -198,7 +251,10 @@ class _AccountDetail extends StatelessWidget {
                 const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                  child: Text(t.cardChargesLabel.toUpperCase(), style: MoneyText.label(p)),
+                  child: Text(
+                    t.cardChargesLabel.toUpperCase(),
+                    style: MoneyText.label(p),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Padding(
@@ -227,7 +283,10 @@ class _AccountDetail extends StatelessWidget {
                 const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                  child: Text(t.cardRepaymentsLabel.toUpperCase(), style: MoneyText.label(p)),
+                  child: Text(
+                    t.cardRepaymentsLabel.toUpperCase(),
+                    style: MoneyText.label(p),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Padding(
@@ -254,7 +313,10 @@ class _AccountDetail extends StatelessWidget {
                 const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                  child: Text(t.recentTransactions.toUpperCase(), style: MoneyText.label(p)),
+                  child: Text(
+                    t.recentTransactions.toUpperCase(),
+                    style: MoneyText.label(p),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Padding(
@@ -287,30 +349,84 @@ class _AccountDetail extends StatelessWidget {
   /// What is still owed on one charge, and when. A charge a repayment only
   /// part-paid says how much is left, so the row can never imply more is due
   /// than the header above it.
-  String _chargeNote(MoneyData d, MoneyStrings t, Account card, Entry charge, String Function(DateTime) ymd) {
+  String _chargeNote(
+    MoneyData d,
+    MoneyStrings t,
+    Account card,
+    Entry charge,
+    String Function(DateTime) ymd,
+  ) {
     final double left = d.cardRemainingFor(card, charge);
     if (left <= 0) return t.cardSettled;
-    final String when = t.cardDueOn(shortDate(ymd(d.dueDateFor(charge, card)), ar: t.ar));
+    final String when = t.cardDueOn(
+      shortDate(ymd(d.dueDateFor(charge, card)), ar: t.ar),
+    );
     if (left >= charge.amount - 0.005) return when;
     return '${t.cardLeftOn(formatMoney(left))} · $when';
   }
 
-  Widget _cell(Palette p, String label, String value, Color color, {String note = ''}) {
+  Widget _cell(
+    Palette p,
+    String label,
+    String value,
+    Color color, {
+    String note = '',
+  }) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(Radii.panel), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: p.ring),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           // The number is the subject; the label sits under it, quiet, so the
           // eye lands on the figure first in both languages.
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 17, w: FontWeight.w800, color: color, height: 1.15, tracking: -0.01)),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MoneyText.base(
+              p,
+              size: 17,
+              w: FontWeight.w800,
+              color: color,
+              height: 1.15,
+              tracking: -0.01,
+            ),
+          ),
           if (note.isNotEmpty) ...<Widget>[
             const SizedBox(height: 1),
-            Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 10, w: FontWeight.w500, color: p.ink3, height: 1.2, tracking: 0)),
+            Text(
+              note,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MoneyText.base(
+                p,
+                size: 10,
+                w: FontWeight.w500,
+                color: p.ink3,
+                height: 1.2,
+                tracking: 0,
+              ),
+            ),
           ],
           const SizedBox(height: 3),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MoneyText.base(
+              p,
+              size: 10.5,
+              w: FontWeight.w600,
+              color: p.ink3,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
         ],
       ),
     );
@@ -324,10 +440,18 @@ class _AccountDetail extends StatelessWidget {
         width: 42,
         height: 42,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: Image.asset(account.icon, width: 26, height: 26, fit: BoxFit.contain),
+          child: Image.asset(
+            account.icon,
+            width: 26,
+            height: 26,
+            fit: BoxFit.contain,
+          ),
         ),
       );
     }
@@ -341,7 +465,11 @@ class _AccountDetail extends StatelessWidget {
       width: 42,
       height: 42,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.ring)),
+      decoration: BoxDecoration(
+        color: p.surface2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.ring),
+      ),
       child: Icon(icon, size: 20, color: p.ink2),
     );
   }

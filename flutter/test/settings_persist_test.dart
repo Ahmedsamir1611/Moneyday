@@ -84,10 +84,14 @@ void main() {
       expect(s.settingsChanged, contains('monthStart'));
     });
 
-    test('avatar', () async {
+    test('avatar is not one of them', () async {
+      // The picture lives in the attachment store and the device record keeps
+      // only its key, so nothing about it belongs in the settings payload that
+      // travels to the account.
       final MoneyStore s = await _store();
-      await s.setAvatar('abc');
-      expect(s.settingsChanged, contains('avatar'));
+      await s.setAvatar('key-abc');
+      expect(s.settingsChanged, isEmpty);
+      expect(s.data.settings.toJson().containsKey('avatar'), isFalse);
     });
   });
 
@@ -108,7 +112,7 @@ void main() {
       );
     });
 
-    test('theme, cur, accent, country, monthStart, name, phone, avatar', () async {
+    test('theme, cur, accent, country, monthStart, name, phone', () async {
       final MoneyStore s = await _store();
       await s.setTheme('light');
       await s.setCurrency('USD');
@@ -116,7 +120,6 @@ void main() {
       await s.setCountry('SA', currency: 'SAR');
       await s.setMonthStart(25);
       await s.setProfile(name: 'Ahmed', phone: '01000000000');
-      await s.setAvatar('abc');
       final Map<String, dynamic> merged = mergePayload(
         <String, dynamic>{'settings': s.data.settings.toJson()},
         _remote(<String, dynamic>{
@@ -136,7 +139,7 @@ void main() {
       expect(got['accent'], 'teal');
       expect(got['country'], 'SA');
       expect(got['monthStart'], 25);
-      expect(got['avatar'], 'abc');
+      expect(got['avatar'], '', reason: 'no picture in the payload');
     });
 
     test('a setting this device did not touch still belongs to the account', () {
@@ -180,14 +183,20 @@ void main() {
     });
   });
 
-  test('a picture he picked travels, and one he never picked sends nothing', () async {
-    // The avatar is the one setting that is not always in the payload: a save
-    // that changes nothing has to stay byte-identical, so an empty avatar is
-    // absent rather than sent as "". A picked photo does travel.
+  test('a picture he picked stays on the device, as a key and nothing more', () async {
+    // The defect this replaced: the picture was carried as base64 inside the
+    // ledger document and pushed to the account with the settings. It now goes
+    // to the attachment store, and only its key is written here.
     final MoneyStore s = await _store();
     expect(s.data.settings.toJson().containsKey('avatar'), isFalse);
-    await s.setAvatar('abc');
-    expect(s.settingsChanged, contains('avatar'));
-    expect(s.data.settings.toJson()['avatar'], 'abc');
+    await s.setAvatar('key-abc');
+    expect(s.avatarKey, 'key-abc');
+    expect(s.settingsChanged, isEmpty);
+    expect(s.data.settings.toJson().containsKey('avatar'), isFalse);
+
+    // And it is still there for a store built from the same device.
+    final MoneyStore again = MoneyStore();
+    await again.load();
+    expect(again.avatarKey, 'key-abc');
   });
 }

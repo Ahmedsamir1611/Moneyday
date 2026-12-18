@@ -1,11 +1,13 @@
-import 'dart:convert';
-
 import 'dart:math' as math;
+
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/attachments.dart';
 import '../data/store.dart';
+import '../review.dart';
 import '../screens/settings_page.dart';
 import '../data/format.dart';
 import 'motion.dart';
@@ -127,10 +129,6 @@ class TopBar extends StatelessWidget {
             store: MoneyStore.active ?? MoneyScope.of(context).store,
           ),
           const SizedBox(width: 8),
-          SettingsButton(
-            store: MoneyStore.active ?? MoneyScope.of(context).store,
-          ),
-          const SizedBox(width: 8),
           const ProfileButton(),
         ],
       ),
@@ -151,13 +149,27 @@ class ProfileButton extends StatelessWidget {
     final MoneyStrings t = scope.strings;
     final MoneyStore? store = MoneyStore.active;
     final Settings? s = store?.data.settings;
-    final String avatar = s?.avatar ?? '';
-    final String name = (s?.name ?? '').trim();
+    // The picture is a key into the app's attachment store, never bytes in the
+    // ledger document. A record written before this build carried base64 in
+    // settings.avatar; that is ignored rather than copied forward.
+    final String avatar = store?.avatarKey ?? '';
+    final String name = (s?.name ?? '').trim().isEmpty
+        ? reviewProfileName.trim()
+        : (s?.name ?? '').trim();
+    // Two initials, exactly as the profile block draws them, so the circle in
+    // the header is the same circle the page shows.
     final String initial = name.isEmpty
-        ? '?'
-        : name.characters.first.toUpperCase();
-    final Widget face = avatar.isEmpty
-        ? Text(
+        ? ''
+        : name
+              .split(RegExp(r'\s+'))
+              .take(2)
+              .map((String w) => w.characters.first)
+              .join();
+    final Widget initials = initial.isEmpty
+        // No name yet: a person, not a question mark, which read as a broken
+        // initial rather than an empty one.
+        ? Icon(Icons.person_rounded, size: 20, color: p.accentText)
+        : Text(
             initial,
             style: MoneyText.base(
               p,
@@ -167,15 +179,26 @@ class ProfileButton extends StatelessWidget {
               height: 1.1,
               tracking: 0,
             ),
-          )
-        : ClipOval(
-            child: Image.memory(
-              base64Decode(avatar),
-              width: 42,
-              height: 42,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            ),
+          );
+    final Widget face = avatar.isEmpty
+        ? initials
+        : FutureBuilder<Uint8List?>(
+            future: readPicture(avatar),
+            builder: (BuildContext c, AsyncSnapshot<Uint8List?> snap) {
+              final Uint8List? bytes = snap.data;
+              // Nothing under the key: the initials stand in rather than an
+              // empty circle.
+              if (bytes == null) return initials;
+              return ClipOval(
+                child: Image.memory(
+                  bytes,
+                  width: 42,
+                  height: 42,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              );
+            },
           );
     return Semantics(
       button: true,
@@ -1676,6 +1699,9 @@ class Dock extends StatelessWidget {
     required this.index,
     required this.onChanged,
   });
+
+  /// The names are still passed in: they are what a screen reader reads for a
+  /// tab that now has no text under it.
   final List<String> labels;
   final List<IconData> icons;
   final int index;
@@ -1686,88 +1712,68 @@ class Dock extends StatelessWidget {
     final Palette p = MoneyScope.of(context).palette;
     final double safe = bottomInset(context);
     return Positioned(
-      left: 12,
-      right: 12,
-      bottom: 10 + safe,
-      child: Container(
-        height: 68,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        decoration: BoxDecoration(
-          color: p.dock,
-          borderRadius: BorderRadius.circular(Radii.panel),
-          border: Border.all(color: p.ring),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: const Color(0xE6030822),
-              blurRadius: 40,
-              spreadRadius: -22,
-              offset: const Offset(0, 18),
-            ),
-          ],
-        ),
-        child: Row(
-          children: <Widget>[
-            for (int i = 0; i < labels.length; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(i),
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    children: <Widget>[
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          // The chosen tab lifts a little and grows a touch as
-                          // he moves, so the bar answers the tap instead of only
-                          // recolouring after it.
-                          AnimatedScale(
-                            scale: i == index ? 1.14 : 1,
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutBack,
-                            child: Icon(
-                              icons[i],
-                              size: 20,
-                              color: i == index ? kAccent : p.ink3,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              labels[i],
-                              maxLines: 1,
-                              style: MoneyText.base(
-                                p,
-                                size: 9.5,
-                                w: i == index
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: i == index ? kAccent : p.ink3,
-                                height: 1,
-                                tracking: 0,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (i == index)
-                        Positioned(
-                          top: 0,
-                          child: Container(
-                            width: 16,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: kAccent,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
+      // Inset from the sides and off the bottom edge, like the bar he pointed
+      // at: a pill that floats over the screen rather than a strip glued to it.
+      left: 20,
+      right: 20,
+      bottom: 16 + safe,
+      child: Semantics(
+        container: true,
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: p.dock,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: p.ring),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: const Color(0xE6030822),
+                blurRadius: 40,
+                spreadRadius: -22,
+                offset: const Offset(0, 18),
+              ),
+            ],
+          ),
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < labels.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == index,
+                    label: labels[i],
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(i),
+                      child: Center(
+                        child: Container(
+                          width: 46,
+                          height: 36,
+                          alignment: Alignment.center,
+                          // The chosen tab sits on a filled accent oval, the way
+                          // the bar he pointed at does it, and its icon is drawn
+                          // in white on top of that fill. The other tabs have
+                          // nothing behind them.
+                          decoration: i == index
+                              ? BoxDecoration(
+                                  color: kAccent,
+                                  borderRadius: BorderRadius.circular(999),
+                                )
+                              : null,
+                          child: Icon(
+                            icons[i],
+                            size: 24,
+                            color: i == index ? Colors.white : p.ink3,
                           ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2008,15 +2014,15 @@ class CategoryShareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     return Container(
-      constraints: const BoxConstraints(minHeight: 44),
+      constraints: const BoxConstraints(minHeight: Space.rowTall),
       decoration: BoxDecoration(
         border: showTop ? Border(top: BorderSide(color: p.ring)) : null,
       ),
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: const EdgeInsets.symmetric(vertical: Space.s3),
       child: Row(
         children: <Widget>[
           if (icon != null)
-            SizedBox(width: 18, child: Icon(icon, size: 15, color: color))
+            SizedBox(width: 22, child: Icon(icon, size: 18, color: color))
           else
             Container(
               width: 8,

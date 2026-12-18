@@ -11,20 +11,36 @@ import 'passcode.dart';
 ///
 /// Nothing is typed into a field, no digit is ever shown, and a mistake is
 /// answered where it happened instead of closing the sheet and starting over.
-Future<void> showLockSetup(BuildContext context, {required Palette palette, required MoneyStrings strings, bool changing = false, String review = ''}) {
+Future<void> showLockSetup(
+  BuildContext context, {
+  required Palette palette,
+  required MoneyStrings strings,
+  bool changing = false,
+  String review = '',
+}) {
   return showModalBottomSheet<void>(
     useSafeArea: true,
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (BuildContext c) => _LockSetupSheet(palette: palette, strings: strings, changing: changing, review: review),
+    builder: (BuildContext c) => _LockSetupSheet(
+      palette: palette,
+      strings: strings,
+      changing: changing,
+      review: review,
+    ),
   );
 }
 
 enum _Step { current, choose, confirm }
 
 class _LockSetupSheet extends StatefulWidget {
-  const _LockSetupSheet({required this.palette, required this.strings, required this.changing, this.review = ''});
+  const _LockSetupSheet({
+    required this.palette,
+    required this.strings,
+    required this.changing,
+    this.review = '',
+  });
   final Palette palette;
   final MoneyStrings strings;
   final bool changing;
@@ -126,7 +142,9 @@ class _LockSetupSheetState extends State<_LockSetupSheet> {
       case _Step.current:
         return widget.strings.lockCurrent;
       case _Step.choose:
-        return widget.changing ? widget.strings.lockChange : widget.strings.lockSetTitle;
+        return widget.changing
+            ? widget.strings.lockChange
+            : widget.strings.lockSetTitle;
       case _Step.confirm:
         return widget.strings.lockConfirmTitle;
     }
@@ -150,7 +168,12 @@ class _LockSetupSheetState extends State<_LockSetupSheet> {
     return Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
       child: Container(
-        padding: EdgeInsets.fromLTRB(Space.page, 10, Space.page, 14 + bottomInset(context)),
+        padding: EdgeInsets.fromLTRB(
+          Space.page,
+          10,
+          Space.page,
+          14 + bottomInset(context),
+        ),
         decoration: BoxDecoration(
           color: p.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
@@ -163,8 +186,16 @@ class _LockSetupSheetState extends State<_LockSetupSheet> {
             Row(
               children: <Widget>[
                 Expanded(
-                  child: Text(_title,
-                      style: MoneyText.base(p, size: 18, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+                  child: Text(
+                    _title,
+                    style: MoneyText.base(
+                      p,
+                      size: 18,
+                      w: FontWeight.w700,
+                      height: 1.2,
+                      tracking: -0.01,
+                    ),
+                  ),
                 ),
                 GestureDetector(
                   onTap: () => Navigator.of(context).pop(),
@@ -173,14 +204,27 @@ class _LockSetupSheetState extends State<_LockSetupSheet> {
                     width: 34,
                     height: 34,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p.surface2, shape: BoxShape.circle, border: Border.all(color: p.ring)),
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.ring),
+                    ),
                     child: Icon(Icons.close_rounded, size: 17, color: p.ink2),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(_body, style: MoneyText.base(p, size: 12, color: p.ink3, height: 1.45, tracking: 0)),
+            Text(
+              _body,
+              style: MoneyText.base(
+                p,
+                size: 12,
+                color: p.ink3,
+                height: 1.45,
+                tracking: 0,
+              ),
+            ),
             const SizedBox(height: 18),
             PasscodeEntry(
               p: p,
@@ -188,7 +232,11 @@ class _LockSetupSheetState extends State<_LockSetupSheet> {
               filled: _code.length,
               onDigit: _digit,
               onDelete: _delete,
-              note: _error.isNotEmpty ? _error : (_step == _Step.confirm ? t.lockConfirmNote : t.lockDigitsNote),
+              note: _error.isNotEmpty
+                  ? _error
+                  : (_step == _Step.confirm
+                        ? t.lockConfirmNote
+                        : t.lockDigitsNote),
               bad: _error.isNotEmpty,
               shake: _shake,
             ),

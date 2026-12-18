@@ -57,7 +57,6 @@ const Map<String, List<String>> _arabicAliases = <String, List<String>>{
   'جمعية': <String>['groups', 'people'],
 };
 
-
 /// What is written under an icon, and what searching matches: the icon's own
 /// English name, in both languages of the app. He asked for the names to stay
 /// English - the rest of the interface is Arabic, the icons' names are not -

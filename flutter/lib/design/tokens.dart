@@ -140,6 +140,12 @@ class Space {
   static const double page = 18; // --pad-page
   static const double cardGap = 16; // --gap-card
 
+  /// The height of a row that carries a mark and an amount, set by the account
+  /// rows on Accounts. Every list of rows in the app uses it, so a list of
+  /// categories on Home is as tall as a list of accounts and neither screen
+  /// reads as the compressed one.
+  static const double rowTall = 62;
+
   /// What the bottom of a list has to clear: the dock (90) plus the add button
   /// above it (56) plus one gap. It was 430, which left a band of empty screen
   /// taller than a card on every screen; the button also hides while the list

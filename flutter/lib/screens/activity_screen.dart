@@ -10,7 +10,6 @@ import '../design/theme.dart';
 import '../design/docked_bar.dart';
 import '../design/tokens.dart';
 import 'entry_page.dart';
-import 'settings_page.dart';
 import '../review.dart';
 
 /// Activity: month bar, search, the four-way filter, account chips, then the
@@ -150,13 +149,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
         ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(
-            bottom: Space.cardGap + bottomInset(context) + (_selecting ? 84 : 0),
+            bottom:
+                Space.cardGap + bottomInset(context) + (_selecting ? 84 : 0),
           ),
           children: <Widget>[
             TopBar(
               title: t.activity,
               subtitle: t.entriesCount(rows.length),
-              actions: <Widget>[SettingsButton(store: widget.store)],
+              actions: <Widget>[const ProfileButton()],
             ),
             const SizedBox(height: 4),
             MonthBar(

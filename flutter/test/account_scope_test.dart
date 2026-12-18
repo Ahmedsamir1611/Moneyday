@@ -216,4 +216,27 @@ void main() {
       expect(s.data.settings.phone, isEmpty);
     });
   });
+
+  test('a signed-in device with no owner keeps its ledger when the same address signs in', () async {
+    // His state on 0.1.50: signed in, never signed out, so the device holds the
+    // address it last used and the document is ownerless. The address matches,
+    // so the document is his and it merges - nothing is set aside.
+    final MoneyStore s = await _deviceWith(_doc(), lastEmail: 'a@x.com');
+    expect(s.data.entries.length, 2);
+    s.accountEmail = 'a@x.com';
+    final String? err = await s.scopeDocumentToAccount();
+    expect(err, isNull);
+    expect(
+      s.data.entries.length,
+      2,
+      reason: 'his ledger renders: the document was not set aside',
+    );
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getKeys().where((String k) => k.startsWith(kStashPrefix)),
+      isEmpty,
+      reason: 'nothing was stashed for his own account',
+    );
+    expect(prefs.getString(kDocOwner), 'a@x.com', reason: 'and it is owned now');
+  });
 }

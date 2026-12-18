@@ -261,7 +261,13 @@ class MoneyStore extends ChangeNotifier {
       account: account,
       hasDocument: allKeys.any((String k) => prefs.getString(k) != null),
     );
-    if (verdict == OwnerVerdict.same) return null;
+    if (verdict == OwnerVerdict.same) {
+      // Its own document: stamp it with the owner it was matched by, so the
+      // next account on this phone is compared against a real owner rather
+      // than against the address the last sign-in happened to leave behind.
+      if (owner.isEmpty) await prefs.setString(kDocOwner, account);
+      return null;
+    }
     if (verdict == OwnerVerdict.adopt) {
       await prefs.setString(kDocOwner, account);
       return null;
@@ -918,12 +924,6 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
-  Future<void> setAvatar(String base64Jpeg) async {
-    settingsChanged.add('avatar');
-    data.settings = data.settings.copyWith(avatar: base64Jpeg);
-    notifyListeners();
-    await persist();
-  }
 
   Future<void> setMonthStart(int day) async {
     settingsChanged.add('monthStart');
@@ -1074,6 +1074,7 @@ class MoneyStore extends ChangeNotifier {
         if (j is Map<String, dynamic>) {
           _profileName = '${j['name'] ?? ''}';
           _profilePhone = '${j['phone'] ?? ''}';
+          _avatarKey = '${j['avatar'] ?? ''}';
         }
       } catch (_) {
         // A blob this build cannot read leaves the profile empty rather than
@@ -1547,6 +1548,20 @@ class MoneyStore extends ChangeNotifier {
   /// His name and phone, as typed here. Read back at launch and after every
   /// account read, so nothing the server returns can empty them.
   String _profileName = '';
+
+  /// The avatar's key in the attachment store. Empty when he has not set one,
+  /// in which case every circle draws his initials instead.
+  String _avatarKey = '';
+  String get avatarKey => _avatarKey;
+
+  /// Points the avatar at a stored picture, or clears it with an empty key.
+  /// Only the key is written, so the ledger never carries an image.
+  Future<void> setAvatar(String key) async {
+    if (_avatarKey == key) return;
+    _avatarKey = key;
+    await persist();
+    notifyListeners();
+  }
   String _profilePhone = '';
 
   /// Puts the device's own name and phone back into settings. Called after
@@ -1727,6 +1742,9 @@ class MoneyStore extends ChangeNotifier {
       jsonEncode(<String, String>{
         'name': _profileName,
         'phone': _profilePhone,
+        // A key into the attachment store, never the bytes: the picture lives
+        // in the app's own folder and the record only points at it.
+        'avatar': _avatarKey,
       }),
     );
     _paidMarksReported = true;

@@ -30,7 +30,11 @@ Future<TimeOfDay?> showScrollTimePicker(
 }
 
 class _ScrollTimeSheet extends StatefulWidget {
-  const _ScrollTimeSheet({required this.p, required this.t, required this.initial});
+  const _ScrollTimeSheet({
+    required this.p,
+    required this.t,
+    required this.initial,
+  });
 
   final Palette p;
   final MoneyStrings t;
@@ -44,12 +48,17 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
   static const double _rowHeight = 56;
   static const double _wheelHeight = 56 * 5;
 
-  late int _hour = widget.initial.hour % 12 == 0 ? 12 : widget.initial.hour % 12;
+  late int _hour = widget.initial.hour % 12 == 0
+      ? 12
+      : widget.initial.hour % 12;
   late int _minute = widget.initial.minute;
   late bool _pm = widget.initial.hour >= 12;
 
-  late final FixedExtentScrollController _hourCtl = FixedExtentScrollController(initialItem: _hour - 1);
-  late final FixedExtentScrollController _minuteCtl = FixedExtentScrollController(initialItem: _minute);
+  late final FixedExtentScrollController _hourCtl = FixedExtentScrollController(
+    initialItem: _hour - 1,
+  );
+  late final FixedExtentScrollController _minuteCtl =
+      FixedExtentScrollController(initialItem: _minute);
 
   @override
   void dispose() {
@@ -72,7 +81,12 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: p.ring),
         ),
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 18 + MediaQuery.of(context).viewPadding.bottom),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          10,
+          20,
+          18 + MediaQuery.of(context).viewPadding.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,10 +96,22 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: p.ring,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-            Text(t.timeLabel, style: MoneyText.base(p, size: 18, w: FontWeight.w700, height: 1.2, tracking: -0.01)),
+            Text(
+              t.timeLabel,
+              style: MoneyText.base(
+                p,
+                size: 18,
+                w: FontWeight.w700,
+                height: 1.2,
+                tracking: -0.01,
+              ),
+            ),
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -117,7 +143,17 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text(':', style: MoneyText.base(p, size: 30, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0)),
+                            child: Text(
+                              ':',
+                              style: MoneyText.base(
+                                p,
+                                size: 30,
+                                w: FontWeight.w600,
+                                color: p.ink3,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
                           ),
                           _wheel(
                             p: p,
@@ -145,8 +181,21 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
                     child: Container(
                       height: 52,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: p.ring)),
-                      child: Text(t.cancel, style: MoneyText.base(p, size: 15, w: FontWeight.w600, color: p.ink2, height: 1.2, tracking: 0)),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: p.ring),
+                      ),
+                      child: Text(
+                        t.cancel,
+                        style: MoneyText.base(
+                          p,
+                          size: 15,
+                          w: FontWeight.w600,
+                          color: p.ink2,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -158,8 +207,21 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
                     child: Container(
                       height: 52,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(16)),
-                      child: Text(t.save, style: MoneyText.base(p, size: 15, w: FontWeight.w700, color: Colors.white, height: 1.2, tracking: 0)),
+                      decoration: BoxDecoration(
+                        color: kAccent,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        t.save,
+                        style: MoneyText.base(
+                          p,
+                          size: 15,
+                          w: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -171,7 +233,8 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
     );
   }
 
-  TimeOfDay _value() => TimeOfDay(hour: _pm ? (_hour % 12) + 12 : _hour % 12, minute: _minute);
+  TimeOfDay _value() =>
+      TimeOfDay(hour: _pm ? (_hour % 12) + 12 : _hour % 12, minute: _minute);
 
   Widget _wheel({
     required Palette p,
@@ -236,7 +299,14 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
           ),
           child: Text(
             ar ? (pm ? 'م' : 'ص') : (pm ? 'PM' : 'AM'),
-            style: MoneyText.base(p, size: 13, w: FontWeight.w700, color: on ? p.accentText : p.ink3, height: 1.2, tracking: 0),
+            style: MoneyText.base(
+              p,
+              size: 13,
+              w: FontWeight.w700,
+              color: on ? p.accentText : p.ink3,
+              height: 1.2,
+              tracking: 0,
+            ),
           ),
         ),
       );
