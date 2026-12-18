@@ -858,6 +858,12 @@ class _AccountSheetState extends State<_AccountSheet> {
       : newAccountCurrency(widget.store);
   String _error = '';
 
+  /// True when this account already holds entries, so its currency is a fact
+  /// rather than a setting.
+  bool get _currencyLocked =>
+      widget.account != null &&
+      widget.store.data.accountHasEntries(widget.account!.id);
+
   @override
   void dispose() {
     _name.dispose();
@@ -1457,6 +1463,47 @@ class _AccountSheetState extends State<_AccountSheet> {
                         style: MoneyText.label(p),
                       ),
                       const SizedBox(height: 8),
+                      // An entry carries a number and no currency of its own,
+                      // so the account's currency is what makes it pounds or
+                      // dollars. Once it holds entries this is a fact, not a
+                      // setting: changing it would relabel every one of them.
+                      if (_currencyLocked)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                          decoration: BoxDecoration(
+                            color: p.surface2,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.ring),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                _currency,
+                                style: MoneyText.base(
+                                  p,
+                                  size: 13.5,
+                                  w: FontWeight.w700,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                t.currencyLocked(_currency),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 11.5,
+                                  color: p.ink3,
+                                  height: 1.35,
+                                  tracking: 0,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
                       PickerField(
                         palette: p,
                         value: _currency,

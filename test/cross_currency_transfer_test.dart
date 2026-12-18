@@ -45,6 +45,7 @@ void main() {
   _automationRule();
   _oneTotalPerCurrency();
   _signAgrees();
+  _currencyIsAFact();
 
   test('200 pounds does not arrive as 200 dollars', () {
     final MoneyData d = _data(entries: <Entry>[_crossCurrencyTransfer()]);
@@ -215,5 +216,39 @@ void _signAgrees() {
       reason: 'the arrival is not counted, so only the spend shows: an '
           'explainable state, not a number that disagrees with itself',
     );
+  });
+}
+
+/// An entry carries a number and no currency of its own: the account's currency
+/// is what makes it pounds or dollars. So an account that already holds entries
+/// cannot have its currency changed - that would relabel every one of them, a
+/// 500 pound expense becoming a 500 dollar expense, with nothing said.
+void _currencyIsAFact() {
+  test('an account with entries is not free to change currency', () {
+    final MoneyData empty = _data();
+    expect(
+      empty.accountHasEntries('cib'),
+      isFalse,
+      reason: 'a new account can still be set up right',
+    );
+    final MoneyData used = _data(
+      entries: <Entry>[
+        Entry(
+          id: 'e-1',
+          date: '2026-12-18',
+          amount: 500,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'cib',
+          month: '2026-12',
+        ),
+      ],
+    );
+    expect(used.accountHasEntries('cib'), isTrue);
+    // Either leg counts: money arriving is a number in this account's currency
+    // just as much as money leaving.
+    final MoneyData receiving = _data(entries: <Entry>[_crossCurrencyTransfer()]);
+    expect(receiving.accountHasEntries('usd'), isTrue);
+    expect(receiving.accountHasEntries('cash'), isFalse);
   });
 }

@@ -1042,6 +1042,17 @@ class MoneyData {
     return out;
   }
 
+  /// True when any entry is filed against this account, on either leg.
+  ///
+  /// It matters because an entry carries a number and no currency of its own:
+  /// the account's currency is what makes that number pounds or dollars. So
+  /// changing an account's currency once it holds entries would relabel every
+  /// one of them - a 500 pound expense becoming a 500 dollar expense - with
+  /// nothing said. An account with no entries is free to change.
+  bool accountHasEntries(String id) => entries.any(
+    (Entry e) => e.accountId == id || e.toAccountId == id,
+  );
+
   /// The accounts that hold [currency], the default currency included.
   ///
   /// A bank message is written in one currency, so the account it is filed into

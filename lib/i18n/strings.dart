@@ -1439,6 +1439,13 @@ class MoneyStrings {
       ? 'التحويل محتاج حساب تاني. ضيف حساب الأول وبعدين حوّل بينهم.'
       : 'A transfer needs a second account. Add one first, then move money between them.';
 
+  /// An entry carries a number, not a currency: the account's currency is what
+  /// makes it pounds or dollars. Changing it once entries exist would relabel
+  /// every one of them.
+  String currencyLocked(String currency) => ar
+      ? 'الحساب ده فيه حركات، فعمولته ثابتة. حركاته كلها بـ $currency.'
+      : 'This account has entries, so its currency stays as it is. They are all in $currency.';
+
   /// A transfer moves a number from one account to another and has no rate, so
   /// both ends have to hold the same currency. Saying it is the whole point:
   /// the alternative is moving 200 pounds into a dollar account as 200 dollars.
