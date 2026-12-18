@@ -44,12 +44,12 @@ class MoneyStrings {
   /// A count and no money: every figure is in the account rows directly below,
   /// and repeating them printed the same list twice on one screen.
   String otherCurrenciesLine(int n) {
+    // Arabic opens the line with و; English does not open a line with "and",
+    // and "also" would read as an afterthought rather than the footnote it is.
     if (n == 1) {
-      return ar ? 'وحساب واحد بعملة تانية' : 'and 1 account in another currency';
+      return ar ? 'وحساب واحد بعملة تانية' : '1 account in another currency';
     }
-    return ar
-        ? 'و$n حسابات بعملات تانية'
-        : 'and $n accounts in other currencies';
+    return ar ? 'و$n حسابات بعملات تانية' : '$n accounts in other currencies';
   }
 
   /// The bank picker in the add-account sheet.
