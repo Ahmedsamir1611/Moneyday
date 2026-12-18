@@ -43,23 +43,23 @@ void main() {
 
   test('a payment dated in the past is recorded today instead', () async {
     final MoneyStore s = await _store();
-    final Entry e = await s.payBill(
+    final Entry e = (await s.payBill(
       s.data.bills.first,
       accountId: 'qnb',
       amount: 1280.03,
       date: '2026-12-01',
-    );
+    ))!;
     expect(e.date, _today(), reason: 'a day already gone is not rewritten');
   });
 
   test('a payment dated today stays today', () async {
     final MoneyStore s = await _store();
-    final Entry e = await s.payBill(
+    final Entry e = (await s.payBill(
       s.data.bills.first,
       accountId: 'qnb',
       amount: 1280.03,
       date: _today(),
-    );
+    ))!;
     expect(e.date, _today());
   });
 

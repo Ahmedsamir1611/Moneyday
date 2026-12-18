@@ -24,7 +24,8 @@ void main() {
     final MoneyStore store = await freshStore();
     await store.upsertBill(Bill(id: 'b1', name: 'Rent', amount: 3000, day: 1, categoryId: 'rent'));
     final Bill bill = store.data.bills.firstWhere((Bill b) => b.id == 'b1');
-    final Entry entry = await store.payBill(bill, accountId: 'a1', amount: 3000, date: '2026-12-16');
+    final Entry entry =
+        (await store.payBill(bill, accountId: 'a1', amount: 3000, date: '2026-12-16'))!;
     expect(entry.categoryId, 'rent', reason: 'the bill knew what it was for');
     expect(entry.categoryId, isNot('food'), reason: 'the old fallback filed rent under food');
   });
@@ -33,7 +34,8 @@ void main() {
     final MoneyStore store = await freshStore();
     await store.upsertBill(Bill(id: 'b2', name: 'Internet', amount: 450, day: 18));
     final Bill bill = store.data.bills.firstWhere((Bill b) => b.id == 'b2');
-    final Entry entry = await store.payBill(bill, accountId: 'a1', amount: 450, date: '2026-12-18');
+    final Entry entry =
+        (await store.payBill(bill, accountId: 'a1', amount: 450, date: '2026-12-18'))!;
     expect(entry.categoryId, 'internet');
   });
 
@@ -41,7 +43,8 @@ void main() {
     final MoneyStore store = await freshStore();
     await store.upsertBill(Bill(id: 'b3', name: 'Zzzz', amount: 90, day: 5));
     final Bill bill = store.data.bills.firstWhere((Bill b) => b.id == 'b3');
-    final Entry entry = await store.payBill(bill, accountId: 'a1', amount: 90, date: '2026-12-05');
+    final Entry entry =
+        (await store.payBill(bill, accountId: 'a1', amount: 90, date: '2026-12-05'))!;
     expect(entry.categoryId, '');
   });
 

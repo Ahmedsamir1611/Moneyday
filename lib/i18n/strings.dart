@@ -1442,6 +1442,17 @@ class MoneyStrings {
   /// An entry carries a number, not a currency: the account's currency is what
   /// makes it pounds or dollars. Changing it once entries exist would relabel
   /// every one of them.
+  /// A bill is paid from an account in its own currency. Saying which one is
+  /// the whole point: the alternative is writing a pound figure into a dollar
+  /// balance.
+  String payCurrencyMismatch(String currency) => ar
+      ? 'الفاتورة بتتدفع من حساب بنفس عملتها ($currency).'
+      : 'A bill is paid from an account in its own currency ($currency).';
+
+  /// Spending in another currency, said in words rather than left out.
+  String plusSpent(String figure) =>
+      ar ? 'وكمان $figure' : 'plus $figure';
+
   String currencyLocked(String currency) => ar
       ? 'الحساب ده فيه حركات، فعمولته ثابتة. حركاته كلها بـ $currency.'
       : 'This account has entries, so its currency stays as it is. They are all in $currency.';

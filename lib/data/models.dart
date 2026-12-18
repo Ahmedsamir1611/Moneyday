@@ -936,12 +936,55 @@ class MoneyData {
   bool get overrunSpeaks =>
       (income > 0 || budgetTotal > 0) && spent > income;
 
-  double get income => monthEntries
-      .where((Entry e) => e.isIncome)
-      .fold<double>(0, (double a, Entry e) => a + e.amount);
-  double get spent => monthEntries
-      .where((Entry e) => !e.isIncome)
-      .fold<double>(0, (double a, Entry e) => a + e.amount);
+  /// What this period moved, split by the currency of the account each entry
+  /// was filed against.
+  ///
+  /// A period can hold entries in more than one currency, and they are never
+  /// added together: there is no rate here. The list of rows a screen draws is
+  /// still one currency at a time, but the FIGURES must not pretend the others
+  /// do not exist - a month with a 100 dollar expense in it is not a month with
+  /// nothing spent.
+  Map<String, double> get movementByCurrency {
+    final Map<String, double> out = <String, double>{};
+    for (final Entry e in entries) {
+      if (!inPeriod(month, e) || e.isTransfer) continue;
+      final String cur = currencyOfAccount(e.accountId);
+      out[cur] = (out[cur] ?? 0) + (e.isIncome ? e.amount : -e.amount);
+    }
+    return out;
+  }
+
+  /// Spending this period, per currency, largest first.
+  Map<String, double> get spentByCurrency {
+    final Map<String, double> out = <String, double>{};
+    for (final Entry e in entries) {
+      if (!inPeriod(month, e) || e.isTransfer || e.isIncome) continue;
+      final String cur = currencyOfAccount(e.accountId);
+      out[cur] = (out[cur] ?? 0) + e.amount;
+    }
+    return out;
+  }
+
+  /// Income this period, per currency.
+  Map<String, double> get incomeByCurrency {
+    final Map<String, double> out = <String, double>{};
+    for (final Entry e in entries) {
+      if (!inPeriod(month, e) || e.isTransfer || !e.isIncome) continue;
+      final String cur = currencyOfAccount(e.accountId);
+      out[cur] = (out[cur] ?? 0) + e.amount;
+    }
+    return out;
+  }
+
+  /// Spending in currencies other than the money's, named on their own line so
+  /// the screen never claims he spent nothing when he spent.
+  List<MapEntry<String, double>> get otherCurrencySpend => <MapEntry<String, double>>[
+    for (final MapEntry<String, double> e in spentByCurrency.entries)
+      if (e.key != moneyCurrency && e.value > 0.0001) e,
+  ];
+
+  double get income => incomeByCurrency[moneyCurrency] ?? 0;
+  double get spent => spentByCurrency[moneyCurrency] ?? 0;
   double get balance => income - spent;
 
   /// The currency the money is actually in: the one he set when it holds
@@ -1041,6 +1084,20 @@ class MoneyData {
     }
     return out;
   }
+
+  /// The currency a bill's amount is in: the currency of the account it is
+  /// filed against, or the display currency when it has no account yet.
+  ///
+  /// A bill has no currency field of its own, and its amount is a bare number.
+  /// The account it is linked to is what makes that number pounds or dollars,
+  /// so paying it from an account in another currency would write one currency's
+  /// figure into another currency's balance - which is how a 500 pound
+  /// electricity bill once took a dollar account to -400.
+  String currencyOfBill(Bill b) =>
+      b.accountId.isEmpty ? moneyCurrency : currencyOfAccount(b.accountId);
+
+  /// The accounts a bill can be paid from: those in its own currency.
+  List<Account> accountsForBill(Bill b) => accountsInCurrency(currencyOfBill(b));
 
   /// True when any entry is filed against this account, on either leg.
   ///

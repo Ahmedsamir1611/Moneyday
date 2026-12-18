@@ -11,7 +11,10 @@
 /// currency, and a cross-currency row that predates this is not added to any
 /// balance.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/format.dart';
 import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 MoneyData _data({List<Entry>? entries}) => MoneyData(
   settings: Settings(monthStart: 1, currency: 'EGP'),
@@ -46,6 +49,8 @@ void main() {
   _oneTotalPerCurrency();
   _signAgrees();
   _currencyIsAFact();
+  _spendIsNeverHidden();
+  _billsStayInTheirCurrency();
 
   test('200 pounds does not arrive as 200 dollars', () {
     final MoneyData d = _data(entries: <Entry>[_crossCurrencyTransfer()]);
@@ -250,5 +255,113 @@ void _currencyIsAFact() {
     final MoneyData receiving = _data(entries: <Entry>[_crossCurrencyTransfer()]);
     expect(receiving.accountHasEntries('usd'), isTrue);
     expect(receiving.accountHasEntries('cash'), isFalse);
+  });
+}
+
+/// Spending in another currency is never silently left out, and a currency
+/// inside a sentence is a word, not a code.
+void _spendIsNeverHidden() {
+  test('a dollar expense is counted as spending, in its own currency', () {
+    final MoneyData d = _data(
+      entries: <Entry>[
+        Entry(
+          id: 'e-usd',
+          date: '2026-12-18',
+          amount: 100,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'usd',
+          month: '2026-12',
+        ),
+      ],
+    );
+    expect(d.spent, 0, reason: 'nothing was spent in pounds');
+    expect(
+      d.spentByCurrency['USD'],
+      100,
+      reason: 'the dollars were spent, and the figure exists',
+    );
+    expect(
+      d.otherCurrencySpend.map((MapEntry<String, double> e) => e.key).toList(),
+      <String>['USD'],
+      reason: 'the screen has something to name rather than claim nothing',
+    );
+  });
+
+  test('a currency inside a sentence is a word in Arabic, a code as a label', () {
+    expect(currencyWord('USD', true), 'دولار');
+    expect(currencyWord('USD', false), 'USD');
+    expect(currencyLabel('USD', true), 'USD', reason: 'after a figure a code is right');
+    expect(currencyWord('EGP', true), 'جنيه');
+  });
+}
+
+/// The bill that took a dollar account to -400: a 500 pound bill paid from a
+/// dollar account wrote -500 onto it. A bill's amount is a bare number, and the
+/// account it is filed against is what makes it pounds or dollars.
+void _billsStayInTheirCurrency() {
+  test('a bill is paid from an account in its own currency, or not at all', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data = MoneyData(
+      settings: Settings(monthStart: 1, currency: 'EGP'),
+      month: '2026-12',
+      accounts: <Account>[
+        Account(id: 'cib', name: 'CIB', opening: 11800, currency: 'EGP'),
+        Account(id: 'usd', name: 'USD Wallet', opening: 100, currency: 'USD'),
+      ],
+      categories: <Category>[Category(id: 'bills', en: 'Bills', ar: 'فواتير')],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[],
+    );
+    final Bill power = Bill(
+      id: 'b1',
+      name: 'Electricity',
+      amount: 500,
+      day: 5,
+      accountId: 'cib',
+      categoryId: 'bills',
+    );
+    store.data.bills = <Bill>[power];
+
+    // The list offers the pound account only.
+    expect(
+      store.data.accountsForBill(power).map((Account a) => a.id).toList(),
+      <String>['cib'],
+    );
+    expect(store.data.currencyOfBill(power), 'EGP');
+
+    // And paying it from the dollar account is refused: nothing written, no
+    // balance moved.
+    final double before = store.data.balanceOfAccount(
+      store.data.accounts.firstWhere((Account a) => a.id == 'usd'),
+    )!;
+    final Entry? refused = await store.payBill(
+      power,
+      accountId: 'usd',
+      amount: 500,
+      date: '2026-12-05',
+    );
+    expect(refused, isNull, reason: 'a pound bill is not paid from a dollar account');
+    expect(store.data.entries, isEmpty);
+    expect(
+      store.data.balanceOfAccount(
+        store.data.accounts.firstWhere((Account a) => a.id == 'usd'),
+      ),
+      before,
+    );
+
+    // The pound account pays it as it always did.
+    final Entry? paid = await store.payBill(
+      power,
+      accountId: 'cib',
+      amount: 500,
+      date: '2026-12-05',
+    );
+    expect(paid, isNotNull);
+    expect(store.data.entries.length, 1);
   });
 }

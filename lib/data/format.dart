@@ -151,6 +151,36 @@ String currencyLabel(String code, bool ar) {
   return code;
 }
 
+/// A currency as it is said inside a sentence, in the reader's own language.
+///
+/// [currencyLabel] is what follows a figure - "200 USD" - and a code there is
+/// what a man expects. Inside a sentence it is not: "plus 100 USD" in the middle
+/// of an Arabic line is an English fragment in an Arabic sentence. This is the
+/// word, and the order of the sentence is the caller's business.
+String currencyWord(String code, bool ar) {
+  if (!ar) return code;
+  switch (code) {
+    case 'EGP':
+      return 'جنيه';
+    case 'USD':
+      return 'دولار';
+    case 'EUR':
+      return 'يورو';
+    case 'GBP':
+      return 'جنيه إسترليني';
+    case 'SAR':
+      return 'ريال';
+    case 'AED':
+      return 'درهم';
+    case 'KWD':
+      return 'دينار كويتي';
+    case 'QAR':
+      return 'ريال قطري';
+    default:
+      return code;
+  }
+}
+
 /// Countries the app offers, with the currency each one defaults to. A country
 /// pick only sets the default; the currency is its own setting.
 const Map<String, String> kCountryCurrency = <String, String>{

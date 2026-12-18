@@ -463,6 +463,14 @@ class HomeScreenB extends StatelessWidget {
               // with.
               for (final MapEntry<String, double> o in d.otherMoneyCurrencies)
                 '${currencyLabel(o.key, ar)} ${formatMoney(o.value)}',
+              // Spending in another currency is never silently left out: a
+              // month with a dollar expense in it is not a month with nothing
+              // spent, and the words say so on the line that already carries
+              // the other currencies.
+              for (final MapEntry<String, double> o in d.otherCurrencySpend)
+                t.plusSpent(
+                  '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
+                ),
             ].join(' · '),
             progressLabel: t.dayOfCycle(
               math.min(d.daysElapsed, periodDays),
@@ -522,7 +530,7 @@ class HomeScreenB extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (ring.isEmpty)
+                if (ring.isEmpty && d.spentByCurrency.isEmpty)
                   FadeIn(
                     child: Text(
                       t.noSpendingYet,

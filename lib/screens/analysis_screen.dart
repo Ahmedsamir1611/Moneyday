@@ -58,11 +58,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return out;
   }
 
+  /// Whether this entry's figure can be added to a total in the money's own
+  /// currency. It cannot when its account holds another currency: there is no
+  /// rate here, so adding 600 dollars to 500 pounds would print a number that
+  /// is not in either. Those entries are named in words at the top of the
+  /// range instead of being folded in or silently dropped.
+  bool _counts(MoneyData d, Entry e) =>
+      d.currencyOfAccount(e.accountId) == d.moneyCurrency;
+
   /// Everything of one type in one month.
   double _totalIn(MoneyData d, String month, String type) {
     double v = 0;
     for (final Entry e in d.entries) {
-      if (d.inPeriod(month, e) && e.type == type) v += e.amount;
+      if (d.inPeriod(month, e) && e.type == type && _counts(d, e)) v += e.amount;
     }
     return v;
   }
@@ -72,7 +80,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final String key = dateAtPeriodDay(month, d.monthStart, day);
     double v = 0;
     for (final Entry e in d.entries) {
-      if (e.date == key && e.type == type) v += e.amount;
+      if (e.date == key && e.type == type && _counts(d, e)) v += e.amount;
     }
     return v;
   }
@@ -89,7 +97,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }) {
     double v = 0;
     for (final Entry e in d.entries) {
-      if (e.type != type || !d.inPeriod(month, e)) continue;
+      if (e.type != type || !d.inPeriod(month, e) || !_counts(d, e)) continue;
       // A main category owns every entry filed under any of its
       // sub-categories, which is what the rows below it are.
       if (mainId.isNotEmpty &&
@@ -164,7 +172,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // screen of five flat rows becomes the shape he actually thinks in.
     final Map<String, double> byCat = <String, double>{};
     for (final Entry e in d.entries) {
-      if (e.type != _type || !months.contains(e.month)) continue;
+      if (e.type != _type || !months.contains(e.month) || !_counts(d, e)) continue;
       final Category? main = d.mainOf(d.categoryOf(e.categoryId));
       if (_openMain.isNotEmpty) {
         // Inside one main category: its own sub-categories are the rows.
@@ -267,7 +275,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // By account, in the same mode: what left each account, or what landed in it.
     final Map<String, double> byAccount = <String, double>{};
     for (final Entry e in d.entries) {
-      if (e.type != _type || !months.contains(e.month)) continue;
+      if (e.type != _type || !months.contains(e.month) || !_counts(d, e)) continue;
       byAccount[e.accountId] = (byAccount[e.accountId] ?? 0) + e.amount;
     }
     final List<MapEntry<String, double>> accountRows =
@@ -432,6 +440,32 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                 ],
               ),
+              // Spending in another currency is named here rather than folded
+              // into the figure above it or dropped from the screen: a month
+              // with a dollar expense in it is not a month with nothing spent,
+              // and this screen used to say "no entries" while Home said 600.
+              if (d.otherCurrencySpend.isNotEmpty) ...<Widget>[
+                Container(
+                  height: 1,
+                  color: p.ring,
+                  margin: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                Text(
+                  <String>[
+                    for (final MapEntry<String, double> o in d.otherCurrencySpend)
+                      t.plusSpent(
+                        '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
+                      ),
+                  ].join(' · '),
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.ink3,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                ),
+              ],
               if (daily != null) ...<Widget>[
                 Container(
                   height: 1,

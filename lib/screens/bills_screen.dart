@@ -1641,11 +1641,14 @@ class _PaySheetState extends State<_PaySheet> {
   late final TextEditingController _date = TextEditingController(
     text: prettyDate(_defaultDate(widget.month)),
   );
+  /// The accounts this bill can be paid from: those in its own currency. A
+  /// bill's amount is a bare number, and the account it is filed against is
+  /// what makes it pounds or dollars, so paying from another currency would
+  /// write one currency's figure into another currency's balance.
+  List<Account> get _payFrom => widget.store.data.accountsForBill(widget.bill);
   late String _accountId = widget.bill.accountId.isNotEmpty
       ? widget.bill.accountId
-      : (widget.store.data.accounts.isEmpty
-            ? ''
-            : widget.store.data.accounts.first.id);
+      : (_payFrom.isEmpty ? '' : _payFrom.first.id);
   bool _confirmDelete = false;
   String _error = '';
 
@@ -1693,13 +1696,21 @@ class _PaySheetState extends State<_PaySheet> {
       setState(() => _error = widget.t.errAccount);
       return;
     }
-    await widget.store.payBill(
+    final Entry? paid = await widget.store.payBill(
       widget.bill,
       accountId: _accountId,
       amount: amount,
       date: date,
     );
     if (!mounted) return;
+    // A refusal is said on the sheet that caused it, and the sheet stays open so
+    // he can pick another account. Closing it would look like the payment went.
+    if (paid == null) {
+      setState(() => _error = widget.t.payCurrencyMismatch(
+        currencyLabel(widget.store.data.currencyOfBill(widget.bill), widget.t.ar),
+      ));
+      return;
+    }
     widget.store.showToast(widget.t.paymentRecorded);
     Navigator.of(context).pop();
   }
@@ -1890,12 +1901,28 @@ class _PaySheetState extends State<_PaySheet> {
                   spacing: 8,
                   runSpacing: 8,
                   children: <Widget>[
-                    for (final Account a in widget.store.data.accounts)
+                    for (final Account a in _payFrom)
                       _choice(
                         p,
                         a.name,
                         a.id == _accountId,
                         () => setState(() => _accountId = a.id),
+                      ),
+                    if (_payFrom.isEmpty)
+                      Text(
+                        t.payCurrencyMismatch(
+                          currencyLabel(
+                            widget.store.data.currencyOfBill(widget.bill),
+                            t.ar,
+                          ),
+                        ),
+                        style: MoneyText.base(
+                          p,
+                          size: 12,
+                          color: p.ink2,
+                          height: 1.4,
+                          tracking: 0,
+                        ),
                       ),
                   ],
                 ),

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/tokens.dart';
+import '../i18n/strings.dart';
 import '../review.dart';
 import 'account_scope.dart';
 import 'ids.dart';
@@ -3100,12 +3101,25 @@ class MoneyStore extends ChangeNotifier {
 
   /// Records the payment for [bill] as one ordinary entry, written the way the
   /// entry page writes one. The bill's paid state follows from this entry.
-  Future<Entry> payBill(
+  /// Pays one month of a bill, and returns the entry it wrote - or null when it
+  /// refused, which happens when the account is in another currency than the
+  /// bill's.
+  Future<Entry?> payBill(
     Bill bill, {
     required String accountId,
     required double amount,
     required String date,
   }) async {
+    // A bill's amount is a number with no currency of its own: the account it
+    // is filed against is what makes it pounds or dollars. Paying it from an
+    // account in another currency writes one currency's figure into another
+    // currency's balance, which is how a 500 pound bill once took a dollar
+    // account to -400.
+    final String want = data.currencyOfBill(bill);
+    if (data.currencyOfAccount(accountId) != want) {
+      showToast(MoneyStrings(uiLang).payCurrencyMismatch(currencyLabel(want, uiLang == 'ar')));
+      return null;
+    }
     final String merchant = bill.name.trim();
     // The bill's own category, which is the whole point: a bill knows what it
     // is for. A bill made before bills carried one falls back to the category
