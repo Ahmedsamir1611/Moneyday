@@ -547,8 +547,10 @@ class _EntryPageState extends State<EntryPage> {
     final Palette p = widget.p;
     final MoneyStrings t = widget.t;
     final bool ar = t.ar;
+    // The bar's second line names what the sheet is for. On a transfer the
+    // title already says it, so the line would only repeat it.
     final String sub = _type == 'xfer'
-        ? t.transferType
+        ? ''
         : monthLabel(widget.entry?.month ?? _dateStr().substring(0, 7), ar: ar);
 
     return Directionality(
@@ -568,8 +570,10 @@ class _EntryPageState extends State<EntryPage> {
                     24 + bottomInset(context),
                   ),
                   children: <Widget>[
-                    _typeSwitch(p, t),
-                    const SizedBox(height: 16),
+                    if (_type != 'xfer') ...<Widget>[
+                      _typeSwitch(p, t),
+                      const SizedBox(height: 16),
+                    ],
                     _bigAmount(p, t),
                     const SizedBox(height: 8),
                     Padding(
@@ -618,14 +622,17 @@ class _EntryPageState extends State<EntryPage> {
                       _categoryControl(p, t, ar),
                     ],
                     const SizedBox(height: 18),
-                    _field(
-                      p,
-                      t.merchantLabel,
-                      _merchant,
-                      TextInputType.text,
-                      t.merchantHint,
-                    ),
-                    const SizedBox(height: 16),
+                    // A transfer buys nothing, so there is no merchant to name.
+                    if (_type != 'xfer') ...<Widget>[
+                      _field(
+                        p,
+                        t.merchantLabel,
+                        _merchant,
+                        TextInputType.text,
+                        t.merchantHint,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     _field(
                       p,
                       t.descriptionLabel,
@@ -879,19 +886,21 @@ class _EntryPageState extends State<EntryPage> {
                       tracking: 0,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(
-                      p,
-                      size: 11.5,
-                      color: p.ink2,
-                      height: 1.2,
-                      tracking: 0,
+                  if (sub.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(
+                        p,
+                        size: 11.5,
+                        color: p.ink2,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
