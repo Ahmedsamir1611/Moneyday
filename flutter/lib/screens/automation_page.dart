@@ -483,12 +483,36 @@ class _AutomationPageState extends State<_AutomationPage> {
               // a switch that would do nothing.
               // One line, label first, switch at the trailing edge: a switch that
               // sits on its own line reads as belonging to the row below it.
+              // The switch can only be on while the permission is actually
+              // held. A bank saved earlier with the switch on, on a phone that
+              // never granted it, reads off here rather than claiming to read.
               _switchRow(
                 p,
                 t.autoReadsSms,
-                b.sms,
-                () => widget.store.setAutoSource(b.id, sms: !b.sms),
+                b.sms && SmsInbox.granted,
+                () {
+                  if (!SmsInbox.granted) {
+                    widget.store.showToast(t.autoNeedsPermissionFirst);
+                    return;
+                  }
+                  widget.store.setAutoSource(b.id, sms: !b.sms);
+                },
               ),
+              if (!SmsInbox.granted)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    t.autoSwitchWaitsPermission,
+                    style: MoneyText.base(
+                      p,
+                      size: 11,
+                      w: FontWeight.w500,
+                      color: p.ink3,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                ),
               // One source, and only the one that works: bank app notifications
               // are not read in this build, so there is no second switch and no
               // line about a bank app being missing. A control that cannot do

@@ -911,6 +911,8 @@ class MoneyStrings {
   String get profileRemovePhoto => ar ? 'شيل الصورة' : 'Remove photo';
   String get profilePhotoSaved => ar ? 'اتحفظت الصورة' : 'Photo saved';
   String get profilePhotoRemoved => ar ? 'اتشالت الصورة' : 'Photo removed';
+  String goalIn(String cur) => ar ? 'الهدف بالـ $cur' : 'Goal in $cur';
+  String maxChars(int n) => ar ? 'بحد أقصى $n' : 'up to $n';
   String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
   String get edit => ar ? 'عدّل' : 'Edit';
   String get profileNameLabel => ar ? 'الاسم' : 'Name';
@@ -1423,6 +1425,15 @@ class MoneyStrings {
       : 'Opening balance plus everything you log gives the current balance.';
   String get openingBalance => ar ? 'الرصيد الافتتاحي' : 'Opening balance';
   String get addAccount => ar ? 'أضف حساب' : 'Add account';
+  String get autoSwitchWaitsPermission => ar
+      ? 'المفتاح ده بيتفتح لما تسمح للتطبيق يقرأ رسايل البنك.'
+      : 'This switch turns on once you allow the app to read your bank messages.';
+  String get autoNeedsPermissionFirst => ar
+      ? 'القراءة محتاجة إذن رسايل البنك الأول.'
+      : 'Reading needs the bank-message permission first.';
+  String get transferNeedsSecond => ar
+      ? 'التحويل محتاج حساب تاني. ضيف حساب الأول وبعدين حوّل بينهم.'
+      : 'A transfer needs a second account. Add one first, then move money between them.';
 
   /// When a bill starts and when it stops. A rent or a subscription has no end;
   /// a loan or an installment plan runs a set number of months and then stops.

@@ -13,6 +13,8 @@ library;
 
 import 'dart:convert';
 
+import 'taxonomy.dart';
+
 /// The collections the account stores, as the web app names them locally.
 const List<String> kSyncedLists = <String>[
   'entries',
@@ -78,6 +80,7 @@ Map<String, dynamic> mergePayload(
   Map<String, dynamic> remote, {
   Set<String> settingsChanged = const <String>{},
   Set<String> removedBudgets = const <String>{},
+  Set<String> removedCategories = const <String>{},
 }) {
   final Map<String, dynamic> out = <String, dynamic>{};
   final Set<String> keys = <String>{...local.keys, ...remote.keys};
@@ -92,11 +95,8 @@ Map<String, dynamic> mergePayload(
       out[k] = l;
       continue;
     }
-    if (k == 'categories' && l is List && l.isNotEmpty) {
-      // He manages his own categories now, so a rename, a move or a delete has
-      // to reach the account. An empty list means this device never had them,
-      // and must not wipe the account's.
-      out[k] = l;
+    if (k == 'categories') {
+      out[k] = _mergeCategories(l, r, removed: removedCategories);
       continue;
     }
     if (l is List && r is List) {
@@ -681,4 +681,63 @@ List<dynamic> _applyChangesOnto(List<dynamic> theirs, List<dynamic> changes) {
     applied.add(id);
   }
   return out;
+}
+
+/// The shipped taxonomy's ids: the categories the app brings with it.
+final Set<String> kDefaultCategoryIds = <String>{
+  for (final CatSeed seed in kCategoryTree) seed.id,
+};
+
+/// Categories, merged so that the account's set is never eaten by the app's own
+/// defaults.
+///
+/// The rule this replaces was "the device's list wins when it is non-empty",
+/// and a fresh install is never empty: it holds the app's default tree before
+/// it has ever seen an account. On his phone that replaced 134 real categories
+/// with the app's 122 slugs and every entry lost its category.
+///
+/// Now: the account's list is the base. A category of the shipped tree never
+/// replaces or removes one the account holds, and is not added to an account
+/// that already has categories. A category he made or edited on this device -
+/// any id that is not one of the shipped ones - is added, and wins over the
+/// account's copy of the same id.
+List<dynamic> _mergeCategories(
+  dynamic local,
+  dynamic remote, {
+  Set<String> removed = const <String>{},
+}) {
+  final List<dynamic> theirs = remote is List ? remote : const <dynamic>[];
+  final List<dynamic> ours = local is List ? local : const <dynamic>[];
+  if (theirs.isEmpty) {
+    return <dynamic>[
+      for (final dynamic c in ours)
+        if (!removed.contains(_idOf(c))) c,
+    ];
+  }
+  final Map<String, dynamic> byId = <String, dynamic>{};
+  final List<dynamic> loose = <dynamic>[];
+  for (final dynamic c in theirs) {
+    final String id = _idOf(c);
+    if (id.isEmpty) {
+      loose.add(c);
+    } else {
+      byId[id] = c;
+    }
+  }
+  for (final dynamic c in ours) {
+    final String id = _idOf(c);
+    if (id.isEmpty) continue;
+    if (kDefaultCategoryIds.contains(id)) {
+      // The app's own tree: never an edit of his, whatever the two texts say.
+      continue;
+    }
+    byId[id] = c; // his category, or his edit of one
+  }
+  // A category he deleted here is carried as its own list, the way a budget he
+  // erased is: without it the account's copy would simply come back on the next
+  // read, and the delete would look like it did nothing.
+  for (final String id in removed) {
+    byId.remove(id);
+  }
+  return <dynamic>[...byId.values, ...loose];
 }

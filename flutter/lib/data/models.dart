@@ -393,6 +393,21 @@ class Category {
         pic: pic,
       );
 
+  /// A category in the web app's array shape: `[id, en, ar, group, icon]`.
+  /// Anything shorter than two fields is not a category and is not guessed at.
+  static Category? fromRow(List<dynamic> r) {
+    if (r.length < 2) return null;
+    final String id = '${r[0]}';
+    if (id.isEmpty) return null;
+    return Category(
+      id: id,
+      en: '${r[1]}',
+      ar: r.length > 2 ? '${r[2]}' : '${r[1]}',
+      group: r.length > 3 ? '${r[3]}' : '',
+      icon: r.length > 4 ? '${r[4]}' : '',
+    );
+  }
+
   factory Category.fromJson(Map<String, dynamic> j) => Category(
     id: _str(j['id']),
     en: _str(j['en'], _str(j['name'])),
@@ -945,6 +960,12 @@ class MoneyData {
     }
     return best;
   }
+
+  /// The headline on Accounts: the currency the money is in and what it comes
+  /// to. Never the display currency's empty total while money exists in
+  /// another one.
+  MapEntry<String, double> get accountsHeadline =>
+      MapEntry<String, double>(moneyCurrency, totalBalance);
 
   /// The currencies other than [moneyCurrency] that hold money, largest first,
   /// so a second currency is shown on its own line rather than folded in.

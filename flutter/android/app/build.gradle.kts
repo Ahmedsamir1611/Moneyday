@@ -1,3 +1,16 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+// The release keystore. Every build before this one was signed with the debug
+// key, so no update could ever go over the previous install: Android treats a
+// different signature as a different app. The four values live in
+// android/key.properties, which is not in the repository.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -46,11 +59,29 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // A release build is signed with the release key or not at all. The
+            // debug key was here, which is why an install could not replace the
+            // one before it: falling back to it silently would hide that again.
+            if (!keystorePropertiesFile.exists()) {
+                throw GradleException(
+                    "android/key.properties is missing: a release build needs the " +
+                    "release keystore (storeFile, storePassword, keyAlias, keyPassword)."
+                )
+            }
+            signingConfig = signingConfigs.getByName("release")
             // A Flutter release build is not minified by default, and AGP 9
             // turns R8 on unless it is told not to. R8 alone needs longer than
             // this box can give one command on a single core, so the build is

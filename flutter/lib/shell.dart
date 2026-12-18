@@ -219,6 +219,14 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                   // Nothing at the bottom but the bar itself while it is
                                   // up: the button is removed, not moved and not dimmed.
                                   if (barUp) return const SizedBox.shrink();
+                                  // A sheet or a page above this one owns the
+                                  // screen: the button is not part of that
+                                  // screen and must not float over its content.
+                                  final ModalRoute<dynamic>? route =
+                                      ModalRoute.of(c);
+                                  if (route != null && !route.isCurrent) {
+                                    return const SizedBox.shrink();
+                                  }
                                   // Out of the way while a list is moving,
                                   // back the moment it stops: content never
                                   // has to clear a button that is not there.

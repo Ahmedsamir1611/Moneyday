@@ -409,72 +409,79 @@ class HomeScreenB extends StatelessWidget {
             ),
           ),
         ],
-        MonthBar(
-          label: periodLabel(d.month, d.settings.monthStart, ar: ar),
-          onPrev: () => store.shiftMonth(-1),
-          onNext: () => store.shiftMonth(1),
-        ),
-        const SizedBox(height: 14),
+        // With no account at all there is no period and no balance: the screen
+        // is the empty card and the four actions, and nothing dressed up as
+        // data. Deleting the last account used to leave a full balance card
+        // reading 0, 0, 0 over a cycle that did not exist.
+        if (d.accounts.isNotEmpty) ...<Widget>[
+          MonthBar(
+            label: periodLabel(d.month, d.settings.monthStart, ar: ar),
+            onPrev: () => store.shiftMonth(-1),
+            onNext: () => store.shiftMonth(1),
+          ),
+          const SizedBox(height: 14),
+        ],
         // The hero carries its own side margin (HeroCard's margin is
         // Space.page), so it must not be wrapped in another one: the two added
         // up to a card 36 points in from each edge while every other card on
         // every screen sits at 18.
-        HeroCard(
-          // The hero is what he has, and what a day of the rest of the cycle can
-          // spend, the way the old card read it. The bad news - how far over the
-          // cycle is - sits below in small warning text, not in the big number:
-          // a large negative under "left over" told him nothing he could act on.
-          label: t.balance,
-          value: formatMoney(d.totalBalance),
-          valueNumber: d.totalBalance,
-          // The code of the currency the figure is in, not the one chosen for
-          // display: choosing USD does not turn his EGP into dollars or into
-          // zero. A second currency is named on the line below.
-          currency: currencyLabel(d.moneyCurrency, ar),
-          // Says which money it is: what this cycle has left, a day at a time -
-          // and when the cycle has nothing left, it says only how many days are
-          // left rather than printing a negative daily figure.
-          contextLine: <String>[
-            if (periodLeft <= 0)
-              t.daysLeftOnly(daysLeft)
-            else
-              t.daysLeftCycle(
-                '${formatMoney(perDayLeft.roundToDouble())} ${currencyLabel(d.moneyCurrency, ar)}',
-                daysLeft,
-              ),
-            // Another currency is named on its own, with its own figure: the
-            // two are never added, because there is no rate here to add them
-            // with.
-            for (final MapEntry<String, double> o in d.otherMoneyCurrencies)
-              '${currencyLabel(o.key, ar)} ${formatMoney(o.value)}',
-          ].join(' · '),
-          progressLabel: t.dayOfCycle(
-            math.min(d.daysElapsed, periodDays),
-            periodDays,
+        if (d.accounts.isNotEmpty)
+          HeroCard(
+            // The hero is what he has, and what a day of the rest of the cycle can
+            // spend, the way the old card read it. The bad news - how far over the
+            // cycle is - sits below in small warning text, not in the big number:
+            // a large negative under "left over" told him nothing he could act on.
+            label: t.balance,
+            value: formatMoney(d.totalBalance),
+            valueNumber: d.totalBalance,
+            // The code of the currency the figure is in, not the one chosen for
+            // display: choosing USD does not turn his EGP into dollars or into
+            // zero. A second currency is named on the line below.
+            currency: currencyLabel(d.moneyCurrency, ar),
+            // Says which money it is: what this cycle has left, a day at a time -
+            // and when the cycle has nothing left, it says only how many days are
+            // left rather than printing a negative daily figure.
+            contextLine: <String>[
+              if (periodLeft <= 0)
+                t.daysLeftOnly(daysLeft)
+              else
+                t.daysLeftCycle(
+                  '${formatMoney(perDayLeft.roundToDouble())} ${currencyLabel(d.moneyCurrency, ar)}',
+                  daysLeft,
+                ),
+              // Another currency is named on its own, with its own figure: the
+              // two are never added, because there is no rate here to add them
+              // with.
+              for (final MapEntry<String, double> o in d.otherMoneyCurrencies)
+                '${currencyLabel(o.key, ar)} ${formatMoney(o.value)}',
+            ].join(' · '),
+            progressLabel: t.dayOfCycle(
+              math.min(d.daysElapsed, periodDays),
+              periodDays,
+            ),
+            progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
+            // The warning is about the period it sits on, not about the balance
+            // the card shows: spending out of money he already had is not an
+            // overrun. It speaks only when this period's spending is past this
+            // period's income, and it names that difference.
+            // The line speaks only when there is something real to compare
+            // against: income recorded in the period, or a budget set. Spending
+            // money is not a failure, and a man who has just started has no
+            // income to be over.
+            warningLine: d.overrunSpeaks
+                ? (d.income <= 0
+                      // Nothing recorded as income is not a share of zero.
+                      ? t.overNoIncome(
+                          '${formatMoney(d.spent - d.income)} ${t.currency}',
+                        )
+                      : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
+                : null,
+            cells: <MapEntry<String, String>>[
+              MapEntry<String, String>(t.income, formatMoney(d.income)),
+              MapEntry<String, String>(t.spent, formatMoney(d.spent)),
+            ],
+            negative: false,
           ),
-          progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
-          // The warning is about the period it sits on, not about the balance
-          // the card shows: spending out of money he already had is not an
-          // overrun. It speaks only when this period's spending is past this
-          // period's income, and it names that difference.
-          // The line speaks only when there is something real to compare
-          // against: income recorded in the period, or a budget set. Spending
-          // money is not a failure, and a man who has just started has no
-          // income to be over.
-          warningLine: d.overrunSpeaks
-              ? (d.income <= 0
-                    // Nothing recorded as income is not a share of zero.
-                    ? t.overNoIncome(
-                        '${formatMoney(d.spent - d.income)} ${t.currency}',
-                      )
-                    : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${t.currency}')}')
-              : null,
-          cells: <MapEntry<String, String>>[
-            MapEntry<String, String>(t.income, formatMoney(d.income)),
-            MapEntry<String, String>(t.spent, formatMoney(d.spent)),
-          ],
-          negative: false,
-        ),
         const SizedBox(height: 4),
         _Actions(
           labels: <String>[t.expense, t.incomeOne, t.transfer, t.budgets],
@@ -498,60 +505,61 @@ class HomeScreenB extends StatelessWidget {
             p.bright ? kActionBudgetLight : const Color(0xFF3FA9C9),
           ],
         ),
-        CanvasSection(
-          label: t.whereItWent,
-          trailing: t.activity,
-          onTrailing: onOpenActivity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (ring.isEmpty)
-                FadeIn(
-                  child: Text(
-                    t.noSpendingYet,
-                    style: MoneyText.base(
-                      p,
-                      size: 12.5,
-                      color: p.ink3,
-                      height: 1.4,
-                      tracking: 0,
+        if (d.accounts.isNotEmpty)
+          CanvasSection(
+            label: t.whereItWent,
+            trailing: t.activity,
+            onTrailing: onOpenActivity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (ring.isEmpty)
+                  FadeIn(
+                    child: Text(
+                      t.noSpendingYet,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        color: p.ink3,
+                        height: 1.4,
+                        tracking: 0,
+                      ),
+                    ),
+                  )
+                else ...<Widget>[
+                  // The floating + lives over this corner of the screen. The bar
+                  // stops short of it so no segment is ever hidden behind a
+                  // button.
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: 78),
+                    child: CategoryBar(
+                      values: ring
+                          .map((MapEntry<String, double> e) => e.value)
+                          .toList(),
+                      total: ringTotal,
+                      colors: <Color>[
+                        for (final MapEntry<String, double> e in ring)
+                          categoryColor(e.key),
+                      ],
                     ),
                   ),
-                )
-              else ...<Widget>[
-                // The floating + lives over this corner of the screen. The bar
-                // stops short of it so no segment is ever hidden behind a
-                // button.
-                Padding(
-                  padding: EdgeInsetsDirectional.only(end: 78),
-                  child: CategoryBar(
-                    values: ring
-                        .map((MapEntry<String, double> e) => e.value)
-                        .toList(),
-                    total: ringTotal,
-                    colors: <Color>[
-                      for (final MapEntry<String, double> e in ring)
-                        categoryColor(e.key),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                for (int i = 0; i < ring.length; i++)
-                  CategoryShareRow(
-                    name: d.categoryOf(ring[i].key)?.name(ar) ?? t.otherLabel,
-                    value: ring[i].value,
-                    share: ringTotal <= 0 ? 0 : ring[i].value / ringTotal,
-                    color: categoryColor(ring[i].key),
-                    icon: categoryIcon(
-                      d.categoryOf(ring[i].key)?.icon ?? ring[i].key,
-                      categoryId: ring[i].key,
+                  const SizedBox(height: 14),
+                  for (int i = 0; i < ring.length; i++)
+                    CategoryShareRow(
+                      name: d.categoryOf(ring[i].key)?.name(ar) ?? t.otherLabel,
+                      value: ring[i].value,
+                      share: ringTotal <= 0 ? 0 : ring[i].value / ringTotal,
+                      color: categoryColor(ring[i].key),
+                      icon: categoryIcon(
+                        d.categoryOf(ring[i].key)?.icon ?? ring[i].key,
+                        categoryId: ring[i].key,
+                      ),
+                      showTop: i > 0,
                     ),
-                    showTop: i > 0,
-                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
         // Insights only says something it actually knows. A comparison needs a
         // prior period to compare against, and a savings rate needs income; a
         // bare dash in either place reads as a broken screen, so the cell is
