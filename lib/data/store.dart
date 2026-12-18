@@ -1463,6 +1463,12 @@ class MoneyStore extends ChangeNotifier {
             // two rows, and dropping one loses money he spent.
             data.currencyOfAccount(x.accountId) ==
                 data.currencyOfAccount(e.accountId) &&
+            // And when both rows name an account, it has to be the same one:
+            // the web app keys its own import on the account for this reason.
+            // A row with no account yet is still matched by its money.
+            (x.accountId.isEmpty ||
+                e.accountId.isEmpty ||
+                x.accountId == e.accountId) &&
             x.merchant.trim().toLowerCase() == e.merchant.trim().toLowerCase(),
       );
       if (there) continue;

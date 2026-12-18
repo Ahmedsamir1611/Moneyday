@@ -85,6 +85,45 @@ void main() {
     expect(store.isBillPaid(store.data.bills.first, '2026-12'), isTrue);
   });
 
+  test('the same money in two accounts is two payments', () async {
+    // The web app keys its own CSV import on the account, and this did not:
+    // two pound payments of 60 at the same shop on the same day, one from each
+    // account, are two rows - one was being dropped as a duplicate.
+    final MoneyStore store = await _store(
+      _data(
+        entries: <Entry>[
+          Entry(
+            id: 'e-1',
+            date: '2026-12-20',
+            amount: 60,
+            type: 'out',
+            accountId: 'egp',
+            merchant: 'iCloud',
+            month: '2026-12',
+          ),
+        ],
+      ),
+    );
+    // A second pound account, so the currency check cannot be what saves it.
+    store.data.accounts.add(
+      Account(id: 'egp2', name: 'Cash', opening: 500, currency: 'EGP'),
+    );
+    store.pendingEntries.add(
+      Entry(
+        id: 'p-1',
+        date: '2026-12-20',
+        amount: 60,
+        type: 'out',
+        accountId: 'egp2',
+        merchant: 'iCloud',
+        month: '2026-12',
+      ),
+    );
+    final int landed = await store.importPending();
+    expect(landed, 1, reason: 'a payment from another account is its own row');
+    expect(store.data.entries.length, 2);
+  });
+
   test('two currencies of the same payment are not one duplicate', () async {
     final MoneyData d = _data(
       entries: <Entry>[
