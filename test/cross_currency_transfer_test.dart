@@ -42,6 +42,8 @@ Entry _crossCurrencyTransfer() => Entry(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  _automationRule();
+
   test('200 pounds does not arrive as 200 dollars', () {
     final MoneyData d = _data(entries: <Entry>[_crossCurrencyTransfer()]);
     final Account usd = d.accounts.firstWhere((Account a) => a.id == 'usd');
@@ -98,6 +100,27 @@ void main() {
     expect(
       d.transferTargets('cib').any((Account a) => a.currency == 'USD'),
       isFalse,
+    );
+  });
+}
+
+/// The same invariant, arriving by another door: a bank message is written in
+/// one currency, so the account it is filed into has to be in that currency.
+void _automationRule() {
+  test('a pound message is filed into a pound account, never a dollar one', () {
+    final MoneyData d = _data();
+    expect(
+      d.accountsInCurrency('EGP').map((Account a) => a.name).toList(),
+      <String>['CIB', 'Cash'],
+    );
+    expect(
+      d.accountsInCurrency('USD').map((Account a) => a.name).toList(),
+      <String>['Dollar account'],
+    );
+    expect(
+      d.accountsInCurrency('').length,
+      3,
+      reason: 'a message with no currency does not restrict the list',
     );
   });
 }

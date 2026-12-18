@@ -1042,6 +1042,17 @@ class MoneyData {
     return out;
   }
 
+  /// The accounts that hold [currency], the default currency included.
+  ///
+  /// A bank message is written in one currency, so the account it is filed into
+  /// has to be in that currency: a CIB message is pounds, and filing it into a
+  /// dollar account would put a pound figure in a dollar balance - the same
+  /// corruption as a transfer across two currencies, arriving by another door.
+  List<Account> accountsInCurrency(String currency) => <Account>[
+    for (final Account a in accounts)
+      if (currency.isEmpty || currencyOfAccount(a.id) == currency) a,
+  ];
+
   /// The accounts a transfer from [fromAccountId] can reach.
   ///
   /// A transfer moves one number from one account to another and this app holds

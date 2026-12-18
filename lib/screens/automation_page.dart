@@ -1397,7 +1397,11 @@ class _AutomationPageState extends State<_AutomationPage> {
   /// saying anything - the button looked dead. Every failure now ends in a line
   /// on the screen.
   Future<void> _linkAndAdd(Palette p, MoneyStrings t, HeldSms h) async {
-    final List<Account> accounts = widget.store.data.accounts;
+    // The message carries its currency, so only an account in that currency can
+    // hold it. Without this a CIB message - pounds - could be filed into a
+    // dollar account at the same number.
+    final List<Account> accounts =
+        widget.store.data.accountsInCurrency(h.currency);
     if (accounts.isEmpty) {
       widget.store.showToast(t.autoLinkNoAccount);
       return;
