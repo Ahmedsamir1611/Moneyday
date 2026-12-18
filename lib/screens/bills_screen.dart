@@ -145,13 +145,23 @@ class _BillsScreenState extends State<BillsScreen> {
     final List<Bill> sorted = List<Bill>.of(d.bills)
       ..sort((Bill a, Bill b) => a.day.compareTo(b.day));
     final List<Bill> active = sorted.where((Bill b) => !off(b)).toList();
-    final double total = active.fold<double>(
-      0,
-      (double a, Bill b) => a + b.amount,
+    // One currency at a time. A bill takes the currency of the account it is
+    // filed against, so a list can hold two - and the two are never added: the
+    // total is the money's own currency, and the rest is named below it.
+    final Map<String, double> byCur = d.billsByCurrency(active);
+    final Map<String, double> subsByCur = d.billsByCurrency(
+      active.where((Bill b) => b.sub),
     );
-    final double subs = active
-        .where((Bill b) => b.sub)
-        .fold<double>(0, (double a, Bill b) => a + b.amount);
+    final double total = byCur[d.moneyCurrency] ?? 0;
+    final double subs = subsByCur[d.moneyCurrency] ?? 0;
+    final List<MapEntry<String, double>> otherCurBills =
+        <MapEntry<String, double>>[
+          for (final MapEntry<String, double> e in byCur.entries)
+            if (e.key != d.moneyCurrency && e.value > 0.0001) e,
+        ]..sort(
+          (MapEntry<String, double> a, MapEntry<String, double> b) =>
+              b.value.compareTo(a.value),
+        );
     final int paidCount = active
         .where((Bill b) => widget.store.isBillPaid(b, _month))
         .length;
@@ -183,13 +193,36 @@ class _BillsScreenState extends State<BillsScreen> {
         _BillsHero(
           label: t.billsThisMonth,
           value: formatMoney(total),
-          currency: t.currency,
+          // The currency these bills are actually in: a bill on a dollar
+          // account used to be labelled in pounds.
+          currency: currencyLabel(d.moneyCurrency, ar),
           paidLine:
               '${t.paidCount} $paidCount ${ar ? 'من' : 'of'} ${active.length}',
           subsLabel: t.subsTotal,
-          subsValue: '${formatMoney(subs)} ${t.currency}',
+          subsValue:
+              '${formatMoney(subs)} ${currencyLabel(d.moneyCurrency, ar)}',
           ar: ar,
         ),
+        // Bills in another currency are named rather than added in or left out.
+        if (otherCurBills.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, 8),
+            child: Text(
+              t.billsOtherCurrency(
+                <String>[
+                  for (final MapEntry<String, double> o in otherCurBills)
+                    '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
+                ].join(' · '),
+              ),
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                color: p.ink3,
+                height: 1.35,
+                tracking: 0,
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, 8, Space.page, 0),
           child: Text(
@@ -250,6 +283,8 @@ class _BillsScreenState extends State<BillsScreen> {
                     off: off(b),
                     paid: widget.store.isBillPaid(b, _month),
                     account: d.accountName(b.accountId),
+                    billCurrency: d.currencyOfBill(b),
+                    mainCurrency: d.moneyCurrency,
                     ar: ar,
                     t: t,
                     p: p,
@@ -421,6 +456,8 @@ class _BillLine extends StatelessWidget {
     required this.off,
     required this.paid,
     required this.account,
+    required this.billCurrency,
+    required this.mainCurrency,
     required this.ar,
     required this.t,
     required this.p,
@@ -435,6 +472,11 @@ class _BillLine extends StatelessWidget {
   final bool off;
   final bool paid;
   final String? account;
+
+  /// The currency this bill's amount is in, and the one the total above it is
+  /// in. The row prints its own only when the two differ.
+  final String billCurrency;
+  final String mainCurrency;
   final bool ar;
   final MoneyStrings t;
   final Palette p;
@@ -525,7 +567,11 @@ class _BillLine extends StatelessWidget {
           Directionality(
             textDirection: TextDirection.ltr,
             child: Text(
-              formatMoney(bill.amount),
+              // A row in another currency says so: a bare "60" under a total
+              // in pounds reads as sixty pounds.
+              billCurrency == mainCurrency
+                  ? formatMoney(bill.amount)
+                  : '${formatMoney(bill.amount)} ${currencyLabel(billCurrency, ar)}',
               style: MoneyText.base(
                 p,
                 size: 13.5,
@@ -1676,6 +1722,14 @@ class _PaySheetState extends State<_PaySheet> {
   List<Entry> get _payments =>
       widget.store.billPayments(widget.bill, widget.month);
 
+  /// The currency of the money this sheet is moving: the account it will be
+  /// paid from, which the sheet has already limited to the bill's own
+  /// currency. The field, the paid rows and the delete question all say it -
+  /// a bill on a dollar wallet used to say pounds in all three places.
+  String get _payCurrency => _accountId.isEmpty
+      ? widget.store.data.currencyOfBill(widget.bill)
+      : widget.store.data.currencyOfAccount(_accountId);
+
   Future<void> _record() async {
     final double? amount = double.tryParse(
       _amount.text.trim().replaceAll(',', ''),
@@ -1808,7 +1862,7 @@ class _PaySheetState extends State<_PaySheet> {
                             child: Directionality(
                               textDirection: TextDirection.ltr,
                               child: Text(
-                                '${formatMoney(e.amount)} ${t.currency}',
+                                '${formatMoney(e.amount)} ${currencyLabel(_payCurrency, ar)}',
                                 style: MoneyText.base(
                                   p,
                                   size: 13,
@@ -1840,7 +1894,7 @@ class _PaySheetState extends State<_PaySheet> {
                 if (_confirmDelete) ...<Widget>[
                   Text(
                     t.deletePaymentQ(
-                      '${formatMoney(payments.first.amount)} ${t.currency}',
+                      '${formatMoney(payments.first.amount)} ${currencyLabel(_payCurrency, ar)}',
                       widget.bill.name,
                       payments.first.date,
                     ),
@@ -1876,10 +1930,11 @@ class _PaySheetState extends State<_PaySheet> {
                 ),
               ] else ...<Widget>[
                 // The unit, because the card behind this sheet says "500 EGP"
-                // and this field said "500".
+                // and this field said "500". It is the account's currency, not
+                // a fixed one.
                 _field(
                   p,
-                  '${t.payAmountLabel} (${t.currency})',
+                  '${t.payAmountLabel} (${currencyLabel(_payCurrency, ar)})',
                   _amount,
                   const TextInputType.numberWithOptions(decimal: true),
                   '0',

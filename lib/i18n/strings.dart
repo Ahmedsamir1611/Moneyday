@@ -1461,6 +1461,12 @@ class MoneyStrings {
       ? 'فيه كمان $figures اتصرفوا الشهر ده في فئات ليها ميزانية، ومش محسوبين فيها.'
       : 'Another $figures was spent this month in budgeted categories, and is not counted in the budget.';
 
+  /// The bills total counts one currency. Bills filed against an account in
+  /// another one are named here, never added to it and never dropped.
+  String billsOtherCurrency(String figures) => ar
+      ? 'فيه كمان $figures فواتير بعملة تانية، ومش محسوبين في الإجمالي.'
+      : 'Another $figures of bills is in another currency, and is not counted in the total.';
+
   String plusSpent(String figure) =>
       ar ? 'وكمان $figure' : 'plus $figure';
 

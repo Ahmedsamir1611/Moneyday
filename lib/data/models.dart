@@ -1125,6 +1125,18 @@ class MoneyData {
   String currencyOfBill(Bill b) =>
       b.accountId.isEmpty ? moneyCurrency : currencyOfAccount(b.accountId);
 
+  /// Bills summed by the currency their own account is in. A bill has no
+  /// currency of its own and takes its account's, so a list can hold two
+  /// currencies - and two are never added, because there is no rate here.
+  Map<String, double> billsByCurrency(Iterable<Bill> bills) {
+    final Map<String, double> out = <String, double>{};
+    for (final Bill b in bills) {
+      final String cur = currencyOfBill(b);
+      out[cur] = (out[cur] ?? 0) + b.amount;
+    }
+    return out;
+  }
+
   /// The accounts a bill can be paid from: those in its own currency.
   List<Account> accountsForBill(Bill b) => accountsInCurrency(currencyOfBill(b));
 
