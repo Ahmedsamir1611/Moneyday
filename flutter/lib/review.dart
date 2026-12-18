@@ -124,6 +124,11 @@ bool reviewNoTour = false;
 /// has already seen it, so both locales can be captured.
 bool reviewOnboard = false;
 
+/// Review hook: `?manycur=1` seeds eight accounts in eight currencies, so the
+/// currency breakdown can be looked at with more slices than a person is
+/// likely to have rather than with the two the sample data carries.
+bool reviewManyCurrencies = false;
+
 /// Review hook: `?ladder=1` draws the small-type ladder: three strings that
 /// have been misread at small sizes, set at nine sizes in the app's own
 /// face and weights, so the Arabic floor can be measured rather than guessed.

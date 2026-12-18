@@ -116,6 +116,7 @@ Future<void> main() async {
   reviewMultiCurrency = q['multicur'] == '1';
   reviewSignedOut = q['signedout'] == '1';
   reviewLadder = q['ladder'] == '1';
+  reviewManyCurrencies = q['manycur'] == '1';
   runApp(
     MoneydayApp(
       palette: (q['theme'] ?? savedTheme) == 'light'
@@ -353,6 +354,29 @@ class _MoneydayAppState extends State<MoneydayApp>
             target: 9000,
           ),
         );
+      }
+      if (reviewManyCurrencies) {
+        const List<List<String>> extra = <List<String>>[
+          <String>['HSBC London', 'USD', '1200'],
+          <String>['BNP Paris', 'EUR', '860'],
+          <String>['Barclays UK', 'GBP', '540'],
+          <String>['Al Rajhi', 'SAR', '2100'],
+          <String>['Emirates NBD', 'AED', '900'],
+          <String>['Kuwait Finance', 'KWD', '120'],
+          <String>['QNB Qatar', 'QAR', '700'],
+          <String>['Ziraat', 'TRY', '4000'],
+        ];
+        for (final List<String> e in extra) {
+          _store.data.accounts.add(
+            Account(
+              id: _store.nextAccountId(),
+              name: e[0],
+              kind: 'bank',
+              opening: double.parse(e[2]),
+              currency: e[1],
+            ),
+          );
+        }
       }
       if (reviewMultiCurrency) {
         _store.data.accounts.add(
