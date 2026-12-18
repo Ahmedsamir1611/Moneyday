@@ -379,6 +379,7 @@ class MoneyStore extends ChangeNotifier {
       decoded,
       settingsChanged: settingsChanged,
       removedBudgets: budgetsRemoved,
+      removedCategories: removedCategories,
     );
     // The period he is looking at belongs to the screen, not to the payload. A
     // re-read that reset it to today's period would throw him out of the month
@@ -806,6 +807,10 @@ class MoneyStore extends ChangeNotifier {
       ar: ar,
     );
     if (sender.isNotEmpty && !b.accepts(sender)) b.senders.add(sender);
+    // A bank added before the phone has the SMS permission starts switched off.
+    // It used to start on, so the page said at once that it reads his bank
+    // messages and that it cannot - and only one of those was true.
+    if (!SmsInbox.granted) b.sms = false;
     await saveAuto();
     return b;
   }
@@ -1332,6 +1337,7 @@ class MoneyStore extends ChangeNotifier {
     if (budget != 0) data.budgets[into] = (data.budgets[into] ?? 0) + budget;
     data.budgets.remove(id);
     data.categories.removeAt(i);
+    removedCategories.add(id);
     await persist();
     return moved;
   }
@@ -1630,6 +1636,11 @@ class MoneyStore extends ChangeNotifier {
   /// here any more is not. Without this the write guard would block his own
   /// deletes, which would be worse than the bug it fixes.
   final Map<String, Set<String>> removedRows = <String, Set<String>>{};
+
+  /// Categories he deleted on this device and the account has not been told
+  /// about yet. Carried as its own list, because the merge keeps the account's
+  /// categories as the base and would otherwise bring a deleted one back.
+  final Set<String> removedCategories = <String>{};
 
   /// Rows he made on this device since the account was last written. Only these
   /// are additions the save may carry: everything else on the phone is a cache.
@@ -3127,15 +3138,23 @@ class MoneyStore extends ChangeNotifier {
     }
     if (cat.isEmpty) cat = categoryForName(merchant);
     final DateTime n = DateTime.now();
+    // A payment is dated the day it is paid. Marking a bill paid used to write
+    // the expense on whatever date the sheet carried - often the first of a
+    // month that had already passed - so a past day's balance moved while he
+    // watched, and today's moved with it. The bill keeps its own due date; the
+    // money moves on the day he says it moved.
+    final String today =
+        '${n.year.toString().padLeft(4, '0')}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+    final String paidOn = date.compareTo(today) < 0 ? today : date;
     final Entry entry = Entry(
       id: nextEntryId(),
-      date: date,
+      date: paidOn,
       amount: amount,
       type: 'out',
       categoryId: cat,
       accountId: accountId,
       merchant: merchant,
-      month: date.length >= 7 ? date.substring(0, 7) : '',
+      month: paidOn.length >= 7 ? paidOn.substring(0, 7) : '',
       time:
           '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
       billId: bill.id,
@@ -3320,10 +3339,22 @@ class MoneyStore extends ChangeNotifier {
     return true;
   }
 
+  /// Categories, in whichever shape the document holds them: this app's
+  /// objects, or the web app's arrays. Reading only objects made a document
+  /// whose categories are arrays yield nothing, and the app then fell back to
+  /// its own tree - which is how a real set of categories disappeared.
   static List<Category> _categoriesOrTree(dynamic raw) {
-    final List<Category> got = raw is List
-        ? raw.whereType<Map<String, dynamic>>().map(Category.fromJson).toList()
-        : <Category>[];
+    final List<Category> got = <Category>[];
+    if (raw is List) {
+      for (final dynamic row in raw) {
+        if (row is Map) {
+          got.add(Category.fromJson(Map<String, dynamic>.from(row)));
+        } else if (row is List) {
+          final Category? c = Category.fromRow(row);
+          if (c != null) got.add(c);
+        }
+      }
+    }
     return got.isEmpty ? treeCategories() : got;
   }
 

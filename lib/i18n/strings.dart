@@ -1425,6 +1425,12 @@ class MoneyStrings {
       : 'Opening balance plus everything you log gives the current balance.';
   String get openingBalance => ar ? 'الرصيد الافتتاحي' : 'Opening balance';
   String get addAccount => ar ? 'أضف حساب' : 'Add account';
+  String get autoSwitchWaitsPermission => ar
+      ? 'المفتاح ده بيتفتح لما تسمح للتطبيق يقرأ رسايل البنك.'
+      : 'This switch turns on once you allow the app to read your bank messages.';
+  String get autoNeedsPermissionFirst => ar
+      ? 'القراءة محتاجة إذن رسايل البنك الأول.'
+      : 'Reading needs the bank-message permission first.';
   String get transferNeedsSecond => ar
       ? 'التحويل محتاج حساب تاني. ضيف حساب الأول وبعدين حوّل بينهم.'
       : 'A transfer needs a second account. Add one first, then move money between them.';

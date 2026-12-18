@@ -147,7 +147,7 @@ void main() {
 
   test('deleting a category he asked to delete is not blocked', () {
     final Map<String, dynamic> remote = hisAccount();
-    final Map<String, dynamic> merged = mergePayload(
+    final Map<String, dynamic> before = mergePayload(
       <String, dynamic>{
         'categories': <dynamic>[
           <String, dynamic>{'id': 'bills', 'en': 'Bills', 'ar': 'فواتير'},
@@ -155,8 +155,23 @@ void main() {
       },
       remote,
     );
-    expect((merged['categories'] as List<dynamic>).length, 1,
-        reason: 'categories belong to the device now, so his delete lands');
+    // The account's categories are the base now, so the delete travels as its
+    // own list rather than as "whatever the device happens to hold".
+    final Map<String, dynamic> merged = mergePayload(
+      <String, dynamic>{
+        'categories': <dynamic>[
+          <String, dynamic>{'id': 'bills', 'en': 'Bills', 'ar': 'فواتير'},
+        ],
+      },
+      remote,
+      removedCategories: <String>{'bills'},
+    );
+    final List<dynamic> cats = merged['categories'] as List<dynamic>;
+    expect(cats.length, (before['categories'] as List<dynamic>).length - 1,
+        reason: 'the one he deleted is gone, the rest are kept');
+    for (final dynamic c in cats) {
+      expect('${(c as Map<String, dynamic>)['id']}', isNot('bills'));
+    }
     expect(shrinkRefusal(merged, remote), isNull);
   });
 

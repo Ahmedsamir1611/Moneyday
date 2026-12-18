@@ -98,4 +98,27 @@ void main() {
     expect(head.key, 'EGP', reason: 'not the display currency');
     expect(head.value, 11500, reason: 'never a zero headline while money exists');
   });
+
+  test('one EGP account under a USD display reads 11,850 EGP, never 0 USD', () {
+    // His exact case: one CIB account holding 11,850 EGP, nothing in USD, the
+    // display currency set to USD. The headline must name the money it has.
+    final DateTime now = DateTime.now();
+    final MoneyData d = MoneyData(
+      settings: Settings(lang: 'en', currency: 'USD', monthStart: 25),
+      accounts: <Account>[
+        Account(id: 'cib', name: 'CIB', kind: 'bank', currency: 'EGP', opening: 11850),
+      ],
+      categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[],
+      month: periodKeyOf(now, 25),
+    );
+    final MapEntry<String, double> head = d.accountsHeadline;
+    expect(head.key, 'EGP');
+    expect(head.value, 11850);
+    expect(d.balanceByCurrency['USD'], isNull, reason: 'nothing is held in dollars');
+    expect(d.otherMoneyCurrencies, isEmpty, reason: 'one currency, one line');
+  });
 }
