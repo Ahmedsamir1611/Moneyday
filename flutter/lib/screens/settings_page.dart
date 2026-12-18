@@ -192,7 +192,7 @@ class _SettingsPageState extends State<_SettingsPage>
                 t.restoreNote,
                 style: MoneyText.base(
                   p,
-                  size: 12,
+                  size: 14,
                   w: FontWeight.w500,
                   color: p.ink3,
                   height: 1.45,
@@ -205,7 +205,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   t.restoreNone,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 14,
                     color: p.ink2,
                     height: 1.3,
                     tracking: 0,
@@ -239,7 +239,7 @@ class _SettingsPageState extends State<_SettingsPage>
                               textDirection: TextDirection.ltr,
                               style: MoneyText.base(
                                 p,
-                                size: 12,
+                                size: 13,
                                 w: FontWeight.w600,
                                 color: p.ink,
                                 height: 1.2,
@@ -316,7 +316,7 @@ class _SettingsPageState extends State<_SettingsPage>
                       t.csvImportHint,
                       style: MoneyText.base(
                         p,
-                        size: 11.5,
+                        size: 14,
                         color: p.ink3,
                         height: 1.4,
                         tracking: 0,
@@ -344,7 +344,7 @@ class _SettingsPageState extends State<_SettingsPage>
                       t.csvOrPaste,
                       style: MoneyText.base(
                         p,
-                        size: 10.5,
+                        size: 14,
                         color: p.ink3,
                         height: 1.3,
                         tracking: 0,
@@ -369,7 +369,7 @@ class _SettingsPageState extends State<_SettingsPage>
                         textAlignVertical: TextAlignVertical.top,
                         style: MoneyText.base(
                           p,
-                          size: 11,
+                          size: 14,
                           w: FontWeight.w500,
                           color: p.ink,
                           height: 1.3,
@@ -380,7 +380,7 @@ class _SettingsPageState extends State<_SettingsPage>
                           hintText: 'date,type,category,account,...',
                           hintStyle: MoneyText.base(
                             p,
-                            size: 11,
+                            size: 14,
                             color: p.ink3,
                             height: 1.3,
                             tracking: 0,
@@ -394,7 +394,7 @@ class _SettingsPageState extends State<_SettingsPage>
                         t.csvImportFound(scan!.ok, scan!.dup, scan!.errors),
                         style: MoneyText.base(
                           p,
-                          size: 11.5,
+                          size: 13,
                           w: FontWeight.w600,
                           color: p.ink2,
                           height: 1.3,
@@ -408,7 +408,7 @@ class _SettingsPageState extends State<_SettingsPage>
                         note,
                         style: MoneyText.base(
                           p,
-                          size: 11,
+                          size: 14,
                           w: FontWeight.w500,
                           color: p.ink3,
                           height: 1.3,
@@ -552,7 +552,7 @@ class _SettingsPageState extends State<_SettingsPage>
                     filename,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 14,
                       color: p.ink3,
                       height: 1.35,
                       tracking: 0,
@@ -563,7 +563,7 @@ class _SettingsPageState extends State<_SettingsPage>
                     t.csvFailedBody,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 14,
                       color: p.ink2,
                       height: 1.4,
                       tracking: 0,
@@ -634,7 +634,7 @@ class _SettingsPageState extends State<_SettingsPage>
           label,
           style: MoneyText.base(
             p,
-            size: 12.5,
+            size: 13,
             w: FontWeight.w700,
             color: solid ? Colors.white : p.ink2,
             height: 1.2,
@@ -781,7 +781,7 @@ class _SettingsPageState extends State<_SettingsPage>
                         t.autoAddedBody,
                         style: MoneyText.base(
                           p,
-                          size: 12,
+                          size: 14,
                           color: p.ink2,
                           height: 1.35,
                           tracking: 0,
@@ -936,7 +936,7 @@ class _SettingsPageState extends State<_SettingsPage>
             t.monthStartBody,
             style: MoneyText.base(
               p,
-              size: 11.5,
+              size: 14,
               color: p.ink3,
               height: 1.45,
               tracking: 0,
@@ -1000,7 +1000,7 @@ class _SettingsPageState extends State<_SettingsPage>
                           t.categoriesSub,
                           style: MoneyText.base(
                             p,
-                            size: 11,
+                            size: 14,
                             color: p.ink3,
                             height: 1.35,
                             tracking: 0,
@@ -1044,7 +1044,7 @@ class _SettingsPageState extends State<_SettingsPage>
                         t.savedSpaceLabel,
                         style: MoneyText.base(
                           p,
-                          size: 12.5,
+                          size: 14,
                           color: p.ink2,
                           height: 1.2,
                           tracking: 0,
@@ -1100,7 +1100,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   t.storageNote,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     color: p.ink3,
                     height: 1.45,
                     tracking: 0,
@@ -1122,7 +1122,7 @@ class _SettingsPageState extends State<_SettingsPage>
                           t.notSavedTitle,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 13,
                             w: FontWeight.w700,
                             color: p.neg,
                             height: 1.3,
@@ -1134,7 +1134,7 @@ class _SettingsPageState extends State<_SettingsPage>
                           t.notSavedBody,
                           style: MoneyText.base(
                             p,
-                            size: 11.5,
+                            size: 14,
                             color: p.ink2,
                             height: 1.4,
                             tracking: 0,
@@ -1164,7 +1164,7 @@ class _SettingsPageState extends State<_SettingsPage>
                     t.versionLabel,
                     style: MoneyText.base(
                       p,
-                      size: 12.5,
+                      size: 14,
                       color: p.ink2,
                       height: 1.2,
                       tracking: 0,
@@ -1253,7 +1253,7 @@ class _SettingsPageState extends State<_SettingsPage>
             appLock.on ? t.lockOnBody : t.lockOffBody,
             style: MoneyText.base(
               p,
-              size: 11.5,
+              size: 14,
               color: p.ink3,
               height: 1.45,
               tracking: 0,
@@ -1292,7 +1292,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   appLock.on ? t.lockChange : t.lockTurnOn,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w700,
                     color: p.ink2,
                     height: 1.2,
@@ -1314,7 +1314,7 @@ class _SettingsPageState extends State<_SettingsPage>
                       t.lockBioRow,
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 13,
                         w: FontWeight.w600,
                         height: 1.2,
                         tracking: 0,
@@ -1350,7 +1350,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   t.lockTurnOff,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w600,
                     color: p.neg,
                     height: 1.2,
@@ -1429,7 +1429,7 @@ class _SettingsPageState extends State<_SettingsPage>
                 body,
                 style: MoneyText.base(
                   p,
-                  size: 12.5,
+                  size: 14,
                   color: p.ink3,
                   height: 1.45,
                   tracking: 0,
@@ -1629,7 +1629,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   light ? t.lightLabel : t.darkLabel,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w700,
                     color: on ? p.accentText : p.ink2,
                     height: 1.2,
@@ -1707,7 +1707,7 @@ class _SettingsPageState extends State<_SettingsPage>
           label,
           style: MoneyText.base(
             p,
-            size: 12.5,
+            size: 13,
             w: FontWeight.w700,
             color: solid ? Colors.white : p.ink2,
             height: 1.2,
