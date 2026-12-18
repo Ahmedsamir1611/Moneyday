@@ -190,7 +190,17 @@ for (const a of actions) {
   if (a.goto) { await send('Page.navigate', { url: a.goto }); await sleep(7000); }
   if (a.wait) await sleep(a.wait);
   if (a.tapText) await tapText(a.tapText);
-  if (a.click) { await click(a.click); await sleep(700); }
+  // A click waits 700ms by default so the next action sees a settled screen.
+  // `settle` overrides it, which is the only way to photograph a transition
+  // between two frames rather than after it has finished.
+  if (a.click) { await click(a.click); await sleep(a.settle ?? 700); }
+  // Press and hold the button down without releasing, then shoot, so the
+  // pressed state itself can be seen.
+  if (a.hold) {
+    const [hx, hy, ms] = a.hold;
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: hx, y: hy, button: 'left', clickCount: 1 });
+    await sleep(ms ?? 80);
+  }
   if (a.triple) {
     const [x, y] = a.triple;
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
