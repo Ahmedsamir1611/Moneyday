@@ -39,6 +39,7 @@ OwnerVerdict ownerVerdict({
   required String stored,
   required String lastAddress,
   required String account,
+  bool hasDocument = false,
 }) {
   final String now = account.trim().toLowerCase();
   if (now.isEmpty) return OwnerVerdict.adopt;
@@ -50,5 +51,10 @@ OwnerVerdict ownerVerdict({
   if (last.isNotEmpty) {
     return last == now ? OwnerVerdict.same : OwnerVerdict.other;
   }
-  return OwnerVerdict.adopt;
+  // A document with nothing saying whose it is cannot be handed to whoever
+  // signs in next. That is exactly the device the old build produced: it signed
+  // out by removing the address and left the ledger where it was. The document
+  // is set aside, not adopted, and not deleted. Only a device holding nothing is
+  // adopted.
+  return hasDocument ? OwnerVerdict.other : OwnerVerdict.adopt;
 }

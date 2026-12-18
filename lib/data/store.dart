@@ -259,6 +259,7 @@ class MoneyStore extends ChangeNotifier {
       stored: owner,
       lastAddress: lastAddress,
       account: account,
+      hasDocument: allKeys.any((String k) => prefs.getString(k) != null),
     );
     if (verdict == OwnerVerdict.same) return null;
     if (verdict == OwnerVerdict.adopt) {
@@ -296,6 +297,7 @@ class MoneyStore extends ChangeNotifier {
     data = emptyData();
     _profileName = '';
     _profilePhone = '';
+    await prefs.remove(kProfile);
     loaded = false;
     demoPendingClear = false;
     demoCleared = false;

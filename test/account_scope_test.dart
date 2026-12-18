@@ -49,10 +49,26 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('which account the document belongs to', () {
-    test('no owner and no last address: it belongs to whoever is signing in', () {
+    test('a device holding nothing adopts whoever signs in', () {
       expect(
         ownerVerdict(stored: '', lastAddress: '', account: 'a@x.com'),
         OwnerVerdict.adopt,
+        reason: 'no document, nothing to protect',
+      );
+    });
+
+    test('a document with nothing saying whose it is is never adopted', () {
+      // The old build signed out by removing the address and leaving the
+      // ledger. On this build that device has a document and no owner, and
+      // handing it to the next account is the defect itself.
+      expect(
+        ownerVerdict(
+          stored: '',
+          lastAddress: '',
+          account: 'b@y.com',
+          hasDocument: true,
+        ),
+        OwnerVerdict.other,
       );
     });
 
@@ -156,6 +172,48 @@ void main() {
         isNotNull,
         reason: 'signing out does not throw the ledger away',
       );
+    });
+  });
+
+  group('the upgrade path that produced the defect on his phone', () {
+    test('an ownerless document is set aside, not given to the next account', () async {
+      // 1. A used the app and signed out on the OLD build: the email was
+      //    removed and the ledger stayed, with no owner recorded.
+      final MoneyStore s = await _deviceWith(_doc());
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(MoneyStore.kEmail), isNull);
+      expect(prefs.getString(kDocOwner), isNull);
+      expect(s.data.entries.length, 2, reason: 'the old build left the rows');
+
+      // 2. The device upgrades; nothing changes on disk.
+      // 3. B signs in.
+      s.accountEmail = 'b@y.com';
+      final String? err = await s.scopeDocumentToAccount();
+
+      expect(err, isNull);
+      expect(s.data.entries, isEmpty, reason: "A's rows never render for B");
+      expect(
+        s.localPayloadForAccount()['entries'],
+        isEmpty,
+        reason: "and never sync into B",
+      );
+      final String stashKey = prefs
+          .getKeys()
+          .firstWhere((String k) => k.startsWith(kStashPrefix), orElse: () => '');
+      expect(stashKey, isNotEmpty, reason: 'held, not deleted');
+      expect(prefs.getString(stashKey), contains('Carrefour'));
+      expect(prefs.getString(kDocOwner), 'b@y.com');
+    });
+
+    test('the device name and phone do not cross to the other account', () async {
+      final MoneyStore s = await _deviceWith(_doc());
+      await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+      s.accountEmail = 'b@y.com';
+      await s.scopeDocumentToAccount();
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(MoneyStore.kProfile), isNull);
+      expect(s.data.settings.name, isEmpty);
+      expect(s.data.settings.phone, isEmpty);
     });
   });
 }

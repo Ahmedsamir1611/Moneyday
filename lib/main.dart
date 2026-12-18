@@ -81,6 +81,11 @@ Future<void> main() async {
   reviewCats = int.tryParse(q['cats'] ?? '') ?? 0;
   reviewSignIn = q['signin'] == '1';
   reviewSettings = q['settings'] == '1';
+  // Review hooks for the account card: a real name and a verified badge, and
+  // the editor itself, so a capture can show the screen he is judging.
+  reviewProfileName = q['name'] ?? '';
+  reviewVerified = q['verified'] == '1';
+  reviewIdentity = q['identity'] == '1';
   reviewAccent = q['accent'] ?? '';
   reviewAutomation = q['automation'] == '1';
   reviewQueue = q['queue'] == '1';
@@ -253,6 +258,12 @@ class _MoneydayAppState extends State<MoneydayApp>
       }
       // Review hook: ?hero=over|left draws the Home hero for a design check.
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
+      if (reviewProfileName.isNotEmpty) {
+        _store.data.settings = _store.data.settings.copyWith(
+          name: reviewProfileName,
+        );
+      }
+      if (reviewVerified) _store.accountVerified = true;
       // Review hook: ?theme=light|dark, so a screen can be looked at in the
       // theme it will be seen in rather than only the harness default.
       if (rq['theme'] == 'light' || rq['theme'] == 'dark') {

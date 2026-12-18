@@ -23,6 +23,7 @@ import '../design/theme.dart';
 import 'lock_setup.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
+import '../review.dart';
 
 /// The gear's page. Laid out to be opened rather than filled in: what it looks
 /// like first, then where the data goes. Every row here does something.
@@ -88,6 +89,13 @@ class _SettingsPageState extends State<_SettingsPage>
   @override
   void initState() {
     super.initState();
+    if (reviewIdentity) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final Palette p = store.lightTheme ? Palette.light : Palette.dark;
+        _editIdentity(p, MoneyStrings(store.uiLang), store.data.settings);
+      });
+    }
     // Review hook: ?locksetup=1 opens the passcode sheet, and
     // `=confirm` / `=mismatch` walk it to its second entry.
     final String ls = Uri.base.queryParameters['locksetup'] ?? '';
@@ -641,7 +649,9 @@ class _SettingsPageState extends State<_SettingsPage>
     return AnimatedBuilder(
       animation: store,
       builder: (BuildContext ctx, Widget? _) {
-        final Palette palette = store.lightTheme ? Palette.light : Palette.dark;
+        final Palette palette = store.lightTheme
+            ? Palette.light
+            : Palette.dark;
         final MoneyStrings strings = MoneyStrings(store.uiLang);
         return Directionality(
           textDirection: strings.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -783,7 +793,6 @@ class _SettingsPageState extends State<_SettingsPage>
                 ),
               ),
             ),
-            const SizedBox(height: 22),
           ],
           const SizedBox(height: 22),
           Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
@@ -1400,6 +1409,34 @@ class _SettingsPageState extends State<_SettingsPage>
                   ),
                 ),
                 const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        store.accountEmail.isEmpty
+                            ? t.accountNone
+                            : store.accountEmail,
+                        textDirection: TextDirection.ltr,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          color: p.ink2,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                    if (store.accountVerified) ...<Widget>[
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.verified_rounded,
+                        size: 16,
+                        color: p.accentText,
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 14),
                 _field(p, t, name, t.profileNameLabel),
                 const SizedBox(height: 10),
                 _field(p, t, phone, t.profilePhoneLabel, numeric: true),
@@ -1489,7 +1526,10 @@ class _SettingsPageState extends State<_SettingsPage>
 
   Widget _accountCard(Palette p, MoneyStrings t) {
     final Settings s = store.data.settings;
-    final String name = s.name.trim();
+    final String name = (reviewProfileName.isNotEmpty
+            ? reviewProfileName
+            : s.name)
+        .trim();
     final String initials = name.isEmpty
         ? '?'
         : name
