@@ -44,6 +44,7 @@ void main() {
 
   _automationRule();
   _oneTotalPerCurrency();
+  _signAgrees();
 
   test('200 pounds does not arrive as 200 dollars', () {
     final MoneyData d = _data(entries: <Entry>[_crossCurrencyTransfer()]);
@@ -156,6 +157,63 @@ void _oneTotalPerCurrency() {
       d.otherMoneyCurrencies.map((MapEntry<String, double> e) => e.key).toList(),
       <String>['USD'],
       reason: 'the dollar balance is named on its own line, with its own code',
+    );
+  });
+}
+
+/// The negative dollar line had the same root as the two totals: one function
+/// counted a cross-currency arrival and the other did not, so the accounts list
+/// said +100 and the hero's line said -100 for the same account. They agree now.
+void _signAgrees() {
+  test('a foreign account that received a cross-currency transfer reads the same '
+      'on both surfaces', () {
+    final MoneyData d = MoneyData(
+      settings: Settings(monthStart: 1, currency: 'EGP'),
+      month: '2026-12',
+      accounts: <Account>[
+        Account(id: 'cib', name: 'CIB', opening: 12500, currency: 'EGP'),
+        Account(id: 'usd', name: 'Dollar account', opening: 0, currency: 'USD'),
+      ],
+      categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[
+        // 100 crossed from a pound account into the dollar one, and 100 dollars
+        // were spent from it.
+        Entry(
+          id: 't-1',
+          date: '2026-12-18',
+          amount: 100,
+          type: 'xfer',
+          accountId: 'cib',
+          toAccountId: 'usd',
+          month: '2026-12',
+        ),
+        Entry(
+          id: 'e-1',
+          date: '2026-12-18',
+          amount: 100,
+          type: 'out',
+          categoryId: 'food',
+          accountId: 'usd',
+          month: '2026-12',
+        ),
+      ],
+    );
+    final double? perAccount =
+        d.balanceOfAccount(d.accounts.firstWhere((Account a) => a.id == 'usd'));
+    final double perCurrency = d.balanceByCurrency['USD'] ?? 0;
+    expect(
+      perAccount,
+      perCurrency,
+      reason: 'the accounts list and the hero line read one number, not two',
+    );
+    expect(
+      perCurrency,
+      -100,
+      reason: 'the arrival is not counted, so only the spend shows: an '
+          'explainable state, not a number that disagrees with itself',
     );
   });
 }
