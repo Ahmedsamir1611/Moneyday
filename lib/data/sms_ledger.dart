@@ -151,7 +151,11 @@ class SmsLedger {
   /// One message's reading, keyed by its dedupe key, to the entry it became.
   /// A second message carrying the same transaction finds this and is
   /// collapsed into the entry rather than written twice.
-  final Map<String, int> written = <String, int>{};
+  ///
+  /// The value is the entry's id as text, because an id is a uuid now. A key
+  /// with an empty value means the message was booked and the entry is no
+  /// longer here: the message is still not news, so it is not booked again.
+  final Map<String, String> written = <String, String>{};
 
   /// How many messages collapsed into each entry, so the page can say a
   /// purchase arrived from two sources.
@@ -164,11 +168,11 @@ class SmsLedger {
 
   /// Reference number to the entry it became, so a message that carries a ref
   /// is matched on it before the looser date/amount/account shape.
-  final Map<String, int> refs = <String, int>{};
+  final Map<String, String> refs = <String, String>{};
 
   /// The reference each written entry came from, so a later message carrying a
   /// different reference is never mistaken for the same purchase.
-  final Map<int, String> refOf = <int, String>{};
+  final Map<String, String> refOf = <String, String>{};
 
   SmsSource? forSender(String address) {
     final String k = senderKey(address);
@@ -208,15 +212,15 @@ class SmsLedger {
     final dynamic ro = j['refOf'];
     if (ro is Map) {
       for (final MapEntry<dynamic, dynamic> e in ro.entries) {
-        final int? id = int.tryParse('${e.key}');
-        if (id != null) refOf[id] = '${e.value}';
+        final String id = '${e.key}'.trim();
+        if (id.isNotEmpty) refOf[id] = '${e.value}';
       }
     }
     final dynamic rf = j['refs'];
     if (rf is Map) {
       for (final MapEntry<dynamic, dynamic> e in rf.entries) {
-        final int? id = int.tryParse('${e.value}');
-        if (id != null) refs['${e.key}'] = id;
+        final String id = '${e.value}'.trim();
+        if (id.isNotEmpty) refs['${e.key}'] = id;
       }
     }
     final dynamic s = j['sources'];
@@ -234,8 +238,13 @@ class SmsLedger {
     final dynamic w = j['written'];
     if (w is Map) {
       for (final MapEntry<dynamic, dynamic> e in w.entries) {
-        final int? id = int.tryParse('${e.value}');
-        if (id != null) written['${e.key}'] = id;
+        // An id written by an older build is a number; it is kept as the text
+        // of that number, so it still matches the entry it named while those
+        // rows are on the device. Nothing is dropped here, and nothing is
+        // invented: an id that no longer names a row is dealt with where the
+        // rows are replaced, not here.
+        final String id = '${e.value}'.trim();
+        if (id.isNotEmpty) written['${e.key}'] = id;
       }
     }
     final dynamic c = j['collapsed'];

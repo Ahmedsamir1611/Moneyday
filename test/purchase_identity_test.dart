@@ -37,7 +37,7 @@ void main() {
     final MoneyStore s = await _store();
     s.data.entries.add(
       Entry(
-        id: 9001,
+        id: '9001',
         date: '2026-12-10',
         amount: 300,
         type: 'out',
@@ -73,7 +73,7 @@ void main() {
     // He types the same purchase himself, with no merchant.
     s.data.entries.add(
       Entry(
-        id: 9002,
+        id: '9002',
         date: '2026-12-10',
         amount: 300,
         type: 'out',

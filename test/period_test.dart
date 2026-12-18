@@ -50,7 +50,7 @@ void main() {
       settings: Settings(monthStart: 25),
       entries: <Entry>[
         Entry(
-            id: 1,
+            id: '1',
             date: '2026-01-24',
             amount: 100,
             type: 'out',
@@ -60,7 +60,7 @@ void main() {
             month: '2026-01',
             time: '10:00'),
         Entry(
-            id: 2,
+            id: '2',
             date: '2026-01-26',
             amount: 250,
             type: 'out',

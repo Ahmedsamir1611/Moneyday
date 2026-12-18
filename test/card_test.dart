@@ -16,7 +16,7 @@ MoneyData _data({required double limit, required List<Entry> entries, double ope
     );
 
 Entry _e(int id, String date, double amount, String type, {String account = 'card', String to = ''}) => Entry(
-    id: id, date: date, amount: amount, type: type, accountId: account, toAccountId: to, month: date.substring(0, 7));
+    id: '$id', date: date, amount: amount, type: type, accountId: account, toAccountId: to, month: date.substring(0, 7));
 
 void main() {
   test('a card owes what was spent on it, not a balance', () {

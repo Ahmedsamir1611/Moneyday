@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../design/tokens.dart';
 import '../review.dart';
 import 'account_scope.dart';
+import 'ids.dart';
 import 'api.dart';
 import 'csv.dart';
 import 'format.dart';
@@ -191,7 +192,7 @@ class MoneyStore extends ChangeNotifier {
       categories: treeCategories(),
       entries: <Entry>[
         Entry(
-          id: 1,
+          id: '1',
           date: '$m-10',
           amount: 10000,
           type: 'in',
@@ -202,7 +203,7 @@ class MoneyStore extends ChangeNotifier {
           time: '09:00',
         ),
         Entry(
-          id: 2,
+          id: '2',
           date: '$m-12',
           amount: spent,
           type: 'out',
@@ -1347,7 +1348,7 @@ class MoneyStore extends ChangeNotifier {
   /// misses one, names the category itself, or names a group heading returns
   /// -1 and changes nothing, so backing out halfway leaves the ledger as it
   /// was. Returns how many entries moved.
-  Future<int> reassignAndDelete(String id, Map<int, String> moves) async {
+  Future<int> reassignAndDelete(String id, Map<String, String> moves) async {
     categoriesDirty = true;
     final int i = data.categories.indexWhere((Category c) => c.id == id);
     if (i < 0) return -1;
@@ -1365,7 +1366,7 @@ class MoneyStore extends ChangeNotifier {
       );
       if (!ok) return -1;
     }
-    if (moves.keys.any((int k) => !using.any((Entry e) => e.id == k)))
+    if (moves.keys.any((String k) => !using.any((Entry e) => e.id == k)))
       return -1;
     for (int k = 0; k < data.entries.length; k++) {
       final Entry e = data.entries[k];
@@ -1852,7 +1853,7 @@ class MoneyStore extends ChangeNotifier {
 
   /// Add or replace an entry, and follow it to its month so the screen he
   /// lands on is the month he just wrote into.
-  Future<void> deleteEntry(int id) async {
+  Future<void> deleteEntry(String id) async {
     noteRemoval('entries', '$id');
     data.entries.removeWhere((Entry e) => e.id == id);
     notifyListeners();
@@ -1907,7 +1908,7 @@ class MoneyStore extends ChangeNotifier {
   /// account's copy, so it is written there, and if the write does not land the
   /// row returns and the screen says so rather than showing a balance it cannot
   /// stand behind.
-  Future<String?> deleteEntryEverywhere(int id) async {
+  Future<String?> deleteEntryEverywhere(String id) async {
     final int at = data.entries.indexWhere((Entry e) => e.id == id);
     if (at < 0) return null;
     noteRemoval('entries', '$id');
@@ -1934,7 +1935,7 @@ class MoneyStore extends ChangeNotifier {
   /// its own map of transaction key to entry id. A row it made is shaped
   /// exactly like one he typed, so nothing else could tell them apart.
   List<Entry> get autoWrittenEntries {
-    final Set<int> ids = sms.written.values.toSet();
+    final Set<String> ids = sms.written.values.toSet();
     final List<Entry> out = <Entry>[
       for (final Entry e in data.entries)
         if (ids.contains(e.id)) e,
@@ -1956,7 +1957,7 @@ class MoneyStore extends ChangeNotifier {
   /// Removes every row the automation wrote, in one write, on the account's
   /// copy as well as here.
   Future<int> removeAutoWrittenEntries() async {
-    final List<int> ids = autoWrittenEntries.map((Entry e) => e.id).toList();
+    final List<String> ids = autoWrittenEntries.map((Entry e) => e.id).toList();
     if (ids.isEmpty) return 0;
     await deleteEntriesEverywhere(ids);
     sms.written.clear();
@@ -1966,15 +1967,15 @@ class MoneyStore extends ChangeNotifier {
     return ids.length;
   }
 
-  Future<String?> deleteEntriesEverywhere(List<int> ids) async {
+  Future<String?> deleteEntriesEverywhere(List<String> ids) async {
     if (ids.isEmpty) return null;
-    final Set<int> going = ids.toSet();
+    final Set<String> going = ids.toSet();
     final List<Entry> removed = data.entries
         .where((Entry e) => going.contains(e.id))
         .toList();
     if (removed.isEmpty) return null;
-    for (final int id in going) {
-      noteRemoval('entries', '$id');
+    for (final String id in going) {
+      noteRemoval('entries', id);
     }
     data.entries.removeWhere((Entry e) => going.contains(e.id));
     notifyListeners();
@@ -1983,7 +1984,7 @@ class MoneyStore extends ChangeNotifier {
     final String? error = await removeFromAccount(
       'entries',
       null,
-      ids: going.map((int i) => '$i').toSet(),
+      ids: going,
     );
     if (error != null) {
       data.entries.addAll(removed);
@@ -2094,27 +2095,13 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
-  int nextEntryId() {
-    int max = 0;
-    for (final Entry e in data.entries) {
-      if (e.id > max) max = e.id;
-    }
-    // A row's id is not unique across the two shapes: an array row and an
-    // object row can carry the same number, and one can delete the other when
-    // they meet. So the account's own copy is counted too, in both shapes,
-    // whether or not this device parsed it - a new id can never collide with a
-    // row that exists in either.
-    final dynamic rows = _lastRemote['entries'];
-    if (rows is List) {
-      for (final dynamic row in rows) {
-        int id = 0;
-        if (row is List && row.isNotEmpty) id = int.tryParse('${row[0]}') ?? 0;
-        if (row is Map) id = int.tryParse('${row['id']}') ?? 0;
-        if (id > max) max = id;
-      }
-    }
-    return max + 1;
-  }
+  /// A new id for an entry.
+  ///
+  /// It used to be one more than the highest number on the device, which only
+  /// worked while every row was a number. A row now carries the id the phone
+  /// made for it before the network existed, so nothing has to be counted and
+  /// two phones cannot make the same one.
+  String nextEntryId() => newId();
 
   /// Add or replace an account, written through like the bills.
   Future<void> saveAccount(Account account, {bool namedByUser = false}) async {
@@ -2349,7 +2336,7 @@ class MoneyStore extends ChangeNotifier {
       // is still in the ledger. The mark on its own is not enough: a row a save
       // dropped, or one he deleted, leaves the mark behind, and the message
       // would then be refused for ever with nothing to show for it.
-      final int? wroteAs = sms.written[dk];
+      final String? wroteAs = sms.written[dk];
       final bool stillHere =
           wroteAs != null && data.entries.any((Entry e) => e.id == wroteAs);
       final bool dup =
@@ -2649,7 +2636,7 @@ class MoneyStore extends ChangeNotifier {
       // The same transaction twice - the bank's SMS and the wallet's - is one
       // entry, and the count says how many messages it came from.
       final String dk = smsTxKey(r);
-      final int? existingId = sms.written[dk];
+      final String? existingId = sms.written[dk];
       if (existingId != null &&
           data.entries.any((Entry e) => e.id == existingId)) {
         sms.collapsed[dk] = (sms.collapsed[dk] ?? 1) + 1;
@@ -2706,7 +2693,7 @@ class MoneyStore extends ChangeNotifier {
       // written a second time, and the automation remembers the row it found so
       // the next copy of that message collapses into it.
       final String ref = _smsRef(m.body);
-      final int? refId = ref.isEmpty ? null : sms.refs[ref];
+      final String? refId = ref.isEmpty ? null : sms.refs[ref];
       final Entry? twin =
           refId != null && data.entries.any((Entry e) => e.id == refId)
           ? data.entries.firstWhere((Entry e) => e.id == refId)
@@ -3166,11 +3153,11 @@ class MoneyStore extends ChangeNotifier {
   /// Un-paying is deleting the transaction, so the screen asks first and names
   /// the entry it is about to remove.
   Future<void> unpayBill(Bill bill, String month) async {
-    final Set<int> ids = billPayments(
+    final Set<String> ids = billPayments(
       bill,
       month,
     ).map((Entry e) => e.id).toSet();
-    for (final int id in ids) {
+    for (final String id in ids) {
       noteRemoval('entries', '$id');
     }
     data.entries.removeWhere((Entry e) => ids.contains(e.id));
@@ -3538,7 +3525,7 @@ MoneyData demoData() {
     categories: MoneyStore.treeCategories(),
     entries: <Entry>[
       Entry(
-        id: 108,
+        id: '108',
         date: '${d}14',
         amount: 24500,
         type: 'in',
@@ -3549,7 +3536,7 @@ MoneyData demoData() {
         time: '09:12',
       ),
       Entry(
-        id: 110,
+        id: '110',
         date: '${d}08',
         amount: 6500,
         type: 'in',
@@ -3560,7 +3547,7 @@ MoneyData demoData() {
         time: '16:20',
       ),
       Entry(
-        id: 109,
+        id: '109',
         date: '${d}06',
         amount: 1200,
         type: 'in',
@@ -3571,7 +3558,7 @@ MoneyData demoData() {
         time: '13:05',
       ),
       Entry(
-        id: 107,
+        id: '107',
         date: '${d}14',
         amount: 486.5,
         type: 'out',
@@ -3582,7 +3569,7 @@ MoneyData demoData() {
         time: '19:40',
       ),
       Entry(
-        id: 106,
+        id: '106',
         date: '${d}13',
         amount: 320,
         type: 'out',
@@ -3593,7 +3580,7 @@ MoneyData demoData() {
         time: '21:05',
       ),
       Entry(
-        id: 105,
+        id: '105',
         date: '${d}13',
         amount: 75,
         type: 'out',
@@ -3604,7 +3591,7 @@ MoneyData demoData() {
         time: '20:44',
       ),
       Entry(
-        id: 104,
+        id: '104',
         date: '${d}12',
         amount: 1250,
         type: 'out',
@@ -3615,7 +3602,7 @@ MoneyData demoData() {
         time: '11:02',
       ),
       Entry(
-        id: 103,
+        id: '103',
         date: '${d}11',
         amount: 189,
         type: 'out',
@@ -3626,7 +3613,7 @@ MoneyData demoData() {
         time: '17:20',
       ),
       Entry(
-        id: 102,
+        id: '102',
         date: '${d}10',
         amount: 640,
         type: 'out',
@@ -3637,7 +3624,7 @@ MoneyData demoData() {
         time: '18:31',
       ),
       Entry(
-        id: 101,
+        id: '101',
         date: '${d}09',
         amount: 210,
         type: 'out',
@@ -3650,7 +3637,7 @@ MoneyData demoData() {
       // The card: two spends, each due 55 days after its own date, and a
       // repayment that is money moved onto the card, never income.
       Entry(
-        id: 99,
+        id: '99',
         date: '${d}04',
         amount: 1250,
         type: 'out',
@@ -3661,7 +3648,7 @@ MoneyData demoData() {
         time: '12:30',
       ),
       Entry(
-        id: 98,
+        id: '98',
         date: '${d}08',
         amount: 640,
         type: 'out',
@@ -3672,7 +3659,7 @@ MoneyData demoData() {
         time: '20:10',
       ),
       Entry(
-        id: 97,
+        id: '97',
         date: '${d}13',
         amount: 1500,
         type: 'xfer',
@@ -3683,7 +3670,7 @@ MoneyData demoData() {
       ),
       // two earlier months, so the Analysis ranges have something to draw
       Entry(
-        id: 71,
+        id: '71',
         date: '${_prev(m, 1)}-03',
         amount: 24500,
         type: 'in',
@@ -3694,7 +3681,7 @@ MoneyData demoData() {
         time: '09:05',
       ),
       Entry(
-        id: 73,
+        id: '73',
         date: '${_prev(m, 1)}-10',
         amount: 5000,
         type: 'in',
@@ -3705,7 +3692,7 @@ MoneyData demoData() {
         time: '12:40',
       ),
       Entry(
-        id: 72,
+        id: '72',
         date: '${_prev(m, 1)}-20',
         amount: 3000,
         type: 'in',
@@ -3716,7 +3703,7 @@ MoneyData demoData() {
         time: '10:00',
       ),
       Entry(
-        id: 70,
+        id: '70',
         date: '${_prev(m, 1)}-04',
         amount: 9000,
         type: 'out',
@@ -3727,7 +3714,7 @@ MoneyData demoData() {
         time: '11:00',
       ),
       Entry(
-        id: 69,
+        id: '69',
         date: '${_prev(m, 1)}-09',
         amount: 3800,
         type: 'out',
@@ -3738,7 +3725,7 @@ MoneyData demoData() {
         time: '18:20',
       ),
       Entry(
-        id: 68,
+        id: '68',
         date: '${_prev(m, 1)}-16',
         amount: 2600,
         type: 'out',
@@ -3749,7 +3736,7 @@ MoneyData demoData() {
         time: '21:30',
       ),
       Entry(
-        id: 67,
+        id: '67',
         date: '${_prev(m, 1)}-21',
         amount: 1100,
         type: 'out',
@@ -3760,7 +3747,7 @@ MoneyData demoData() {
         time: '08:40',
       ),
       Entry(
-        id: 66,
+        id: '66',
         date: '${_prev(m, 1)}-26',
         amount: 1900,
         type: 'out',
@@ -3771,7 +3758,7 @@ MoneyData demoData() {
         time: '13:15',
       ),
       Entry(
-        id: 65,
+        id: '65',
         date: '${_prev(m, 2)}-02',
         amount: 24500,
         type: 'in',
@@ -3782,7 +3769,7 @@ MoneyData demoData() {
         time: '09:05',
       ),
       Entry(
-        id: 74,
+        id: '74',
         date: '${_prev(m, 2)}-11',
         amount: 4000,
         type: 'in',
@@ -3793,7 +3780,7 @@ MoneyData demoData() {
         time: '15:30',
       ),
       Entry(
-        id: 64,
+        id: '64',
         date: '${_prev(m, 2)}-04',
         amount: 9000,
         type: 'out',
@@ -3804,7 +3791,7 @@ MoneyData demoData() {
         time: '11:00',
       ),
       Entry(
-        id: 63,
+        id: '63',
         date: '${_prev(m, 2)}-08',
         amount: 4400,
         type: 'out',
@@ -3815,7 +3802,7 @@ MoneyData demoData() {
         time: '18:20',
       ),
       Entry(
-        id: 62,
+        id: '62',
         date: '${_prev(m, 2)}-15',
         amount: 2900,
         type: 'out',
@@ -3826,7 +3813,7 @@ MoneyData demoData() {
         time: '21:30',
       ),
       Entry(
-        id: 61,
+        id: '61',
         date: '${_prev(m, 2)}-20',
         amount: 1300,
         type: 'out',
@@ -3837,7 +3824,7 @@ MoneyData demoData() {
         time: '08:40',
       ),
       Entry(
-        id: 60,
+        id: '60',
         date: '${_prev(m, 2)}-24',
         amount: 600,
         type: 'out',

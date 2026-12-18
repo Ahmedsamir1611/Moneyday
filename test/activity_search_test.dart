@@ -46,7 +46,7 @@ Entry entry({
   String description = '',
   String toAccountId = '',
 }) => Entry(
-  id: 1,
+  id: '1',
   date: '20261218',
   amount: 120,
   type: type,

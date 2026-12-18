@@ -49,7 +49,7 @@ void main() {
     final MoneyStore store = await freshStore();
     await store.upsertBill(Bill(id: 'b5', name: 'Rent', amount: 3000, day: 1, categoryId: 'rent'));
     store.data.entries.add(Entry(
-      id: 1,
+      id: '1',
       date: '2026-12-16',
       amount: 3000,
       type: 'out',

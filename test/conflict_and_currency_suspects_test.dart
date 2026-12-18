@@ -26,7 +26,7 @@ Future<MoneyStore> _store() async {
 }
 
 Entry _e(int id, double amount) => Entry(
-  id: id,
+  id: '$id',
   date: '2026-12-10',
   amount: amount,
   type: 'out',
@@ -122,7 +122,7 @@ void main() {
     s.data.entries.add(_e(1, 100));
     s.data.entries.add(
       Entry(
-        id: 2,
+        id: '2',
         date: '2026-12-10',
         amount: 100,
         type: 'out',

@@ -31,7 +31,7 @@ MoneyData _fresh({double income = 0, Map<String, double> budgets = const <String
     bills: <Bill>[],
     entries: <Entry>[
       Entry(
-        id: 1,
+        id: '1',
         date: '${now.year}-${now.month.toString().padLeft(2, '0')}-01',
         type: 'out',
         amount: 150,
@@ -40,7 +40,7 @@ MoneyData _fresh({double income = 0, Map<String, double> budgets = const <String
       ),
       if (income > 0)
         Entry(
-          id: 2,
+          id: '2',
           date: '${now.year}-${now.month.toString().padLeft(2, '0')}-02',
           type: 'in',
           amount: income,

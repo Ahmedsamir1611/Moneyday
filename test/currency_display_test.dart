@@ -30,7 +30,7 @@ MoneyData _ledger({String displayCurrency = 'EGP', String accountCurrency = 'EGP
     bills: <Bill>[],
     entries: <Entry>[
       Entry(
-        id: 1,
+        id: '1',
         date: '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-01',
         type: 'out',
         amount: 500,

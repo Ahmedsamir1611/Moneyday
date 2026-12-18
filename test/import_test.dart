@@ -57,7 +57,7 @@ void main() {
     b.senders.add('19666');
     // The same money, typed by hand: the import must recognise it.
     s.data.entries.add(Entry(
-        id: 1, date: '2026-12-14', amount: 250, type: 'out', accountId: 'qnb', merchant: 'Spinneys'));
+        id: '1', date: '2026-12-14', amount: 250, type: 'out', accountId: 'qnb', merchant: 'Spinneys'));
 
     final List<ImportCandidate> found = s.scanImport(<SmsMessage>[
       msg('19666', 'QNB: Purchase of EGP 250.00 at SPINNEYS on 14/12/2026.'),

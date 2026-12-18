@@ -45,13 +45,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
   int _filter = 0; // 0 all, 1 out, 2 in, 3 xfer
 
   /// Rows ticked for a multi-delete. Empty means he is not selecting.
-  final Set<int> _selected = <int>{};
+  final Set<String> _selected = <String>{};
 
   /// Rows the ledger has already dropped, kept for the length of their exit
   /// animation and nothing more. They are copies held in memory: the list is
   /// built from the ledger, so if this map were never emptied the screen would
   /// still be right, it would only lose a fade.
-  final Map<int, Entry> _gone = <int, Entry>{};
+  final Map<String, Entry> _gone = <String, Entry>{};
 
   bool get _selecting => _selected.isNotEmpty;
 
@@ -372,7 +372,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           onTap: () async {
                             if (_selecting) {
                               setState(() {
-                                final int id = byDay[day]![i].id;
+                                final String id = byDay[day]![i].id;
                                 if (!_selected.remove(id)) _selected.add(id);
                               });
                               return;
@@ -596,7 +596,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   /// Deletes every ticked row in one write, and says what went.
   Future<void> _deleteSelected(Palette p, MoneyStrings t) async {
     final int count = _selected.length;
-    final List<int> ids = _selected.toList();
+    final List<String> ids = _selected.toList();
     // The rows as they looked a moment ago, so the exit has something to draw.
     // The delete below is what actually removes them; this is only a picture.
     final List<Entry> leaving = <Entry>[
@@ -617,11 +617,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   /// Lets the exit finish, then forgets the copies. A failure here leaves the
   /// ledger untouched and only costs the fade.
-  void _releaseGone(List<int> ids) {
+  void _releaseGone(List<String> ids) {
     Future<void>.delayed(const Duration(milliseconds: 260), () {
       if (!mounted) return;
       setState(() {
-        for (final int id in ids) {
+        for (final String id in ids) {
           _gone.remove(id);
         }
       });

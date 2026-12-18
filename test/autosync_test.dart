@@ -24,7 +24,7 @@ Future<MoneyStore> _signedIn() async {
 }
 
 Entry _entry(int id, double amount, {String date = '2026-12-02'}) => Entry(
-  id: id,
+  id: '$id',
   date: date,
   amount: amount,
   type: 'out',

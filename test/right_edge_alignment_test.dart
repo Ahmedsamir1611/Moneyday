@@ -41,7 +41,7 @@ MoneyData _data(DateTime now) {
     bills: <Bill>[Bill(id: 'b1', name: 'Internet', amount: 300, day: now.day)],
     entries: <Entry>[
       Entry(
-        id: 1,
+        id: '1',
         date: _ymd(now),
         amount: 800,
         type: 'out',
@@ -50,7 +50,7 @@ MoneyData _data(DateTime now) {
         month: month,
       ),
       Entry(
-        id: 2,
+        id: '2',
         date: _ymd(now),
         amount: 600,
         type: 'out',

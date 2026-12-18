@@ -54,7 +54,10 @@ class Entry {
         source: source,
       );
 
-  final int id;
+  /// The row's id. A uuid for a row this app made; a number as text for a row
+  /// the web app made before ids were uuids. Both are strings so nothing has to
+  /// know which kind it is holding.
+  final String id;
   final String date; // yyyy-MM-dd
   final double amount;
   final String type; // out | in | xfer
@@ -109,7 +112,7 @@ class Entry {
     final String mRaw = _str(j['m']);
     final bool legacyMonth = RegExp(r'^\d{4}-\d{2}$').hasMatch(mRaw);
     return Entry(
-      id: _num(j['id']).toInt(),
+      id: '${j['id'] ?? ''}'.trim(),
       date: date,
       amount: _num(j['a']).toDouble(),
       type: _str(j['t'], 'out'),
@@ -174,7 +177,7 @@ class Entry {
     final String to = r.length > 7 ? '${r[7] ?? ''}'.trim() : '';
     final String tagsRaw = r.length > 10 ? '${r[10]}' : '';
     return Entry(
-      id: _num(r[0]).toInt(),
+      id: '${r[0] ?? ''}'.trim(),
       date: date,
       amount: amount,
       type: type == 1 ? 'in' : (type == 2 ? 'xfer' : 'out'),

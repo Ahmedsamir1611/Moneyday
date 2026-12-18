@@ -26,7 +26,7 @@ MoneyData _data() => MoneyData(
   bills: <Bill>[],
   entries: <Entry>[
     Entry(
-      id: 1,
+      id: '1',
       date: '2026-11-26',
       amount: 100,
       type: 'out',
@@ -35,7 +35,7 @@ MoneyData _data() => MoneyData(
       month: '2026-11',
     ),
     Entry(
-      id: 2,
+      id: '2',
       date: '2026-12-10',
       amount: 250,
       type: 'out',

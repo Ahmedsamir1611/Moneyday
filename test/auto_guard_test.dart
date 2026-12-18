@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/automation.dart';
+import 'package:moneyday/data/ids.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/sms_inbox.dart';
 import 'package:moneyday/data/sms_ledger.dart';
@@ -76,7 +77,7 @@ void main() {
     // A row that is already his, in the app's own shape: same day, amount,
     // direction and account as the message below, different merchant.
     s.data.entries.add(Entry(
-      id: 9001,
+      id: '9001',
       date: '2026-12-17',
       amount: 300,
       type: 'out',
@@ -132,10 +133,12 @@ void main() {
     expect(s.autoWrittenEntries, isEmpty);
   });
 
-  test('a new id clears both shapes, including rows this device has not parsed', () async {
+  test('a new id collides with nothing, in either shape, parsed or not', () async {
     final MoneyStore s = await freshStore();
-    // His rows in the web's array shape, ids up to 71, and one object row at
-    // 90: the account's copy holds both, and a new id must clear both.
+    // His rows in the web's array shape, and one object row: the account's copy
+    // holds both, and a new id must clear both. It used to be one more than the
+    // highest number in either shape; a row now carries the id the phone made
+    // for it, so what matters is that it is one of ours and that it is new.
     s.applyAccountDocument(<String, dynamic>{
       'rev': 221,
       'data': <String, dynamic>{
@@ -145,7 +148,11 @@ void main() {
         ]),
       },
     });
-    expect(s.nextEntryId(), 91, reason: 'above the highest id in either shape');
+    final String made = s.nextEntryId();
+    expect(isUuid(made), isTrue, reason: 'an id this app made is a uuid');
+    expect(made, isNot('71'));
+    expect(made, isNot('90'));
+    expect(s.nextEntryId(), isNot(made), reason: 'two rows never share one');
   });
 
   test('two different references are two purchases, not one', () async {

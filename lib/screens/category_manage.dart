@@ -606,7 +606,7 @@ Future<void> _deleteSheet({
       )
       .toList();
   int at = 0;
-  final Map<int, String> moves = <int, String>{};
+  final Map<String, String> moves = <String, String>{};
   String picked = '';
   await showModalBottomSheet<void>(
     useSafeArea: true,
@@ -772,7 +772,7 @@ Future<void> _deleteSheet({
                     if (empty) {
                       final int n = await store.reassignAndDelete(
                         cat.id,
-                        <int, String>{},
+                        <String, String>{},
                       );
                       if (ctx.mounted) Navigator.of(ctx).pop();
                       if (n < 0) return;

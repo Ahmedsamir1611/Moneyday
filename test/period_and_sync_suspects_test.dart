@@ -71,7 +71,7 @@ void main() {
     MoneyStore.pushOverride = () async => 'Could not reach the account.';
     await s.upsertEntry(
       Entry(
-        id: 1,
+        id: '1',
         date: '2026-12-10',
         amount: 50,
         type: 'out',
@@ -99,7 +99,7 @@ void main() {
     MoneyStore.pushOverride = () async => null;
     await s.upsertEntry(
       Entry(
-        id: 7,
+        id: '7',
         date: '2026-12-10',
         amount: 33.33,
         type: 'out',

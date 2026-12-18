@@ -52,7 +52,7 @@ void main() {
     phone.accountToken = 'token';
     await phone.upsertEntry(
       Entry(
-        id: 900,
+        id: '900',
         date: '2026-12-17',
         amount: 88.5,
         type: 'out',
@@ -75,7 +75,7 @@ void main() {
     // Sign out, sign in: a store that starts from nothing and reads the account.
     final MoneyStore after = await phoneWith();
     after.data = MoneyStore.fromPayload(mergePayload(<String, dynamic>{}, sent));
-    final Entry? back = after.data.entries.where((Entry e) => e.id == 900).firstOrNull;
+    final Entry? back = after.data.entries.where((Entry e) => e.id == '900').firstOrNull;
     expect(back, isNotNull, reason: 'the row he added is on the account');
     expect(back!.amount, 88.5);
     expect(after.data.entries.length, 3);
@@ -141,7 +141,7 @@ void main() {
     phone.data = MoneyStore.fromPayload(webAccount());
     await phone.upsertEntry(
       Entry(
-        id: 901,
+        id: '901',
         date: '2026-12-18',
         amount: 12,
         type: 'out',
@@ -165,7 +165,7 @@ void main() {
       <dynamic>[902, 20261219, 0, 700, 'coffee', '1', '', '', 'From the web', '11:00'],
     );
     final MoneyData asAppReads = MoneyStore.fromPayload(mergePayload(<String, dynamic>{}, withWebRow));
-    final Entry? fromWeb = asAppReads.entries.where((Entry e) => e.id == 902).firstOrNull;
+    final Entry? fromWeb = asAppReads.entries.where((Entry e) => e.id == '902').firstOrNull;
     expect(fromWeb, isNotNull, reason: 'a web row is an entry here too');
     expect(fromWeb!.merchant, 'From the web');
     expect(fromWeb.amount, 7.0, reason: 'the web stores piastres, so 700 is 7.00');

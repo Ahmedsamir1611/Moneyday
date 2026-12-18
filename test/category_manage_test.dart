@@ -25,9 +25,9 @@ Future<MoneyStore> fresh() async {
   s.data.entries
     ..clear()
     ..addAll(<Entry>[
-      Entry(id: 1, date: '2026-12-10', amount: 20, type: 'out', categoryId: 'coffee'),
-      Entry(id: 2, date: '2026-12-11', amount: 30, type: 'out', categoryId: 'coffee'),
-      Entry(id: 3, date: '2026-12-12', amount: 40, type: 'out', categoryId: 'food'),
+      Entry(id: '1', date: '2026-12-10', amount: 20, type: 'out', categoryId: 'coffee'),
+      Entry(id: '2', date: '2026-12-11', amount: 30, type: 'out', categoryId: 'coffee'),
+      Entry(id: '3', date: '2026-12-12', amount: 40, type: 'out', categoryId: 'food'),
     ]);
   s.data.budgets
     ..clear()
@@ -114,27 +114,27 @@ void main() {
     final MoneyStore s = await fresh();
     expect(s.entriesUsing('coffee'), 2);
     // One entry named, the other not: nothing happens at all.
-    expect(await s.reassignAndDelete('coffee', <int, String>{1: 'food'}), -1);
+    expect(await s.reassignAndDelete('coffee', <String, String>{'1': 'food'}), -1);
     expect(s.entriesUsing('coffee'), 2);
     expect(byId(s, 'coffee').id, 'coffee');
     // Both named, each to its own category.
-    final int n = await s.reassignAndDelete('coffee', <int, String>{1: 'food', 2: 'net'});
+    final int n = await s.reassignAndDelete('coffee', <String, String>{'1': 'food', '2': 'net'});
     expect(n, 2);
-    expect(s.data.entries.firstWhere((Entry e) => e.id == 1).categoryId, 'food');
-    expect(s.data.entries.firstWhere((Entry e) => e.id == 2).categoryId, 'net');
+    expect(s.data.entries.firstWhere((Entry e) => e.id == '1').categoryId, 'food');
+    expect(s.data.entries.firstWhere((Entry e) => e.id == '2').categoryId, 'net');
     expect(s.data.categories.any((Category c) => c.id == 'coffee'), isFalse);
   });
 
   test('the walk refuses a destination that is the category itself or a heading', () async {
     final MoneyStore s = await fresh();
-    expect(await s.reassignAndDelete('coffee', <int, String>{1: 'coffee', 2: 'food'}), -1);
-    expect(await s.reassignAndDelete('coffee', <int, String>{1: 'life', 2: 'food'}), -1);
+    expect(await s.reassignAndDelete('coffee', <String, String>{'1': 'coffee', '2': 'food'}), -1);
+    expect(await s.reassignAndDelete('coffee', <String, String>{'1': 'life', '2': 'food'}), -1);
     expect(s.entriesUsing('coffee'), 2, reason: 'nothing moved');
   });
 
   test('an empty category deletes with one confirmation and no destination', () async {
     final MoneyStore s = await fresh();
-    expect(await s.reassignAndDelete('net', <int, String>{}), 0);
+    expect(await s.reassignAndDelete('net', <String, String>{}), 0);
     expect(s.data.categories.any((Category c) => c.id == 'net'), isFalse);
   });
 

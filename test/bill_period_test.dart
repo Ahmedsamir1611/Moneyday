@@ -37,7 +37,7 @@ void main() {
     s.data.bills.add(bill);
     s.data.entries.add(
       Entry(
-        id: 9001,
+        id: '9001',
         date: '2026-12-01',
         amount: 1280.03,
         type: 'out',

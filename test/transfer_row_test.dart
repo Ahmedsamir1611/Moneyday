@@ -59,7 +59,7 @@ void main() {
       ],
       entries: <Entry>[
         Entry(
-          id: 1,
+          id: '1',
           date: '2026-11-29',
           amount: 500,
           type: 'xfer',
@@ -69,7 +69,7 @@ void main() {
           month: '2026-11',
         ),
         Entry(
-          id: 2,
+          id: '2',
           date: '2026-11-29',
           amount: 300,
           type: 'out',

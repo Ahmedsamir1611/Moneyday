@@ -22,7 +22,7 @@ void main() {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(Account(id: 'hsbc', name: 'HSBC', kind: 'bank', currency: 'EGP'));
     s.data.entries.add(Entry(
-      id: 1,
+      id: '1',
       date: '2026-12-14',
       amount: 250.5,
       type: 'out',
@@ -42,7 +42,7 @@ void main() {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(Account(id: 'hsbc', name: 'HSBC', kind: 'bank', currency: 'EGP'));
     s.data.entries.add(Entry(
-      id: 1, date: '2026-12-14', amount: 250.5, type: 'out', categoryId: 'groceries',
+      id: '1', date: '2026-12-14', amount: 250.5, type: 'out', categoryId: 'groceries',
       accountId: 'hsbc', merchant: 'SPINNEYS', description: '', month: '2026-12', time: '19:40',
     ));
     final CsvScan scan = scanCsv(s.exportCsv(), s.data);
@@ -55,7 +55,7 @@ void main() {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(Account(id: 'hsbc', name: 'HSBC', kind: 'bank', currency: 'EGP'));
     s.data.entries.add(Entry(
-      id: 1, date: '2026-12-14', amount: 250.5, type: 'out', categoryId: 'groceries',
+      id: '1', date: '2026-12-14', amount: 250.5, type: 'out', categoryId: 'groceries',
       accountId: 'hsbc', merchant: 'SPINNEYS', description: '', month: '2026-12', time: '19:40',
     ));
     const String file = 'date,type,category,account,to_account,amount_egp,note,merchant,time,tags\n'

@@ -64,7 +64,7 @@ void main() {
       budgets: <String, double>{'transport': 900, 'taxi': 900},
       entries: <Entry>[
         Entry(
-          id: 1,
+          id: '1',
           date: '2026-12-02',
           amount: 300,
           type: 'out',

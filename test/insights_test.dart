@@ -17,7 +17,7 @@ MoneyData _data() => MoneyData(
   bills: <Bill>[],
   entries: <Entry>[
     Entry(
-      id: 1,
+      id: '1',
       date: '2026-12-26',
       amount: 1200,
       type: 'out',
@@ -27,7 +27,7 @@ MoneyData _data() => MoneyData(
       month: '2026-12',
     ),
     Entry(
-      id: 2,
+      id: '2',
       date: '2026-12-27',
       amount: 640,
       type: 'out',
@@ -37,7 +37,7 @@ MoneyData _data() => MoneyData(
       month: '2026-12',
     ),
     Entry(
-      id: 3,
+      id: '3',
       date: '2026-12-28',
       amount: 90,
       type: 'out',
@@ -48,7 +48,7 @@ MoneyData _data() => MoneyData(
     ),
     // A transfer of the cycle: not spending, so not in any of these figures.
     Entry(
-      id: 4,
+      id: '4',
       date: '2026-12-29',
       amount: 5000,
       type: 'xfer',
@@ -59,7 +59,7 @@ MoneyData _data() => MoneyData(
     ),
     // Outside the cycle (25 Nov - 24 Dec): not counted.
     Entry(
-      id: 5,
+      id: '5',
       date: '2026-11-10',
       amount: 999,
       type: 'out',
@@ -126,7 +126,7 @@ void main() {
         bills: <Bill>[],
         entries: <Entry>[
           Entry(
-            id: 1,
+            id: '1',
             date: '2026-12-02',
             amount: 200,
             type: 'xfer',
@@ -136,7 +136,7 @@ void main() {
             month: '2026-12',
           ),
           Entry(
-            id: 2,
+            id: '2',
             date: '2026-12-03',
             amount: 50,
             type: 'out',
