@@ -420,16 +420,27 @@ class HomeScreenB extends StatelessWidget {
           label: t.balance,
           value: formatMoney(d.totalBalance),
           valueNumber: d.totalBalance,
-          currency: t.currency,
+          // The code of the currency the figure is in, not the one chosen for
+          // display: choosing USD does not turn his EGP into dollars or into
+          // zero. A second currency is named on the line below.
+          currency: currencyLabel(d.moneyCurrency, ar),
           // Says which money it is: what this cycle has left, a day at a time -
           // and when the cycle has nothing left, it says only how many days are
           // left rather than printing a negative daily figure.
-          contextLine: periodLeft <= 0
-              ? t.daysLeftOnly(daysLeft)
-              : t.daysLeftCycle(
-                  '${formatMoney(perDayLeft.roundToDouble())} ${t.currency}',
-                  daysLeft,
-                ),
+          contextLine: <String>[
+            if (periodLeft <= 0)
+              t.daysLeftOnly(daysLeft)
+            else
+              t.daysLeftCycle(
+                '${formatMoney(perDayLeft.roundToDouble())} ${currencyLabel(d.moneyCurrency, ar)}',
+                daysLeft,
+              ),
+            // Another currency is named on its own, with its own figure: the
+            // two are never added, because there is no rate here to add them
+            // with.
+            for (final MapEntry<String, double> o in d.otherMoneyCurrencies)
+              '${currencyLabel(o.key, ar)} ${formatMoney(o.value)}',
+          ].join(' · '),
           progressLabel: t.dayOfCycle(
             math.min(d.daysElapsed, periodDays),
             periodDays,
