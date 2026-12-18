@@ -521,7 +521,10 @@ class _EntryPageState extends State<EntryPage> {
       time: _timeStr(),
       tags: _tags,
     );
-    await widget.store.upsertEntry(entry);
+    // The screen stays open when the store refuses the row, so a refusal is
+    // never mistaken for a save.
+    final bool written = await widget.store.upsertEntry(entry);
+    if (!written) return;
     await _rememberAccount(_accountId);
     if (mounted) Navigator.of(context).pop();
   }

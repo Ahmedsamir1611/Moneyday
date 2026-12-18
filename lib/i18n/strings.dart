@@ -1481,6 +1481,14 @@ class MoneyStrings {
       ? 'التحويل بيفضل في نفس العملة، ومفيش عندك حساب تاني بـ $currency.'
       : 'A transfer stays in one currency, and you have no other account in $currency.';
 
+  /// A transfer between two accounts in different currencies. The picker
+  /// already hides those accounts; this is the refusal behind it, because a
+  /// number never crosses a currency boundary unconverted and there is no rate
+  /// here to convert it with.
+  String transferCurrencyMismatch(String from, String to) => ar
+      ? 'التحويل لازم يكون بنفس العملة: الحساب ده $from والحساب التاني $to.'
+      : 'A transfer has to stay in one currency: this account is $from and the other is $to.';
+
   /// When a bill starts and when it stops. A rent or a subscription has no end;
   /// a loan or an installment plan runs a set number of months and then stops.
   String get startsLabel => ar ? 'يبدأ' : 'Starts';

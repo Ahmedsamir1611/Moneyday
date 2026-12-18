@@ -2106,7 +2106,27 @@ class MoneyStore extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> upsertEntry(Entry entry) async {
+  /// Writes one entry. Returns false when it was refused, so the screen can
+  /// stay open instead of closing on a row that was never written.
+  Future<bool> upsertEntry(Entry entry) async {
+    // A transfer moves one number from one account to another, so both ends
+    // have to be the same currency. The picker only offers accounts in the same
+    // currency, and this is the refusal behind it: a row that arrives another
+    // way - an import, a stale screen - must not move 200 pounds into a dollar
+    // account as 200 dollars.
+    if (entry.type == 'xfer' && entry.toAccountId.isNotEmpty) {
+      final String from = data.currencyOfAccount(entry.accountId);
+      final String to = data.currencyOfAccount(entry.toAccountId);
+      if (from != to) {
+        showToast(
+          MoneyStrings(uiLang).transferCurrencyMismatch(
+            currencyLabel(from, uiLang == 'ar'),
+            currencyLabel(to, uiLang == 'ar'),
+          ),
+        );
+        return false;
+      }
+    }
     final int i = data.entries.indexWhere((Entry e) => e.id == entry.id);
     final bool isNew = i < 0;
     if (!isNew) {
@@ -2131,6 +2151,7 @@ class MoneyStore extends ChangeNotifier {
     }
     notifyListeners();
     await persist();
+    return true;
   }
 
   /// A new id for an entry.

@@ -124,6 +124,8 @@ void main() {
     expect(store.data.entries.length, 2);
   });
 
+  _transferGuard();
+
   test('two currencies of the same payment are not one duplicate', () async {
     final MoneyData d = _data(
       entries: <Entry>[
@@ -153,5 +155,54 @@ void main() {
     final int landed = await store.importPending();
     expect(landed, 1, reason: 'the dollar payment is its own row');
     expect(store.data.entries.length, 2);
+  });
+}
+
+/// The refusal behind the transfer picker.
+///
+/// The picker only offers accounts in the same currency, so a cross-currency
+/// transfer cannot be made by hand - but a row can arrive another way, and the
+/// store has to refuse it rather than move 200 pounds into a dollar account as
+/// 200 dollars.
+void _transferGuard() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a transfer across two currencies is refused, not written', () async {
+    final MoneyStore store = await _store(
+      _data(entries: <Entry>[]),
+    );
+    final bool written = await store.upsertEntry(
+      Entry(
+        id: 'x-1',
+        date: '2026-12-10',
+        amount: 200,
+        type: 'xfer',
+        accountId: 'egp',
+        toAccountId: 'usd',
+        month: '2026-12',
+      ),
+    );
+    expect(written, isFalse);
+    expect(store.data.entries, isEmpty, reason: 'nothing was written');
+  });
+
+  test('a transfer inside one currency is written', () async {
+    final MoneyStore store = await _store(_data(entries: <Entry>[]));
+    store.data.accounts.add(
+      Account(id: 'egp2', name: 'Cash', opening: 500, currency: 'EGP'),
+    );
+    final bool written = await store.upsertEntry(
+      Entry(
+        id: 'x-2',
+        date: '2026-12-10',
+        amount: 200,
+        type: 'xfer',
+        accountId: 'egp',
+        toAccountId: 'egp2',
+        month: '2026-12',
+      ),
+    );
+    expect(written, isTrue);
+    expect(store.data.entries.length, 1);
   });
 }
