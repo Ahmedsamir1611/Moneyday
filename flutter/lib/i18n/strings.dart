@@ -298,7 +298,7 @@ class MoneyStrings {
   String get newPasswordHint => ar ? 'كلمة السر الجديدة' : 'New password';
   String get passwordChanged => ar ? 'كلمة السر اتغيرت' : 'Password changed';
   String get passwordTooShort => ar
-      ? 'كلمة السر لازم 8 حروف على الأقل'
+      ? 'كلمة السر لازم ٨ حروف على الأقل'
       : 'A password needs at least 8 characters';
   String get signOut => ar ? 'اخرج من الحساب' : 'Sign out';
   String get signOutBody => ar
@@ -328,8 +328,8 @@ class MoneyStrings {
   String get descriptionLabel => ar ? 'الوصف' : 'Note';
   String get descriptionHint => ar ? 'ده كان لإيه؟' : 'What was this for?';
   // He rejected the transliteration: the word stays Latin in Arabic.
-  String get tagsLabel => 'Tags';
-  String get tagHint => ar ? 'ضيف Tags' : 'Add a tag';
+  String get tagsLabel => ar ? 'وسوم' : 'Tags';
+  String get tagHint => ar ? 'ضيف وسم' : 'Add a tag';
 
   // One subtitle per tab, under the tab's own name in the header.
   String get subBills =>
@@ -1066,12 +1066,12 @@ class MoneyStrings {
       ? 'بياناتك هتتحفظ في حسابك وتظهر على أي جهاز'
       : 'Your data is saved to your account and shows on any device';
   String get authCreate => ar ? 'إنشاء حساب' : 'Create account';
-  String get authConfirm => ar ? 'تأكيد الباسورد' : 'Confirm password';
+  String get authConfirm => ar ? 'تأكيد كلمة السر' : 'Confirm password';
   String get authPwShort => ar
-      ? 'الباسورد لازم ٨ حروف على الأقل'
+      ? 'كلمة السر لازم ٨ حروف على الأقل'
       : 'Password must be at least 8 characters';
   String get authPwDiff =>
-      ar ? 'الباسوردين مش متطابقين' : 'The passwords do not match';
+      ar ? 'كلمتي السر مش متطابقتين' : 'The passwords do not match';
   String get authNameTaken =>
       ar ? 'الاسم ده محجوز، جرّب غيره' : 'That username is taken, try another';
   String get authEmailBad => ar ? 'اكتب إيميل صحيح' : 'Enter a valid email';
@@ -1081,15 +1081,15 @@ class MoneyStrings {
       : 'Username is 3 to 20 letters, numbers, or . _';
   String get authWait => ar ? 'لحظة…' : 'One moment…';
   String get authBad =>
-      ar ? 'الإيميل أو الباسورد غلط' : 'Wrong email or password';
+      ar ? 'الإيميل أو كلمة السر غلط' : 'Wrong email or password';
   String get authLim => ar
       ? 'محاولات كتير، جرّب بعد ربع ساعة'
       : 'Too many attempts, try again in 15 minutes';
   String get authNet => ar
       ? 'مفيش اتصال بالإنترنت. لازم نت لأول تسجيل دخول'
       : 'No connection. You need internet for the first sign-in';
-  String get authForgot => ar ? 'نسيت الباسورد؟' : 'Forgot password?';
-  String get authForgotTitle => ar ? 'إعادة تعيين الباسورد' : 'Reset password';
+  String get authForgot => ar ? 'نسيت كلمة السر؟' : 'Forgot password?';
+  String get authForgotTitle => ar ? 'إعادة تعيين كلمة السر' : 'Reset password';
   String get authForgotSub => ar
       ? 'اكتب إيميلك وهنبعتلك لينك لإعادة التعيين'
       : 'Enter your email and we will send a reset link';
@@ -1132,20 +1132,20 @@ class MoneyStrings {
   String get resetPwIntro => ar
       ? 'بنفس الطريقة: كود على إيميل حسابك، وبعدها باسورد جديد. الكود بيروح على الإيميل اللي على حسابك.'
       : 'The same way: a code to your account email, then a new password. The code goes to the address on your account.';
-  String get resetPwLabel => ar ? 'الباسورد الجديد' : 'New password';
-  String get resetPwConfirm => ar ? 'الباسورد تاني' : 'New password again';
-  String get resetPwSave => ar ? 'احفظ الباسورد' : 'Save password';
+  String get resetPwLabel => ar ? 'كلمة السر الجديدة' : 'New password';
+  String get resetPwConfirm => ar ? 'كلمة السر تاني' : 'New password again';
+  String get resetPwSave => ar ? 'احفظ كلمة السر' : 'Save password';
   String get resetPwFailed => ar
-      ? 'مش قادر يغيّر الباسورد. الكود ممكن يكون انتهى، اطلب واحد تاني.'
+      ? 'مش قادر يغيّر كلمة السر. الكود ممكن يكون انتهى، اطلب واحد تاني.'
       : 'Could not change the password. The code may have expired, ask for another one.';
   String get resetPwDoneTitle => ar ? 'اتغيّر' : 'Changed';
   String get resetPwDone =>
-      ar ? 'الباسورد اتغيّر.' : 'Your password is changed.';
+      ar ? 'كلمة السر اتغيّرت.' : 'Your password is changed.';
   String get resetPwDoneBody => ar
-      ? 'ادخل بالباسورد الجديد من شاشة الدخول.'
+      ? 'ادخل بكلمة السر الجديدة من شاشة الدخول.'
       : 'Sign in with the new password from the sign-in screen.';
   String get resetPasscodeStart => ar ? 'نسيت الباسكود' : 'Reset your passcode';
-  String get resetPwStart => ar ? 'نسيت الباسورد' : 'Reset your password';
+  String get resetPwStart => ar ? 'نسيت كلمة السر' : 'Reset your password';
   String get resetCodeTitle => ar ? 'اكتب الكود' : 'Enter the code';
 
   /// A condition, not a claim: the server never tells the app whether it sent
@@ -1375,7 +1375,7 @@ class MoneyStrings {
   // ---- Verifying the email on a new account ----
   String get verifyTitle => ar ? 'أكد إيميلك' : 'Verify your email';
   String get verifySub => ar
-      ? 'عشان تقدر ترجع حسابك لو نسيت الباسورد، وتاخد علامة التوثيق. ده الإيميل اللي على الحساب.'
+      ? 'عشان تقدر ترجع حسابك لو نسيت كلمة السر، وتاخد علامة التوثيق. ده الإيميل اللي على الحساب.'
       : 'So you can get back into the account if you forget the password, and for the verified badge. This is the address on the account.';
   String get verifyLater => ar ? 'هعمله بعدين' : 'Do it later';
   String get verifyResend => ar ? 'ابعت رمز تاني' : 'Send another code';
