@@ -91,4 +91,11 @@ void main() {
     expect(d.moneyCurrency, 'USD');
     expect(d.totalBalance, 11500, reason: 'the opening less the 500 spent');
   });
+
+  test('the Accounts headline is the money that exists, named in its currency', () {
+    final MoneyData d = _ledger(displayCurrency: 'USD', accountCurrency: 'EGP');
+    final MapEntry<String, double> head = d.accountsHeadline;
+    expect(head.key, 'EGP', reason: 'not the display currency');
+    expect(head.value, 11500, reason: 'never a zero headline while money exists');
+  });
 }

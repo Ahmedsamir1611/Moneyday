@@ -11,6 +11,7 @@ import '../review.dart';
 import 'account_scope.dart';
 import 'api.dart';
 import 'csv.dart';
+import 'format.dart';
 import 'models.dart';
 import 'period.dart';
 import 'auto_notice.dart';
@@ -70,6 +71,10 @@ class MoneyStore extends ChangeNotifier {
   static const String kProfile = 'money-tracker.profile.v1';
 
   static const String kEmail = 'money-tracker.account-email.v1';
+
+  /// Whether the currency on this device is his choice or still the country's
+  /// default. A default follows the country; a choice never moves.
+  static const String kCurrencyChosen = 'money-tracker.currency-chosen.v1';
   static const String kVerified = 'money-tracker.account-verified.v1';
 
   static const List<String> allKeys = <String>[
@@ -842,6 +847,7 @@ class MoneyStore extends ChangeNotifier {
   /// amount already recorded, and it never relabels an existing account.
   Future<void> setCurrency(String code) async {
     settingsChanged.add('cur');
+    await _markCurrencyChosen();
     data.settings = data.settings.copyWith(currency: code);
     notifyListeners();
     await persist();
@@ -854,9 +860,28 @@ class MoneyStore extends ChangeNotifier {
     // brought with it is part of the same choice.
     settingsChanged.add('country');
     settingsChanged.add('cur');
+    await _markCurrencyChosen();
     data.settings = data.settings.copyWith(country: code, currency: currency);
     notifyListeners();
     await persist();
+  }
+
+  Future<void> _markCurrencyChosen() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kCurrencyChosen, true);
+  }
+
+  /// The currency a new device reports in before he has chosen one: the one his
+  /// country uses. Skipping onboarding used to leave the account's own default
+  /// (USD) in place, so an Egyptian user's first account was recorded in
+  /// dollars. A currency he chose is never overridden by this.
+  Future<void> applyCurrencyDefault() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(kCurrencyChosen) ?? false) return;
+    final String derived =
+        kCountryCurrency[data.settings.country] ?? data.settings.currency;
+    if (derived.isEmpty || data.settings.currency == derived) return;
+    data.settings = data.settings.copyWith(currency: derived);
   }
 
   Future<void> setAccent(String accentId) async {
@@ -1082,6 +1107,7 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     _applyProfile();
+    await applyCurrencyDefault();
     accountToken = prefs.getString(kToken) ?? '';
     accountEmail = prefs.getString(kEmail) ?? '';
     accountVerified = prefs.getBool(kVerified) ?? false;

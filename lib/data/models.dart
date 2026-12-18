@@ -946,6 +946,12 @@ class MoneyData {
     return best;
   }
 
+  /// The headline on Accounts: the currency the money is in and what it comes
+  /// to. Never the display currency's empty total while money exists in
+  /// another one.
+  MapEntry<String, double> get accountsHeadline =>
+      MapEntry<String, double>(moneyCurrency, totalBalance);
+
   /// The currencies other than [moneyCurrency] that hold money, largest first,
   /// so a second currency is shown on its own line rather than folded in.
   List<MapEntry<String, double>> get otherMoneyCurrencies {

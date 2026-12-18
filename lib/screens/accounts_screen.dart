@@ -145,12 +145,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final bool ar = t.ar;
 
     final List<Account> accounts = _d.accounts;
-    // The total is the default currency's only. An account held in another
-    // currency is shown with its own total underneath, never added in.
+    // The headline is the money that actually exists: the currency the money is
+    // in - his display currency when it holds anything, otherwise the largest
+    // group - named in its own currency. With the display on USD and a 12,000
+    // EGP account this screen used to say "TOTAL 0 USD" and bury the 12,000 in
+    // small type, on the screen called what each account holds.
+    final String headlineCurrency = _d.moneyCurrency;
     double total = 0;
     for (final Account a in accounts) {
       final String cur = a.currency.isEmpty ? _d.defaultCurrency : a.currency;
-      if (cur != _d.defaultCurrency) continue;
+      if (cur != headlineCurrency) continue;
       // A card is a debt. Adding what it owes to what he holds would say he
       // has money he does not have; the card's own row carries the number.
       if (a.kind == 'card') continue;
@@ -172,7 +176,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           label: t.totalAcross,
           value: formatMoney(total),
           valueNumber: total,
-          currency: currencyLabel(_d.defaultCurrency, ar),
+          currency: currencyLabel(headlineCurrency, ar),
           note: t.accountsHint,
           negative: total < 0,
           ar: ar,
@@ -2106,10 +2110,27 @@ class _GoalSheetState extends State<_GoalSheet> {
                   tracking: -0.01,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 4),
+              // Which money this goal is counted in. The sheet used to label the
+              // target with the account's currency while the display was
+              // something else, and never said which currency the figure was.
+              Text(
+                t.goalIn(
+                  currencyLabel(widget.store.data.moneyCurrency, ar),
+                ),
+                style: MoneyText.base(
+                  p,
+                  size: 12,
+                  w: FontWeight.w500,
+                  color: p.ink3,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(height: 14),
               _goalField(
                 p,
-                t.goalName,
+                '${t.goalName} · ${t.maxChars(28)}',
                 _name,
                 TextInputType.text,
                 t.goalNamePlaceholder,
@@ -2122,7 +2143,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                   Expanded(
                     child: _goalField(
                       p,
-                      '${t.goalTarget} (${t.currency})',
+                      '${t.goalTarget} (${currencyLabel(widget.store.data.moneyCurrency, ar)})',
                       _target,
                       const TextInputType.numberWithOptions(decimal: true),
                       '0',

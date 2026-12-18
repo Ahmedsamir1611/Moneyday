@@ -911,6 +911,8 @@ class MoneyStrings {
   String get profileRemovePhoto => ar ? 'شيل الصورة' : 'Remove photo';
   String get profilePhotoSaved => ar ? 'اتحفظت الصورة' : 'Photo saved';
   String get profilePhotoRemoved => ar ? 'اتشالت الصورة' : 'Photo removed';
+  String goalIn(String cur) => ar ? 'الهدف بالـ $cur' : 'Goal in $cur';
+  String maxChars(int n) => ar ? 'بحد أقصى $n' : 'up to $n';
   String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
   String get edit => ar ? 'عدّل' : 'Edit';
   String get profileNameLabel => ar ? 'الاسم' : 'Name';
