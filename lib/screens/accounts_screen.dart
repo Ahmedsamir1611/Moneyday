@@ -161,7 +161,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.bottomClear + bottomInset(context)),
+      padding: EdgeInsets.only(
+        bottom: Space.bottomClear + bottomInset(context),
+      ),
       children: <Widget>[
         TopBar(
           title: t.accounts,
@@ -341,9 +343,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
               Expanded(
                 child: Text(t.goal.toUpperCase(), style: MoneyText.label(p)),
               ),
-              GestureDetector(
-                onTap: () => _openGoal(null),
-                child: Text(t.addGoal, style: MoneyText.link(p)),
+              // The floating add button sits on this trailing edge at the
+              // bottom of the list; the link keeps its width clear so it is
+              // never half under the circle.
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 78),
+                child: GestureDetector(
+                  onTap: () => _openGoal(null),
+                  child: Text(t.addGoal, style: MoneyText.link(p)),
+                ),
               ),
             ],
           ),

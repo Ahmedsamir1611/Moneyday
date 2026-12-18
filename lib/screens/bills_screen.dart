@@ -797,11 +797,15 @@ class _BillSheetState extends State<_BillSheet> {
       (widget.store.data.month.isEmpty
           ? DateTime.now().toIso8601String().substring(0, 7)
           : widget.store.data.month);
+
   /// The end this bill already carries, if any. An existing end opens as a
   /// date he can change; a new one starts with no end.
   late String _endMonth = widget.bill?.endMonth ?? '';
   late int _endMode = _endMonth.isEmpty ? 0 : 2;
   late int _endAfter = 12;
+  late final TextEditingController _endAfterText = TextEditingController(
+    text: '$_endAfter',
+  );
   late String _endOn = _endMonth;
   String _error = '';
 
@@ -820,6 +824,7 @@ class _BillSheetState extends State<_BillSheet> {
     _name.dispose();
     _amount.dispose();
     _day.dispose();
+    _endAfterText.dispose();
     super.dispose();
   }
 
@@ -828,11 +833,14 @@ class _BillSheetState extends State<_BillSheet> {
   String _resolvedEnd() {
     if (_endMode == 0) return '';
     if (_endMode == 2) return _endOn;
-    if (_endAfter <= 0 || _startMonth.isEmpty) return '';
+    final int typed = int.tryParse(_endAfterText.text.trim()) ?? _endAfter;
+    final int months = typed.clamp(1, 120);
+    if (months <= 0 || _startMonth.isEmpty) return '';
+    _endAfter = months;
     final List<String> p = _startMonth.split('-');
     int y = int.tryParse(p.first) ?? DateTime.now().year;
     int m = int.tryParse(p.length > 1 ? p[1] : '1') ?? 1;
-    m += _endAfter - 1;
+    m += months - 1;
     while (m > 12) {
       m -= 12;
       y += 1;
@@ -1174,10 +1182,26 @@ class _BillSheetState extends State<_BillSheet> {
                           p,
                           t.billMonths(n),
                           _endAfter == n,
-                          () => setState(() => _endAfter = n),
+                          () => setState(() {
+                            _endAfter = n;
+                            _endAfterText.text = '$n';
+                          }),
                         ),
                       ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                // The presets are shortcuts, not the range: an installment can
+                // be ten months or thirty, so the number is his to type.
+                SizedBox(
+                  width: 140,
+                  child: _field(
+                    p,
+                    t.monthsUnit,
+                    _endAfterText,
+                    TextInputType.number,
+                    '12',
+                  ),
                 ),
               ],
               if (_endMode == 2) ...<Widget>[

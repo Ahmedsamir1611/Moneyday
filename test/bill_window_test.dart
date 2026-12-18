@@ -79,4 +79,26 @@ void main() {
     expect(b.toJson().containsKey('entries'), isFalse);
     expect(b.paidMonths, isEmpty);
   });
+
+  test('a plan can run any number of months, not only the presets', () {
+    // 18 months from March 2026 ends in August 2027: the last month it is due.
+    String endFrom(String start, int months) {
+      final List<String> p = start.split('-');
+      int y = int.parse(p.first);
+      int m = int.parse(p[1]) + months - 1;
+      while (m > 12) {
+        m -= 12;
+        y += 1;
+      }
+      return '$y-${m.toString().padLeft(2, '0')}';
+    }
+
+    final Bill b = _bill(start: '2026-03', end: endFrom('2026-03', 18));
+    expect(b.endMonth, '2027-08');
+    expect(b.activeIn('2027-08'), isTrue, reason: 'the eighteenth month counts');
+    expect(b.activeIn('2027-09'), isFalse);
+    // And the ends of the range still work: ten months, thirty months.
+    expect(endFrom('2026-01', 10), '2026-10');
+    expect(endFrom('2026-01', 30), '2028-06');
+  });
 }
