@@ -605,6 +605,11 @@ class _AccountRow extends StatelessWidget {
                         width: 26,
                         height: 26,
                         fit: BoxFit.contain,
+                        // A mark that fails to load leaves an empty white plate,
+                        // which reads as a broken image. Fall back to the letter
+                        // or glyph the account would have had without a mark.
+                        errorBuilder: (_, __, ___) =>
+                            Icon(icon, size: 19, color: p.ink2),
                       ),
                     )
                   : Icon(icon, size: 19, color: p.ink2),
