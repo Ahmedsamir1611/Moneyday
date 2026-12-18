@@ -158,8 +158,13 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                 // happened on Home's rows and Activity's due
                                 // notes before this.
                                 child: Padding(
+                                  // The band is the dock, the add button and a
+                                  // gap, plus the phone's own gesture band: a
+                                  // constant left content 34dp under the button
+                                  // on a phone that reports one.
                                   padding: EdgeInsets.only(
-                                    bottom: Space.dockBand,
+                                    bottom:
+                                        Space.dockBand + bottomInset(context),
                                   ),
                                   child: IndexedStack(
                                     index: _tab,
@@ -186,7 +191,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: 156,
+                        height: 156 + bottomInset(context),
                         child: IgnorePointer(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
