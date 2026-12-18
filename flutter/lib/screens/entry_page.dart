@@ -552,6 +552,16 @@ class _EntryPageState extends State<EntryPage> {
     final String sub = _type == 'xfer'
         ? ''
         : monthLabel(widget.entry?.month ?? _dateStr().substring(0, 7), ar: ar);
+    // The endpoint rows name a currency only when the two ends are in
+    // different ones, which is the only case where the reader has to check.
+    final String fromCur = widget.store.data.currencyOfAccount(_accountId);
+    final String toCur = widget.store.data.currencyOfAccount(_toAccountId);
+    final bool twoCurrencies =
+        _accountId.isNotEmpty &&
+        _toAccountId.isNotEmpty &&
+        fromCur.isNotEmpty &&
+        toCur.isNotEmpty &&
+        fromCur != toCur;
 
     return Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
@@ -609,13 +619,14 @@ class _EntryPageState extends State<EntryPage> {
                             if (_toAccountId == id) _toAccountId = '';
                           });
                         },
+                        showCurrency: twoCurrencies,
                       ),
                       const SizedBox(height: 16),
                       _accountField(p, t.toAccount, _toAccountId, _accountId, (
                         String id,
                       ) {
                         setState(() => _toAccountId = id);
-                      }),
+                      }, showCurrency: twoCurrencies),
                     ] else ...<Widget>[
                       _label(p, t.category),
                       const SizedBox(height: 8),
@@ -1893,8 +1904,9 @@ class _EntryPageState extends State<EntryPage> {
     String label,
     String accountId,
     String exclude,
-    ValueChanged<String> onPick,
-  ) {
+    ValueChanged<String> onPick, {
+    bool showCurrency = false,
+  }) {
     final Account? current = widget.store.data.accounts
         .where((Account a) => a.id == accountId)
         .firstOrNull;
@@ -1935,7 +1947,7 @@ class _EntryPageState extends State<EntryPage> {
                     ),
                   ),
                 ),
-                if (current != null)
+                if (current != null && showCurrency)
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
@@ -1960,40 +1972,49 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Widget _accountMark(Palette p, Account? a) {
-    if (a != null && a.icon.isNotEmpty) {
-      return Container(
-        width: 34,
-        height: 34,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Image.asset(a.icon, width: 26, height: 26, fit: BoxFit.contain),
-      );
-    }
+    // The same chain the accounts list and its picker use: a logo he picked
+    // from his own device, then the bank's own mark, then the account's letter.
+    // The two real marks sit on a white plate in both themes, because some of
+    // them are drawn near-black and vanish on a dark tile.
+    final bool hasPic = a != null && a.pic.isNotEmpty;
+    final bool hasAsset = a != null && a.icon.startsWith('assets/');
     return Container(
       width: 34,
       height: 34,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: p.surface,
+        color: hasPic || hasAsset ? Colors.white : p.surface,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: p.ring),
+        border: Border.all(color: hasPic || hasAsset ? Colors.white : p.ring),
       ),
-      child: Text(
-        (a?.name.isNotEmpty ?? false)
-            ? a!.name.characters.first.toUpperCase()
-            : '•',
-        style: MoneyText.base(
-          p,
-          size: 14,
-          w: FontWeight.w700,
-          color: p.ink2,
-          height: 1.1,
-          tracking: 0,
-        ),
-      ),
+      child: hasPic
+          ? Padding(
+              padding: const EdgeInsets.all(4),
+              child: StoredPicture(picKey: a!.pic, size: 26, radius: 7),
+            )
+          : hasAsset
+          ? Padding(
+              padding: const EdgeInsets.all(4),
+              child: Image.asset(
+                a!.icon,
+                width: 26,
+                height: 26,
+                fit: BoxFit.contain,
+              ),
+            )
+          : Text(
+              (a?.name.isNotEmpty ?? false)
+                  ? a!.name.characters.first.toUpperCase()
+                  : '•',
+              style: MoneyText.base(
+                p,
+                size: 14,
+                w: FontWeight.w700,
+                color: p.ink2,
+                height: 1.1,
+                tracking: 0,
+              ),
+            ),
     );
   }
 
