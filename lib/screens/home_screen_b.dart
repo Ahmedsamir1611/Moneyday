@@ -536,21 +536,22 @@ class HomeScreenB extends StatelessWidget {
                     ),
                   )
                 else ...<Widget>[
-                  // The floating + lives over this corner of the screen. The bar
-                  // stops short of it so no segment is ever hidden behind a
-                  // button.
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(end: 78),
-                    child: CategoryBar(
-                      values: ring
-                          .map((MapEntry<String, double> e) => e.value)
-                          .toList(),
-                      total: ringTotal,
-                      colors: <Color>[
-                        for (final MapEntry<String, double> e in ring)
-                          categoryColor(e.key),
-                      ],
-                    ),
+                  // The bar takes the full width of its card. It used to stop
+                  // 78 points short - the width it reserved for the floating
+                  // button, which no longer sits in this band - so the track
+                  // ended before every row above and below it and read as
+                  // squeezed. Nothing is behind the button here now: the shell
+                  // keeps its own band clear.
+                  CategoryBar(
+                    key: const ValueKey<String>('where-track'),
+                    values: ring
+                        .map((MapEntry<String, double> e) => e.value)
+                        .toList(),
+                    total: ringTotal,
+                    colors: <Color>[
+                      for (final MapEntry<String, double> e in ring)
+                        categoryColor(e.key),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   for (int i = 0; i < ring.length; i++)
@@ -705,21 +706,16 @@ class HomeScreenB extends StatelessWidget {
         CanvasSection(
           label: t.comingUp,
           trailing: t.bills,
-          // The add button floats over this band on the trailing edge; the link
-          // stays clear of it, in Arabic as well as in English.
-          reserveEnd: 78,
           onTrailing: () => onSelectTab(3),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Padding(
-                padding: EdgeInsetsDirectional.only(end: 78),
-                child: DayStrip(
-                  days: strip,
-                  dueDays: dueDays,
-                  today: todayKey,
-                  ar: ar,
-                ),
+              DayStrip(
+                key: const ValueKey<String>('bills-day-strip'),
+                days: strip,
+                dueDays: dueDays,
+                today: todayKey,
+                ar: ar,
               ),
               if (upcoming.isEmpty)
                 Padding(
@@ -760,45 +756,54 @@ class HomeScreenB extends StatelessWidget {
               for (int i = 0; i < budgetRows.length; i++)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      SizedBox(
-                        width: 104,
-                        child: Text(
-                          budgetRows[i].key.name(ar),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: MoneyText.base(
-                            p,
-                            size: 12.5,
-                            w: FontWeight.w500,
-                            color: p.ink2,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Bar(value: budgetRows[i].value, height: 4),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 34,
-                        child: Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            '${(budgetRows[i].value * 100).round()}%',
-                            textAlign: TextAlign.end,
-                            style: MoneyText.base(
-                              p,
-                              size: 11.5,
-                              w: FontWeight.w600,
-                              color: p.ink3,
-                              height: 1.2,
-                              tracking: 0,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              budgetRows[i].key.name(ar),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MoneyText.base(
+                                p,
+                                size: 12.5,
+                                w: FontWeight.w500,
+                                color: p.ink2,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          // The share closes the row on the same right edge as
+                          // the track under it.
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              key: ValueKey<String>('budget-share-$i'),
+                              '${(budgetRows[i].value * 100).round()}%',
+                              textAlign: TextAlign.end,
+                              style: MoneyText.base(
+                                p,
+                                size: 11.5,
+                                w: FontWeight.w600,
+                                color: p.ink3,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      // Full width of the row: the track used to stop at the
+                      // share column, 44 points short of every other edge.
+                      Bar(
+                        key: ValueKey<String>('budget-track-$i'),
+                        value: budgetRows[i].value,
+                        height: 4,
                       ),
                     ],
                   ),
