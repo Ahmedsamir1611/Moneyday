@@ -1663,12 +1663,16 @@ class _EntryPageState extends State<EntryPage> {
         final bool onMain = main.id == _effectiveCategoryId;
         rows.add(
           GestureDetector(
+            // A parent row opens its own sub-categories in place. It used to
+            // select the parent and close the sheet, which left the field
+            // reading "Choose a category" because a parent is not a leaf he can
+            // file into - and anyone who did not find the arrow could not
+            // record an expense at all.
             onTap: () {
               setState(() {
-                _categoryId = main.id;
-                _pickedManually = true;
+                if (!_openCats.remove(main.id)) _openCats.add(main.id);
               });
-              Navigator.of(ctx).pop();
+              onChanged?.call();
             },
             behavior: HitTestBehavior.opaque,
             child: Container(
@@ -1829,36 +1833,42 @@ class _EntryPageState extends State<EntryPage> {
       children: <Widget>[
         _label(p, label),
         const SizedBox(height: 6),
-        GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: p.surface2,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: p.ring),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(icon, size: 15, color: p.ink3),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(
-                      p,
-                      size: 13,
-                      w: FontWeight.w600,
-                      height: 1.2,
-                      tracking: 0,
+        // Part of the text field's own tap region: with the keyboard up, a tap
+        // here belongs to this control, not to the tap that dismisses the
+        // keyboard. Without it the first tap only closed the keyboard and the
+        // second one opened the picker.
+        TextFieldTapRegion(
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.ring),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(icon, size: 15, color: p.ink3),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
