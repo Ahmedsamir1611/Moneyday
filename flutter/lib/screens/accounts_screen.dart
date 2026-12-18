@@ -237,7 +237,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 t.noAccounts,
                 style: MoneyText.base(
                   p,
-                  size: 12.5,
+                  size: 14,
                   color: p.ink3,
                   height: 1.4,
                   tracking: 0,
@@ -326,7 +326,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               t.noGoals,
               style: MoneyText.base(
                 p,
-                size: 12.5,
+                size: 14,
                 color: p.ink3,
                 height: 1.4,
                 tracking: 0,
@@ -500,7 +500,7 @@ class _AccountsHero extends StatelessWidget {
             note,
             style: MoneyText.base(
               p,
-              size: 11.5,
+              size: 14,
               w: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.82),
               height: 1.35,
@@ -645,7 +645,7 @@ class _AccountRow extends StatelessWidget {
                             t.fromMessages,
                             style: MoneyText.base(
                               p,
-                              size: 9.5,
+                              size: 13,
                               w: FontWeight.w700,
                               color: p.accentText,
                               height: 1.1,
@@ -660,12 +660,18 @@ class _AccountRow extends StatelessWidget {
                   Text(
                     subtitle.isNotEmpty
                         ? subtitle
-                        : '$kindLabel · ${t.openingBalance} ${formatMoney(account.opening)}',
-                    maxLines: 1,
+                        // The label and its figure are one unbreakable token,
+                        // so the line breaks after the dot and not inside the
+                        // words that give the figure its meaning.
+                        : '$kindLabel · ${t.openingBalance.replaceAll(' ', '\u00A0')}\u00A0${formatMoney(account.opening)}',
+                    // Two lines: at the Arabic floor this line no longer fits a
+                    // narrow phone in one, and the figure it ends on was being
+                    // cut mid-number, which is worse than no figure at all.
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.2,
@@ -701,7 +707,7 @@ class _AccountRow extends StatelessWidget {
                       dueLabel,
                       style: MoneyText.base(
                         p,
-                        size: 10.5,
+                        size: 13,
                         w: FontWeight.w600,
                         color: p.ink3,
                         height: 1.2,
@@ -1057,7 +1063,7 @@ class _AccountSheetState extends State<_AccountSheet> {
           label,
           style: MoneyText.base(
             p,
-            size: 11.5,
+            size: 13,
             w: FontWeight.w600,
             color: p.ink2,
             height: 1.1,
@@ -1362,7 +1368,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                         t.matchKeysHint,
                         style: MoneyText.base(
                           p,
-                          size: 11.5,
+                          size: 14,
                           w: FontWeight.w500,
                           color: p.ink3,
                           height: 1.35,
@@ -1385,7 +1391,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                                     : _linkedSenders.join(', '),
                                 style: MoneyText.base(
                                   p,
-                                  size: 12,
+                                  size: 14,
                                   w: FontWeight.w500,
                                   color: _linkedSenders.isEmpty
                                       ? p.ink3
@@ -1413,7 +1419,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                                   t.linkSenderAction,
                                   style: MoneyText.base(
                                     p,
-                                    size: 11.5,
+                                    size: 13,
                                     w: FontWeight.w700,
                                     color: p.ink2,
                                     height: 1.1,
@@ -1483,7 +1489,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                           t.cardDaysHint,
                           style: MoneyText.base(
                             p,
-                            size: 11.5,
+                            size: 14,
                             w: FontWeight.w500,
                             color: p.ink3,
                             height: 1.35,
@@ -1497,7 +1503,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                           _error,
                           style: MoneyText.base(
                             p,
-                            size: 12,
+                            size: 14,
                             w: FontWeight.w500,
                             color: p.neg,
                             height: 1.3,
@@ -1608,7 +1614,7 @@ class _AccountSheetState extends State<_AccountSheet> {
           label,
           style: MoneyText.base(
             p,
-            size: 12.5,
+            size: 13,
             w: on ? FontWeight.w700 : FontWeight.w600,
             color: on ? p.accentText : p.ink2,
             height: 1.2,
@@ -1688,7 +1694,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                           key,
                           style: MoneyText.base(
                             p,
-                            size: 12,
+                            size: 13,
                             w: FontWeight.w600,
                             height: 1.1,
                             tracking: 0,
@@ -1738,7 +1744,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                   t.matchKeyAdd,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w700,
                     color: p.ink2,
                     height: 1.2,
@@ -1929,7 +1935,7 @@ class _GoalRow extends StatelessWidget {
                       ' ${t.ofLabel} ',
                       style: MoneyText.base(
                         p,
-                        size: 12,
+                        size: 14,
                         color: p.ink3,
                         height: 1.2,
                         tracking: 0,
@@ -1939,7 +1945,7 @@ class _GoalRow extends StatelessWidget {
                       formatMoney(goal.target),
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 14,
                         w: FontWeight.w500,
                         color: p.ink3,
                         height: 1.2,
@@ -1957,7 +1963,7 @@ class _GoalRow extends StatelessWidget {
               done ? t.goalDone : '${(ratio * 100).round()}%',
               style: MoneyText.base(
                 p,
-                size: 11.5,
+                size: 14,
                 w: FontWeight.w500,
                 color: done ? p.pos : p.ink3,
                 height: 1.2,
@@ -2104,7 +2110,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                 ),
                 style: MoneyText.base(
                   p,
-                  size: 12,
+                  size: 14,
                   w: FontWeight.w500,
                   color: p.ink3,
                   height: 1.2,
@@ -2151,7 +2157,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                   _error,
                   style: MoneyText.base(
                     p,
-                    size: 12,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.neg,
                     height: 1.3,
@@ -2225,7 +2231,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                           t.confirmDeleteGoal,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 14,
                             w: FontWeight.w500,
                             color: p.ink2,
                             height: 1.3,
@@ -2239,7 +2245,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                           t.confirmYes,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 13,
                             w: FontWeight.w700,
                             color: p.neg,
                             height: 1.2,
@@ -2263,7 +2269,7 @@ class _GoalSheetState extends State<_GoalSheet> {
                         t.delete,
                         style: MoneyText.base(
                           p,
-                          size: 12.5,
+                          size: 13,
                           w: FontWeight.w600,
                           color: p.neg,
                           height: 1.2,

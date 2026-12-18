@@ -1581,8 +1581,10 @@ class MoneyStrings {
   String get cardRepaymentsLabel => ar ? 'السداد' : 'Repayments';
   String get recentTransactions => ar ? 'آخر الحركات' : 'Recent transactions';
   String cardDueOn(String date) => ar ? 'مستحق $date' : 'due $date';
+  // Non-breaking: the two figures and the word between them are one fact, so a
+  // narrow row wraps before the pair rather than leaving a bare number alone.
   String cardAvailableOf(String left, String limit) =>
-      ar ? '$left من $limit' : '$left of $limit';
+      ar ? '$left\u00A0من\u00A0$limit' : '$left\u00A0of\u00A0$limit';
 
   String get noResults =>
       ar ? 'مفيش حاجة مطابقة للفلتر ده.' : 'Nothing matches this filter.';
