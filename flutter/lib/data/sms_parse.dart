@@ -497,40 +497,77 @@ const Set<String> _notMerchants = <String>{
   'the account',
 };
 
+/// Words that name his own money rather than a shop. A merchant phrase that
+/// runs into one of these stops there: "CARREFOUR ending 4417" is CARREFOUR,
+/// and "حسابك عند اوبر" is اوبر.
+const List<String> _ownMoneyWords = <String>[
+  'حسابك',
+  'حساب',
+  'رصيدك',
+  'رصيد',
+  'محفظتك',
+  'محفظة',
+  'محفظ',
+  'بطاقتك',
+  'بطاقة',
+  'بطاق',
+  'كارتك',
+  'كارت',
+  'المنتهي',
+  'المنتهية',
+  'account',
+  'acct',
+  'card',
+  'ending',
+  'ends',
+  'balance',
+  'wallet',
+  'your',
+  'my',
+  'his',
+  'her',
+  'their',
+];
+
+/// Connectors that can hang off the end of a merchant phrase once the account
+/// wording after them is cut away: "طلبات من" is طلبات.
+final RegExp _trailingConnector = RegExp(
+  r'(?:\s+(?:من|في|لدى|عند|إلى|الى|على|عندك|on|with|using|for|at|to|from|by|via))+$',
+  caseSensitive: false,
+);
+
+/// The merchant out of a message, or empty when the message names none.
+///
+/// The shape matters more than the words. Three things are true of every
+/// message he showed us: a merchant marker (لدى, عند, at) outranks an account
+/// marker (من, في, from); every candidate in the message is looked at, not just
+/// the first; and a candidate that turns out to be his own account, card or
+/// balance is cut away rather than returned, and the search carries on. What is
+/// left after the cut is trimmed of the connector the account wording hung off.
 String _merchantOf(String text) {
-  final List<RegExp> rules = <RegExp>[
-    // The merchant runs until the next marker. A full stop right after the
-    // name ("... at CARREFOUR.") used to fail the lookahead and lose the
-    // merchant entirely, which cost the row its category.
-    RegExp(
-      r'\bat\s+([^,.;\n]{2,40}?)(?=\s+(?:on|at|with|using|for)\b|[.,;]|$)',
-      caseSensitive: false,
-    ),
-    RegExp(
-      r'\b(?:to|from)\s+([A-Z][^,.;\n]{2,40}?)(?=\s+(?:on|with|using|for|\.|,|$))',
-    ),
-    // Arabic, merchant markers first: "لدى طلبات", "عند كارفور". These name a
-    // merchant and nothing else, so they are read before the من/في rule below.
-    RegExp(
-      r'(?:لدى|عند)\s+([\u0600-\u06FFA-Za-z][^,.;\n]{1,30}?)'
-      r'(?=\s*(?:\d|بمبلغ|مبلغ|يوم|بتاريخ|على|(?:من|في|لدى|عند)\s|[.,;]|$))',
-    ),
-    // من and في come after that, because من introduces his own account far more
-    // often than it introduces a merchant: "من حسابك المنتهي 4417". Whatever
-    // they capture is checked against the account wording and dropped when it
-    // is an account, which lets the same rule read "من كارت 4368 لدى طلبات"
-    // (the لدى rule takes that one) and "في كارفور" (this one).
-    RegExp(
-      r'(?:من|في)\s+([\u0600-\u06FFA-Za-z][^,.;\n]{1,30}?)'
-      r'(?=\s*(?:\d|بمبلغ|مبلغ|يوم|بتاريخ|على|(?:من|في|لدى|عند)\s|[.,;]|$))',
-    ),
+  // Markers in the order they earn trust: a merchant marker names a shop and
+  // nothing else, so it is read before an account marker wherever it sits.
+  // Each marker is matched on its own and the words after it are read from
+  // there, so a candidate that turns out to be his account does not hide the
+  // merchant further along the same message.
+  final List<RegExp> markers = <RegExp>[
+    RegExp(r'(?:لدى|عند)\s+'),
+    RegExp(r'\bat\s+', caseSensitive: false),
+    RegExp(r'\b(?:to|from)\s+'),
+    RegExp(r'(?:من|في)\s+'),
   ];
-  for (final RegExp r in rules) {
-    // Every match, not just the first: when the first thing a marker catches is
-    // his account phrase, the merchant further along the message still counts.
-    for (final Match m in r.allMatches(text)) {
-      final String v = _squeeze(m.group(1)!)
-          .replaceAll(RegExp(r'^[-\s]+|[-\s]+$'), '');
+  for (final RegExp marker in markers) {
+    for (final Match m in marker.allMatches(text)) {
+      final int from = m.end;
+      if (from >= text.length) continue;
+      final int to = from + 40 < text.length ? from + 40 : text.length;
+      final String tail = text.substring(from, to);
+      // A named party after to/from is capitalised: "from Ahmed Samir".
+      if (marker.pattern.contains('to|from') &&
+          !RegExp(r'^[A-Z]').hasMatch(tail)) {
+        continue;
+      }
+      final String v = _cutAtOwnMoney(tail);
       if (v.isEmpty) continue;
       if (_notMerchants.contains(v.toLowerCase())) continue;
       if (_looksLikeAccount(v)) continue;
@@ -540,13 +577,40 @@ String _merchantOf(String text) {
   return '';
 }
 
-/// True when what a marker caught is his own account or card rather than a
-/// shop: "حسابك المنتهي", "كارت 4368", "card ending 4417". These are never a
-/// merchant, and taking one cost the row its category.
+/// Everything in [raw] up to the first word that names his own money or the
+/// first digit, trimmed of punctuation and of the connector that introduced it.
+String _cutAtOwnMoney(String raw) {
+  final String squeezed = _squeeze(raw);
+  final String lower = squeezed.toLowerCase();
+  int cut = squeezed.length;
+  for (final String w in _ownMoneyWords) {
+    final int i = lower.indexOf(w);
+    if (i >= 0 && i < cut) cut = i;
+  }
+  final Match? digit = RegExp(r'\d').firstMatch(squeezed);
+  if (digit != null && digit.start < cut) cut = digit.start;
+  final Match? stop = RegExp(r'[.,;،\n]').firstMatch(squeezed);
+  if (stop != null && stop.start < cut) cut = stop.start;
+  String v = squeezed.substring(0, cut).trim();
+  // Trim twice: "طلبات من حسابك" cuts to "طلبات من ", and the connector only
+  // comes off once the space after it is gone.
+  for (int i = 0; i < 3; i++) {
+    final String next = v
+        .replaceAll(_trailingConnector, '')
+        .replaceAll(RegExp(r'^[-\s:،.,]+|[-\s:،.,]+$'), '');
+    if (next == v) break;
+    v = next;
+  }
+  return _squeeze(v);
+}
+
+/// True when what is left is his own account or card rather than a shop. The
+/// cut above should already have removed these; this is the guard that keeps a
+/// message with no merchant at all from producing one.
 bool _looksLikeAccount(String v) {
   final String s = v.toLowerCase();
   if (RegExp(
-    r'حساب|كارت|بطاق|المنتهي|المنتهية|account|acct|card|ending',
+    r'حساب|كارت|بطاق|رصيد|محفظ|المنتهي|المنتهية|account|acct|card|ending|balance|wallet',
   ).hasMatch(s)) {
     return true;
   }

@@ -12,6 +12,7 @@ import '../design/theme.dart';
 import '../data/bank_tints.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
+import 'accounts_screen.dart';
 import 'entry_page.dart';
 import 'automation_page.dart';
 import 'settings_page.dart';
@@ -244,6 +245,90 @@ class HomeScreenB extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
+        // A brand-new account has no accounts, so every number below is a zero
+        // and there is nothing on this screen to do. This is the door: it makes
+        // the first account here, and it is gone the moment one exists.
+        if (d.accounts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, 2, Space.page, 12),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(Radii.panel),
+                border: Border.all(color: p.ring),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 18,
+                        color: p.accentText,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          t.noAccountsTitle,
+                          style: MoneyText.base(
+                            p,
+                            size: 14.5,
+                            w: FontWeight.w700,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    t.noAccountsBody,
+                    style: MoneyText.base(
+                      p,
+                      size: 12,
+                      w: FontWeight.w500,
+                      color: p.ink2,
+                      height: 1.45,
+                      tracking: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Semantics(
+                    button: true,
+                    label: t.addAccount,
+                    child: GestureDetector(
+                      onTap: () => showAccountSheet(context, store: store),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: kAccent,
+                          borderRadius: BorderRadius.circular(Radii.chip),
+                        ),
+                        child: Text(
+                          t.addAccount,
+                          style: MoneyText.base(
+                            p,
+                            size: 13,
+                            w: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.1,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         // The one path where nothing was cleared behind his back: the seeded
         // rows are still here, said out loud, with the button that removes them.
         if (store.demoPendingClear) ...<Widget>[

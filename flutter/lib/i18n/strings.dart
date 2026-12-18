@@ -1411,6 +1411,13 @@ class MoneyStrings {
       : 'Opening balance plus everything you log gives the current balance.';
   String get openingBalance => ar ? 'الرصيد الافتتاحي' : 'Opening balance';
   String get addAccount => ar ? 'أضف حساب' : 'Add account';
+
+  /// The first run on an empty account: Home said nothing about what to do,
+  /// so the only way to make the first account was to find the Accounts tab.
+  String get noAccountsTitle => ar ? 'لسه مفيش حسابات' : 'No accounts yet';
+  String get noAccountsBody => ar
+      ? 'ضيف الكاش اللي في جيبك أو حساب بنك، وبعدها الأرقام هنا هتبقى ليها معنى.'
+      : 'Add the cash in your pocket or a bank account, and the numbers here start to mean something.';
   String get editAccount => ar ? 'عدّل الحساب' : 'Edit account';
   String get accountName => ar ? 'الاسم' : 'Name';
   String get accountKind => ar ? 'النوع' : 'Type';

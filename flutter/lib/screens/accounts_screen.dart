@@ -25,6 +25,31 @@ import 'settings_page.dart';
 /// The hero is what every account adds up to, opening balances included. Each
 /// row is one account: what kind it is, what it opened with, and what it holds
 /// now. Tapping a row opens it for editing; Add account opens a blank one.
+/// Opens the account form, blank or on an existing account. Shared, because
+/// Home's first-run card has to open the same form: a brand-new account has no
+/// accounts and no other way to make one.
+Future<void> showAccountSheet(
+  BuildContext context, {
+  required MoneyStore store,
+  Account? account,
+}) async {
+  final MoneyScope scope = MoneyScope.of(context);
+  await showModalBottomSheet<void>(
+    useSafeArea: true,
+    context: context,
+    isScrollControlled: true,
+    sheetAnimationStyle: kSheetStyle,
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext ctx) => _AccountSheet(
+      store: store,
+      account: account,
+      p: scope.palette,
+      t: scope.strings,
+      ar: scope.strings.ar,
+    ),
+  );
+}
+
 class AccountsScreen extends StatefulWidget {
   const AccountsScreen({super.key, required this.store});
 
@@ -92,23 +117,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     return v;
   }
 
-  Future<void> _openAccount(Account? account) async {
-    final MoneyScope scope = MoneyScope.of(context);
-    await showModalBottomSheet<void>(
-      useSafeArea: true,
-      context: context,
-      isScrollControlled: true,
-      sheetAnimationStyle: kSheetStyle,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => _AccountSheet(
-        store: widget.store,
-        account: account,
-        p: scope.palette,
-        t: scope.strings,
-        ar: scope.strings.ar,
-      ),
-    );
-  }
+  Future<void> _openAccount(Account? account) =>
+      showAccountSheet(context, store: widget.store, account: account);
 
   Future<void> _openGoal(Goal? goal) async {
     final MoneyScope scope = MoneyScope.of(context);
