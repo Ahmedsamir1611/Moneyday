@@ -855,7 +855,7 @@ class _AccountSheetState extends State<_AccountSheet> {
   late String _bankPic = widget.account?.pic ?? '';
   late String _currency = (widget.account?.currency.isNotEmpty ?? false)
       ? widget.account!.currency
-      : widget.store.data.defaultCurrency;
+      : newAccountCurrency(widget.store);
   String _error = '';
 
   @override
@@ -2427,3 +2427,17 @@ String _savedBankName(String asset) {
 
 /// What the custom bank sheet came back with: the name he typed and the key of
 /// the logo he picked, if he picked one.
+
+/// The currency a new account opens on: the one his existing accounts are held
+/// in, otherwise his country's. Never the display currency - that is a lens on
+/// the numbers, not a fact about the money, and it used to create dollar
+/// accounts for a man whose every account is in pounds.
+String newAccountCurrency(MoneyStore store) {
+  for (final Account a in store.data.accounts) {
+    if (a.kind != 'card' && a.currency.isNotEmpty) return a.currency;
+  }
+  final String byCountry = kCountryCurrency[store.data.settings.country] ?? '';
+  if (byCountry.isNotEmpty) return byCountry;
+  if (store.data.accounts.isEmpty) return 'EGP';
+  return store.data.currencyOfAccount(store.data.accounts.first.id);
+}
