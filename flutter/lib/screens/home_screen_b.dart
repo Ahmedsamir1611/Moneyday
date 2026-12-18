@@ -312,7 +312,7 @@ class HomeScreenB extends StatelessWidget {
                       t.noAccountsBody,
                       style: MoneyText.base(
                         p,
-                        size: 12,
+                        size: 14,
                         w: FontWeight.w500,
                         color: p.ink2,
                         height: 1.45,
@@ -377,7 +377,7 @@ class HomeScreenB extends StatelessWidget {
                     t.sampleNote,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink2,
                       height: 1.35,
@@ -403,7 +403,7 @@ class HomeScreenB extends StatelessWidget {
                       t.sampleClear,
                       style: MoneyText.base(
                         p,
-                        size: 10.5,
+                        size: 13,
                         w: FontWeight.w700,
                         color: p.ink,
                         height: 1.1,
@@ -528,7 +528,7 @@ class HomeScreenB extends StatelessWidget {
                       t.noSpendingYet,
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 14,
                         color: p.ink3,
                         height: 1.4,
                         tracking: 0,
@@ -643,7 +643,7 @@ class HomeScreenB extends StatelessWidget {
                     t.insightNoComparison,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 14,
                       color: p.ink3,
                       height: 1.3,
                       tracking: 0,
@@ -725,7 +725,7 @@ class HomeScreenB extends StatelessWidget {
                       t.nothingDue,
                       style: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 14,
                         color: p.ink3,
                         height: 1.45,
                         tracking: 0,
@@ -969,7 +969,8 @@ class _BillRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 13,
+                    w: FontWeight.w600,
                     color: due == todayKey ? p.neg : p.ink3,
                     height: 1.2,
                     tracking: 0,
@@ -990,7 +991,7 @@ class _BillRow extends StatelessWidget {
                 t.paid,
                 style: MoneyText.base(
                   p,
-                  size: 10.5,
+                  size: 13,
                   w: FontWeight.w700,
                   color: p.pos,
                   height: 1.1,
