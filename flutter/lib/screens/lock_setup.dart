@@ -220,6 +220,7 @@ class _LockSetupSheetState extends State<_LockSetupSheet> {
               style: MoneyText.base(
                 p,
                 size: 12,
+                w: FontWeight.w500,
                 color: p.ink3,
                 height: 1.45,
                 tracking: 0,

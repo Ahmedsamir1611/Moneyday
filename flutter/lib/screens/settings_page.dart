@@ -193,6 +193,7 @@ class _SettingsPageState extends State<_SettingsPage>
                 style: MoneyText.base(
                   p,
                   size: 12,
+                  w: FontWeight.w500,
                   color: p.ink3,
                   height: 1.45,
                   tracking: 0,
