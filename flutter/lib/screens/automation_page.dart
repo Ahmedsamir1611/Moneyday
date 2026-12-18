@@ -325,7 +325,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                       : (running ? t.autoRunningSub : t.autoPausedSub),
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink2,
                     height: 1.2,
@@ -354,7 +354,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                   running ? t.autoStop : t.autoStart,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w700,
                     height: 1.1,
                     tracking: 0,
@@ -388,7 +388,7 @@ class _AutomationPageState extends State<_AutomationPage> {
           t.autoNoBanks,
           style: MoneyText.base(
             p,
-            size: 12.5,
+            size: 14,
             w: FontWeight.w500,
             color: p.ink3,
             height: 1.35,
@@ -465,7 +465,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                           overflow: TextOverflow.ellipsis,
                           style: MoneyText.base(
                             p,
-                            size: 10.5,
+                            size: 14,
                             w: FontWeight.w500,
                             color: linked != null ? p.ink3 : p.warn,
                             height: 1.15,
@@ -505,7 +505,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     t.autoSwitchWaitsPermission,
                     style: MoneyText.base(
                       p,
-                      size: 11,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.2,
@@ -523,7 +523,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                   t.autoNoSenders,
                   style: MoneyText.base(
                     p,
-                    size: 11,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.2,
@@ -559,7 +559,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                                 textDirection: TextDirection.ltr,
                                 style: MoneyText.base(
                                   p,
-                                  size: 10.5,
+                                  size: 13,
                                   w: FontWeight.w600,
                                   color: p.ink2,
                                   height: 1.1,
@@ -569,7 +569,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                               const SizedBox(width: 5),
                               Icon(
                                 Icons.close_rounded,
-                                size: 11,
+                                size: 14,
                                 color: p.ink3,
                               ),
                             ],
@@ -604,7 +604,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                               r.dir < 0
                                   ? Icons.arrow_upward_rounded
                                   : Icons.arrow_downward_rounded,
-                              size: 11,
+                              size: 14,
                               color: p.ink3,
                             ),
                             const SizedBox(width: 4),
@@ -616,7 +616,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                                 overflow: TextOverflow.ellipsis,
                                 style: MoneyText.base(
                                   p,
-                                  size: 10.5,
+                                  size: 13,
                                   w: FontWeight.w600,
                                   color: p.ink2,
                                   height: 1.1,
@@ -638,7 +638,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                       : t.autoNoAccountWarn,
                   style: MoneyText.base(
                     p,
-                    size: 11,
+                    size: 13,
                     w: FontWeight.w600,
                     color: p.warn,
                     height: 1.25,
@@ -700,7 +700,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                                 a.name,
                                 style: MoneyText.base(
                                   p,
-                                  size: 10.5,
+                                  size: 13,
                                   w: a.id == b.accountId
                                       ? FontWeight.w700
                                       : FontWeight.w600,
@@ -736,7 +736,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     t.autoRemoveBank,
                     style: MoneyText.base(
                       p,
-                      size: 11.5,
+                      size: 13,
                       w: FontWeight.w600,
                       color: p.neg,
                       height: 1.2,
@@ -775,7 +775,7 @@ class _AutomationPageState extends State<_AutomationPage> {
             t.autoAddBank,
             style: MoneyText.base(
               p,
-              size: 12.5,
+              size: 13,
               w: FontWeight.w700,
               color: p.ink,
               height: 1.2,
@@ -811,7 +811,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                       '+ ${b.name(t.ar)}',
                       style: MoneyText.base(
                         p,
-                        size: 10.5,
+                        size: 13,
                         w: FontWeight.w600,
                         color: p.ink2,
                         height: 1.1,
@@ -840,7 +840,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     controller: _bankName,
                     style: MoneyText.base(
                       p,
-                      size: 12.5,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink,
                       height: 1.2,
@@ -855,7 +855,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                       hintText: t.bankAnyName,
                       hintStyle: MoneyText.base(
                         p,
-                        size: 12.5,
+                        size: 14,
                         w: FontWeight.w500,
                         color: p.ink3,
                         height: 1.2,
@@ -882,7 +882,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     t.bankAdd,
                     style: MoneyText.base(
                       p,
-                      size: 12,
+                      size: 13,
                       w: FontWeight.w700,
                       color: p.ink2,
                       height: 1.1,
@@ -932,7 +932,7 @@ class _AutomationPageState extends State<_AutomationPage> {
           label,
           style: MoneyText.base(
             p,
-            size: 12,
+            size: 13,
             w: FontWeight.w600,
             color: on ? p.accentText : p.ink2,
             height: 1.1,
@@ -989,7 +989,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                 overflow: TextOverflow.ellipsis,
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 14,
                   w: FontWeight.w500,
                   color: p.ink2,
                   height: 1.25,
@@ -1079,7 +1079,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                   t.autoNeedsPermissionSub,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink2,
                     height: 1.25,
@@ -1109,7 +1109,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     t.smsEnable,
                     style: MoneyText.base(
                       p,
-                      size: 12,
+                      size: 13,
                       w: FontWeight.w700,
                       color: Colors.white,
                       height: 1.1,
@@ -1131,7 +1131,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                   t.smsOpenSettings,
                   style: MoneyText.base(
                     p,
-                    size: 10.5,
+                    size: 13,
                     w: FontWeight.w600,
                     color: p.ink3,
                     height: 1.2,
@@ -1175,7 +1175,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                   t.smsGranted,
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
+                    size: 13,
                     w: FontWeight.w600,
                     height: 1.2,
                     tracking: -0.01,
@@ -1186,7 +1186,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                   '${t.smsLastCheck(when)} · ${t.smsCount(SmsInbox.readCount)}',
                   style: MoneyText.base(
                     p,
-                    size: 10.5,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.25,
@@ -1209,7 +1209,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                               : '${t.smsScanLine(SmsInbox.scannedCount, SmsInbox.readCount)} · ${t.smsSkipped(SmsInbox.otpDropped, SmsInbox.noAmountCount)}'),
                     style: MoneyText.base(
                       p,
-                      size: 10.5,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.3,
@@ -1291,7 +1291,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                           overflow: TextOverflow.ellipsis,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 14,
                             w: FontWeight.w500,
                             color: p.ink,
                             height: 1.3,
@@ -1320,7 +1320,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                                 : t.autoTeach,
                             style: MoneyText.base(
                               p,
-                              size: 11.5,
+                              size: 13,
                               w: FontWeight.w700,
                               color: Colors.white,
                               height: 1.1,
@@ -1351,7 +1351,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                             t.autoIgnore,
                             style: MoneyText.base(
                               p,
-                              size: 11,
+                              size: 13,
                               w: FontWeight.w600,
                               color: p.ink3,
                               height: 1.1,
@@ -1370,7 +1370,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
                       p,
-                      size: 10.5,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.1,
@@ -1463,7 +1463,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                         '${h.sender} · ${h.amount > 0 ? formatMoney(h.amount) : t.autoNoAmountShort}',
                         style: MoneyText.base(
                           p,
-                          size: 11.5,
+                          size: 14,
                           w: FontWeight.w500,
                           color: p.ink3,
                           height: 1.25,
@@ -1596,7 +1596,7 @@ class _AutomationPageState extends State<_AutomationPage> {
             t.autoQueueEmpty,
             style: MoneyText.base(
               p,
-              size: 12.5,
+              size: 14,
               w: FontWeight.w500,
               color: p.ink3,
               height: 1.2,
@@ -1645,7 +1645,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                         t.autoImportSub,
                         style: MoneyText.base(
                           p,
-                          size: 11,
+                          size: 14,
                           w: FontWeight.w500,
                           color: p.ink3,
                           height: 1.2,
@@ -1680,7 +1680,7 @@ class _AutomationPageState extends State<_AutomationPage> {
                           t.autoImportAction,
                           style: MoneyText.base(
                             p,
-                            size: 12,
+                            size: 13,
                             w: FontWeight.w700,
                             color: p.ink2,
                             height: 1.1,
@@ -2090,7 +2090,7 @@ class _ImportSheetState extends State<_ImportSheet> {
             widget.t.importResult(wrote, already, bad),
             style: MoneyText.base(
               widget.p,
-              size: 12.5,
+              size: 14,
               color: widget.p.ink2,
               height: 1.45,
               tracking: 0,
@@ -2178,7 +2178,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                     t.importReadLine(_readCount, _addable),
                     style: MoneyText.base(
                       p,
-                      size: 11,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.25,
@@ -2207,7 +2207,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                             t.importClearTicks,
                             style: MoneyText.base(
                               p,
-                              size: 11,
+                              size: 13,
                               w: FontWeight.w600,
                               color: p.accentText,
                               height: 1.2,
@@ -2225,7 +2225,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                       : t.importFound(0),
                   style: MoneyText.base(
                     p,
-                    size: 12,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.3,
@@ -2253,7 +2253,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                   _note,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 13,
                     w: FontWeight.w600,
                     color: p.neg,
                     height: 1.3,
@@ -2266,7 +2266,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                   t.importTickHint,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.3,
@@ -2293,7 +2293,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                           t.importSenders,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 13,
                             w: FontWeight.w600,
                             color: p.ink2,
                             height: 1.1,
@@ -2327,7 +2327,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                             : t.autoAccountsEmpty),
                   style: MoneyText.base(
                     p,
-                    size: 12,
+                    size: 14,
                     w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.3,
@@ -2377,7 +2377,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                 t.importSummary(_rangeLabel(t), _chosen.length),
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 14,
                   w: FontWeight.w500,
                   color: p.ink3,
                   height: 1.3,
@@ -2390,7 +2390,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                   _note,
                   style: MoneyText.base(
                     p,
-                    size: 11.5,
+                    size: 13,
                     w: FontWeight.w600,
                     color: p.neg,
                     height: 1.3,
@@ -2417,7 +2417,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                           t.importPeriod,
                           style: MoneyText.base(
                             p,
-                            size: 12.5,
+                            size: 13,
                             w: FontWeight.w600,
                             color: p.ink2,
                             height: 1.1,
@@ -2480,7 +2480,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
                       p,
-                      size: 12.5,
+                      size: 13,
                       w: FontWeight.w600,
                       color: dead ? p.ink3 : p.ink,
                       height: 1.2,
@@ -2492,7 +2492,7 @@ class _ImportSheetState extends State<_ImportSheet> {
                     dead ? (c.dup ? t.importAlready : t.importNoAccount) : who,
                     style: MoneyText.base(
                       p,
-                      size: 11,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.2,
@@ -2507,7 +2507,7 @@ class _ImportSheetState extends State<_ImportSheet> {
               '${c.outgoing ? '-' : '+'}${c.amount.toStringAsFixed(c.amount == c.amount.roundToDouble() ? 0 : 2)}',
               style: MoneyText.base(
                 p,
-                size: 12.5,
+                size: 13,
                 w: FontWeight.w700,
                 color: dead ? p.ink3 : (c.outgoing ? p.ink : p.pos),
                 height: 1.2,
@@ -2550,7 +2550,7 @@ class _ImportSheetState extends State<_ImportSheet> {
           label,
           style: MoneyText.base(
             p,
-            size: 12,
+            size: 13,
             w: FontWeight.w600,
             color: on ? p.accentText : p.ink2,
             height: 1.1,
@@ -2727,7 +2727,7 @@ class _TeachSheetState extends State<_TeachSheet> {
                     widget.held.body,
                     style: MoneyText.base(
                       p,
-                      size: 12,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink,
                       height: 1.35,
@@ -2739,7 +2739,7 @@ class _TeachSheetState extends State<_TeachSheet> {
                     '${widget.held.sender} · ${t.teachWhy(widget.held.reason)}',
                     style: MoneyText.base(
                       p,
-                      size: 10.5,
+                      size: 14,
                       w: FontWeight.w500,
                       color: p.ink3,
                       height: 1.1,
@@ -2793,7 +2793,7 @@ class _TeachSheetState extends State<_TeachSheet> {
                 _error,
                 style: MoneyText.base(
                   p,
-                  size: 11,
+                  size: 13,
                   w: FontWeight.w600,
                   color: p.neg,
                   height: 1.2,
@@ -2852,7 +2852,7 @@ class _TeachSheetState extends State<_TeachSheet> {
                         a.name,
                         style: MoneyText.base(
                           p,
-                          size: 12,
+                          size: 13,
                           w: FontWeight.w600,
                           color: a.id == _accountId ? p.accentText : p.ink2,
                           height: 1.1,
