@@ -215,7 +215,13 @@ class HomeScreenB extends StatelessWidget {
     final List<Bill> upcoming =
         d.bills
             .where((Bill b) => !b.paused && b.skippedMonth != d.month)
-            .where((Bill b) => strip.contains(b.nextDue(todayKey)))
+            .where((Bill b) {
+              final String due = b.nextDue(todayKey);
+              // A bill outside its own window is not coming up: not before it
+              // starts, and not after it ends.
+              if (due.isEmpty) return false;
+              return strip.contains(due);
+            })
             .toList()
           ..sort(
             (Bill a, Bill b) =>

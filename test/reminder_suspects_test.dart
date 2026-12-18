@@ -39,8 +39,14 @@ void main() {
     tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
     final DateTime now = DateTime.now();
     final DateTime shown = Reminders.nextDueFrom(now);
-    final tz.TZDateTime first = Reminders.nextTz(Reminders.hours.first);
-    expect(shown.hour, first.hour,
+    // The first hour still ahead today, or the first of tomorrow: the reminder
+    // at 11 is behind us at noon, so comparing against it was a test that only
+    // passed in the small hours.
+    final int expected = Reminders.hours.firstWhere(
+      (int h) => h > now.hour,
+      orElse: () => Reminders.hours.first,
+    );
+    expect(shown.hour, expected,
         reason: 'the page must show the hour the phone will actually fire');
   });
 }

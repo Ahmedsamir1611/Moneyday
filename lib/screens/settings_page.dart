@@ -753,8 +753,12 @@ class _SettingsPageState extends State<_SettingsPage>
           Text(t.accentLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
           _accentRow(p),
-          const SizedBox(height: 22),
+          // The gap belongs to the block that follows, not to the section: left
+          // here it doubled with the section gap below whenever that block was
+          // absent, which is what made the band before LANGUAGE twice the band
+          // before APPEARANCE.
           if (store.autoWrittenEntries.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 22),
             Text(
               t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(),
               style: MoneyText.label(p),

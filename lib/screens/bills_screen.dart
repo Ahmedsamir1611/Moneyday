@@ -790,6 +790,19 @@ class _BillSheetState extends State<_BillSheet> {
           ? ''
           : widget.store.data.accounts.first.id);
   late String _categoryId = widget.bill?.categoryId ?? '';
+  // When it starts and when it stops. A new bill starts in the period he is in,
+  // which is the period he is looking at when he adds it.
+  late String _startMonth =
+      widget.bill?.startMonth ??
+      (widget.store.data.month.isEmpty
+          ? DateTime.now().toIso8601String().substring(0, 7)
+          : widget.store.data.month);
+  /// The end this bill already carries, if any. An existing end opens as a
+  /// date he can change; a new one starts with no end.
+  late String _endMonth = widget.bill?.endMonth ?? '';
+  late int _endMode = _endMonth.isEmpty ? 0 : 2;
+  late int _endAfter = 12;
+  late String _endOn = _endMonth;
   String _error = '';
 
   @override
@@ -808,6 +821,64 @@ class _BillSheetState extends State<_BillSheet> {
     _amount.dispose();
     _day.dispose();
     super.dispose();
+  }
+
+  /// The last period this bill falls due in, from the three choices: none, a
+  /// number of months from the start, or a month he picked.
+  String _resolvedEnd() {
+    if (_endMode == 0) return '';
+    if (_endMode == 2) return _endOn;
+    if (_endAfter <= 0 || _startMonth.isEmpty) return '';
+    final List<String> p = _startMonth.split('-');
+    int y = int.tryParse(p.first) ?? DateTime.now().year;
+    int m = int.tryParse(p.length > 1 ? p[1] : '1') ?? 1;
+    m += _endAfter - 1;
+    while (m > 12) {
+      m -= 12;
+      y += 1;
+    }
+    return '$y-${m.toString().padLeft(2, '0')}';
+  }
+
+  /// A month and year to pick from: the twelve before this one and the twelve
+  /// after it, which covers a bill that started last year and a plan that runs
+  /// into next.
+  Future<void> _pickMonth(
+    Palette p,
+    MoneyStrings t,
+    String current,
+    ValueChanged<String> onPick,
+  ) async {
+    final DateTime now = DateTime.now();
+    final List<String> months = <String>[];
+    for (int i = -12; i <= 12; i++) {
+      int y = now.year;
+      int m = now.month + i;
+      while (m < 1) {
+        m += 12;
+        y -= 1;
+      }
+      while (m > 12) {
+        m -= 12;
+        y += 1;
+      }
+      months.add('$y-${m.toString().padLeft(2, '0')}');
+    }
+    final List<String> labels = <String>[
+      for (final String m in months) periodLabel(m, 1, ar: t.ar),
+    ];
+    final int? at = await showPickerList(
+      context,
+      title: t.startsLabel,
+      options: labels,
+      selected: months.indexOf(current),
+      p: p,
+      t: t,
+      ar: t.ar,
+      store: widget.store,
+    );
+    if (at == null || at < 0 || at >= months.length) return;
+    onPick(months[at]);
   }
 
   Future<void> _save() async {
@@ -852,6 +923,8 @@ class _BillSheetState extends State<_BillSheet> {
       categoryId: _categoryId.isEmpty
           ? widget.store.categoryForName(name)
           : _categoryId,
+      startMonth: _startMonth,
+      endMonth: _resolvedEnd(),
     );
     await widget.store.upsertBill(bill);
     if (!mounted) return;
@@ -1020,6 +1093,129 @@ class _BillSheetState extends State<_BillSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: 14),
+              // When it starts, and when it stops. A rent or a subscription has
+              // no end; a loan or an installment plan runs its months and then
+              // stops, without deleting itself or its history.
+              Text(t.startsLabel.toUpperCase(), style: MoneyText.label(p)),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => _pickMonth(
+                  p,
+                  t,
+                  _startMonth,
+                  (String m) => setState(() {
+                    _startMonth = m;
+                    if (_endMode == 2 && _endOn.compareTo(m) < 0) _endOn = m;
+                  }),
+                ),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: AlignmentDirectional.centerStart,
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(Radii.chip),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Text(
+                    _startMonth.isEmpty
+                        ? t.startsAlways
+                        : periodLabel(_startMonth, 1, ar: t.ar),
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w600,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(t.endsLabel.toUpperCase(), style: MoneyText.label(p)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  _choice(
+                    p,
+                    t.endsNever,
+                    _endMode == 0,
+                    () => setState(() => _endMode = 0),
+                  ),
+                  _choice(
+                    p,
+                    t.endsAfter,
+                    _endMode == 1,
+                    () => setState(() => _endMode = 1),
+                  ),
+                  _choice(
+                    p,
+                    t.endsOn,
+                    _endMode == 2,
+                    () => setState(() {
+                      _endMode = 2;
+                      if (_endOn.isEmpty) _endOn = _startMonth;
+                    }),
+                  ),
+                ],
+              ),
+              if (_endMode == 1) ...<Widget>[
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    for (final int n in <int>[6, 12, 24])
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: _choice(
+                          p,
+                          t.billMonths(n),
+                          _endAfter == n,
+                          () => setState(() => _endAfter = n),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (_endMode == 2) ...<Widget>[
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => _pickMonth(
+                    p,
+                    t,
+                    _endOn.isEmpty ? _startMonth : _endOn,
+                    (String m) => setState(() => _endOn = m),
+                  ),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: AlignmentDirectional.centerStart,
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      borderRadius: BorderRadius.circular(Radii.chip),
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Text(
+                      periodLabel(
+                        _endOn.isEmpty ? _startMonth : _endOn,
+                        1,
+                        ar: t.ar,
+                      ),
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Text(t.kindLabel.toUpperCase(), style: MoneyText.label(p)),
               const SizedBox(height: 8),
