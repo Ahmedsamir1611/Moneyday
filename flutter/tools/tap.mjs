@@ -51,6 +51,8 @@ const ws = new WebSocket(await target());
 await new Promise((r) => ws.addEventListener('open', r, { once: true }));
 
 let seq = 0;
+let frameDir = '';
+let frameCount = 0;
 const pending = new Map();
 ws.addEventListener('message', (ev) => {
   const msg = JSON.parse(ev.data);
@@ -64,6 +66,16 @@ ws.addEventListener('message', (ev) => {
   }
   if (msg.method === 'Runtime.consoleAPICalled') {
     console.log('CONSOLE ' + msg.params.type + ':', msg.params.args.map((a) => a.value || a.description || '').join(' ').slice(0, 1200));
+  }
+  if (msg.method === 'Page.screencastFrame') {
+    // Every painted frame during a transition, in order. This is the only way
+    // to see a 260ms sheet arrive: Page.captureScreenshot returns a settled
+    // frame however soon it is asked, so a single shot can never catch one.
+    const f = msg.params;
+    if (frameDir) {
+      writeFileSync(join(frameDir, `f${String(frameCount++).padStart(3, '0')}.png`), Buffer.from(f.data, 'base64'));
+    }
+    ws.send(JSON.stringify({ id: ++seq, method: 'Page.screencastFrameAck', params: { sessionId: f.sessionId } }));
   }
   if (msg.id && pending.has(msg.id)) {
     pending.get(msg.id)(msg);
@@ -189,6 +201,20 @@ console.log('viewport', probe.result.value);
 for (const a of actions) {
   if (a.goto) { await send('Page.navigate', { url: a.goto }); await sleep(7000); }
   if (a.wait) await sleep(a.wait);
+  // {"screencast":["/downloads/kh/frames", 900]} records every painted frame
+  // for the given milliseconds, so a transition can be read as a sequence.
+  if (a.screencastStart) {
+    frameDir = a.screencastStart;
+    frameCount = 0;
+    mkdirSync(frameDir, { recursive: true });
+    await send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+  }
+  if (a.screencastStop) {
+    await sleep(a.screencastStop);
+    await send('Page.stopScreencast');
+    console.log('frames', frameCount, 'in', frameDir);
+    frameDir = '';
+  }
   if (a.tapText) await tapText(a.tapText);
   // A click waits 700ms by default so the next action sees a settled screen.
   // `settle` overrides it, which is the only way to photograph a transition
