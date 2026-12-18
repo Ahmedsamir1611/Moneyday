@@ -1001,12 +1001,35 @@ class MoneyData {
       out[cur] = (out[cur] ?? 0) + a.opening;
     }
     for (final Entry e in entries) {
-      if (isCardAccount(e.accountId) || isCardAccount(e.toAccountId)) continue;
-      final String cur = currencyOfAccount(e.accountId);
+      final bool fromCard = isCardAccount(e.accountId);
+      final bool toCard = isCardAccount(e.toAccountId);
+      // A card is a debt, not a balance, so the leg of a transfer that touches
+      // one is left out. The other leg is real money and is counted once.
+      //
+      // This used to skip the whole transfer when either end was a card, which
+      // is how Home came to sit 1,500 above the accounts: a card repayment
+      // leaves CIB and lands on the card, and because the destination was a
+      // card nothing was ever subtracted from CIB. Accounts counted it, Home
+      // did not, and the two screens disagreed about the same money.
       if (e.isTransfer) {
-        if (currencyOfAccount(e.toAccountId) == cur) continue;
+        if (fromCard && toCard) continue;
+        if (fromCard) {
+          // A cash advance: the debt grows and the destination really holds it.
+          final String into = currencyOfAccount(e.toAccountId);
+          out[into] = (out[into] ?? 0) + e.amount;
+          continue;
+        }
+        final String cur = currencyOfAccount(e.accountId);
+        if (!toCard) {
+          // Between two accounts that both carry a balance: it moves, it does
+          // not add. Across two currencies it is left out rather than guessed.
+          continue;
+        }
+        out[cur] = (out[cur] ?? 0) - e.amount;
         continue;
       }
+      if (fromCard) continue;
+      final String cur = currencyOfAccount(e.accountId);
       if (e.type == 'in') out[cur] = (out[cur] ?? 0) + e.amount;
       if (e.type == 'out') out[cur] = (out[cur] ?? 0) - e.amount;
     }
