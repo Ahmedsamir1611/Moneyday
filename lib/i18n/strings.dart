@@ -1439,6 +1439,13 @@ class MoneyStrings {
       ? 'التحويل محتاج حساب تاني. ضيف حساب الأول وبعدين حوّل بينهم.'
       : 'A transfer needs a second account. Add one first, then move money between them.';
 
+  /// A transfer moves a number from one account to another and has no rate, so
+  /// both ends have to hold the same currency. Saying it is the whole point:
+  /// the alternative is moving 200 pounds into a dollar account as 200 dollars.
+  String transferSameCurrency(String currency) => ar
+      ? 'التحويل بيفضل في نفس العملة، ومفيش عندك حساب تاني بـ $currency.'
+      : 'A transfer stays in one currency, and you have no other account in $currency.';
+
   /// When a bill starts and when it stops. A rent or a subscription has no end;
   /// a loan or an installment plan runs a set number of months and then stops.
   String get startsLabel => ar ? 'يبدأ' : 'Starts';

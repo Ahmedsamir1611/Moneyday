@@ -1990,6 +1990,16 @@ class _EntryPageState extends State<EntryPage> {
 
   Future<String?> _pickAccount(Palette p, String exclude, String current) {
     final MoneyStrings t = widget.t;
+    final MoneyData d = widget.store.data;
+    // A transfer moves one number from one account to another: there is no rate
+    // here, and a number never crosses a currency boundary unconverted. So the
+    // list offers only accounts in the currency of the other end - which is
+    // what stops 200 pounds becoming 200 dollars in a single tap.
+    final String want = exclude.isEmpty ? '' : d.currencyOfAccount(exclude);
+    final List<Account> offers = exclude.isEmpty
+        ? d.accounts
+        : d.transferTargets(exclude);
+    final bool anyOther = d.accounts.any((Account a) => a.id != exclude);
     return showModalBottomSheet<String>(
       useSafeArea: true,
       context: context,
@@ -2027,9 +2037,11 @@ class _EntryPageState extends State<EntryPage> {
               // used to open empty - a blank panel with its title pinned at the
               // bottom edge - so a man with one account who tried a transfer
               // reached a dead end with nothing telling him why.
-              if (!widget.store.data.accounts.any((Account a) => a.id != exclude)) ...<Widget>[
+              if (offers.isEmpty) ...<Widget>[
                 Text(
-                  t.transferNeedsSecond,
+                  anyOther && want.isNotEmpty
+                      ? t.transferSameCurrency(currencyLabel(want, t.ar))
+                      : t.transferNeedsSecond,
                   style: MoneyText.base(
                     p,
                     size: 13,
@@ -2066,9 +2078,8 @@ class _EntryPageState extends State<EntryPage> {
                   ),
                 ),
               ],
-              for (final Account a in widget.store.data.accounts)
-                if (a.id != exclude)
-                  GestureDetector(
+              for (final Account a in offers)
+                GestureDetector(
                     onTap: () => Navigator.of(c).pop(a.id),
                     behavior: HitTestBehavior.opaque,
                     child: Container(

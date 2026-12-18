@@ -1015,15 +1015,21 @@ class MoneyData {
         if (fromCard && toCard) continue;
         if (fromCard) {
           // A cash advance: the debt grows and the destination really holds it.
-          final String into = currencyOfAccount(e.toAccountId);
-          out[into] = (out[into] ?? 0) + e.amount;
+          // Only when the two ends are one currency: a number never crosses a
+          // currency boundary unconverted, and there is no rate here.
+          if (currencyOfAccount(e.toAccountId) == currencyOfAccount(e.accountId)) {
+            final String into = currencyOfAccount(e.toAccountId);
+            out[into] = (out[into] ?? 0) + e.amount;
+          }
           continue;
         }
         final String cur = currencyOfAccount(e.accountId);
         if (!toCard) {
           // Between two accounts that both carry a balance: it moves, it does
-          // not add. Across two currencies it is left out rather than guessed.
-          continue;
+          // not add - but only when the two ends are one currency. Across two
+          // currencies the pounds still leave the account they left, and the
+          // destination gets no invented figure.
+          if (currencyOfAccount(e.toAccountId) == cur) continue;
         }
         out[cur] = (out[cur] ?? 0) - e.amount;
         continue;
@@ -1034,6 +1040,20 @@ class MoneyData {
       if (e.type == 'out') out[cur] = (out[cur] ?? 0) - e.amount;
     }
     return out;
+  }
+
+  /// The accounts a transfer from [fromAccountId] can reach.
+  ///
+  /// A transfer moves one number from one account to another and this app holds
+  /// no exchange rate, so both ends have to be in one currency. Offering the
+  /// others is how 200 pounds once arrived as 200 dollars: the number crossed
+  /// the boundary unchanged and nothing said so.
+  List<Account> transferTargets(String fromAccountId) {
+    final String cur = currencyOfAccount(fromAccountId);
+    return <Account>[
+      for (final Account a in accounts)
+        if (a.id != fromAccountId && currencyOfAccount(a.id) == cur) a,
+    ];
   }
 
   /// One account's balance: what it opened with, plus what came in, minus what
@@ -1053,8 +1073,15 @@ class MoneyData {
         }
         any = true;
       } else if (e.isTransfer && e.toAccountId == a.id) {
-        v += e.amount;
-        any = true;
+        // A number never crosses a currency boundary unconverted. A transfer
+        // between two currencies has no rate to apply here, so its other leg is
+        // not added: the alternative is 200 pounds arriving as 200 dollars.
+        // The picker no longer offers such a transfer, and a row that predates
+        // it must not quietly inflate a balance either.
+        if (currencyOfAccount(e.accountId) == currencyOfAccount(a.id)) {
+          v += e.amount;
+          any = true;
+        }
       }
     }
     return any ? v : null;
