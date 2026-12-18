@@ -552,16 +552,6 @@ class _EntryPageState extends State<EntryPage> {
     final String sub = _type == 'xfer'
         ? ''
         : monthLabel(widget.entry?.month ?? _dateStr().substring(0, 7), ar: ar);
-    // The endpoint rows name a currency only when the two ends are in
-    // different ones, which is the only case where the reader has to check.
-    final String fromCur = widget.store.data.currencyOfAccount(_accountId);
-    final String toCur = widget.store.data.currencyOfAccount(_toAccountId);
-    final bool twoCurrencies =
-        _accountId.isNotEmpty &&
-        _toAccountId.isNotEmpty &&
-        fromCur.isNotEmpty &&
-        toCur.isNotEmpty &&
-        fromCur != toCur;
 
     return Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
@@ -619,14 +609,13 @@ class _EntryPageState extends State<EntryPage> {
                             if (_toAccountId == id) _toAccountId = '';
                           });
                         },
-                        showCurrency: twoCurrencies,
                       ),
                       const SizedBox(height: 16),
                       _accountField(p, t.toAccount, _toAccountId, _accountId, (
                         String id,
                       ) {
                         setState(() => _toAccountId = id);
-                      }, showCurrency: twoCurrencies),
+                      }),
                     ] else ...<Widget>[
                       _label(p, t.category),
                       const SizedBox(height: 8),
@@ -1904,9 +1893,8 @@ class _EntryPageState extends State<EntryPage> {
     String label,
     String accountId,
     String exclude,
-    ValueChanged<String> onPick, {
-    bool showCurrency = false,
-  }) {
+    ValueChanged<String> onPick,
+  ) {
     final Account? current = widget.store.data.accounts
         .where((Account a) => a.id == accountId)
         .firstOrNull;
@@ -1947,7 +1935,7 @@ class _EntryPageState extends State<EntryPage> {
                     ),
                   ),
                 ),
-                if (current != null && showCurrency)
+                if (current != null)
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
