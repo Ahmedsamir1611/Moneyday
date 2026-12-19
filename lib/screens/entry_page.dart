@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'accounts_screen.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/motion.dart';
@@ -1680,32 +1682,65 @@ class _EntryPageState extends State<EntryPage> {
             },
             behavior: HitTestBehavior.opaque,
             child: Container(
-              height: 50,
-              padding: const EdgeInsets.only(left: 6, right: 2),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
+              decoration: BoxDecoration(
+                // The same card as the Categories screen in Settings: the tile
+                // carrying the group's icon, the name, the count underneath,
+                // and the chevron on the edge. He could not tell the two
+                // levels apart because this row had none of that.
+                color: p.surface,
+                borderRadius: BorderRadius.circular(Radii.panel),
+                border: Border.all(color: onMain ? kAccent : p.ring),
+              ),
               child: Row(
                 children: <Widget>[
-                  SizedBox(
-                    width: 24,
-                    child: Center(
-                      child: _catGlyph(
-                        p,
-                        main,
-                        color: onMain ? p.accentText : p.ink2,
-                      ),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: onMain
+                          ? kAccent.withValues(alpha: 0.18)
+                          : p.surface2,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: _catGlyph(
+                      p,
+                      main,
+                      color: onMain ? p.accentText : p.ink2,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      main.name(ar),
-                      style: MoneyText.base(
-                        p,
-                        size: 13.5,
-                        w: FontWeight.w700,
-                        color: onMain ? p.accentText : p.ink,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          main.name(ar),
+                          style: MoneyText.base(
+                            p,
+                            size: 14,
+                            w: FontWeight.w700,
+                            color: onMain ? p.accentText : p.ink,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          t.childCount(kids.length),
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            w: FontWeight.w500,
+                            color: p.ink3,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (kids.isNotEmpty)
@@ -1769,7 +1804,13 @@ class _EntryPageState extends State<EntryPage> {
             behavior: HitTestBehavior.opaque,
             child: Container(
               height: q.isEmpty ? 46 : 54,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              // Under its group, and visibly under it: the children are
+              // indented past the tile so the parent card reads as the heading
+              // of what follows rather than as another row beside them.
+              padding: EdgeInsetsDirectional.only(
+                start: q.isEmpty ? 62 : 6,
+                end: 6,
+              ),
               child: Row(
                 children: <Widget>[
                   SizedBox(
@@ -2057,7 +2098,11 @@ class _EntryPageState extends State<EntryPage> {
                 GestureDetector(
                   onTap: () {
                     Navigator.of(c).pop();
-                    showAccountSheet(context, store: widget.store, account: null);
+                    showAccountSheet(
+                      context,
+                      store: widget.store,
+                      account: null,
+                    );
                   },
                   behavior: HitTestBehavior.opaque,
                   child: Container(
@@ -2083,61 +2128,61 @@ class _EntryPageState extends State<EntryPage> {
               ],
               for (final Account a in offers)
                 GestureDetector(
-                    onTap: () => Navigator.of(c).pop(a.id),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      height: 56,
-                      margin: const EdgeInsets.only(bottom: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          _accountMark(p, a),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              a.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: MoneyText.base(
-                                p,
-                                size: 13.5,
-                                w: FontWeight.w600,
-                                height: 1.2,
-                                tracking: 0,
-                              ),
+                  onTap: () => Navigator.of(c).pop(a.id),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 56,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        _accountMark(p, a),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            a.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MoneyText.base(
+                              p,
+                              size: 13.5,
+                              w: FontWeight.w600,
+                              height: 1.2,
+                              tracking: 0,
                             ),
                           ),
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              widget.store.data.currencyOfAccount(a.id),
-                              style: MoneyText.base(
-                                p,
-                                size: 11.5,
-                                color: p.ink3,
-                                height: 1.2,
-                                tracking: 0,
-                              ),
+                        ),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            widget.store.data.currencyOfAccount(a.id),
+                            style: MoneyText.base(
+                              p,
+                              size: 11.5,
+                              color: p.ink3,
+                              height: 1.2,
+                              tracking: 0,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          // One account per entry, so one tick: only the account
-                          // this picker is choosing carries the mark.
-                          if (a.id == current)
-                            Icon(
-                              Icons.check_rounded,
-                              size: 16,
-                              color: p.accentText,
-                            ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        // One account per entry, so one tick: only the account
+                        // this picker is choosing carries the mark.
+                        if (a.id == current)
+                          Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: p.accentText,
+                          ),
+                      ],
                     ),
                   ),
+                ),
             ],
           ),
         ),
