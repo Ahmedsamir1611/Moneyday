@@ -590,9 +590,12 @@ class _BillLine extends StatelessWidget {
               onTap: onPay,
               behavior: HitTestBehavior.opaque,
               child: Container(
+                // A 22 point pill is a picture of a button, not a button. Pay
+                // is the primary action on the page, so it is drawn at the
+                // 44 point floor rather than padded to it invisibly.
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+                  horizontal: 14,
+                  vertical: 14,
                 ),
                 decoration: BoxDecoration(
                   color: paid
@@ -614,7 +617,7 @@ class _BillLine extends StatelessWidget {
                       paid ? t.paidTag : t.payLabel,
                       style: MoneyText.base(
                         p,
-                        size: 11,
+                        size: 12.5,
                         w: FontWeight.w700,
                         color: paid ? p.pos : p.accentText,
                         height: 1.1,
@@ -633,9 +636,12 @@ class _BillLine extends StatelessWidget {
             GestureDetector(
               onTap: onResume,
               child: Container(
+                // A 22 point pill is a picture of a button, not a button. Pay
+                // is the primary action on the page, so it is drawn at the
+                // 44 point floor rather than padded to it invisibly.
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+                  horizontal: 14,
+                  vertical: 14,
                 ),
                 decoration: BoxDecoration(
                   color: p.surface,
@@ -646,7 +652,7 @@ class _BillLine extends StatelessWidget {
                   t.resume,
                   style: MoneyText.base(
                     p,
-                    size: 11,
+                    size: 12.5,
                     w: FontWeight.w600,
                     color: p.ink2,
                     height: 1.1,

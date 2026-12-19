@@ -121,8 +121,17 @@ class MoneyStrings {
   String get monthWord => ar ? 'الشهر' : 'month';
   String get noChange => ar ? 'زي الشهر اللي فات' : 'Same as last month';
 
-  String rangeLabel(int months) =>
-      months == 1 ? '1 $monthWord' : '$months $anMonthsShort';
+  String rangeLabel(int months) {
+    if (!ar) return months == 1 ? '1 $monthWord' : '$months $anMonthsShort';
+    // Arabic counts in bands: one, two, the plural from three to ten, and the
+    // singular again from eleven. "1 الشهر" put a definite noun after a numeral,
+    // which Arabic does not say, and twelve took the plural it should not.
+    if (months == 1) return 'شهر واحد';
+    if (months == 2) return 'شهرين';
+    final int rest = months % 100;
+    if (rest >= 3 && rest <= 10) return '$months شهور';
+    return '$months شهر';
+  }
 
   // Home's Insights and Coming up, from the same dictionary (insights,
   // biggest, vsLast, daily, comingUp, nothingDue, dueLabel, dueToday, paid).
@@ -203,8 +212,11 @@ class MoneyStrings {
       if (days == 1) return 'فاضل في الدورة يوم واحد، $perDay في اليوم';
       if (days == 2) return 'يومين فاضلين في الدورة، $perDay في اليوم';
       final int rest = days % 100;
-      final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
-      return '$days $unit فاضلة في الدورة، $perDay في اليوم';
+      final bool few = rest >= 3 && rest <= 10;
+      // The adjective follows the noun's band: from eleven the noun is singular,
+      // so the adjective is too. It was hardcoded feminine and said "12 يوم
+      // فاضلة" - the rule applied to the noun and missed on the adjective.
+      return '${days} ${few ? 'أيام فاضلة' : 'يوم فاضل'} في الدورة، $perDay في اليوم';
     }
     return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day of it';
   }
@@ -217,8 +229,10 @@ class MoneyStrings {
       if (days == 1) return 'فاضل في الدورة يوم واحد';
       if (days == 2) return 'فاضلين في الدورة يومين';
       final int rest = days % 100;
-      final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
-      return 'فاضلة في الدورة $days $unit';
+      final bool few = rest >= 3 && rest <= 10;
+      // The figure leads and the adjective agrees with it: "12 يوم فاضل في
+      // الدورة", not "فاضلة في الدورة 12 يوم".
+      return '${days} ${few ? 'أيام فاضلة' : 'يوم فاضل'} في الدورة';
     }
     return '$days ${days == 1 ? 'day' : 'days'} left this cycle';
   }
@@ -276,6 +290,11 @@ class MoneyStrings {
   String get nextMonthLabel => ar ? 'الشهر اللي بعده' : 'Next month';
   String get editTitle => ar ? 'عدّل الحركة' : 'Edit entry';
   String get transferTitle => ar ? 'تحويل' : 'Transfer';
+  /// The transfer sheet's own heading. It used to repeat the switcher's own
+  /// word one line above it, so the sheet said "تحويل" twice and never said
+  /// what was being transferred between what.
+  String get transferSheetTitle =>
+      ar ? 'تحويل بين الحسابات' : 'Transfer between accounts';
   String get confirmDeleteEntry =>
       ar ? 'تمسح الحركة دي؟' : 'Delete this entry?';
   String get deletedToast => ar ? 'اتمسحت' : 'Deleted';
@@ -334,8 +353,8 @@ class MoneyStrings {
   String get descriptionLabel => ar ? 'الوصف' : 'Note';
   String get descriptionHint => ar ? 'ده كان لإيه؟' : 'What was this for?';
   // He rejected the transliteration: the word stays Latin in Arabic.
-  String get tagsLabel => 'Tags';
-  String get tagHint => ar ? 'ضيف Tags' : 'Add a tag';
+  String get tagsLabel => ar ? 'الوسوم' : 'Tags';
+  String get tagHint => ar ? 'ضيف وسم' : 'Add a tag';
 
   // One subtitle per tab, under the tab's own name in the header.
   String get subBills =>
@@ -1066,8 +1085,12 @@ class MoneyStrings {
 
   /// The name of a Material glyph as it reads in a sentence: `fitness_center`
   /// becomes `fitness center`.
-  String iconName(String id) =>
-      id.startsWith('md:') ? id.substring(3).replaceAll('_', ' ') : id;
+  /// The row's label for the icon he picked. The app's own marks have keys
+  /// like "dining", which is not a word to show him in either language; a
+  /// Material glyph's name at least reads as one once the underscores go.
+  String iconName(String id) => id.startsWith('md:')
+      ? id.substring(3).replaceAll('_', ' ')
+      : (ar ? 'أيقونة التطبيق' : 'The app\'s own mark');
   String get iconAppMarks => ar ? 'أيقونات التطبيق' : 'The app\'s own marks';
 
   // The category tree in Settings: every category with its icon, and every
@@ -1200,12 +1223,12 @@ class MoneyStrings {
       ? 'بياناتك هتتحفظ في حسابك وتظهر على أي جهاز'
       : 'Your data is saved to your account and shows on any device';
   String get authCreate => ar ? 'إنشاء حساب' : 'Create account';
-  String get authConfirm => ar ? 'تأكيد الباسورد' : 'Confirm password';
+  String get authConfirm => ar ? 'تأكيد كلمة السر' : 'Confirm password';
   String get authPwShort => ar
-      ? 'الباسورد لازم ٨ حروف على الأقل'
+      ? 'كلمة السر لازم ٨ حروف على الأقل'
       : 'Password must be at least 8 characters';
   String get authPwDiff =>
-      ar ? 'الباسوردين مش متطابقين' : 'The passwords do not match';
+      ar ? 'كلمتين السر مش زي بعض' : 'The passwords do not match';
   String get authNameTaken =>
       ar ? 'الاسم ده محجوز، جرّب غيره' : 'That username is taken, try another';
   String get authEmailBad => ar ? 'اكتب إيميل صحيح' : 'Enter a valid email';
@@ -1215,15 +1238,15 @@ class MoneyStrings {
       : 'Username is 3 to 20 letters, numbers, or . _';
   String get authWait => ar ? 'لحظة…' : 'One moment…';
   String get authBad =>
-      ar ? 'الإيميل أو الباسورد غلط' : 'Wrong email or password';
+      ar ? 'الإيميل أو كلمة السر غلط' : 'Wrong email or password';
   String get authLim => ar
       ? 'محاولات كتير، جرّب بعد ربع ساعة'
       : 'Too many attempts, try again in 15 minutes';
   String get authNet => ar
       ? 'مفيش اتصال بالإنترنت. لازم نت لأول تسجيل دخول'
       : 'No connection. You need internet for the first sign-in';
-  String get authForgot => ar ? 'نسيت الباسورد؟' : 'Forgot password?';
-  String get authForgotTitle => ar ? 'إعادة تعيين الباسورد' : 'Reset password';
+  String get authForgot => ar ? 'نسيت كلمة السر؟' : 'Forgot password?';
+  String get authForgotTitle => ar ? 'إعادة تعيين كلمة السر' : 'Reset password';
   String get authForgotSub => ar
       ? 'اكتب إيميلك وهنبعتلك لينك لإعادة التعيين'
       : 'Enter your email and we will send a reset link';
@@ -1266,20 +1289,20 @@ class MoneyStrings {
   String get resetPwIntro => ar
       ? 'بنفس الطريقة: كود على إيميل حسابك، وبعدها باسورد جديد. الكود بيروح على الإيميل اللي على حسابك.'
       : 'The same way: a code to your account email, then a new password. The code goes to the address on your account.';
-  String get resetPwLabel => ar ? 'الباسورد الجديد' : 'New password';
-  String get resetPwConfirm => ar ? 'الباسورد تاني' : 'New password again';
-  String get resetPwSave => ar ? 'احفظ الباسورد' : 'Save password';
+  String get resetPwLabel => ar ? 'كلمة السر الجديدة' : 'New password';
+  String get resetPwConfirm => ar ? 'كلمة السر تاني' : 'New password again';
+  String get resetPwSave => ar ? 'احفظ كلمة السر' : 'Save password';
   String get resetPwFailed => ar
-      ? 'مش قادر يغيّر الباسورد. الكود ممكن يكون انتهى، اطلب واحد تاني.'
+      ? 'مش قادر يغيّر كلمة السر. الكود ممكن يكون انتهى، اطلب واحد تاني.'
       : 'Could not change the password. The code may have expired, ask for another one.';
   String get resetPwDoneTitle => ar ? 'اتغيّر' : 'Changed';
   String get resetPwDone =>
-      ar ? 'الباسورد اتغيّر.' : 'Your password is changed.';
+      ar ? 'كلمة السر اتغيرت.' : 'Your password is changed.';
   String get resetPwDoneBody => ar
-      ? 'ادخل بالباسورد الجديد من شاشة الدخول.'
+      ? 'ادخل بكلمة السر الجديدة من شاشة الدخول.'
       : 'Sign in with the new password from the sign-in screen.';
-  String get resetPasscodeStart => ar ? 'نسيت الباسكود' : 'Reset your passcode';
-  String get resetPwStart => ar ? 'نسيت الباسورد' : 'Reset your password';
+  String get resetPasscodeStart => ar ? 'نسيت الرقم السري' : 'Reset your passcode';
+  String get resetPwStart => ar ? 'نسيت كلمة السر' : 'Reset your password';
   String get resetCodeTitle => ar ? 'اكتب الكود' : 'Enter the code';
 
   /// A condition, not a claim: the server never tells the app whether it sent
@@ -1378,8 +1401,8 @@ class MoneyStrings {
   String get lockBioRow => ar ? 'البصمة أو الوش' : 'Fingerprint or face';
   String get lockSetTitle => ar ? 'اختار رقم سري' : 'Choose a passcode';
   String get lockSetBody => ar
-      ? 'ستة أرقام. ده الطريق الوحيد للتطبيق على التليفون ده، ومحدش يقدر يرجعه لك لو نسيته.'
-      : 'Six digits. It is the only way into the app on this phone, and nobody can restore it if you forget it.';
+      ? 'ستة أرقام. التطبيق على التليفون ده بيتقفل بيها، ولو نسيتها تقدر تحط واحدة جديدة بكود بيتبعت لإيميلك.'
+      : 'Six digits. It locks the app on this phone, and if you forget it you can set a new one with a code sent to your email.';
   String get lockCurrent => ar ? 'الرقم الحالي' : 'Current passcode';
   String get lockNew => ar ? 'الرقم الجديد' : 'New passcode';
   String get lockAgain => ar ? 'الرقم تاني' : 'New passcode again';
@@ -1509,7 +1532,7 @@ class MoneyStrings {
   // ---- Verifying the email on a new account ----
   String get verifyTitle => ar ? 'أكد إيميلك' : 'Verify your email';
   String get verifySub => ar
-      ? 'عشان تقدر ترجع حسابك لو نسيت الباسورد، وتاخد علامة التوثيق. ده الإيميل اللي على الحساب.'
+      ? 'عشان تقدر ترجع حسابك لو نسيت كلمة السر، وتاخد علامة التوثيق. ده الإيميل اللي على الحساب.'
       : 'So you can get back into the account if you forget the password, and for the verified badge. This is the address on the account.';
   String get verifyLater => ar ? 'هعمله بعدين' : 'Do it later';
   String get verifyResend => ar ? 'ابعت رمز تاني' : 'Send another code';
@@ -1553,7 +1576,11 @@ class MoneyStrings {
   String get errSameAccount =>
       ar ? 'اختار حسابين مختلفين.' : 'Pick two different accounts.';
 
-  String get totalAcross => ar ? 'إجمالي كل الحسابات' : 'Total across accounts';
+  // The figure under this label leaves the card out, because what a card owes
+  // is not money he holds. "Total across accounts" claimed every account and
+  // then did not add one of them up, so the label says what it counts.
+  String get totalAcross =>
+      ar ? 'الفلوس في الحسابات' : 'Money in your accounts';
   String get accountsHint => ar
       ? 'الرصيد الافتتاحي زائد كل اللي بتسجله بيدي الرصيد الحالي.'
       : 'Opening balance plus everything you log gives the current balance.';

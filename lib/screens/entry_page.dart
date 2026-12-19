@@ -169,10 +169,12 @@ class _EntryPageState extends State<EntryPage> {
         : '${_when.day} ${name.substring(0, 3)} ${_when.year}';
   }
 
-  String _timeLabel() {
+  String _timeLabel(bool ar) {
     final int h = _when.hour % 12 == 0 ? 12 : _when.hour % 12;
     final String mm = _when.minute.toString().padLeft(2, '0');
-    final String ap = _when.hour < 12 ? 'AM' : 'PM';
+    // The meridiem is a word, not a Latin tag: Arabic puts its own letter after
+    // the figure, and "PM 4:20" read as an English fragment inside the row.
+    final String ap = ar ? (_when.hour < 12 ? 'ص' : 'م') : (_when.hour < 12 ? 'AM' : 'PM');
     return '$h:$mm $ap';
   }
 
@@ -543,8 +545,8 @@ class _EntryPageState extends State<EntryPage> {
 
   String _title(MoneyStrings t) {
     if (widget.entry != null)
-      return _type == 'xfer' ? t.transferTitle : t.editTitle;
-    return _type == 'xfer' ? t.transferTitle : t.addTitle;
+      return _type == 'xfer' ? t.transferSheetTitle : t.editTitle;
+    return _type == 'xfer' ? t.transferSheetTitle : t.addTitle;
   }
 
   @override
@@ -712,7 +714,7 @@ class _EntryPageState extends State<EntryPage> {
                           child: _pickerTile(
                             p,
                             t.timeLabel,
-                            _timeLabel(),
+                            _timeLabel(ar),
                             Icons.access_time_rounded,
                             () => _pickTime(p, t),
                           ),
@@ -1048,7 +1050,10 @@ class _EntryPageState extends State<EntryPage> {
             ),
             const SizedBox(width: 6),
             Text(
-              widget.store.data.currencyOfAccount(_accountId),
+              currencyLabel(
+                widget.store.data.currencyOfAccount(_accountId),
+                t.ar,
+              ),
               style: MoneyText.base(
                 p,
                 size: 12.5,

@@ -493,9 +493,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         CanvasSection(
           // The period sits in the head rather than at the edge, where the
           // floating Add button covers it in one of the two languages.
-          label: _incomeMode
-              ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}'
-              : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}',
+          label:
+              '${_incomeMode ? t.anByCategoryIncome : t.anByCategory} · ${t.rangeLabel(months.length)}',
           child: catRows.isEmpty
               ? Text(
                   t.anEmpty,
