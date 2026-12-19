@@ -220,7 +220,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     final double modeTotal = _incomeMode ? income : spent;
     final bool empty = modeTotal <= 0;
-    final Color seriesColor = kAccent;
+    // The curve wears the colour of the figure it is about: income is green in
+    // the stats under it, so a blue income curve would be a second colour for
+    // the same idea on one screen.
+    final Color seriesColor = _incomeMode ? p.pos : kAccent;
 
     final List<ChartPoint> points;
     if (_range == 1) {
@@ -315,8 +318,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       int.parse(lastParts[1]) + 1,
       0,
     );
-    final DateTime nowDay = DateTime.now();
-    final DateTime countedTo = nowDay.isBefore(periodEnd) ? nowDay : periodEnd;
+    final DateTime avgNow = DateTime.now();
+    final DateTime countedTo = avgNow.isBefore(periodEnd) ? avgNow : periodEnd;
     final int coveredDays = countedTo.difference(periodStart).inDays + 1;
     final double? daily = coveredDays <= 0 ? null : modeTotal / coveredDays;
 
@@ -373,21 +376,42 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     tracking: 0,
                   ),
                 )
-              : _chartOption(
-                  Uri.base.queryParameters['chart'] ?? '',
+              : _range == 1
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SpendCurveChart(
+                      points: points,
+                      color: seriesColor,
+                      p: p,
+                    ),
+                    const SizedBox(height: 8),
+                    CurveAxis(points: points, p: p),
+                    const SizedBox(height: 10),
+                    // The average sits with the curve it belongs to, and says
+                    // which days it is an average of: on the 3rd a figure over
+                    // a whole month is a lie, and on the 30th it is the truth.
+                    Text(
+                      t.avgPerDay(formatMoney(daily ?? 0), coveredDays),
+                      style: MoneyText.base(
+                        p,
+                        size: 11,
+                        w: FontWeight.w500,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ],
+                )
+              : LineChart(
                   points: points,
                   color: seriesColor,
-                  p: p,
-                  caption: _incomeMode ? t.income : t.spent,
-                  fallback: LineChart(
-                    points: points,
-                    color: seriesColor,
-                    height: _range == 1 ? 92 : 148,
-                    scaleLabel: formatMoney(
-                      points.fold<double>(
-                        0,
-                        (double a, ChartPoint c) => c.b > a ? c.b : a,
-                      ),
+                  height: 148,
+                  scaleLabel: formatMoney(
+                    points.fold<double>(
+                      0,
+                      (double a, ChartPoint c) => c.b > a ? c.b : a,
                     ),
                   ),
                 ),
@@ -840,28 +864,4 @@ class _TrendRow extends StatelessWidget {
       child: row,
     );
   }
-}
-
-/// Review only: `?chart=1..4` swaps the Analysis series for one of the four
-/// shapes so they can be captured on the same data, same screen, same width.
-/// No flag, no change: the line chart stays what the app draws.
-Widget _chartOption(
-  String asked, {
-  required List<ChartPoint> points,
-  required Color color,
-  required Palette p,
-  required String caption,
-  required Widget fallback,
-}) {
-  switch (asked) {
-    case '1':
-      return CalendarStripChart(points: points, color: color, p: p, caption: caption);
-    case '2':
-      return DailyColumnChart(points: points, color: color, p: p, caption: caption);
-    case '3':
-      return CumulativeAreaChart(points: points, color: color, p: p, caption: caption);
-    case '4':
-      return WeekBlockChart(points: points, color: color, p: p, caption: caption);
-  }
-  return fallback;
 }

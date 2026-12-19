@@ -100,6 +100,21 @@ class MoneyStrings {
   String get anCompare => ar ? 'شهر بشهر' : 'Month by month';
   String get anTrends => ar ? 'اتجاه التصنيفات' : 'Category trends';
   String get anAvgDay => ar ? 'في اليوم' : 'A day';
+  /// The daily average. It is an average of the days that have actually
+  /// happened, not of the whole month: on the 3rd those are wildly different
+  /// numbers and the figure would be wrong for most of the month without
+  /// saying which one it is.
+  String avgPerDay(String amount, int days) {
+    if (!ar) {
+      return days == 1
+          ? 'Averaging $amount a day, on one day so far'
+          : 'Averaging $amount a day over $days days so far';
+    }
+    if (days == 1) return 'متوسط $amount في اليوم، على يوم واحد لحد دلوقتي';
+    final int rest = days % 100;
+    final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
+    return 'متوسط $amount في اليوم، على $days $unit لحد دلوقتي';
+  }
   String get anAvgMonth => ar ? 'في الشهر' : 'A month';
   String get anMonthsShort => ar ? 'شهور' : 'months';
   String get anByCategoryIncome =>
