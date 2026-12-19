@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 Map<String, dynamic> webAccount() => <String, dynamic>{
   'settings': <String, dynamic>{'monthStart': 25, 'theme': 'dark', 'cur': 'EGP'},
   'accounts': <dynamic>[
-    <dynamic>[1, 'Cash', 'cash', 13000],
+    <dynamic>[1, 'Cash', 'cash', 130000],
     <dynamic>[2, 'HSBC', 'bank', 124],
   ],
   'entries': <dynamic>[

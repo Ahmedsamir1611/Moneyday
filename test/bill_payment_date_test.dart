@@ -19,7 +19,13 @@ Future<MoneyStore> _store() async {
   s.data = MoneyData(
     settings: Settings(lang: 'en', currency: 'EGP', monthStart: 25),
     accounts: <Account>[
-      Account(id: 'qnb', name: 'QNB', kind: 'bank', currency: 'EGP', opening: 0),
+      Account(
+        id: 'qnb',
+        name: 'QNB',
+        kind: 'bank',
+        currency: 'EGP',
+        opening: 100000,
+      ),
     ],
     categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
     budgets: <String, double>{},

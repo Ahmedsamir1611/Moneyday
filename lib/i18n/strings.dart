@@ -1566,6 +1566,38 @@ class MoneyStrings {
   String get pendingSend =>
       ar ? 'لسه ما وصلش للسيرفر' : 'not on the server yet';
 
+  /// No balance: the movement is refused and the sentence names the account and
+  /// what is actually in it. A generic refusal would leave him guessing which
+  /// account, and how short he was.
+  String noBalance(String account, String amount, String currency) => ar
+      ? 'مفيش رصيد كفاية في $account. المتاح $amount $currency.'
+      : 'Not enough in $account. It holds $amount $currency.';
+
+  /// An account with nothing in it: he sets the balance first, then records
+  /// against it. His own order, in his own words.
+  String setBalanceFirst(String account) => ar
+      ? 'حدد رصيد $account الأول، وبعدين سجل الحركة.'
+      : 'Set the balance of $account first, then record the movement.';
+
+  /// A card at its limit. A card's balance is a debt, so the sentence is about
+  /// the credit left, not about a balance.
+  String noCreditLeft(String card, String left, String currency) => ar
+      ? 'الكارت $card وصل لحد الكريدت. الفاضي $left $currency.'
+      : '$card is at its credit limit. $left $currency left.';
+
+  /// A card made before limits existed. Asking for the limit is the only
+  /// honest sentence: there is no credit figure to compare against.
+  String setCardLimit(String card) => ar
+      ? 'حدد حد الكريدت لكارت $card الأول.'
+      : 'Set the credit limit on $card first.';
+
+  /// A bank message that took the account under. The message is real money that
+  /// already moved, so it is recorded and the ledger is what is wrong: usually a
+  /// movement before it was never written.
+  String accountNowShort(String account, String amount, String currency) => ar
+      ? 'الحساب $account بقى ناقص $amount $currency بعد الرسالة. غالباً فيه حركة قبليها مش متسجلة.'
+      : '$account is now $amount $currency short after this message. A movement before it is probably missing.';
+
   /// The save itself failed. The row stays on the phone and the screen stays
   /// open, so nothing reads as saved when it is not.
   String get notSentYet => ar

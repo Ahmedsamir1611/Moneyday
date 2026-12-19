@@ -18,7 +18,9 @@ Future<MoneyStore> _store() async {
   await s.load();
   s.data.accounts.clear();
   s.data.entries.clear();
-  s.data.accounts.add(Account(id: 'a1', name: 'Cash', kind: 'cash'));
+  s.data.accounts.add(
+    Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 100000),
+  );
   return s;
 }
 

@@ -77,7 +77,12 @@ void main() {
         '2026-12-15,expense,Other,Banque du Caire,,120.00,,UBER,10:00,\n';
     final CsvScan scan = scanCsv(file, s.data);
     expect(scan.newAccounts, <String>['Banque du Caire']);
-    expect(await s.commitCsv(scan), 1);
+    // The account is made, and the row is refused because a new account holds
+    // nothing: no balance may go below zero, and an import is not an exception.
+    // It is named as skipped rather than silently dropped.
+    expect(await s.commitCsv(scan), 0);
+    expect(s.lastImportSkipped, 1);
+    expect(s.lastImportRefusals.single.needsOpening, isTrue);
     expect(s.data.accounts.single.name, 'Banque du Caire');
   });
 
@@ -99,7 +104,15 @@ void _fileTests() {
   MoneyData blank() => MoneyData(
         settings: Settings(),
         entries: <Entry>[],
-        accounts: <Account>[Account(id: 'a1', name: 'HSBC', kind: 'bank', currency: 'EGP')],
+        accounts: <Account>[
+          Account(
+            id: 'a1',
+            name: 'HSBC',
+            kind: 'bank',
+            currency: 'EGP',
+            opening: 100000,
+          ),
+        ],
         categories: <Category>[Category(id: 'groceries', en: 'Groceries', ar: 'بقالة')],
         budgets: <String, double>{},
         goals: <Goal>[],

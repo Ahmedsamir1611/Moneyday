@@ -23,7 +23,9 @@ Future<MoneyStore> _store() async {
     Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
   );
   s.data.accounts.add(
-    Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 0),
+    // Enough to hold the spends below: the no-negative-balance rule is not what
+    // this file is testing.
+    Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 100000),
   );
   return s;
 }

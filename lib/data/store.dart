@@ -12,6 +12,7 @@ import '../review.dart';
 import 'account_scope.dart';
 import 'ids.dart';
 import 'api.dart';
+import 'balance_rule.dart';
 import 'csv.dart';
 import 'format.dart';
 import 'models.dart';
@@ -2348,6 +2349,21 @@ class MoneyStore extends ChangeNotifier {
         return false;
       }
     }
+    // No account goes below zero. A card's floor is its credit limit; every
+    // other kind's floor is zero. The sentence names the account and what is
+    // actually in it, and the row is not written at all.
+    final BalanceRefusal? refusal = refusalFor(
+      data,
+      accountId: entry.accountId,
+      amount: entry.amount,
+      kind: entry.type,
+      date: entry.date,
+      skipId: entry.id,
+    );
+    if (refusal != null) {
+      showToast(refusalSentence(refusal, MoneyStrings(uiLang), uiLang == 'ar'));
+      return false;
+    }
     final int i = data.entries.indexWhere((Entry e) => e.id == entry.id);
     final bool isNew = i < 0;
     if (!isNew) {
@@ -2452,6 +2468,9 @@ class MoneyStore extends ChangeNotifier {
   /// skipped by the scan and skipped again here, so importing twice is safe.
   Future<int> commitCsv(CsvScan scan) async {
     int written = 0;
+    int skipped = 0;
+    lastImportSkipped = 0;
+    lastImportRefusals = <BalanceRefusal>[];
     final Set<String> seen = <String>{};
     for (final CsvRow r in scan.rows) {
       if (!r.ok) continue;
@@ -2521,14 +2540,36 @@ class MoneyStore extends ChangeNotifier {
         time: r.time.isEmpty ? '00:00' : r.time,
         tags: r.tags,
       );
+      // One row that does not fit must not throw away a file he confirmed: it
+      // is named and skipped, and the count says how many went and how many
+      // did not. A whole file refused is worse than two rows named.
+      final BalanceRefusal? refusal = refusalFor(
+        data,
+        accountId: made.accountId,
+        amount: made.amount,
+        kind: made.type,
+        date: made.date,
+      );
+      if (refusal != null) {
+        skipped++;
+        lastImportRefusals.add(refusal);
+        continue;
+      }
       data.entries.add(made);
       noteNewRow('entries', '${made.id}');
       written++;
     }
     notifyListeners();
     if (written > 0) await persist();
+    lastImportSkipped = skipped;
     return written;
   }
+
+  /// How many rows of the last import were refused, and why. The screen says
+  /// both numbers: how many went in and how many did not, with the account and
+  /// the amount for each one that did not.
+  int lastImportSkipped = 0;
+  List<BalanceRefusal> lastImportRefusals = <BalanceRefusal>[];
 
   /// What the old messages say, without writing anything.
   ///
@@ -2736,8 +2777,43 @@ class MoneyStore extends ChangeNotifier {
       catchUpCount += report.written;
     }
     await _persistSmsReader();
+    refreshShortAccounts();
     notifyListeners();
     return report.written;
+  }
+
+  /// Accounts a bank message has taken under the floor.
+  ///
+  /// A message is money that already moved, so it is recorded and never refused.
+  /// When it leaves an account short, the ledger was behind, not the message,
+  /// and the app says so: a movement before it is probably missing. The opening
+  /// balance is never adjusted to make the numbers agree - it is the real
+  /// balance at that moment and it stays fixed. The warning is the whole
+  /// mechanism: he reads it and goes looking.
+  List<AccountShort> shortAccounts = <AccountShort>[];
+
+  void refreshShortAccounts() {
+    final List<AccountShort> found = <AccountShort>[];
+    for (final Account a in data.accounts) {
+      if (a.kind == 'card') continue;
+      final double v = balanceAsOf(data, a, _todayKey());
+      if (v < -0.004) {
+        found.add(AccountShort(
+          accountId: a.id,
+          name: a.name,
+          currency: data.currencyOfAccount(a.id),
+          shortBy: -v,
+        ));
+      }
+    }
+    shortAccounts = found;
+  }
+
+  String _todayKey() {
+    final DateTime n = DateTime.now();
+    return '${n.year.toString().padLeft(4, '0')}-'
+        '${n.month.toString().padLeft(2, '0')}-'
+        '${n.day.toString().padLeft(2, '0')}';
   }
 
   /// When the reader last wrote something with the app closed, and how many.
@@ -3573,7 +3649,7 @@ class MoneyStore extends ChangeNotifier {
           '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
       billId: bill.id,
     );
-    await upsertEntry(entry);
+    if (!await upsertEntry(entry)) return null;
     return entry;
   }
 
