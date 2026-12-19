@@ -1771,11 +1771,15 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
             borderRadius: BorderRadius.circular(30),
             border: Border.all(color: p.ring),
             boxShadow: <BoxShadow>[
+              // A shadow that sits under the pill, not a plate around it: the
+              // page has to stay visible right up to the pill's edge, so this
+              // stays tight and light instead of spreading a dark slab that
+              // welds the bar to the strip below it.
               BoxShadow(
-                color: const Color(0xE6030822),
-                blurRadius: 40,
-                spreadRadius: -22,
-                offset: const Offset(0, 18),
+                color: const Color(0x26030822),
+                blurRadius: 18,
+                spreadRadius: -6,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
