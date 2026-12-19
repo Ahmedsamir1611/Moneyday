@@ -1284,7 +1284,10 @@ class _EntryPageState extends State<EntryPage> {
                 color: equals ? Colors.white : p.ink,
               )
             : Text(
-                k,
+                // The key still types a Latin figure; only what it shows follows
+                // the interface, so the amount he sees and the amount that is
+                // parsed never disagree.
+                localizeDigits(k),
                 style: MoneyText.base(
                   p,
                   size: op ? 20 : 18,
