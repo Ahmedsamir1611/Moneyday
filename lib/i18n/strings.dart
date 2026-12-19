@@ -672,7 +672,8 @@ class MoneyStrings {
     if (ar) {
       if (n == 1) return 'ضيف حركة';
       if (n == 2) return 'ضيف حركتين';
-      return 'ضيف $n حركات';
+      if (n <= 10) return 'ضيف $n حركات';
+      return 'ضيف $n حركة';
     }
     return n == 1 ? 'Add 1 entry' : 'Add $n entries';
   }
@@ -790,7 +791,8 @@ class MoneyStrings {
       if (n == 0) return 'مفيش رسايل تتضاف';
       if (n == 1) return 'رسالة واحدة جاهزة';
       if (n == 2) return 'رسالتين جاهزين';
-      return '$n رسايل جاهزة';
+      if (n <= 10) return '$n رسايل جاهزة';
+      return '$n رسالة جاهزة';
     }
     return n == 0
         ? 'Nothing to add'
@@ -802,7 +804,8 @@ class MoneyStrings {
       if (n == 0) return 'ضيف';
       if (n == 1) return 'ضيف رسالة';
       if (n == 2) return 'ضيف رسالتين';
-      return 'ضيف $n رسايل';
+      if (n <= 10) return 'ضيف $n رسايل';
+      return 'ضيف $n رسالة';
     }
     return n == 0 ? 'Add' : (n == 1 ? 'Add 1 message' : 'Add $n messages');
   }
@@ -1075,11 +1078,17 @@ class MoneyStrings {
       : 'Every category and its icon. Add, change, move and delete from here.';
   String get mainCategoryLabel => ar ? 'تصنيف رئيسي' : 'Main category';
   String get addCategoryAction => ar ? 'ضيف تصنيف' : 'Add a category';
-  String childCount(int n) => ar
-      ? (n == 1
-            ? 'تصنيف فرعي واحد'
-            : (n == 2 ? 'تصنيفين فرعيين' : '$n تصنيفات فرعية'))
-      : (n == 1 ? '1 sub-category' : '$n sub-categories');
+  String childCount(int n) {
+    // Arabic: one, two, a few, then the singular again from eleven up. "١٢
+    // تصنيفات فرعية" is not Arabic; "١٢ تصنيف فرعي" is.
+    if (ar) {
+      if (n == 1) return 'تصنيف فرعي واحد';
+      if (n == 2) return 'تصنيفين فرعيين';
+      if (n <= 10) return '$n تصنيفات فرعية';
+      return '$n تصنيف فرعي';
+    }
+    return n == 1 ? '1 sub-category' : '$n sub-categories';
+  }
   String get noCategoriesYet => ar
       ? 'مفيش تصنيفات لسه. ضيف أول واحد.'
       : 'No categories yet. Add the first one.';
