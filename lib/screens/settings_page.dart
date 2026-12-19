@@ -17,6 +17,7 @@ import '../data/file_pick.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
+import 'backup_block.dart';
 import 'automation_page.dart';
 import 'profile_page.dart';
 import 'category_tree_page.dart';
@@ -94,6 +95,21 @@ class _SettingsPageState extends State<_SettingsPage>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         showProfilePage(context, store: widget.store);
+      });
+    }
+    // Review hook: ?backup=1 opens the export and import block on its own,
+    // and ?backup=restore walks it to the sheet that asks before replacing a
+    // ledger. Nothing behind either of them writes or deletes.
+    final String bk = Uri.base.queryParameters['backup'] ?? '';
+    if (bk.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showBackupReview(
+          context,
+          p: widget.store.lightTheme ? Palette.light : Palette.dark,
+          t: MoneyStrings(widget.store.uiLang),
+          state: bk,
+        );
       });
     }
     // Review hook: ?locksetup=1 opens the passcode sheet, and
