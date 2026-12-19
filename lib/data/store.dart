@@ -320,6 +320,7 @@ class MoneyStore extends ChangeNotifier {
     }
     data = emptyData();
     _profileName = '';
+    _profileNameEn = '';
     _profilePhone = '';
     await prefs.remove(kProfile);
     loaded = false;
@@ -900,15 +901,21 @@ class MoneyStore extends ChangeNotifier {
   /// His picture, or an empty string to go back to his initial.
   /// His name and phone. Nothing is filled in for him: an empty string clears
   /// the field, and a value he types is what the app shows from then on.
-  Future<void> setProfile({String? name, String? phone}) async {
-    data.settings = data.settings.copyWith(name: name, phone: phone);
+  Future<void> setProfile({String? name, String? nameEn, String? phone}) async {
+    data.settings = data.settings.copyWith(
+      name: name,
+      nameEn: nameEn,
+      phone: phone,
+    );
     // Kept on the device in its own key as well as in settings: the settings
     // payload is the account's, and it carries neither field, so without this
     // a refresh or a relaunch read back as empty and the save looked lost.
     _profileName = name ?? _profileName;
+    _profileNameEn = nameEn ?? _profileNameEn;
     _profilePhone = phone ?? _profilePhone;
     // A name he typed here is a change of his, so it travels to the account.
     settingsChanged.add('name');
+    settingsChanged.add('nameEn');
     settingsChanged.add('phone');
     notifyListeners();
     await persist();
@@ -1094,6 +1101,7 @@ class MoneyStore extends ChangeNotifier {
         final dynamic j = jsonDecode(profileRaw);
         if (j is Map<String, dynamic>) {
           _profileName = '${j['name'] ?? ''}';
+          _profileNameEn = '${j['nameEn'] ?? ''}';
           _profilePhone = '${j['phone'] ?? ''}';
           _avatarKey = '${j['avatar'] ?? ''}';
         }
@@ -1672,6 +1680,10 @@ class MoneyStore extends ChangeNotifier {
   /// account read, so nothing the server returns can empty them.
   String _profileName = '';
 
+  /// The same name in English, kept beside the Arabic one. Either can be empty;
+  /// the screens take the one that matches the language, then the other.
+  String _profileNameEn = '';
+
   /// The avatar's key in the attachment store. Empty when he has not set one,
   /// in which case every circle draws his initials instead.
   String _avatarKey = '';
@@ -1695,6 +1707,7 @@ class MoneyStore extends ChangeNotifier {
   void _applyProfile() {
     data.settings = data.settings.copyWith(
       name: _profileName,
+      nameEn: _profileNameEn,
       phone: _profilePhone,
     );
   }
@@ -2033,6 +2046,7 @@ class MoneyStore extends ChangeNotifier {
       kProfile,
       jsonEncode(<String, String>{
         'name': _profileName,
+        'nameEn': _profileNameEn,
         'phone': _profilePhone,
         // A key into the attachment store, never the bytes: the picture lives
         // in the app's own folder and the record only points at it.

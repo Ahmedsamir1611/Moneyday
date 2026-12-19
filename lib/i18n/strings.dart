@@ -1085,8 +1085,8 @@ class MoneyStrings {
   String get languageLabel => ar ? 'اللغة' : 'Language';
   String get savedSpaceLabel => ar ? 'المساحة المحفوظة' : 'Saved space';
   String get storageNote => ar
-      ? 'النسخ بياخد الـCSV على الحافظة، والتنزيل بيكتب ملف.'
-      : 'Copy puts the CSV on your clipboard. Download writes a file.';
+      ? 'الملف بيتكتب على الجهاز، وممكن تبعته أو تفتحه من بره التطبيق.'
+      : 'The file is written on the device, and you can share it or open it outside the app.';
   String get closingLine =>
       ar ? 'مفيش ربط ببنك.' : 'Nothing connects to a bank.';
   String get notSavedTitle =>
@@ -1116,6 +1116,13 @@ class MoneyStrings {
   String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
   String get edit => ar ? 'عدّل' : 'Edit';
   String get profileNameLabel => ar ? 'الاسم' : 'Name';
+
+  /// The same name in English, so the report and the English screens print it
+  /// the way that language reads it. Either field can be empty; the screens
+  /// take the one that matches, then the other.
+  String get profileNameEnLabel => ar ? 'الاسم بالإنجليزي' : 'Name in English';
+  String get profileAddNameEn =>
+      ar ? 'ضيف الاسم بالإنجليزي' : 'Add the name in English';
   String get profilePhoneLabel => ar ? 'رقم الموبايل' : 'Phone';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
   String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';

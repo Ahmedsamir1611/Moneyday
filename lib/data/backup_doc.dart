@@ -43,6 +43,7 @@ Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) => <String, dynamic
       // on it, so it travels here under its own key.
       'profile': <String, dynamic>{
         'name': d.settings.name,
+        'name_en': d.settings.nameEn,
         'phone': d.settings.phone,
         'email': d.settings.email,
         'email_verified': d.settings.emailVerified,
@@ -131,6 +132,7 @@ BackupRead readBackupJson(String text) {
     if (profile is Map) {
       d.settings = d.settings.copyWith(
         name: '${profile['name'] ?? d.settings.name}',
+        nameEn: '${profile['name_en'] ?? d.settings.nameEn}',
         phone: '${profile['phone'] ?? d.settings.phone}',
         email: '${profile['email'] ?? d.settings.email}',
         emailVerified: profile['email_verified'] == true,

@@ -50,7 +50,7 @@ Future<String> shareText(String path) async {
 }
 
 /// Opens the saved file in whatever app can read a file.
-Future<bool> openCsv(String path) async {
+Future<bool> openSavedFile(String path) async {
   final OpenResult r = await OpenFilex.open(path);
   return r.type == ResultType.done;
 }

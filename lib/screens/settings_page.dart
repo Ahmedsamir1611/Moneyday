@@ -262,121 +262,28 @@ class _SettingsPageState extends State<_SettingsPage>
     store.showToast(bad == null ? t.restoreDone : bad);
   }
 
-  /// The backup: one file the app made, restored whole.
-  ///
-  /// This is not an import screen for a spreadsheet. It says so, and it says
-  /// what a restore does: it puts the file's ledger in place of the one here.
-  Future<void> _backupSheet(Palette p, MoneyStrings t) async {
-    String note = '';
-    await showModalBottomSheet<void>(
-      useSafeArea: true,
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => Directionality(
-        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-        child: StatefulBuilder(
-          builder: (BuildContext ctx, void Function(void Function()) setSheet) =>
-              Container(
-            padding: const EdgeInsets.fromLTRB(Space.page, 16, Space.page, 20),
-            decoration: BoxDecoration(
-              color: p.sheet,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(Radii.panel),
-              ),
-              border: Border.all(color: p.ring),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  t.backupTitle,
-                  style: MoneyText.base(
-                    p,
-                    size: 15,
-                    w: FontWeight.w700,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  t.backupBody,
-                  style: MoneyText.base(
-                    p,
-                    size: 12.5,
-                    color: p.ink2,
-                    height: 1.45,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  t.backupHolds,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    color: p.ink3,
-                    height: 1.45,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _action(p, t.backupExport, _exportBackup, solid: true),
-                const SizedBox(height: 10),
-                if (canPickText)
-                  _action(p, t.backupRestore, () async {
-                    final PickedText got = await pickText();
-                    if (!mounted) return;
-                    if (got.cancelled) return;
-                    if (!got.ok) {
-                      setSheet(() => note = t.backupPickFailed(got.error));
-                      return;
-                    }
-                    final BackupRead read = readBackupJson(got.text);
-                    if (!read.ok) {
-                      final BackupRefusal why = read.refusal!;
-                      setSheet(() => note = why.reason == 'newer'
-                          ? t.backupFromNewer(read.writtenBy)
-                          : (why.reason == 'broken'
-                              ? t.backupBroken
-                              : t.backupNotOne));
-                      return;
-                    }
-                    Navigator.of(ctx).pop();
-                    await _restoreBackupFile(read, got.name);
-                  }),
-                if (note.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    note,
-                    style: MoneyText.base(
-                      p,
-                      size: 12,
-                      color: p.neg,
-                      height: 1.4,
-                      tracking: 0,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Text(
-                  t.backupNote,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    color: p.ink3,
-                    height: 1.45,
-                    tracking: 0,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  /// Picking the file and reading it, without a sheet around it: the card on
+  /// the page is where a restore starts now.
+  Future<void> _restoreFromFile(Palette p, MoneyStrings t) async {
+    if (!canPickText) {
+      store.showToast(t.backupNotOne);
+      return;
+    }
+    final PickedText got = await pickText();
+    if (!mounted || got.cancelled) return;
+    if (!got.ok) {
+      store.showToast(t.backupPickFailed(got.error));
+      return;
+    }
+    final BackupRead read = readBackupJson(got.text);
+    if (!read.ok) {
+      final BackupRefusal why = read.refusal!;
+      store.showToast(why.reason == 'newer'
+          ? t.backupFromNewer(read.writtenBy)
+          : (why.reason == 'broken' ? t.backupBroken : t.backupNotOne));
+      return;
+    }
+    await _restoreBackupFile(read, got.name);
   }
 
   /// A restore replaces the ledger, and it says so before it does.
@@ -583,7 +490,7 @@ class _SettingsPageState extends State<_SettingsPage>
                       const SizedBox(width: 10),
                       Expanded(
                         child: _dialogButton(p, t.openFileLabel, () async {
-                          await openCsv(path);
+                          await openSavedFile(path);
                           if (mounted) Navigator.of(ctx).pop();
                         }),
                       ),
@@ -1093,6 +1000,18 @@ class _SettingsPageState extends State<_SettingsPage>
                   ],
                 ),
                 const SizedBox(height: 14),
+                // What a backup holds, in one line: the promise the file makes.
+                Text(
+                  t.backupHolds,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: <Widget>[
                     Expanded(
@@ -1102,8 +1021,8 @@ class _SettingsPageState extends State<_SettingsPage>
                     Expanded(
                       child: _action(
                         p,
-                        t.backupTitle,
-                        () => _backupSheet(p, t),
+                        t.backupRestore,
+                        () => _restoreFromFile(p, t),
                         solid: true,
                       ),
                     ),

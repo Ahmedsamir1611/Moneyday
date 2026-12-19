@@ -111,13 +111,42 @@ Future<Uint8List> reportPdf(MoneyData d, {bool ar = false}) async {
             style: pw.TextStyle(font: f.of(ar, bold: true), fontFallback: <pw.Font>[f.of(!ar, bold: true)], fontSize: 28, color: _navy),
           ),
           pw.SizedBox(height: 6),
-          pw.Text(
-            ar
-                ? '${d.settings.name.isEmpty ? '' : '${d.settings.name} · '}'
-                    '${entries.length} حركة · ${currencyLabel(d.moneyCurrency, true)}'
-                : '${d.settings.name.isEmpty ? '' : '${d.settings.name} · '}'
-                    '${entries.length} entries · ${currencyLabel(d.moneyCurrency, false)}',
-            style: pw.TextStyle(font: f.of(ar), fontFallback: <pw.Font>[f.of(!ar)], fontSize: 10.5, color: _ink2),
+          // The name is its own run, in its own direction and its own face. An
+          // Arabic name inside an English line was being drawn letter by letter
+          // the wrong way round, because a run only gets shaped when the text it
+          // sits in is in its direction.
+          pw.Row(
+            mainAxisAlignment:
+                ar ? pw.MainAxisAlignment.end : pw.MainAxisAlignment.start,
+            children: <pw.Widget>[
+              if (_displayName(d, ar).isNotEmpty) ...<pw.Widget>[
+                pw.Text(
+                  _displayName(d, ar),
+                  textDirection: pw.TextDirection.rtl,
+                  style: pw.TextStyle(
+                    font: f.arabic,
+                    fontFallback: <pw.Font>[f.latin],
+                    fontSize: 10.5,
+                    color: _ink2,
+                  ),
+                ),
+                pw.Text(
+                  ' · ',
+                  style: pw.TextStyle(font: f.of(ar), fontSize: 10.5, color: _ink2),
+                ),
+              ],
+              pw.Text(
+                ar
+                    ? '${entries.length} حركة · ${currencyLabel(d.moneyCurrency, true)}'
+                    : '${entries.length} entries · ${currencyLabel(d.moneyCurrency, false)}',
+                style: pw.TextStyle(
+                  font: f.of(ar),
+                  fontFallback: <pw.Font>[f.of(!ar)],
+                  fontSize: 10.5,
+                  color: _ink2,
+                ),
+              ),
+            ],
           ),
           pw.SizedBox(height: 14),
           pw.Container(height: 1, color: _ring),
@@ -533,6 +562,15 @@ String _money(double v) {
     out.write(whole[i]);
   }
   return '${neg ? '-' : ''}$out.${parts[1]}';
+}
+
+/// His name in the language of the page, and the other one when that is empty.
+/// Never blank while either exists, and never an Arabic run inside an English
+/// line when an English name was given.
+String _displayName(MoneyData d, bool ar) {
+  final String want = ar ? d.settings.name : d.settings.nameEn;
+  final String other = ar ? d.settings.nameEn : d.settings.name;
+  return want.trim().isNotEmpty ? want.trim() : other.trim();
 }
 
 String _acct(MoneyData d, String id) {

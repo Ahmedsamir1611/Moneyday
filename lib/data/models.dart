@@ -673,6 +673,7 @@ class Settings {
     // already stored on an existing account is read from its own document and
     // is untouched by these defaults.
     this.name = '',
+    this.nameEn = '',
     this.phone = '',
     this.email = '',
     this.emailVerified = false,
@@ -700,6 +701,7 @@ class Settings {
     String? theme,
     String? accent,
     String? name,
+    String? nameEn,
     String? phone,
     String? email,
     bool? emailVerified,
@@ -712,6 +714,7 @@ class Settings {
     theme: theme ?? this.theme,
     accent: accent ?? this.accent,
     name: name ?? this.name,
+    nameEn: nameEn ?? this.nameEn,
     phone: phone ?? this.phone,
     email: email ?? this.email,
     emailVerified: emailVerified ?? this.emailVerified,
@@ -722,6 +725,11 @@ class Settings {
   /// Who this device belongs to. Kept here rather than fetched, because there
   /// is no account to fetch it from.
   final String name;
+
+  /// The same name in English. Kept apart rather than transliterated, so the
+  /// report can print his name the way the language of the page reads it, and
+  /// so an Arabic name is never drawn inside an English line.
+  final String nameEn;
   final String phone;
   final String email;
 

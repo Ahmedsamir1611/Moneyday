@@ -258,7 +258,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _editField({required bool phone}) async {
+  Future<void> _editField({bool phone = false, bool english = false}) async {
     final MoneyScope scope = MoneyScope.of(context);
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
@@ -269,11 +269,15 @@ class _ProfilePageState extends State<ProfilePage> {
     // to end.
     final String current = phone
         ? widget.store.data.settings.phone
-        : (widget.store.data.settings.name.trim().isEmpty
-              ? reviewProfileName.trim()
-              : widget.store.data.settings.name);
+        : (english
+              ? widget.store.data.settings.nameEn
+              : (widget.store.data.settings.name.trim().isEmpty
+                    ? reviewProfileName.trim()
+                    : widget.store.data.settings.name));
     final TextEditingController c = TextEditingController(text: current);
-    final String label = phone ? t.profilePhoneLabel : t.profileNameLabel;
+    final String label = phone
+        ? t.profilePhoneLabel
+        : (english ? t.profileNameEnLabel : t.profileNameLabel);
     await showModalBottomSheet<void>(
       useSafeArea: true,
       context: context,
@@ -347,8 +351,15 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () async {
                     final String value = c.text.trim();
                     await widget.store.setProfile(
-                      name: phone ? widget.store.data.settings.name : value,
-                      phone: phone ? value : widget.store.data.settings.phone,
+                      name: phone || english
+                          ? widget.store.data.settings.name
+                          : value,
+                      nameEn: english
+                          ? value
+                          : widget.store.data.settings.nameEn,
+                      phone: phone
+                          ? value
+                          : widget.store.data.settings.phone,
                     );
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
@@ -431,6 +442,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ? reviewProfileName.trim()
         : store.data.settings.name.trim();
     final String phone = store.data.settings.phone.trim();
+    final String nameEn = store.data.settings.nameEn.trim();
     final String address = store.signedIn || store.accountNeedsReauth
         ? store.accountEmail
         : t.accountNone;
@@ -537,6 +549,16 @@ class _ProfilePageState extends State<ProfilePage> {
                         value: name.isEmpty ? t.profileAddName : name,
                         inviting: name.isEmpty,
                         onTap: () => _editField(phone: false),
+                      ),
+                      _row(
+                        p,
+                        t,
+                        icon: Icons.translate_rounded,
+                        label: t.profileNameEnLabel,
+                        value: nameEn.isEmpty ? t.profileAddNameEn : nameEn,
+                        inviting: nameEn.isEmpty,
+                        ltr: true,
+                        onTap: () => _editField(english: true),
                       ),
                       _row(
                         p,

@@ -40,7 +40,12 @@ MoneyData _ledger({bool ar = true}) {
     ));
   }
   return MoneyData(
-    settings: Settings(lang: ar ? 'ar' : 'en', currency: 'EGP', name: 'أحمد'),
+    settings: Settings(
+      lang: ar ? 'ar' : 'en',
+      currency: 'EGP',
+      name: 'أحمد',
+      nameEn: 'Ahmed Samir',
+    ),
     accounts: <Account>[
       Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 90000, currency: 'EGP'),
       Account(

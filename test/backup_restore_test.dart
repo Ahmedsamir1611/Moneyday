@@ -20,7 +20,13 @@ Future<MoneyStore> _loaded() async {
 }
 
 MoneyData _ledger() => MoneyData(
-      settings: Settings(lang: 'ar', monthStart: 25, currency: 'EGP', name: 'أحمد'),
+      settings: Settings(
+        lang: 'ar',
+        monthStart: 25,
+        currency: 'EGP',
+        name: 'أحمد',
+        nameEn: 'Ahmed Samir',
+      ),
       accounts: <Account>[
         Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 5000, currency: 'EGP'),
         Account(
@@ -110,6 +116,9 @@ void main() {
     expect(store.data.bills.single.name, 'الإيجار');
     expect(store.data.settings.monthStart, 25);
     expect(store.data.settings.name, 'أحمد');
+    // The English name travels too: the report prints the one the language
+    // reads, and losing the other one would bring back a nameless page.
+    expect(store.data.settings.nameEn, 'Ahmed Samir');
 
     // The card kept its limit and its grace days; the wallet kept its currency.
     final Account card = store.data.accounts.firstWhere((Account a) => a.id == 'a2');
