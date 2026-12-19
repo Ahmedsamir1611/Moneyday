@@ -1978,6 +1978,12 @@ class MoneyStore extends ChangeNotifier {
     if (built == null) return false;
     attachEngine(built);
     final SyncReport report = await built.sync();
+    // An account that holds nothing starts on the standard tree, and the rows
+    // are written as rows so the categories exist on the server too: an entry
+    // points at a category by id, and a category that is only drawn on the
+    // phone is an entry the database will refuse.
+    final bool seeded = _seedCategoriesIfEmpty(ledger);
+    if (seeded) unawaited(_syncEngine());
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
@@ -1989,6 +1995,41 @@ class MoneyStore extends ChangeNotifier {
   /// The address this phone was signed in with before the sign-in that is
   /// opening now. Read before the new one is persisted.
   String addressBeforeSignIn = '';
+
+  /// Puts the standard category tree into a ledger that has none, as real
+  /// rows with fresh ids, and returns whether it did.
+  ///
+  /// The ids have to be made here rather than taken from the tree: the tree's
+  /// ids are names ('food'), and the column is a uuid. Each parent's new id is
+  /// what its children point at, and the parents go in first so the self
+  /// foreign key never sees a child without its parent.
+  bool _seedCategoriesIfEmpty(Ledger ledger) {
+    final SyncEngine? e = engine;
+    if (e == null || usingDemoData) return false;
+    if (ledger.visible('categories').isNotEmpty) return false;
+    final Map<String, String> idOf = <String, String>{};
+    for (final CatSeed seed in kCategoryTree) {
+      idOf[seed.id] = newId();
+    }
+    final List<CatSeed> ordered = <CatSeed>[
+      for (final CatSeed seed in kCategoryTree)
+        if (seed.parent.isEmpty) seed,
+      for (final CatSeed seed in kCategoryTree)
+        if (seed.parent.isNotEmpty) seed,
+    ];
+    int order = 0;
+    for (final CatSeed seed in ordered) {
+      final Category c = Category(
+        id: idOf[seed.id] ?? newId(),
+        en: seed.en,
+        ar: seed.ar,
+        group: seed.parent.isEmpty ? '' : (idOf[seed.parent] ?? ''),
+        icon: seed.icon,
+      );
+      e.insert('categories', categoryRow(c, sortOrder: order++));
+    }
+    return true;
+  }
 
   /// The row a screen-level change becomes, or null for a table this seam does
   /// not carry yet (categories, bills' paid months, budgets - each has its own

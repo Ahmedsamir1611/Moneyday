@@ -66,9 +66,19 @@ void main() {
     await store.pushNow();
 
     expect(remote.attempts, greaterThan(0), reason: 'it did try');
-    expect(store.refusedWrites, 1, reason: 'the row is still in the outbox');
+    // The account row is one of the refused writes; an empty account also
+    // seeds the standard category tree, which the same refusal catches.
+    expect(store.refusedWrites, greaterThanOrEqualTo(1));
+    expect(
+      ledger.outbox.any((SyncOp o) => o.table == 'accounts' && o.parked),
+      isTrue,
+      reason: 'the account row is still in the outbox',
+    );
     expect(store.syncNotice, contains('row-level security'));
-    expect(ledger.outbox, hasLength(1));
+    expect(
+      ledger.outbox.where((SyncOp o) => o.table == 'accounts'),
+      hasLength(1),
+    );
   });
 
   test('signing out is refused while a write is still waiting', () async {
