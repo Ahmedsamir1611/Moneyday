@@ -7,6 +7,7 @@
 /// password again.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/local_cache.dart';
+import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,6 +97,43 @@ void main() {
       await s.load();
       expect(s.accountEmail, 'ahmed@example.com');
       expect(s.addressBeforeSignIn, 'ahmed@example.com');
+    },
+  );
+
+  test(
+    'a switch is refused while a write is still in memory, unsent',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        MoneyStore.kSession: 'account',
+        MoneyStore.kToken: 'token',
+        MoneyStore.kEmail: 'a@example.com',
+      });
+      final MoneyStore s = MoneyStore();
+      await s.load();
+      // The queue lives in memory on the account: this is where a write sits
+      // between the save and the account taking it.
+      final Ledger queue = Ledger();
+      queue.outbox.add(
+        SyncOp(
+          id: 'op-1',
+          table: 'entries',
+          kind: TableOp.insert,
+          row: <String, dynamic>{'id': 'e1'},
+          match: <String, dynamic>{'id': 'e1'},
+        ),
+      );
+      s.ledgerCache = queue;
+      expect(s.pendingWrites, 1);
+
+      s.accountEmail = 'b@example.com';
+      s.addressBeforeSignIn = 'a@example.com';
+      final String? refused = await s.scopeDocumentToAccount();
+      expect(
+        refused,
+        isNotNull,
+        reason: 'the switch does not take unsent work',
+      );
+      expect(refused, contains('1'));
     },
   );
 }

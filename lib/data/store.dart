@@ -322,15 +322,16 @@ class MoneyStore extends ChangeNotifier {
       await _applyAttachmentScope();
       return null;
     }
-    // Nothing is set aside while a write is still waiting to be sent. The
-    // outbox travels with the cache, so switching accounts with work in it
-    // would take a change that exists nowhere else and put it behind a key
-    // nobody reads. Better to refuse the switch and say why.
-    final String queued = prefs.getString(LocalCache.kOutbox) ?? '';
-    if (queued.isNotEmpty && queued != '[]') {
+    // Nothing is cleared while a write is still waiting to be sent. The queue
+    // lives in memory on the account - nothing of it is on the disk - so this
+    // is the same read sign-out makes. Reading the disk key here was the same
+    // guard pointed at a key that no longer exists: it always saw an empty
+    // queue, and a switch could take an unsent change with it.
+    final int queued = ledgerCache?.outbox.length ?? 0;
+    if (queued > 0) {
       return uiLang == 'ar'
-          ? 'فيه تغييرات لسه ما وصلتش للسيرفر. لازم تترفع قبل ما تدخل بحساب تاني.'
-          : 'Some changes have not reached the server yet. They have to be sent before another account can open on this phone.';
+          ? 'فيه $queued تغيير لسه ما وصلش للسيرفر. لازم يترفع قبل ما تدخل بحساب تاني.'
+          : '$queued change(s) have not reached the server yet. They have to be sent before another account can open on this phone.';
     }
     // Another account's document. Keep it whole, in its own key, and read it
     // back before anything is removed: a copy that cannot be read is not a copy.
