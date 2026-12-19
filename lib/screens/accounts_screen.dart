@@ -164,7 +164,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.dockClear + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.accounts,

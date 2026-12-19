@@ -162,8 +162,9 @@ class Space {
   /// the pill, and the page shows through around it.
   static const double dockClear = 92;
 
-  /// Kept for the one screen with a button over the pill: the add button's 56
-  /// plus the room it floats in, so the last row can clear the button too.
+  /// What a screen with the add button over the pill leaves instead: the
+  /// button's 56 plus the room it floats in, so the last row comes up clear of
+  /// the button and the pill both, and no amount ends up under either.
   static const double dockBand = 154;
 }
 

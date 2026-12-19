@@ -150,7 +150,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(
             bottom:
-                Space.dockClear + bottomInset(context) + (_selecting ? 84 : 0),
+                Space.dockBand + bottomInset(context) + (_selecting ? 84 : 0),
           ),
           children: <Widget>[
             TopBar(

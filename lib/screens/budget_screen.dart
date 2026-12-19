@@ -246,7 +246,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.dockClear + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.budgets,

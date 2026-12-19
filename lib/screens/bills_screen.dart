@@ -172,7 +172,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.dockClear + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.bills,
