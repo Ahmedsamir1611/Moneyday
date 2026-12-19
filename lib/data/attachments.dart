@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
+import 'picture_cache.dart';
 import 'picture_store.dart';
 
 /// What came back from the phone's picture chooser.
@@ -133,17 +134,15 @@ Future<Uint8List?> readPicture(String key) async {
   final Future<Uint8List?> Function(String)? stand = readPictureForTests;
   if (stand != null) return stand(key);
   if (key.isEmpty || kIsWeb) return null;
-  // A field that holds a path on the account is read through the phone's own
-  // copy, which is fetched once and then found again by a key made from the
-  // path. A picture he never opened on this phone still costs one download and
-  // nothing else.
+  // A field that holds a path on the account is read from memory while the app
+  // is open and fetched from the account when it is not there. Nothing is
+  // written to the disk: a closed app holds no picture at all.
   if (isAccountPath(key)) {
-    final String cached = localKeyForPath(key);
-    final Uint8List? held = await readPicture(cached);
+    final Uint8List? held = cachedPicture(key);
     if (held != null && held.isNotEmpty) return held;
     final Uint8List? bytes = await downloadPictureAt(key);
     if (bytes == null || bytes.isEmpty) return null;
-    await savePicture(cached, bytes);
+    rememberPicture(key, bytes);
     return bytes;
   }
   try {
@@ -155,36 +154,6 @@ Future<Uint8List?> readPicture(String key) async {
   } catch (_) {
     return null;
   }
-}
-
-/// Puts bytes into the account's own folder under a key this build made, so a
-/// picture downloaded from the account is drawn from the phone from then on.
-/// Returns whether the file is there afterwards.
-Future<bool> savePicture(String key, Uint8List bytes) async {
-  if (key.isEmpty || bytes.isEmpty || kIsWeb) return false;
-  try {
-    final bool? wrote = await _files.invokeMethod<bool>(
-      'saveAttachment',
-      <String, Object?>{'key': key, 'bytes': bytes, 'scope': attachmentScope},
-    );
-    return wrote ?? false;
-  } catch (_) {
-    return false;
-  }
-}
-
-/// The key this phone keeps a picture under, for a path on the account. Made
-/// from the path so the same file is cached once and found again without a
-/// table: the path is the row's field, and the key is only the phone's copy.
-String localKeyForPath(String path) {
-  int h1 = 0x811c9dc5;
-  int h2 = 0x01000193;
-  for (final int b in path.codeUnits) {
-    h1 = ((h1 ^ b) * 0x01000193) & 0xFFFFFFFF;
-    h2 = ((h2 + b) * 0x85ebca6b) & 0xFFFFFFFF;
-  }
-  return 'p${h1.toRadixString(16).padLeft(8, '0')}'
-      '${h2.toRadixString(16).padLeft(8, '0')}';
 }
 
 /// Forgets a picture. Returns whether the file is gone, so a screen can say so

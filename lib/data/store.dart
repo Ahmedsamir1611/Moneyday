@@ -13,6 +13,7 @@ import '../review.dart';
 import 'account_scope.dart';
 import 'attachments.dart';
 import 'avatar_store.dart';
+import 'picture_cache.dart';
 import 'picture_store.dart';
 import 'ids.dart';
 import 'api.dart';
@@ -350,6 +351,7 @@ class MoneyStore extends ChangeNotifier {
     // enough: a key left in memory here is how the next account opened on the
     // first one's photo, and the save that follows would write it back.
     _avatarKey = '';
+    clearPictureCache();
     await prefs.remove(kProfile);
     // The store is empty but it is open: the caller reads the (now empty)
     // cache and syncs this account's rows. Leaving it unloaded held the app on
@@ -2001,7 +2003,12 @@ class MoneyStore extends ChangeNotifier {
         final String path = picturePathOf('entries', e.id);
         if (path.isEmpty) continue;
         final String? done = await _sendOne(e.pic, path);
-        if (done != null) await upsertEntry(e.copyWith(pic: done));
+        if (done != null) {
+          await upsertEntry(e.copyWith(pic: done));
+          // The phone's copy has done its job: the bytes are in memory for the
+          // rows on screen, and the file goes.
+          await deletePicture(e.pic);
+        }
       }
       for (final Account a in List<Account>.of(data.accounts)) {
         if (a.pic.isEmpty || isAccountPath(a.pic)) continue;
@@ -2009,6 +2016,7 @@ class MoneyStore extends ChangeNotifier {
         if (path.isEmpty) continue;
         final String? done = await _sendOne(a.pic, path);
         if (done != null) {
+          await deletePicture(a.pic);
           await saveAccount(
             Account(
               id: a.id,
@@ -2030,7 +2038,10 @@ class MoneyStore extends ChangeNotifier {
         final String path = picturePathOf('categories', c.id);
         if (path.isEmpty) continue;
         final String? done = await _sendOne(c.pic, path);
-        if (done != null) await setCategoryPicture(c.id, done);
+        if (done != null) {
+          await setCategoryPicture(c.id, done);
+          await deletePicture(c.pic);
+        }
       }
     } catch (_) {
       // Offline or refused: nothing is rewritten, and the next save asks again.
@@ -2043,7 +2054,9 @@ class MoneyStore extends ChangeNotifier {
     final Uint8List? bytes = await readPicture(localKey);
     if (bytes == null || bytes.isEmpty) return null;
     try {
-      return await uploadPictureAt(path, bytes);
+      final String done = await uploadPictureAt(path, bytes);
+      rememberPicture(done, bytes);
+      return done;
     } catch (e) {
       lastSyncError = pictureRefusal(e).isEmpty
           ? 'A picture did not reach the account.'
@@ -2069,13 +2082,9 @@ class MoneyStore extends ChangeNotifier {
   Future<void> ensureAvatarBytes() async {
     final String path = data.settings.avatar.trim();
     if (path.isEmpty || !databaseMode) return;
-    final String key = localKeyForPath(path);
-    if (_avatarKey == key) return;
-    final Uint8List? held = await readPicture(key);
-    if (held != null && held.isNotEmpty) {
-      _avatarKey = key;
-      await persist();
-      notifyListeners();
+    if (cachedPicture(path) != null) {
+      // Already in memory from this session's draw.
+      _avatarKey = path;
       return;
     }
     final Uint8List? bytes = await downloadAvatar(path);
@@ -2088,11 +2097,9 @@ class MoneyStore extends ChangeNotifier {
       });
       return;
     }
-    if (await savePicture(key, bytes)) {
-      _avatarKey = key;
-      await persist();
-      notifyListeners();
-    }
+    rememberPicture(path, bytes);
+    _avatarKey = path;
+    notifyListeners();
   }
 
   Timer? _avatarRetry;

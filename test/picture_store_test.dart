@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/attachments.dart';
+import 'package:moneyday/data/picture_cache.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/picture_store.dart';
 import 'package:moneyday/data/store.dart';
@@ -132,40 +133,28 @@ void main() {
   });
 
   test(
-    'a picture on the account is fetched once and cached on the phone',
+    'a picture on the account is fetched once and kept in memory only',
     () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('moneyday/files'), (
-            MethodCall call,
-          ) async {
-            calls.add(call);
-            if (call.method == 'readAttachment') return null; // nothing cached
-            if (call.method == 'saveAttachment') return true;
-            return null;
-          });
-      readPictureForTests = null;
+      clearPictureCache();
       final Uint8List bytes = Uint8List.fromList(<int>[7, 7, 7]);
-      downloadPictureOverride = (String path) async => bytes;
+      int downloads = 0;
+      downloadPictureOverride = (String path) async {
+        downloads++;
+        return bytes;
+      };
+      readPictureForTests = null;
 
-      final Uint8List? got = await readPicture('entries/user-1/e1.jpg');
+      expect(await readPicture('entries/user-1/e1.jpg'), bytes);
+      expect(await readPicture('entries/user-1/e1.jpg'), bytes);
+      expect(downloads, 1, reason: 'the second draw reads memory');
+      expect(pictureCacheLength, 1);
 
-      expect(got, bytes);
-      final MethodCall saved = calls.firstWhere(
-        (MethodCall c) => c.method == 'saveAttachment',
-      );
-      final Map<Object?, Object?> args =
-          saved.arguments as Map<Object?, Object?>;
-      expect(args['key'], localKeyForPath('entries/user-1/e1.jpg'));
-      expect(args['scope'], isNotEmpty);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('moneyday/files'),
-            null,
-          );
+      // Another account, or a closed app: nothing stays.
+      clearPictureCache();
+      expect(pictureCacheLength, 0);
+      expect(cachedPicture('entries/user-1/e1.jpg'), isNull);
     },
   );
-
   test(
     'a path with no account behind it draws nothing rather than failing',
     () async {

@@ -422,6 +422,9 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     }
     await widget.store.setAvatar(got.key, remote: remote);
+    // The account holds it now, so the phone keeps no file: the bytes are in
+    // memory for the screens that draw it, and that is all.
+    if (remote.isNotEmpty) await deletePicture(got.key);
     if (old.isNotEmpty && old != got.key) await deletePicture(old);
     if (!mounted) return;
     widget.store.showToast(

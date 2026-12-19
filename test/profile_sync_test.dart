@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:moneyday/data/attachments.dart';
 import 'package:moneyday/data/avatar_store.dart';
+import 'package:moneyday/data/picture_cache.dart';
 import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/remote.dart';
 import 'package:moneyday/data/store.dart';
@@ -280,44 +281,30 @@ void main() {
     uploadAvatarOverride = null;
   });
 
-  test(
-    'a phone that never held the picture fetches it into its own folder',
-    () async {
-      final List<MethodCall> calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('moneyday/files'), (
-            MethodCall call,
-          ) async {
-            calls.add(call);
-            if (call.method == 'readAttachment') return null;
-            if (call.method == 'saveAttachment') return true;
-            return null;
-          });
-      final MoneyStore s = await _phone();
-      s.databaseMode = true;
-      MoneyStore.readProfileOverride = () async =>
-          _row(name: 'Ahmed', avatar: 'user-1/avatar.jpg');
-      downloadAvatarOverride = (String path) async =>
-          Uint8List.fromList(<int>[9, 9, 9]);
+  test('a phone that never held the picture fetches it into memory', () async {
+    clearPictureCache();
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    MoneyStore.readProfileOverride = () async =>
+        _row(name: 'Ahmed', avatar: 'user-1/avatar.jpg');
+    downloadAvatarOverride = (String path) async =>
+        Uint8List.fromList(<int>[9, 9, 9]);
 
-      await s.pullProfile();
-      await s.ensureAvatarBytes();
+    await s.pullProfile();
+    await s.ensureAvatarBytes();
 
-      expect(s.data.settings.avatar, 'user-1/avatar.jpg');
-      expect(s.avatarKey, localKeyForPath('user-1/avatar.jpg'));
-      final MethodCall wrote = calls.firstWhere(
-        (MethodCall c) => c.method == 'saveAttachment',
-      );
-      expect((wrote.arguments as Map<Object?, Object?>)['scope'], isNotEmpty);
-      downloadAvatarOverride = null;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('moneyday/files'),
-            null,
-          );
-    },
-  );
-
+    expect(s.data.settings.avatar, 'user-1/avatar.jpg');
+    expect(cachedPicture('user-1/avatar.jpg'), isNotNull);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString(MoneyStore.kProfile),
+      isNull,
+      reason: 'nothing of the picture is written on the device',
+    );
+    downloadAvatarOverride = null;
+    MoneyStore.readProfileOverride = null;
+    clearPictureCache();
+  });
   test(
     'the profile lives on the account, and nothing of it on the phone',
     () async {
