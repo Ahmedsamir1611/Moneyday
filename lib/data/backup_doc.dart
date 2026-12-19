@@ -37,6 +37,16 @@ Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) => <String, dynamic
       'written_by': kAppVersion,
       'written_at': (now ?? DateTime.now()).toIso8601String(),
       'settings': d.settings.toJson(),
+      // The settings document carries the app's preferences; the profile - his
+      // name, phone, address and whether the address is proven - lives on the
+      // account. A backup that left it out would restore a ledger with no name
+      // on it, so it travels here under its own key.
+      'profile': <String, dynamic>{
+        'name': d.settings.name,
+        'phone': d.settings.phone,
+        'email': d.settings.email,
+        'email_verified': d.settings.emailVerified,
+      },
       'accounts': <Map<String, dynamic>>[
         for (final Account a in d.accounts) a.toJson(),
       ],
@@ -116,10 +126,17 @@ BackupRead readBackupJson(String text) {
     }
   }
   try {
-    return BackupRead(
-      data: MoneyStore.fromPayload(j),
-      writtenBy: '${j['written_by'] ?? ''}',
-    );
+    final MoneyData d = MoneyStore.fromPayload(j);
+    final dynamic profile = j['profile'];
+    if (profile is Map) {
+      d.settings = d.settings.copyWith(
+        name: '${profile['name'] ?? d.settings.name}',
+        phone: '${profile['phone'] ?? d.settings.phone}',
+        email: '${profile['email'] ?? d.settings.email}',
+        emailVerified: profile['email_verified'] == true,
+      );
+    }
+    return BackupRead(data: d, writtenBy: '${j['written_by'] ?? ''}');
   } catch (_) {
     return const BackupRead(refusal: BackupRefusal('broken'));
   }

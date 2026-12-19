@@ -937,6 +937,29 @@ class MoneyData {
     return spent;
   }
 
+  /// What has been spent under one category, its own rows and its children's,
+  /// in this period and in the default currency. The same rule [budgetSpent]
+  /// counts by, so a report can name each budget without inventing a second
+  /// arithmetic.
+  double spentUnder(String categoryId) {
+    if (categoryId.isEmpty) return 0;
+    double spent = 0;
+    for (final Entry e in _periodEntries(moneyCurrency)) {
+      if (e.isIncome) continue;
+      String id = e.categoryId;
+      for (int guard = 0; guard < 8 && id.isNotEmpty; guard++) {
+        if (id == categoryId) {
+          spent += e.amount;
+          break;
+        }
+        final Category? c = categoryOf(id);
+        if (c == null) break;
+        id = c.group;
+      }
+    }
+    return spent;
+  }
+
   /// Whether a category, or any category above it, carries a limit.
   bool _underABudget(String categoryId) {
     String id = categoryId;

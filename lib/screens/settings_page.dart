@@ -310,6 +310,17 @@ class _SettingsPageState extends State<_SettingsPage>
                   ),
                 ),
                 const SizedBox(height: 14),
+                Text(
+                  t.backupHolds,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 _action(p, t.backupExport, _exportBackup, solid: true),
                 const SizedBox(height: 10),
                 if (canPickText)
@@ -408,6 +419,23 @@ class _SettingsPageState extends State<_SettingsPage>
                     size: 12.5,
                     color: p.ink2,
                     height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // The size of what it replaces, in figures. A restore is a
+                // decision, and a decision without the numbers is a guess.
+                Text(
+                  t.backupContents(
+                    read.data!.accounts.length,
+                    read.data!.entries.length,
+                  ),
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w700,
+                    color: p.ink,
+                    height: 1.3,
                     tracking: 0,
                   ),
                 ),

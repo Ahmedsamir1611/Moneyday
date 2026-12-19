@@ -405,6 +405,17 @@ class MoneyStrings {
   String backupRestoreBody(String filename) => ar
       ? 'هيستبدل كل اللي في التطبيق دلوقتي باللي في $filename. مش هيضيف فوقهم.'
       : 'This replaces everything in the app with what is in $filename. It does not add to it.';
+
+  /// What the file holds, in figures: the number of accounts and of entries.
+  /// A restore asks for a decision, so it says the size of what it replaces.
+  String backupContents(int accounts, int entries) => ar
+      ? '$accounts حساب · $entries حركة'
+      : '$accounts accounts · $entries entries';
+
+  /// The promise the backup file makes, in one line, beside the export.
+  String get backupHolds => ar
+      ? 'الحسابات بأنواعها وعملاتها وأرصدتها الافتتاحية وحدودها، وكل حركة، والتصنيفات والميزانيات والفواتير والأهداف والإعدادات.'
+      : 'The accounts with their kinds, currencies, opening balances and limits, every entry, and the categories, budgets, bills, goals and settings.';
   String get backupRestoreGo => ar ? 'استرجع' : 'Restore';
   String get backupRestored => ar ? 'الدفتر رجع زي ما كان.' : 'The ledger is back.';
   String get backupNote => ar

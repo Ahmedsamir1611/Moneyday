@@ -225,8 +225,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     if (_range == 1) {
       final String m = months.last;
       final int days = periodLength(m, d.monthStart);
+      // The series ends where the data ends. It used to run to the last day of
+      // the period whether or not that day had arrived, so every remaining day
+      // was a point at zero and the line sat on the baseline past today - a
+      // month that had barely started looked like a month that had stopped.
+      int last = 0;
+      final int reached = d.month == m ? d.daysElapsed : days;
+      for (int i = 1; i <= days && i <= reached; i++) {
+        if (_totalOn(d, m, i, _type) > 0) last = i;
+      }
       points = <ChartPoint>[
-        for (int i = 1; i <= days; i++)
+        for (int i = 1; i <= last; i++)
           ChartPoint(
             a: 0,
             b: _totalOn(d, m, i, _type),
