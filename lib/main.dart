@@ -651,7 +651,10 @@ class _MoneydayAppState extends State<MoneydayApp>
             // device with "remove animations" switched on would otherwise open
             // every screen, every sheet and every count instantly, and the app
             // would read as dead - which is exactly what he reported. So the
-            // flag is cleared here, once, for everything below it.
+            // flag is cleared here, once, for everything below it. This is his
+            // recorded decision, taken after the tester flagged it: animations
+            // stay on for everyone. It is deliberate, not an oversight, and it
+            // is not to be removed without him saying so.
             final MediaQueryData base = MediaQuery.of(context);
             MediaQueryData m = base.copyWith(disableAnimations: false);
             if (_inset > 0) {

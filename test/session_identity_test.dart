@@ -32,8 +32,12 @@ void main() {
     final MoneyStore store = MoneyStore();
     await store.load();
     expect(store.atGate, isFalse);
-    expect(store.signedIn, isFalse);
-    expect(store.accountNeedsReauth, isTrue, reason: 'Settings asks for one sign-in');
+    // A session is the account: there is no token to lose any more, so a
+    // device with a stored session is signed in and never asked to sign in
+    // again. This test used to assert the opposite, from when a token was the
+    // only proof.
+    expect(store.signedIn, isTrue);
+    expect(store.accountNeedsReauth, isFalse);
     expect(store.accountEmail, 'user@example.com', reason: 'the person is still known');
     expect(store.accountVerified, isTrue);
   });

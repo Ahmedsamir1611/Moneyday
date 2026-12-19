@@ -25,6 +25,12 @@ class LocalCache {
   static const String kUpgraded = 'moneyday.v2.upgraded';
   static const String kWatermarks = 'moneyday.v2.watermarks';
 
+  /// Writes that have not reached the server yet. They live here so a change
+  /// made on the phone survives the process: an outbox in memory dies with the
+  /// app, and a write that dies with the app is a write that never happened
+  /// while the screen said it was saved.
+  static const String kOutbox = 'moneyday.v2.outbox';
+
   /// The tables this cache holds, in the order a pull fills them.
   static const List<String> tables = <String>[
     'profiles',
@@ -60,6 +66,22 @@ class LocalCache {
         continue;
       }
     }
+    final String? pending = prefs.getString(kOutbox);
+    if (pending != null && pending.isNotEmpty) {
+      try {
+        final dynamic decoded = jsonDecode(pending);
+        if (decoded is List) {
+          for (final dynamic item in decoded) {
+            if (item is Map) {
+              ledger.outbox.add(SyncOp.fromJson(Map<String, dynamic>.from(item)));
+            }
+          }
+        }
+      } catch (_) {
+        // An outbox this build cannot read is dropped rather than replayed
+        // wrongly; the rows themselves are still on the phone.
+      }
+    }
     return ledger;
   }
 
@@ -75,6 +97,14 @@ class LocalCache {
       }
       await prefs.setString(keyOf(table), jsonEncode(rows));
     }
+    if (ledger.outbox.isEmpty) {
+      await prefs.remove(kOutbox);
+    } else {
+      await prefs.setString(
+        kOutbox,
+        jsonEncode(<Row>[for (final SyncOp op in ledger.outbox) op.toJson()]),
+      );
+    }
   }
 
   /// Forget everything, for a sign-out or a wipe. The outbox is the engine's,
@@ -85,6 +115,7 @@ class LocalCache {
     }
     await prefs.remove(kWatermarks);
     await prefs.remove(kSchema);
+    await prefs.remove(kOutbox);
   }
 
   /// How far each table has been pulled, as the server's `updated_at` string.

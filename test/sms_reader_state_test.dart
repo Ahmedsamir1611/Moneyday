@@ -78,6 +78,10 @@ void main() {
     final AutoBank bank = await store.addBankForSender('+201234567890');
     expect(bank.senders, contains('+201234567890'));
     expect(store.auto.banks.any((AutoBank b) => b.id == bank.id), isTrue);
+    // The picker's copy says the sender becomes an account, so it must be one:
+    // a rule pointed at nothing catches money and files it nowhere.
+    expect(bank.accountId, isNotEmpty);
+    expect(store.data.accounts.any((Account a) => a.id == bank.accountId), isTrue);
   });
 
   test('draining an empty queue writes nothing and does not throw', () async {

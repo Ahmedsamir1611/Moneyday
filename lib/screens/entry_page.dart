@@ -8,6 +8,7 @@ import '../design/motion.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../data/voice.dart';
 import '../design/theme.dart';
 import 'scroll_time_picker.dart';
 import 'category_manage.dart';
@@ -76,6 +77,10 @@ class _EntryPageState extends State<EntryPage> {
   /// box always shows what it works out to, so the box stays a number.
   String _expr = '';
   bool _afterEquals = false;
+
+  /// Listening for a spoken entry, and the sentence as it is being recognised.
+  bool _listening = false;
+  String _heard = '';
 
   /// Set once he picks a category himself, which ends the suggestion here.
   bool _pickedManually = false;
@@ -886,7 +891,10 @@ class _EntryPageState extends State<EntryPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    sub,
+                    // While the phone is listening the line shows the sentence
+                    // as it arrives, so he can see it is hearing him rather
+                    // than watching a spinner that says nothing.
+                    _listening || _heard.isNotEmpty ? _heard : sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
@@ -901,6 +909,31 @@ class _EntryPageState extends State<EntryPage> {
               ),
             ),
           ),
+          // Speak the entry instead of typing it. The phone's own recogniser
+          // listens; what it heard is filled into the fields that are still
+          // empty, and anything already typed is left exactly as it is.
+          GestureDetector(
+            onTap: _listening ? null : _startVoice,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _listening
+                    ? kAccent.withValues(alpha: 0.18)
+                    : p.surface2,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _listening ? kAccent : p.ring),
+              ),
+              child: Icon(
+                _listening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+                size: 20,
+                color: _listening ? kAccent : p.ink2,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: _save,
             behavior: HitTestBehavior.opaque,
@@ -922,6 +955,43 @@ class _EntryPageState extends State<EntryPage> {
         ],
       ),
     );
+  }
+
+  /// One listening session. It never blocks the sheet: the fields stay usable
+  /// while the phone listens, and nothing is saved by speaking.
+  Future<void> _startVoice() async {
+    final MoneyStrings t = widget.t;
+    setState(() {
+      _listening = true;
+      _heard = '';
+    });
+    final VoiceResult r = await VoiceInput.listen(
+      locale: widget.t.ar ? 'ar_EG' : 'en_US',
+      onPartial: (String s) {
+        if (mounted) setState(() => _heard = s);
+      },
+    );
+    if (!mounted) return;
+    setState(() => _listening = false);
+    if (!r.ok) {
+      widget.store.showToast(r.error.isEmpty ? t.voiceNothing : t.voiceFailed);
+      return;
+    }
+    final VoiceFill fill = readSpokenEntry(r.text);
+    final VoiceEdit edit = voiceEditFor(
+      fill,
+      amountText: _amountText,
+      merchantText: _merchant.text,
+    );
+    setState(() {
+      _heard = fill.heard;
+      if (edit.amount != null) {
+        _amountText = edit.amount!;
+        _expr = '';
+      }
+      if (edit.merchant != null) _merchant.text = edit.merchant!;
+    });
+    widget.store.showToast(t.voiceHeard(fill.heard));
   }
 
   Widget _typeSwitch(Palette p, MoneyStrings t) {

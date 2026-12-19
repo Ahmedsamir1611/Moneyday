@@ -143,7 +143,13 @@ class MoneyStore extends ChangeNotifier {
   String accountEmail = '';
   bool accountVerified = false;
 
-  bool get signedIn => accountToken.isNotEmpty;
+  /// Signed in means the app has a session, not that it holds a token.
+  ///
+  /// Two answers to this question is what he hit: on a Supabase device the
+  /// token is deliberately empty (nothing is invented for the old server), so
+  /// asking for a token said "not signed in" on Home while Settings, which
+  /// reads the stored profile, said he was. One source now: the session.
+  bool get signedIn => accountToken.isNotEmpty || session == 'account';
 
   /// Puts the sample ledger in, for looking at the screens without data.
   ///
@@ -622,6 +628,21 @@ class MoneyStore extends ChangeNotifier {
     final String id = 'custom:${slug.isEmpty ? 'sender' : slug}';
     final AutoBank b = auto.ensure(id, en: name.isEmpty ? sender : name);
     if (b.senders.isEmpty) b.senders.add(sender);
+    // Ticking a sender on the picker says the sender becomes an account, so it
+    // has to become one: a rule with no account writes nowhere, and the row it
+    // catches would have no home. The same creation the importer does.
+    if (b.accountId.isEmpty) {
+      final String label = name.isEmpty ? sender : name;
+      final Account made = Account(
+        id: nextAccountId(),
+        name: label,
+        kind: 'bank',
+        opening: 0,
+        currency: data.defaultCurrency,
+      );
+      data.accounts.add(made);
+      b.accountId = made.id;
+    }
     seedAutoBanks();
     await persist();
     notifyListeners();
@@ -1090,7 +1111,11 @@ class MoneyStore extends ChangeNotifier {
     // A missing token is not a decision to sign out. The session and the
     // identity stay, and the account panel asks for one sign-in instead of
     // presenting him as a stranger.
-    accountNeedsReauth = session == 'account' && accountToken.isEmpty;
+    // A session is the account now: the old server's token is gone, so there
+    // is nothing that can fail to survive and nothing that needs a second
+    // sign-in. The flag stays in the model because screens read it, and it is
+    // always false.
+    accountNeedsReauth = false;
     pendingEntries = <Entry>[];
     final String? pend = prefs.getString(kPending);
     if (pend != null && pend.isNotEmpty) {
@@ -1781,8 +1806,18 @@ class MoneyStore extends ChangeNotifier {
   }
 
   void _schedulePush() {
-    if (databaseMode) return;
-    if (!signedIn || usingDemoData) return;
+    // On the database, a save goes out through the engine shortly after the
+    // typing stops. It used to return here, which is why an entry could sit on
+    // the phone looking saved while the server had never heard of it.
+    if (databaseMode) {
+      if (engine == null || usingDemoData) return;
+      _pushTimer?.cancel();
+      _pushTimer = Timer(const Duration(seconds: 1), _syncEngine);
+      return;
+    }
+    // The old server's push needs its own token; a session without one is a
+    // database session, and the engine is what writes there.
+    if (accountToken.isEmpty || usingDemoData) return;
     _pushTimer?.cancel();
     _pushTimer = Timer(const Duration(seconds: 2), _runPush);
   }
@@ -1790,6 +1825,16 @@ class MoneyStore extends ChangeNotifier {
   /// One write at a time. A change that lands while a write is in flight does
   /// not cancel it and is not dropped: the write finishes, and a second one
   /// runs after it carrying everything that changed in between.
+  /// One engine sync, after a save. The rows are already on the phone; this is
+  /// what puts them on the server, and what reports it when it cannot.
+  Future<void> _syncEngine() async {
+    final SyncEngine? running = engine;
+    if (running == null || !databaseMode) return;
+    final SyncReport report = await running.sync();
+    if (report.error.isNotEmpty) lastSyncError = report.error;
+    notifyListeners();
+  }
+
   Future<void> _runPush() async {
     if (_inFlight != null) {
       _pushAgain = true;

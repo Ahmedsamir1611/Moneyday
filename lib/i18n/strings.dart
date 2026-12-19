@@ -905,6 +905,15 @@ class MoneyStrings {
         : '$sender · $many · not an account yet';
   }
 
+  /// Voice entry: what it heard, and the two ways it can come back empty.
+  String voiceHeard(String heard) => ar ? 'سمعت: $heard' : 'Heard: $heard';
+
+  String get voiceNothing => ar ? 'مسمعتش حاجة.' : 'Nothing was heard.';
+
+  String get voiceFailed => ar
+      ? 'التسجيل ما اشتغلش. الميكروفون مش متاح أو مش مسموح.'
+      : 'Listening did not work. The microphone is unavailable or not allowed.';
+
   /// Google sign-in, shown only in a build that has a client for it.
   String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
 
@@ -1089,6 +1098,7 @@ class MoneyStrings {
     }
     return n == 1 ? '1 sub-category' : '$n sub-categories';
   }
+
   String get noCategoriesYet => ar
       ? 'مفيش تصنيفات لسه. ضيف أول واحد.'
       : 'No categories yet. Add the first one.';
