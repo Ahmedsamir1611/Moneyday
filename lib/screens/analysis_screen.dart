@@ -325,7 +325,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.dockClear + bottomInset(context)),
+      // The shell owns the only bottom clearance; see Space.addButtonClear.
+      padding: EdgeInsets.zero,
       children: <Widget>[
         TopBar(
           title: t.analysis,

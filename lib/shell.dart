@@ -159,15 +159,20 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                 notificationPredicate: (ScrollNotification n) =>
                                     n.depth == 0,
                                 onRefresh: _pullFromAccount,
-                                // The dock and the add button own a band at
-                                // the bottom of every screen. The screens end
-                                // above it, so no amount, link or row can sit
-                                // under the button at rest - which is what
-                                // happened on Home's rows and Activity's due
-                                // notes before this.
+                                // The one clearance in the app, applied once:
+                                // the viewport ends exactly at the add button's
+                                // top edge plus one gap (Space.addButtonClear),
+                                // so no row can sit under the button at rest and
+                                // no list adds a second padding of its own on
+                                // top. The band and a list's 92 together were
+                                // 246 points of nothing at the end of every
+                                // scrolled list, and that strip of empty canvas
+                                // is what he saw.
                                 child: Padding(
                                   padding: EdgeInsets.only(
-                                    bottom: Space.dockBand,
+                                    bottom:
+                                        Space.addButtonClear +
+                                        bottomInset(context),
                                   ),
                                   child: IndexedStack(
                                     index: _tab,

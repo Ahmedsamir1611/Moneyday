@@ -148,10 +148,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
       children: <Widget>[
         ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.only(
-            bottom:
-                Space.dockClear + bottomInset(context) + (_selecting ? 84 : 0),
-          ),
+          // The shell owns the bottom clearance; the only extra here is the
+          // selection bar, which stands where the add button was.
+          padding: EdgeInsets.only(bottom: _selecting ? 84 : 0),
           children: <Widget>[
             TopBar(
               title: t.activity,

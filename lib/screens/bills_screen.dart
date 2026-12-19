@@ -172,7 +172,8 @@ class _BillsScreenState extends State<BillsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: 176 + bottomInset(context)),
+      // The shell owns the only bottom clearance; see Space.addButtonClear.
+      padding: EdgeInsets.zero,
       children: <Widget>[
         TopBar(
           title: t.bills,

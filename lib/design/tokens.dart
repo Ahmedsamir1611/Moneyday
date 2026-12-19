@@ -163,11 +163,15 @@ class Space {
   /// back out, not stop short of it.
   static const double dockClear = 92;
 
-  /// The band the dock and the add button own at the bottom of every screen:
-  /// the dock's 90 plus the button's 56 plus one gap. A scrolling screen keeps
-  /// its viewport above this, so no amount, link or row can end up under the
-  /// button at rest, whichever block happens to land there.
-  static const double dockBand = 154;
+  /// The clearance the add button actually takes, measured off its own
+  /// geometry instead of guessed: it is 56 tall and floats 90 above the bottom
+  /// edge, so its top edge sits at 146, and one gap of air under the last line
+  /// makes 154. This is the number every list clears at the bottom, and it is
+  /// added once. A band of the same height used to be cut out of every screen
+  /// on top of a list's own 92, so the end of a scrolled list carried 246
+  /// points of nothing and every screen lost a fifth of its height to a
+  /// problem that only exists at the end of a list.
+  static const double addButtonClear = 154;
 }
 
 /// The canvas gradient: one linear base plus two radial glows, the same layers
