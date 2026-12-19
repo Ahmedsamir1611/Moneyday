@@ -130,7 +130,7 @@ String monthLabel(String ym, {required bool ar}) {
   final int m = int.tryParse(parts[1]) ?? 1;
   final int y = int.tryParse(parts[0]) ?? 2026;
   final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
-  return '$name $y';
+  return localizeDigits('$name $y');
 }
 
 /// The stretch of days the header names. Day 1 is the calendar month, so the

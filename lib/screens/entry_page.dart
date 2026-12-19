@@ -175,11 +175,10 @@ class _EntryPageState extends State<EntryPage> {
         : '${_when.day} ${name.substring(0, 3)} ${_when.year}';
   }
 
-  String _timeLabel() {
-    final int h = _when.hour % 12 == 0 ? 12 : _when.hour % 12;
-    final String mm = _when.minute.toString().padLeft(2, '0');
-    final String ap = _when.hour < 12 ? 'AM' : 'PM';
-    return localizeDigits('$h:$mm $ap');
+  String _timeLabel(bool ar) {
+    // The same formatter Activity uses, so one entry never shows ٦:٤٨ PM here
+    // and ٦:٤٨ م there.
+    return formatTime(_timeStr(), ar: ar);
   }
 
   Future<void> _pickDate(Palette p, MoneyStrings t) async {
@@ -601,9 +600,11 @@ class _EntryPageState extends State<EntryPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Text(
                         _keypad && _expr.isNotEmpty
-                            ? _expr.replaceAllMapped(
-                                RegExp(r'[÷×−+]'),
-                                (Match m) => ' ${m[0]} ',
+                            ? localizeDigits(
+                                _expr.replaceAllMapped(
+                                  RegExp(r'[÷×−+]'),
+                                  (Match m) => ' ${m[0]} ',
+                                ),
                               )
                             : t.tapAmount,
                         textDirection: TextDirection.ltr,
@@ -732,7 +733,7 @@ class _EntryPageState extends State<EntryPage> {
                           child: _pickerTile(
                             p,
                             t.timeLabel,
-                            _timeLabel(),
+                            _timeLabel(ar),
                             Icons.access_time_rounded,
                             () => _pickTime(p, t),
                           ),
@@ -1130,7 +1131,7 @@ class _EntryPageState extends State<EntryPage> {
                 ),
               ),
             Text(
-              _amountText.isEmpty ? '0' : formatMoney(_amountValue),
+              _amountText.isEmpty ? formatCount(0) : formatMoney(_amountValue),
               textDirection: TextDirection.ltr,
               style: MoneyText.base(
                 p,
