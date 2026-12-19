@@ -281,6 +281,12 @@ class _MoneydayAppState extends State<MoneydayApp>
         _store.loadDemo();
         _store.session = 'account';
       }
+      // Review hook: ?pending=1 shows the queued state - the Home line and the
+      // word on the Activity row - on the seed, with nothing sent anywhere.
+      if (rq['pending'] == '1') {
+        if (rq['demo'] != '1') _store.loadDemo();
+        _store.reviewQueueOne();
+      }
       // Review hook: ?hero=over|left draws the Home hero for a design check.
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
       if (reviewProfileName.isNotEmpty) {

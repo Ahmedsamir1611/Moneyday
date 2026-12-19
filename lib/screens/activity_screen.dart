@@ -330,10 +330,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             byDay[day]![i].merchant,
                             entryAccountLine(d, byDay[day]![i], t),
                             byDay[day]![i].time,
-                            // A write the server has not taken says so on the
-                            // row itself, not only in a flag nobody draws.
-                            if (widget.store.entryPending(byDay[day]![i].id))
-                              t.pendingSend,
                           ].where((String s) => s.isNotEmpty).join(' · '),
                           // The unit, on every row: a display currency of USD
                           // with an EGP account left a bare 150 that could be
@@ -344,7 +340,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           neutral: byDay[day]![i].isTransfer,
                           // A charge on a credit card says when it falls due, the
                           // same line the card's own row on Accounts shows.
-                          note: _cardDue(d, byDay[day]![i], t),
+                          // A write the server has not taken says so on the
+                          // row's own second line, under the amount. Putting it
+                          // in the subtitle pushed the merchant and the time off
+                          // the end of the line.
+                          note: <String>[
+                            _cardDue(d, byDay[day]![i], t),
+                            if (widget.store.entryPending(byDay[day]![i].id))
+                              t.pendingSend,
+                          ].where((String s) => s.isNotEmpty).join(' · '),
                           // The category's own mark in its own colour where there is
                           // a category. A transfer keeps the transfer arrows
                           // whatever category number the row carries: the row's

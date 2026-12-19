@@ -1596,6 +1596,22 @@ class MoneyStore extends ChangeNotifier {
         .any((SyncOp o) => !o.parked && o.table == 'entries' && o.rowId == id);
   }
 
+  /// Review only: put one row in the outbox so the pending state can be seen
+  /// without a server that refuses writes. Never called by a normal launch.
+  void reviewQueueOne() {
+    final Ledger l = ledgerCache ?? Ledger();
+    ledgerCache = l;
+    final String id = data.entries.isEmpty ? 'review-1' : data.entries.first.id;
+    l.outbox.add(SyncOp(
+      id: 'review-op',
+      table: 'entries',
+      kind: TableOp.insert,
+      row: <String, dynamic>{'id': id},
+      match: <String, dynamic>{'id': id},
+    ));
+    notifyListeners();
+  }
+
   /// How many writes are waiting in all.
   int get pendingWrites {
     final Ledger? l = ledgerCache;
