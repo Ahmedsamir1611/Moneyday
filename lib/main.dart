@@ -252,6 +252,7 @@ class _MoneydayAppState extends State<MoneydayApp>
       // what the screens are reading by now, so this is a background refresh
       // rather than a wait: nothing on a screen blocks on the network.
       if (hasSupabaseSession) {
+        _store.databaseMode = true;
         // Starting empty is his decision; keeping a copy of what he had is not
         // negotiable. The old document is copied, read back, and only then
         // stops being read - and the share sheet opens once so the copy can

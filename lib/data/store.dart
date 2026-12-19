@@ -331,6 +331,10 @@ class MoneyStore extends ChangeNotifier {
   /// never writes to the account, so a load cannot change what is on the
   /// server. Returns null when the account answered, or what went wrong.
   Future<String?> loadFromAccount() async {
+    // On the database the document is not read at all: the engine and the cache
+    // are the truth, and reading a second copy would put two ledgers on one
+    // screen.
+    if (databaseMode) return 'The account now lives on the database.';
     // The guest path never touches the account. With no token there is nothing
     // to send, so this returns before a request is built; the only way a token
     // exists is a sign-in he just completed.
@@ -481,6 +485,10 @@ class MoneyStore extends ChangeNotifier {
   /// dropped on either side: a 409 comes back with the account's newer copy, and
   /// the merge is redone against it and sent again.
   Future<String?> pushToAccount([Map<String, dynamic>? alreadyRead]) async {
+    // The document is not written in database mode, whatever the token says: a
+    // save goes through the engine, and writing the old blob as well would be a
+    // second copy of his money.
+    if (databaseMode) return null;
     if (accountToken.isEmpty) return null;
     // Sample rows are never sent to an account, whatever the session says.
     if (usingDemoData) return null;
@@ -1817,6 +1825,12 @@ class MoneyStore extends ChangeNotifier {
   ///
   /// Attaching it is a deliberate act, because until a remote exists the
   /// document is still the only place a save lands.
+  /// True when this device is on the account's database. Set at launch from
+  /// the session, and it is what keeps the old document path from running
+  /// beside the new one: two persistence paths is exactly how a ledger gets
+  /// lost twice.
+  bool databaseMode = false;
+
   SyncEngine? engine;
 
   void attachEngine(SyncEngine e) => engine = e;
@@ -1914,6 +1928,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   void _schedulePush() {
+    if (databaseMode) return;
     if (!signedIn || usingDemoData) return;
     _pushTimer?.cancel();
     _pushTimer = Timer(const Duration(seconds: 2), _runPush);

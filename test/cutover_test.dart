@@ -84,6 +84,8 @@ void main() {
     expect(store.data.entries.single.merchant, 'From the server');
   });
 
+  _onePathOnly();
+
   test('the cache is what a signed-in launch starts from', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -97,5 +99,40 @@ void main() {
     await store.connectAccount();
     expect(store.ledgerCache, isNotNull);
     expect(store.data.accounts.length, 1);
+  });
+}
+
+/// The two persistence paths cannot run together.
+///
+/// Two ledgers on one screen is how this project lost data before. In database
+/// mode the old document path stands down completely: it is not read, not
+/// written, and not scheduled.
+void _onePathOnly() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('in database mode the document is neither read nor written', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data = _doc();
+    store.databaseMode = true;
+
+    // A load from the old account refuses rather than putting a second copy on
+    // the screen.
+    expect(await store.loadFromAccount(), isNotNull);
+    // And a save does not write the blob, even with a token present.
+    store.accountToken = 'a-token-that-should-not-be-used';
+    expect(await store.pushToAccount(), isNull);
+  });
+
+  test('outside database mode the document path is unchanged', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data = _doc();
+    expect(store.databaseMode, isFalse);
+    // No token: the guest path, which returns immediately and touches nothing.
+    expect(await store.pushToAccount(), isNull);
+    expect(await store.loadFromAccount(), isNotNull);
   });
 }
