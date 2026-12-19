@@ -9,7 +9,8 @@ import 'period.dart';
 
 num _num(dynamic v) {
   if (v is num) return v;
-  if (v is String) return num.tryParse(toLatinDigits(v).replaceAll(',', '')) ?? 0;
+  if (v is String)
+    return num.tryParse(toLatinDigits(v).replaceAll(',', '')) ?? 0;
   return 0;
 }
 

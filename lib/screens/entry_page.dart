@@ -1143,7 +1143,12 @@ class _EntryPageState extends State<EntryPage> {
             ),
             const SizedBox(width: 6),
             Text(
-              widget.store.data.currencyOfAccount(_accountId),
+              // The sheet says the currency the way the rest of the Arabic UI
+              // does (ج.م); the code stays Latin in reports and file names.
+              currencyLabel(
+                widget.store.data.currencyOfAccount(_accountId),
+                t.ar,
+              ),
               style: MoneyText.base(
                 p,
                 size: 12.5,

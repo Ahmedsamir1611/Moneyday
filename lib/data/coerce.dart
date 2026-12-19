@@ -13,7 +13,8 @@ import 'format.dart';
 /// because the client can see either.
 double money(dynamic v) {
   if (v is num) return v.toDouble();
-  if (v is String) return double.tryParse(toLatinDigits(v).replaceAll(',', '')) ?? 0;
+  if (v is String)
+    return double.tryParse(toLatinDigits(v).replaceAll(',', '')) ?? 0;
   return 0;
 }
 

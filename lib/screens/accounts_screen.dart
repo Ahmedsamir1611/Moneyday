@@ -1166,7 +1166,8 @@ class _AccountSheetState extends State<_AccountSheet> {
     }
     // Saving an existing account is him naming it: the automation must not
     // rename it again from a later message.
-    final String rawLimit = toLatinDigits(_limit.text.trim()).replaceAll(',', '');
+    final String rawLimit = toLatinDigits(_limit.text.trim())
+        .replaceAll(',', '');
     final double limit = rawLimit.isEmpty
         ? 0
         : (double.tryParse(rawLimit) ?? 0);
@@ -2104,7 +2105,8 @@ class _GoalSheetState extends State<_GoalSheet> {
       setState(() => _error = widget.t.errGoalName);
       return;
     }
-    final String rawTarget = toLatinDigits(_target.text.trim()).replaceAll(',', '');
+    final String rawTarget = toLatinDigits(_target.text.trim())
+        .replaceAll(',', '');
     final double target = rawTarget.isEmpty
         ? double.nan
         : (double.tryParse(rawTarget) ?? double.nan);
@@ -2112,7 +2114,8 @@ class _GoalSheetState extends State<_GoalSheet> {
       setState(() => _error = widget.t.errAmount);
       return;
     }
-    final String rawSaved = toLatinDigits(_saved.text.trim()).replaceAll(',', '');
+    final String rawSaved = toLatinDigits(_saved.text.trim())
+        .replaceAll(',', '');
     final double saved = rawSaved.isEmpty
         ? 0
         : (double.tryParse(rawSaved) ?? double.nan);

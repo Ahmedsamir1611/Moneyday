@@ -348,9 +348,10 @@ class MoneyStrings {
       ar ? 'اسم المحل أو المكان' : 'Store or merchant name';
   String get descriptionLabel => ar ? 'الوصف' : 'Note';
   String get descriptionHint => ar ? 'ده كان لإيه؟' : 'What was this for?';
-  // He rejected the transliteration: the word stays Latin in Arabic.
-  String get tagsLabel => 'Tags';
-  String get tagHint => ar ? 'ضيف Tags' : 'Add a tag';
+  // He rejected the Arabized English ("تاجات"); the Arabic word is وسوم, the
+  // same rule that turned "Automation" into "التسجيل التلقائي".
+  String get tagsLabel => ar ? 'وسوم' : 'Tags';
+  String get tagHint => ar ? 'ضيف وسوم' : 'Add a tag';
 
   // One subtitle per tab, under the tab's own name in the header.
   String get subBills =>
