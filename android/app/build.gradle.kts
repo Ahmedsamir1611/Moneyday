@@ -75,13 +75,20 @@ android {
             // A release build is signed with the release key or not at all. The
             // debug key was here, which is why an install could not replace the
             // one before it: falling back to it silently would hide that again.
-            if (!keystorePropertiesFile.exists()) {
+            // The guard fires on a release build, not on every build: a debug
+            // APK is signed with the debug key by AGP itself and has no reason
+            // to be refused because the release keystore is not on this box.
+            val wantsRelease = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (wantsRelease) {
                 throw GradleException(
                     "android/key.properties is missing: a release build needs the " +
                     "release keystore (storeFile, storePassword, keyAlias, keyPassword)."
                 )
             }
-            signingConfig = signingConfigs.getByName("release")
             // A Flutter release build is not minified by default, and AGP 9
             // turns R8 on unless it is told not to. R8 alone needs longer than
             // this box can give one command on a single core, so the build is
