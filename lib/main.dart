@@ -90,6 +90,8 @@ Future<void> main() async {
   reviewIdentity = q['identity'] == '1';
   reviewAccent = q['accent'] ?? '';
   reviewAutomation = q['automation'] == '1';
+  reviewSenders = q['senders'] != null;
+  reviewSendersOpen = q['senders'] ?? '';
   reviewQueue = q['queue'] == '1';
   reviewSmsSim = q['smssim'] == '1';
   reviewVerifyCode = q['verify'] == 'code';

@@ -27,9 +27,18 @@ class SmsMessage {
 
 /// One sender the phone actually holds messages from, and how many.
 class SmsSenderCount {
-  const SmsSenderCount(this.address, this.count);
+  const SmsSenderCount(this.address, this.count, {this.money = 0});
   final String address;
   final int count;
+
+  /// How many of those messages actually carried a money figure. A sender with
+  /// none is not a bank that wrote to him; it is a shop, a courier or a
+  /// marketing list that happens to have his number.
+  final int money;
+
+  /// A sender worth offering first: it has written at least one message with an
+  /// amount in it.
+  bool get looksLikeMoney => money > 0;
 }
 
 /// The phone side, spoken to over a channel the Android activity answers.
@@ -303,6 +312,7 @@ class SmsInbox {
         raw = answer;
       }
       final Map<String, int> counts = <String, int>{};
+      final Map<String, int> money = <String, int>{};
       final List<String> order = <String>[];
       for (final dynamic row in raw) {
         if (row is! Map) continue;
@@ -310,9 +320,17 @@ class SmsInbox {
         if (address.trim().isEmpty) continue;
         if (!counts.containsKey(address)) order.add(address);
         counts[address] = (counts[address] ?? 0) + 1;
+        // What makes a sender a bank rather than a shop: at least one message
+        // with an amount in it. Counted here, where the bodies are already in
+        // hand, instead of promoting everything that merely sent a text.
+        final String body = (row['body'] as String?) ?? '';
+        if (body.isNotEmpty && parseAmount(body) != null) {
+          money[address] = (money[address] ?? 0) + 1;
+        }
       }
       return <SmsSenderCount>[
-        for (final String a in order) SmsSenderCount(a, counts[a] ?? 0),
+        for (final String a in order)
+          SmsSenderCount(a, counts[a] ?? 0, money: money[a] ?? 0),
       ];
     } catch (e) {
       lastError = 'scan: $e';

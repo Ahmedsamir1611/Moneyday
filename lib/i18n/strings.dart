@@ -902,6 +902,27 @@ class MoneyStrings {
       ? 'الدخول بجوجل اتقفل قبل ما يكمل.'
       : 'Google sign-in was closed before it finished.';
 
+  /// The collapsed row: how many senders wrote to him, one line, closed.
+  String autoSendersRow(int n) => ar
+      ? 'مرسلين لقيتهم في رسايلك · $n'
+      : 'Senders found in your messages · $n';
+
+  String get autoSendersPickTitle =>
+      ar ? 'مين فيهم بنك؟' : 'Which of these are banks?';
+
+  String get autoSendersPickBody => ar
+      ? 'اختار اللي بيبعتلك حركات فلوس، وهما بس اللي هيتعملهم حسابات. مفيش حاجة بتتعمل لوحدها.'
+      : 'Pick the ones that send you money messages. Only those become accounts, and nothing is created until you do.';
+
+  String get autoSendersSuggested =>
+      ar ? 'أقرب إنهم بنوك' : 'Most likely banks';
+
+  String get autoSendersOthers => ar ? 'الباقي' : 'Everything else';
+
+  String autoSendersAdd(int n) => ar
+      ? (n == 0 ? 'اختار مرسل' : 'ضيف $n')
+      : (n == 0 ? 'Pick a sender' : 'Add $n');
+
   String get autoSuggestedTitle =>
       ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';
 

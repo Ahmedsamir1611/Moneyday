@@ -54,6 +54,13 @@ String reviewAccent = '';
 /// Pushes the Automation page at startup, for capturing its states.
 bool reviewAutomation = false;
 
+/// Review only: seeds the senders list on the Automation page, so the
+/// collapsed row and the picker can be looked at without a phone.
+bool reviewSenders = false;
+
+/// Review only: 'open' opens the picker on the first frame.
+String reviewSendersOpen = '';
+
 /// Review hook: `?balances=1` draws the accounts block on Home. It is held out
 /// of a release build until he has approved the way it looks, so the flag is
 /// the only thing that turns it on.

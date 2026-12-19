@@ -67,7 +67,46 @@ class _AutomationPageState extends State<_AutomationPage> {
     // The senders the phone holds messages from, so a bank our catalog has
     // never heard of is offered here instead of being read and dropped. It is
     // a list of who wrote, not a read of what they said: nothing is written.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _discoverSenders());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (reviewSenders) {
+        // Review hook: a list the shape of his phone's, so the collapsed row
+        // and the picker can be looked at in a capture. Never fires in an
+        // installed build, which has no query string.
+        setState(() {
+          _found = <SmsSenderCount>[
+            const SmsSenderCount('KinoEeG', 5, money: 4),
+            const SmsSenderCount('Nawy Share', 12, money: 9),
+            const SmsSenderCount('EAGLE', 8, money: 6),
+            const SmsSenderCount('TOWN TEAM', 6, money: 5),
+            const SmsSenderCount('VF-Cash', 51, money: 34),
+            const SmsSenderCount('WUZUZ', 1, money: 1),
+            const SmsSenderCount('Halan', 1, money: 1),
+            const SmsSenderCount('6699', 6),
+            const SmsSenderCount('Microsoft', 6),
+            const SmsSenderCount('Amazon', 4),
+            const SmsSenderCount('TikTok', 4),
+            const SmsSenderCount('Bosta', 1),
+            const SmsSenderCount('inDrive', 1),
+            const SmsSenderCount('Brevo', 1),
+            const SmsSenderCount('+201000000000', 3),
+          ];
+        });
+        if (reviewSendersOpen == 'open') {
+          // A beat after the page is on screen: the sheet needs a route that
+          // is current, and on the very first frame it is not.
+          Timer(const Duration(milliseconds: 700), () {
+            if (!mounted) return;
+            _openSenderPicker(
+              MoneyScope.of(context).palette,
+              MoneyStrings(widget.store.uiLang),
+              _unclaimed,
+            );
+          });
+        }
+        return;
+      }
+      _discoverSenders();
+    });
     // Opening this screen reads nothing. His phone's messages are read when he
     // presses Import, and only then: a page that reads on open shows him
     // messages he did not ask for and marks them imported before he has seen
@@ -438,56 +477,116 @@ class _AutomationPageState extends State<_AutomationPage> {
     ];
   }
 
+  /// The senders this phone holds messages from, as one line.
+  ///
+  /// It used to be a row per sender, which on his phone was a screen and a half
+  /// of shops, couriers and phone numbers above the bank list. He asked for the
+  /// opposite: one row that says how many there are, closed by default, and a
+  /// picker that opens when he wants it. Nothing is created from here until he
+  /// has chosen.
   Widget _suggestions(Palette p, MoneyStrings t) {
     final List<SmsSenderCount> found = _unclaimed;
+    if (found.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(t.autoSuggestedTitle.toUpperCase(), style: MoneyText.label(p)),
-          const SizedBox(height: 8),
-          for (final SmsSenderCount f in found)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(Radii.panel),
-                  border: Border.all(color: p.ring),
+      child: GestureDetector(
+        onTap: () => _openSenderPicker(p, t, found),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(Radii.panel),
+            border: Border.all(color: p.ring),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  t.autoSendersRow(found.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(
+                    p,
+                    size: 13,
+                    w: FontWeight.w600,
+                    height: 1.25,
+                    tracking: 0,
+                  ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, size: 20, color: p.ink3),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The picker: the senders that look like money first, everything else
+  /// below, and a tick per sender. Nothing is linked until he presses the
+  /// button, and a sender he does not tick is not touched.
+  Future<void> _openSenderPicker(
+    Palette p,
+    MoneyStrings t,
+    List<SmsSenderCount> found,
+  ) async {
+    final List<SmsSenderCount> banks = <SmsSenderCount>[
+      for (final SmsSenderCount f in found)
+        if (f.looksLikeMoney) f,
+    ]..sort((SmsSenderCount a, SmsSenderCount b) => b.money.compareTo(a.money));
+    final List<SmsSenderCount> rest = <SmsSenderCount>[
+      for (final SmsSenderCount f in found)
+        if (!f.looksLikeMoney) f,
+    ];
+    final Set<String> picked = <String>{};
+    // The palette is read here, above the sheet: the sheet is built in the
+    // navigator's overlay, where this screen's scope is not an ancestor, and
+    // asking for it there threw instead of drawing.
+    final Palette sheetPalette = p;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      sheetAnimationStyle: kSheetStyle,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setSheet) {
+          final MoneyStrings st = MoneyStrings(widget.store.uiLang);
+          final Palette sp = sheetPalette;
+          Widget row(SmsSenderCount f) {
+            final bool on = picked.contains(f.address);
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setSheet(() {
+                if (on) {
+                  picked.remove(f.address);
+                } else {
+                  picked.add(f.address);
+                }
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
                 child: Row(
                   children: <Widget>[
+                    Icon(
+                      on
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 20,
+                      color: on ? kAccent : sp.ink3,
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        t.autoSuggested(f.count, f.address),
+                        st.autoSuggested(f.count, f.address),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: MoneyText.base(
-                          p,
-                          size: 12.5,
+                          sp,
+                          size: 13,
                           w: FontWeight.w600,
                           height: 1.3,
-                          tracking: 0,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () async {
-                        await widget.store.addBankForSender(f.address);
-                        if (mounted) setState(() {});
-                      },
-                      behavior: HitTestBehavior.opaque,
-                      child: Text(
-                        t.autoSuggestedAdd,
-                        style: MoneyText.base(
-                          p,
-                          size: 12,
-                          w: FontWeight.w700,
-                          color: p.accentText,
-                          height: 1.2,
                           tracking: 0,
                         ),
                       ),
@@ -495,8 +594,113 @@ class _AutomationPageState extends State<_AutomationPage> {
                   ],
                 ),
               ),
+            );
+          }
+
+          return Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.78,
             ),
-        ],
+            decoration: BoxDecoration(
+              color: sp.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(Radii.panel),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+                    child: Text(
+                      st.autoSendersPickTitle,
+                      style: MoneyText.base(
+                        sp,
+                        size: 16,
+                        w: FontWeight.w700,
+                        height: 1.25,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+                    child: Text(
+                      st.autoSendersPickBody,
+                      style: MoneyText.base(
+                        sp,
+                        size: 12,
+                        color: sp.ink2,
+                        height: 1.4,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
+                      children: <Widget>[
+                        if (banks.isNotEmpty) ...<Widget>[
+                          Text(
+                            st.autoSendersSuggested.toUpperCase(),
+                            style: MoneyText.label(sp),
+                          ),
+                          for (final SmsSenderCount f in banks) row(f),
+                        ],
+                        if (rest.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 10),
+                          Text(
+                            st.autoSendersOthers.toUpperCase(),
+                            style: MoneyText.label(sp),
+                          ),
+                          for (final SmsSenderCount f in rest) row(f),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
+                    child: GestureDetector(
+                      onTap: picked.isEmpty
+                          ? null
+                          : () async {
+                              final List<String> chosen = picked.toList();
+                              Navigator.of(ctx).pop();
+                              for (final String address in chosen) {
+                                await widget.store.addBankForSender(address);
+                              }
+                              if (mounted) setState(() {});
+                            },
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 50,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: picked.isEmpty ? sp.surface2 : kAccent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          st.autoSendersAdd(picked.length),
+                          style: MoneyText.base(
+                            sp,
+                            size: 14,
+                            w: FontWeight.w700,
+                            color: picked.isEmpty ? sp.ink3 : Colors.white,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -613,18 +817,13 @@ class _AutomationPageState extends State<_AutomationPage> {
               // The switch can only be on while the permission is actually
               // held. A bank saved earlier with the switch on, on a phone that
               // never granted it, reads off here rather than claiming to read.
-              _switchRow(
-                p,
-                t.autoReadsSms,
-                b.sms && SmsInbox.granted,
-                () {
-                  if (!SmsInbox.granted) {
-                    widget.store.showToast(t.autoNeedsPermissionFirst);
-                    return;
-                  }
-                  widget.store.setAutoSource(b.id, sms: !b.sms);
-                },
-              ),
+              _switchRow(p, t.autoReadsSms, b.sms && SmsInbox.granted, () {
+                if (!SmsInbox.granted) {
+                  widget.store.showToast(t.autoNeedsPermissionFirst);
+                  return;
+                }
+                widget.store.setAutoSource(b.id, sms: !b.sms);
+              }),
               if (!SmsInbox.granted)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -1387,7 +1586,8 @@ class _AutomationPageState extends State<_AutomationPage> {
                     ),
                   ],
                 ],
-                if (widget.store.readerWanted && !SmsInbox.batteryExempt) ...<Widget>[
+                if (widget.store.readerWanted &&
+                    !SmsInbox.batteryExempt) ...<Widget>[
                   const SizedBox(height: 6),
                   Text(
                     t.smsBatteryWhy,
@@ -1636,8 +1836,9 @@ class _AutomationPageState extends State<_AutomationPage> {
     // The message carries its currency, so only an account in that currency can
     // hold it. Without this a CIB message - pounds - could be filed into a
     // dollar account at the same number.
-    final List<Account> accounts =
-        widget.store.data.accountsInCurrency(h.currency);
+    final List<Account> accounts = widget.store.data.accountsInCurrency(
+      h.currency,
+    );
     if (accounts.isEmpty) {
       widget.store.showToast(t.autoLinkNoAccount);
       return;
