@@ -1,0 +1,4 @@
+# The gateway checks the caller's Supabase token before this function runs. The
+# function forwards that same token to the worker, which checks it again and
+# counts the day against the user it names.
+verify_jwt = true
