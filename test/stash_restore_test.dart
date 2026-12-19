@@ -48,6 +48,19 @@ void main() {
     expect(copies.single.key, _mine);
   });
 
+  test('two copies for one account are one card, the newest', () async {
+    const String older =
+        'money-tracker.stash.v1.ahmed@example.com.2026-12-19T22-40-00';
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      older: _held('a0'),
+      _mine: _held('a1'),
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<StashCopy> copies = stashCopiesFor(prefs, 'ahmed@example.com');
+    expect(copies, hasLength(1), reason: 'one card per account');
+    expect(copies.single.key, _mine, reason: 'the newest');
+  });
+
   test('the list says what is inside', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       _mine: _held('a1'),

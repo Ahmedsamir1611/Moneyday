@@ -267,69 +267,69 @@ class _SettingsPageState extends State<_SettingsPage>
 
   /// One card per copy this account owns, with what is in it and one button.
   Widget _stashBlock(Palette p, MoneyStrings t, BuildContext context) {
+    // One card, for the newest copy: the list is already one per account, and
+    // the explanation belongs on the card once, not under every copy.
+    final StashCopy copy = _stashes.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (final StashCopy copy in _stashes) ...<Widget>[
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(
-              color: p.surface2,
-              borderRadius: BorderRadius.circular(Radii.control),
-              border: Border.all(color: p.ring),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  t.stashTitle,
-                  style: MoneyText.base(
-                    p,
-                    size: 13,
-                    w: FontWeight.w700,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  t.stashBody,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    color: p.ink3,
-                    height: 1.45,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  t.stashContents(
-                    copy.at,
-                    copy.accounts,
-                    copy.entries,
-                    copy.pendingWrites,
-                  ),
-                  style: MoneyText.base(
-                    p,
-                    size: 12.5,
-                    w: FontWeight.w700,
-                    height: 1.3,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _action(
-                  p,
-                  t.stashRestoreGo,
-                  () => _confirmStash(p, t, copy),
-                  solid: true,
-                ),
-              ],
-            ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: p.surface2,
+            borderRadius: BorderRadius.circular(Radii.control),
+            border: Border.all(color: p.ring),
           ),
-          const SizedBox(height: 10),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                t.stashTitle,
+                style: MoneyText.base(
+                  p,
+                  size: 13,
+                  w: FontWeight.w700,
+                  height: 1.2,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                t.stashBody,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  color: p.ink3,
+                  height: 1.45,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t.stashContents(
+                  copy.at,
+                  copy.accounts,
+                  copy.entries,
+                  copy.pendingWrites,
+                ),
+                style: MoneyText.base(
+                  p,
+                  size: 12.5,
+                  w: FontWeight.w700,
+                  height: 1.3,
+                  tracking: 0,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _action(
+                p,
+                t.stashRestoreGo,
+                () => _confirmStash(p, t, copy),
+                solid: true,
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

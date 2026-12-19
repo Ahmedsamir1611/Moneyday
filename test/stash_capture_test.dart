@@ -82,6 +82,11 @@ String _held(int accounts, int entries, {int ops = 0}) =>
 
 Future<MoneyStore> _store() async {
   SharedPreferences.setMockInitialValues(<String, Object>{
+    'money-tracker.stash.v1.ahmed@example.com.2026-12-19T22-40-00': _held(
+      1,
+      3,
+      ops: 1,
+    ),
     'money-tracker.stash.v1.ahmed@example.com.2026-12-19T23-10-00': _held(
       1,
       3,
@@ -157,6 +162,7 @@ void main() {
     await tester.ensureVisible(find.text(t.stashTitle));
     await tester.pump(const Duration(milliseconds: 200));
 
+    // Two copies on the phone for this account, one card on the screen.
     expect(find.text(t.stashTitle), findsOneWidget);
     // This account's copy: 1 account, 3 movements, 1 waiting.
     expect(find.textContaining('١ حساب'), findsOneWidget);

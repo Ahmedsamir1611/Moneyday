@@ -54,9 +54,13 @@ int _rowCount(Map<String, dynamic> held, String table) {
   }
 }
 
-/// The copies this address may see, newest first. A copy written for another
-/// address is not returned at all: it is not hidden in the screen, it is never
-/// built.
+/// The copy this address may see: the newest one, or none.
+///
+/// A copy written for another address is not returned at all: it is not hidden
+/// in the screen, it is never built. And only one is returned even when the
+/// phone holds several for this address - two cards with the same date and the
+/// same numbers is not a choice, it is noise. The older copies stay on the
+/// phone and expire on their own; they are simply not offered.
 List<StashCopy> stashCopiesFor(SharedPreferences prefs, String address) {
   final String mine = address.trim().toLowerCase();
   if (mine.isEmpty) return const <StashCopy>[];
@@ -100,7 +104,7 @@ List<StashCopy> stashCopiesFor(SharedPreferences prefs, String address) {
     if (ta == null || tb == null) return b.key.compareTo(a.key);
     return tb.compareTo(ta);
   });
-  return out;
+  return out.isEmpty ? out : <StashCopy>[out.first];
 }
 
 /// Puts one copy back into the live cache, rows first and the queue with them,
