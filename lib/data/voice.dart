@@ -7,6 +7,7 @@
 /// allowed to touch.
 library;
 
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
 import '../i18n/latin_digits.dart';
@@ -90,8 +91,24 @@ String _clean(String s) {
 }
 
 /// One listening session, with the phone's recogniser.
+///
+/// Every way this can fail is named, because the first build's failure was
+/// silent: the button went to listening and came back a second later with no
+/// text and no reason. The permission was never in the manifest, so the
+/// request was refused before any dialog, and the plugin's answer was thrown
+/// away by a listener that had no onError.
 class VoiceInput {
   static final SpeechToText _speech = SpeechToText();
+
+  /// The recogniser's own words for why it stopped, kept for the caller.
+  static String _why = '';
+
+  /// What the plugin says when the phone has no recogniser installed, or the
+  /// language he is speaking is not one of the ones it has.
+  static bool _isPermission(String e) =>
+      e.contains('permission') || e.contains('denied');
+  static bool _isLanguage(String e) =>
+      e.contains('language') || e.contains('not supported');
 
   /// Stands in for the phone's recogniser when a test or a capture needs a
   /// sentence without a microphone. App code never sets it.
@@ -105,9 +122,34 @@ class VoiceInput {
   /// it. False on web and on a phone with no recogniser installed.
   static Future<bool> available() async {
     try {
-      return await _speech.initialize();
+      return await _speech.initialize(
+        onError: (SpeechRecognitionError e) => _why = e.errorMsg,
+      );
     } catch (_) {
       return false;
+    }
+  }
+
+  /// The locale the recogniser will actually accept: the one asked for when
+  /// the phone lists it, otherwise another of the same language, and empty
+  /// when the phone has none of that language at all.
+  static Future<String> _localeFor(String wanted) async {
+    final String w = wanted.replaceAll('-', '_').toLowerCase();
+    final String lang = w.split('_').first;
+    try {
+      final List<LocaleName> all = await _speech.locales();
+      if (all.isEmpty) return wanted;
+      for (final LocaleName l in all) {
+        if (l.localeId.toLowerCase() == w) return l.localeId;
+      }
+      for (final LocaleName l in all) {
+        if (l.localeId.toLowerCase().split('_').first == lang) {
+          return l.localeId;
+        }
+      }
+      return '';
+    } catch (_) {
+      return wanted;
     }
   }
 
@@ -123,16 +165,23 @@ class VoiceInput {
         testListener;
     if (stand != null) return stand(locale, onPartial ?? (String _) {});
     try {
-      if (!_speech.isAvailable) {
-        final bool ok = await _speech.initialize();
-        if (!ok) {
-          return const VoiceResult(error: 'unavailable');
-        }
+      _why = '';
+      // Always through initialize: it is where the plugin's error handler is
+      // registered, so a session that started earlier still reports its
+      // refusals here instead of dropping them.
+      final bool ok = await _speech.initialize(
+        onError: (SpeechRecognitionError e) => _why = e.errorMsg,
+      );
+      if (!ok) {
+        if (_isPermission(_why)) return const VoiceResult(error: 'permission');
+        return const VoiceResult(error: 'no-recognizer');
       }
+      final String use = await _localeFor(locale);
+      if (use.isEmpty) return const VoiceResult(error: 'no-language');
       String heard = '';
       bool done = false;
       await _speech.listen(
-        localeId: locale,
+        localeId: use,
         listenFor: const Duration(seconds: 30),
         pauseFor: const Duration(seconds: 3),
         onResult: (SpeechRecognitionResult r) {
@@ -146,10 +195,24 @@ class VoiceInput {
       final DateTime deadline = DateTime.now().add(const Duration(seconds: 35));
       while (!done && DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 120));
+        if (_why.isNotEmpty) break;
         if (!_speech.isListening && heard.isEmpty) break;
         if (!_speech.isListening && heard.isNotEmpty) break;
       }
       await _speech.stop();
+      // A reason beats an empty result: he needs to know whether the phone
+      // refused the microphone, has no recogniser, or simply heard nothing.
+      if (_why.isNotEmpty) {
+        // Silence is not a fault: the recogniser timed out or found nothing to
+        // match, which is the same thing to him as saying nothing at all.
+        final bool quiet =
+            _why.contains('no_match') || _why.contains('speech_timeout');
+        if (_isPermission(_why)) return const VoiceResult(error: 'permission');
+        if (_isLanguage(_why)) return const VoiceResult(error: 'no-language');
+        if (heard.trim().isEmpty && !quiet) {
+          return const VoiceResult(error: 'failed');
+        }
+      }
       if (heard.trim().isEmpty) {
         return const VoiceResult(cancelled: true);
       }

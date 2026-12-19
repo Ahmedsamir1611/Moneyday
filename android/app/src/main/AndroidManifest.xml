@@ -18,6 +18,9 @@
     <!-- Asked from inside the app, with the reason on screen. Without it a
          phone that optimises battery kills the reader without a word. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Speaking an entry: the phone's own recogniser listens. Without this
+         the permission request is denied before any dialog can appear. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- The app lock can be opened with the phone's fingerprint or face. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
@@ -92,6 +95,12 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11 and later hide other packages unless they are named
+             here. Without this the recogniser service is invisible to the app,
+             isRecognitionAvailable answers false, and listening never starts. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

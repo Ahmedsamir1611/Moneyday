@@ -1029,7 +1029,16 @@ class _EntryPageState extends State<EntryPage> {
     if (!mounted) return;
     setState(() => _listening = false);
     if (!r.ok) {
-      widget.store.showToast(r.error.isEmpty ? t.voiceNothing : t.voiceFailed);
+      // The reason decides the words: a permission the app does not hold, a
+      // phone with no recogniser, or a recogniser with no Arabic are three
+      // different things to do something about.
+      widget.store.showToast(switch (r.error) {
+        'permission' => t.voiceNoMic,
+        'no-recognizer' => t.voiceNoRecognizer,
+        'no-language' => t.voiceNoLanguage,
+        '' => t.voiceNothing,
+        _ => t.voiceFailed,
+      });
       return;
     }
     final VoiceFill fill = readSpokenEntry(r.text);

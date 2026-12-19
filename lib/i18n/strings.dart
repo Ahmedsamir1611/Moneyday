@@ -1086,6 +1086,20 @@ class MoneyStrings {
       ? 'التسجيل ما اشتغلش. الميكروفون مش متاح أو مش مسموح.'
       : 'Listening did not work. The microphone is unavailable or not allowed.';
 
+  /// The three reasons listening never starts, each with the one thing he can
+  /// do about it. A generic "did not work" left him with a button that blinked.
+  String get voiceNoMic => ar
+      ? 'التطبيق مش مسموح له بالمايك. فعّله من إعدادات التطبيق.'
+      : 'The app is not allowed the microphone. Allow it in the app settings.';
+
+  String get voiceNoRecognizer => ar
+      ? 'الجهاز مفيهوش تعرّف كلام. نزّله من إعدادات جوجل، أو اكتب الحركة.'
+      : 'This phone has no speech recognition. Add it in Google settings, or type the entry.';
+
+  String get voiceNoLanguage => ar
+      ? 'مفيش تعرّف للعربي على الجهاز. نزّله من إعدادات جوجل، أو اكتب الحركة.'
+      : 'This phone has no speech recognition for Arabic. Add it in Google settings, or type the entry.';
+
   /// Google sign-in, shown only in a build that has a client for it.
   String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
 
