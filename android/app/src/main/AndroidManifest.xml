@@ -60,14 +60,6 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Google sign-in leaves for the browser and comes back here. The
-                 scheme is the applicationId, so no other app can claim it. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="com.moneyday.moneyday" android:host="login-callback"/>
-            </intent-filter>
         </activity>
         <!-- The plugin only keeps the bare minimum in its own manifest, so a
              scheduled reminder is delivered only if these two receivers are
