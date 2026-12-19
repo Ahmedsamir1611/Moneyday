@@ -26,7 +26,6 @@ Future<MoneyStore> _phoneHoldingA() async {
     MoneyStore.kSession: 'account',
     MoneyStore.kProfile: jsonEncode(<String, String>{
       'name': 'Ahmed',
-      'phone': '01000000000',
       'avatar': 'pABC123',
     }),
   });

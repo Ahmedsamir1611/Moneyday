@@ -236,7 +236,6 @@ void main() {
       theme: 'light',
       accent: 'mint',
       name: 'Ahmed',
-      phone: '+201000000000',
       email: 'ahmed@example.com',
       emailVerified: true,
       monthStart: 25,
@@ -245,7 +244,6 @@ void main() {
     final Map<String, dynamic> row = profileRow(
       s,
       name: s.name,
-      phone: s.phone,
       avatar: s.avatar,
       currencyChosen: true,
     );
@@ -260,7 +258,6 @@ void main() {
     expect(back.theme, s.theme);
     expect(back.accent, s.accent);
     expect(back.name, s.name);
-    expect(back.phone, s.phone);
     // The account's address and its badge are the server's record of the
     // account, not a setting the app writes. A save never sends them, and a
     // read keeps whatever the device already had.

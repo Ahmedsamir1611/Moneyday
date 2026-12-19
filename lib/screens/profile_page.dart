@@ -259,7 +259,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _editField({bool phone = false, bool english = false}) async {
+  Future<void> _editField({bool english = false}) async {
     final MoneyScope scope = MoneyScope.of(context);
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
@@ -268,17 +268,13 @@ class _ProfilePageState extends State<ProfilePage> {
     // review seed is the only case where the two could drift, and a field that
     // opens empty over a row that has a value is the defect this page exists
     // to end.
-    final String current = phone
-        ? widget.store.data.settings.phone
-        : (english
-              ? widget.store.data.settings.nameEn
-              : (widget.store.data.settings.name.trim().isEmpty
-                    ? reviewProfileName.trim()
-                    : widget.store.data.settings.name));
+    final String current = english
+        ? widget.store.data.settings.nameEn
+        : (widget.store.data.settings.name.trim().isEmpty
+              ? reviewProfileName.trim()
+              : widget.store.data.settings.name);
     final TextEditingController c = TextEditingController(text: current);
-    final String label = phone
-        ? t.profilePhoneLabel
-        : (english ? t.profileNameEnLabel : t.profileNameLabel);
+    final String label = english ? t.profileNameEnLabel : t.profileNameLabel;
     await showModalBottomSheet<void>(
       useSafeArea: true,
       context: context,
@@ -329,10 +325,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: TextField(
                       controller: c,
                       autofocus: true,
-                      keyboardType: phone
-                          ? TextInputType.phone
-                          : TextInputType.text,
-                      textDirection: phone ? TextDirection.ltr : null,
+                      keyboardType: TextInputType.text,
                       style: MoneyText.base(
                         p,
                         size: 14,
@@ -352,13 +345,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () async {
                     final String value = c.text.trim();
                     await widget.store.setProfile(
-                      name: phone || english
-                          ? widget.store.data.settings.name
-                          : value,
+                      name: english ? widget.store.data.settings.name : value,
                       nameEn: english
                           ? value
                           : widget.store.data.settings.nameEn,
-                      phone: phone ? value : widget.store.data.settings.phone,
                     );
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
@@ -462,7 +452,6 @@ class _ProfilePageState extends State<ProfilePage> {
     final String name = store.data.settings.name.trim().isEmpty
         ? reviewProfileName.trim()
         : store.data.settings.name.trim();
-    final String phone = store.data.settings.phone.trim();
     final String nameEn = store.data.settings.nameEn.trim();
     final String address = store.signedIn || store.accountNeedsReauth
         ? store.accountEmail
@@ -569,7 +558,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         label: t.profileNameLabel,
                         value: name.isEmpty ? t.profileAddName : name,
                         inviting: name.isEmpty,
-                        onTap: () => _editField(phone: false),
+                        onTap: () => _editField(),
                       ),
                       // The second name is offered, not asked: it appears as
                       // a field only when he has a different one, and
@@ -593,16 +582,6 @@ class _ProfilePageState extends State<ProfilePage> {
                           value: '',
                           onTap: () => _editField(english: true),
                         ),
-                      _row(
-                        p,
-                        t,
-                        icon: Icons.phone_outlined,
-                        label: t.profilePhoneLabel,
-                        value: phone.isEmpty ? t.profileAddPhone : phone,
-                        inviting: phone.isEmpty,
-                        ltr: phone.isNotEmpty,
-                        onTap: () => _editField(phone: true),
-                      ),
                       _row(
                         p,
                         t,

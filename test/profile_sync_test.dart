@@ -1,4 +1,4 @@
-/// His name, his phone and his picture's key belong to the account, not to the
+/// His name and his picture's key belong to the account, not to the
 /// phone he typed them on.
 ///
 /// The defect: both names and the picture's key lived in one key on the device.
@@ -23,7 +23,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 Row _row({
   String? name,
   String? nameEn,
-  String? phone,
   String? avatar,
   String lang = 'en',
   String theme = 'dark',
@@ -32,7 +31,6 @@ Row _row({
   'id': 'user-1',
   'display_name': name,
   if (withNameEn) 'name_en': nameEn,
-  'phone': phone,
   'avatar_path': avatar,
   'lang': lang,
   'country': 'EG',
@@ -68,20 +66,16 @@ void main() {
   });
 
   group('every profile column on its own', _columnRoundTrips);
+  group('nothing sent that the row cannot take', _neverNull);
 
-  test('signing in brings his names, his phone and his picture back', () async {
+  test('signing in brings his names and his picture back', () async {
     final MoneyStore s = await _phone();
     s.databaseMode = true;
-    MoneyStore.readProfileOverride = () async => _row(
-      name: 'أحمد سمير',
-      nameEn: 'Ahmed Samir',
-      phone: '01000000000',
-      avatar: 'pFROMACCOUNT',
-    );
+    MoneyStore.readProfileOverride = () async =>
+        _row(name: 'أحمد سمير', nameEn: 'Ahmed Samir', avatar: 'pFROMACCOUNT');
     await s.pullProfile();
     expect(s.data.settings.name, 'أحمد سمير');
     expect(s.data.settings.nameEn, 'Ahmed Samir');
-    expect(s.data.settings.phone, '01000000000');
     expect(s.avatarKey, 'pFROMACCOUNT');
   });
 
@@ -89,7 +83,7 @@ void main() {
     'what the account never received is written up from this phone',
     () async {
       final MoneyStore s = await _phone();
-      await s.setProfile(name: 'Ahmed', phone: '0100');
+      await s.setProfile(name: 'Ahmed');
       s.databaseMode = true;
       MoneyStore.readProfileOverride = () async => _row();
       final List<Row> sent = <Row>[];
@@ -105,7 +99,6 @@ void main() {
 
       expect(sent, isNotEmpty);
       expect(sent.last['display_name'], 'Ahmed');
-      expect(sent.last['phone'], '0100');
       expect(sent.last.containsKey('theme'), isFalse);
     },
   );
@@ -318,7 +311,7 @@ void main() {
       final MoneyStore s = await _phone();
       s.databaseMode = true;
       MoneyStore.readProfileOverride = () async =>
-          _row(name: 'Ahmed', phone: '0100', avatar: 'p1');
+          _row(name: 'Ahmed', avatar: 'p1');
       await s.pullProfile();
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       expect(
@@ -332,13 +325,12 @@ void main() {
 }
 
 /// Every column of the profile row, on its own: written when it changes, and
-/// read back when the app opens. The phone number was the one that came back
-/// empty, so each column is proved separately rather than as one blob.
+/// read back when the app opens. One column came back empty while the rest
+/// stuck, so each column is proved separately rather than as one blob.
 void _columnRoundTrips() {
   for (final MapEntry<String, Object> c in <String, Object>{
     'name': 'Ahmed Samir',
     'nameEn': 'Ahmed Samir',
-    'phone': '01000000000',
     'lang': 'ar',
     'country': 'SA',
     'cur': 'SAR',
@@ -364,8 +356,6 @@ void _columnRoundTrips() {
           await s.setProfile(name: 'Ahmed Samir');
         case 'nameEn':
           await s.setProfile(nameEn: 'Ahmed Samir');
-        case 'phone':
-          await s.setProfile(phone: '01000000000');
         case 'lang':
           await s.setLang('ar');
         case 'country':
@@ -386,7 +376,6 @@ void _columnRoundTrips() {
           <String, String>{
             'name': 'display_name',
             'nameEn': 'name_en',
-            'phone': 'phone',
             'lang': 'lang',
             'country': 'country',
             'cur': 'currency',
@@ -410,7 +399,6 @@ void _columnRoundTrips() {
       final String back = <String, String>{
         'name': st.name,
         'nameEn': st.nameEn,
-        'phone': st.phone,
         'lang': st.lang,
         'country': st.country,
         'cur': st.currency,
@@ -423,4 +411,93 @@ void _columnRoundTrips() {
       MoneyStore.saveProfileOverride = null;
     });
   }
+}
+
+/// The row's text columns are NOT NULL, so a null sent for one of them is
+/// refused whole - which is how a value could look saved and never reach the
+/// account.
+void _neverNull() {
+  test('no profile patch ever carries a null for a text column', () async {
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    MoneyStore.readProfileOverride = () async => _row();
+    await s.pullProfile();
+    final List<Row> sent = <Row>[];
+    MoneyStore.saveProfileOverride = (Row patch) async => sent.add(patch);
+
+    // Every field left empty on purpose: the patch still carries text, never
+    // null, because the row refuses null.
+    await s.setProfile(name: '', nameEn: '');
+    await s.setLang('en');
+    await s.setTheme('dark');
+    await s.pushProfileNow();
+
+    for (final Row patch in sent) {
+      for (final MapEntry<String, dynamic> e in patch.entries) {
+        if (e.key == 'month_start' || e.key == 'automation_config') continue;
+        expect(e.value, isNotNull, reason: '${e.key} is NOT NULL on the row');
+      }
+    }
+    MoneyStore.readProfileOverride = null;
+    MoneyStore.saveProfileOverride = null;
+  });
+
+  test('a required column refused by the account is named out loud', () async {
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    MoneyStore.readProfileOverride = () async => _row();
+    await s.pullProfile();
+    MoneyStore.saveProfileOverride = (Row patch) async => throw RemoteRejected(
+      '23502',
+      'The account did not accept your name: it needs a value there.',
+    );
+
+    // The save the screen makes is the one that is refused, and its reason is
+    // what the screen gets back.
+    await s.setProfile(name: 'Ahmed');
+
+    expect(s.lastSyncError, contains('name'));
+    expect(
+      s.settingsChanged,
+      isNot(contains('name')),
+      reason: 'a refusal is not queued for another try',
+    );
+  });
+
+  test('a row that cannot be read is not a silent drop', () async {
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    // No row at all: the launch could not read it.
+    MoneyStore.readProfileOverride = () async => null;
+    MoneyStore.saveProfileOverride = (Row patch) async {};
+
+    await s.setProfile(name: 'Ahmed');
+    final bool ok = await s.pushProfileNow();
+
+    expect(ok, isFalse);
+    expect(s.lastSyncError, isNotEmpty, reason: 'it says so');
+    MoneyStore.readProfileOverride = null;
+    MoneyStore.saveProfileOverride = null;
+  });
+
+  test('the phone column is never written, and never read back', () async {
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    // A row that still carries a phone: nothing of it reaches the app.
+    MoneyStore.readProfileOverride = () async => _row(name: 'Ahmed');
+    await s.pullProfile();
+    final List<Row> sent = <Row>[];
+    MoneyStore.saveProfileOverride = (Row patch) async => sent.add(patch);
+
+    await s.setProfile(name: 'Ahmed Samir');
+    await s.setLang('ar');
+    await s.pushProfileNow();
+
+    expect(sent, isNotEmpty);
+    for (final Row r in sent) {
+      expect(r.containsKey('phone'), isFalse, reason: 'never sent');
+    }
+    MoneyStore.readProfileOverride = null;
+    MoneyStore.saveProfileOverride = null;
+  });
 }

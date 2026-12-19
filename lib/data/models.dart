@@ -686,12 +686,11 @@ class Settings {
     this.currency = 'EGP',
     this.theme = 'dark',
     this.accent = 'indigo',
-    // A new account starts with nothing invented: no name, no phone. Anything
+    // A new account starts with nothing invented: no name. Anything
     // already stored on an existing account is read from its own document and
     // is untouched by these defaults.
     this.name = '',
     this.nameEn = '',
-    this.phone = '',
     this.email = '',
     this.emailVerified = false,
     this.monthStart = 1,
@@ -719,7 +718,6 @@ class Settings {
     String? accent,
     String? name,
     String? nameEn,
-    String? phone,
     String? email,
     bool? emailVerified,
     int? monthStart,
@@ -732,7 +730,6 @@ class Settings {
     accent: accent ?? this.accent,
     name: name ?? this.name,
     nameEn: nameEn ?? this.nameEn,
-    phone: phone ?? this.phone,
     email: email ?? this.email,
     emailVerified: emailVerified ?? this.emailVerified,
     monthStart: monthStart ?? this.monthStart,
@@ -747,7 +744,6 @@ class Settings {
   /// report can print his name the way the language of the page reads it, and
   /// so an Arabic name is never drawn inside an English line.
   final String nameEn;
-  final String phone;
   final String email;
 
   /// Only ever true after a code for [email] came back confirmed.
@@ -770,7 +766,6 @@ class Settings {
     theme: _str(j['theme'], 'dark'),
     accent: _str(j['accent'], 'indigo'),
     name: _str(j['name'], ''),
-    phone: _str(j['phone'], ''),
     email: _str(j['email'], ''),
     emailVerified: j['verified'] == true,
     monthStart: j['monthStart'] is num

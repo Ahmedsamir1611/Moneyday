@@ -79,9 +79,9 @@ class MoneyStore extends ChangeNotifier {
   /// each one writes into. One entry per bank, as the page shows them.
   static const String kAuto = 'money-tracker.automation-banks.v1';
 
-  /// His name and phone as this device holds them. They are the device's own
-  /// record, not part of the account payload, so a refresh or a save cannot
-  /// overwrite them with an empty value from the server.
+  /// His name as this device holds it. It is the device's own record, not part
+  /// of the account payload, so a refresh or a save cannot overwrite it with an
+  /// empty value from the server.
   static const String kProfile = 'money-tracker.profile.v1';
 
   static const String kEmail = 'money-tracker.account-email.v1';
@@ -346,7 +346,6 @@ class MoneyStore extends ChangeNotifier {
     data = emptyData();
     _profileName = '';
     _profileNameEn = '';
-    _profilePhone = '';
     // The picture's key is the one profile field the phone kept beside the
     // session rather than in the account's rows, so clearing the name is not
     // enough: a key left in memory here is how the next account opened on the
@@ -924,9 +923,9 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// His picture, or an empty string to go back to his initial.
-  /// His name and phone. Nothing is filled in for him: an empty string clears
-  /// the field, and a value he types is what the app shows from then on.
-  Future<void> setProfile({String? name, String? nameEn, String? phone}) async {
+  /// His name. Nothing is filled in for him: an empty string clears the field,
+  /// and a value he types is what the app shows from then on.
+  Future<void> setProfile({String? name, String? nameEn}) async {
     // One name, typed once. The other language's name follows the one he typed
     // for as long as it is untouched - empty, or still what the other name
     // used to be - and stops following the moment he writes something of his
@@ -938,21 +937,15 @@ class MoneyStore extends ChangeNotifier {
       final bool untouched = currentEn.isEmpty || currentEn == before;
       filledEn = untouched ? name : data.settings.nameEn;
     }
-    data.settings = data.settings.copyWith(
-      name: name,
-      nameEn: filledEn,
-      phone: phone,
-    );
+    data.settings = data.settings.copyWith(name: name, nameEn: filledEn);
     // Kept on the device in its own key as well as in settings: the settings
     // payload is the account's, and it carries neither field, so without this
     // a refresh or a relaunch read back as empty and the save looked lost.
     _profileName = name ?? _profileName;
     _profileNameEn = filledEn ?? _profileNameEn;
-    _profilePhone = phone ?? _profilePhone;
     // A name he typed here is a change of his, so it travels to the account.
     settingsChanged.add('name');
     settingsChanged.add('nameEn');
-    settingsChanged.add('phone');
     notifyListeners();
     await persist();
   }
@@ -1176,8 +1169,8 @@ class MoneyStore extends ChangeNotifier {
     // An account launch reads the account, not the disk. Whatever an earlier
     // build left on this phone is cleared here, once, and never written again:
     // the rows, the cache and the profile copy all come from the account now.
-    // His name and phone live in their own key on the device; settings carries
-    // neither, so they are read here and put back into the data.
+    // His name lives in its own key on the device; settings does not carry it,
+    // so it is read here and put back into the data.
     final String? profileRaw = prefs.getString(kProfile);
     if (profileRaw != null && profileRaw.isNotEmpty) {
       try {
@@ -1185,7 +1178,6 @@ class MoneyStore extends ChangeNotifier {
         if (j is Map<String, dynamic>) {
           _profileName = '${j['name'] ?? ''}';
           _profileNameEn = '${j['nameEn'] ?? ''}';
-          _profilePhone = '${j['phone'] ?? ''}';
           _avatarKey = '${j['avatar'] ?? ''}';
         }
       } catch (_) {
@@ -1813,8 +1805,8 @@ class MoneyStore extends ChangeNotifier {
     return lastSyncError.isEmpty;
   }
 
-  /// His name and phone, as typed here. Read back at launch and after every
-  /// account read, so nothing the server returns can empty them.
+  /// His name, as typed here. Read back at launch and after every account
+  /// read, so nothing the server returns can empty it.
   String _profileName = '';
 
   /// The same name in English, kept beside the Arabic one. Either can be empty;
@@ -1890,7 +1882,6 @@ class MoneyStore extends ChangeNotifier {
     }
     _profileName = after.name;
     _profileNameEn = after.nameEn;
-    _profilePhone = after.phone;
     // A key the account holds that this phone has no bytes for draws his
     // initials, which is honest. An empty column never throws away the picture
     // this phone holds.
@@ -2097,8 +2088,6 @@ class MoneyStore extends ChangeNotifier {
         return _profileName;
       case 'nameEn':
         return _profileNameEn;
-      case 'phone':
-        return _profilePhone;
       case 'avatar':
         // The account's column is the path in Storage; the phone's own copy is
         // the key, and it never leaves the device.
@@ -2150,15 +2139,27 @@ class MoneyStore extends ChangeNotifier {
   /// Sends the profile columns now rather than after the typing pause. The app
   /// never calls it; a test does, so it does not wait a second to see what went
   /// out.
-  Future<void> pushProfileNow() => _pushProfile();
+  Future<bool> pushProfileNow() => _pushProfile();
 
   /// Sends the profile columns he changed to the account's own row.
   ///
   /// A refusal is shown in the database's words and is not retried; anything
   /// else stays changed and goes out with the next save, so a phone with no
   /// signal loses nothing.
-  Future<void> _pushProfile() async {
-    if (!databaseMode || settingsChanged.isEmpty) return;
+  Future<bool> _pushProfile() async {
+    if (!databaseMode || settingsChanged.isEmpty) return true;
+    if (_profileColumns.isEmpty) {
+      // The row has not been read on this launch, so what it carries is
+      // unknown. Read it, then write: a change dropped because the schema was
+      // not known yet is a field he typed and lost without a word.
+      await pullProfile();
+      if (_profileColumns.isEmpty) {
+        lastSyncError =
+            'The account profile could not be read, so nothing was written.';
+        notifyListeners();
+        return false;
+      }
+    }
     // A picture he picked that never reached the account is sent now, from the
     // copy this phone holds: the bytes are the one thing a later save cannot
     // reconstruct.
@@ -2177,7 +2178,7 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     final Row patch = _profilePatch();
-    if (patch.isEmpty) return;
+    if (patch.isEmpty) return true;
     final Set<String> sending = <String>{
       for (final String key in settingsChanged)
         if (kProfileColumnOf.containsKey(key) &&
@@ -2192,12 +2193,27 @@ class MoneyStore extends ChangeNotifier {
         await saveAccountProfile(patch);
       }
       settingsChanged.removeAll(sending);
+      lastSyncError = '';
+      return true;
     } on RemoteRejected catch (e) {
+      // The account answered and did not keep it. A retry will not help, so the
+      // change leaves the queue and the sentence is kept for the screen that
+      // asked.
       lastSyncError = e.message;
+      syncNotice = e.message;
       settingsChanged.removeAll(sending);
+      showToast(e.message);
       notifyListeners();
+      return false;
+    } on RemoteUnavailable catch (e) {
+      // No answer at all: the columns stay changed, and the next save asks
+      // again. Nothing is said here - the screen that is waiting gets the
+      // reason from its own call.
+      lastSyncError = e.message;
+      return false;
     } catch (_) {
-      // Offline: the columns stay changed, and the next save asks again.
+      lastSyncError = 'The profile did not reach the account.';
+      return false;
     }
   }
 
@@ -2221,9 +2237,7 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  String _profilePhone = '';
-
-  /// Puts the device's own name and phone back into settings. Called after
+  /// Puts the device's own name back into settings. Called after
   /// every payload is parsed into the data, and from the launch read.
   void applyDeviceProfile() => _applyProfile();
 
@@ -2231,7 +2245,6 @@ class MoneyStore extends ChangeNotifier {
     data.settings = data.settings.copyWith(
       name: _profileName,
       nameEn: _profileNameEn,
-      phone: _profilePhone,
     );
   }
 
@@ -2402,7 +2415,7 @@ class MoneyStore extends ChangeNotifier {
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
-    // His names, his phone and his picture's key are on the account's own row,
+    // His names and his picture's key are on the account's own row,
     // so they come back on any phone. Read after the rows, because the profile
     // row is one of them.
     await pullProfile();
@@ -2689,7 +2702,6 @@ class MoneyStore extends ChangeNotifier {
       jsonEncode(<String, String>{
         'name': _profileName,
         'nameEn': _profileNameEn,
-        'phone': _profilePhone,
         // A key into the attachment store, never the bytes: the picture lives
         // in the app's own folder and the record only points at it.
         'avatar': _avatarKey,

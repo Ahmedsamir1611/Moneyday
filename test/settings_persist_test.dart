@@ -69,12 +69,12 @@ void main() {
       expect(s.settingsChanged, contains('accent'));
     });
 
-    test('name and phone', () async {
-      // These two are this device's profile, not account settings: they are
-      // kept locally and never sent, so no merge can overwrite them.
+    test('name', () async {
+      // The name is the account's row, not a setting of the document: a change
+      // here travels to its own column and no merge can overwrite it.
       final MoneyStore s = await _store();
-      await s.setProfile(name: 'Ahmed', phone: '01000000000');
-      expect(s.settingsChanged, containsAll(<String>['name', 'phone']));
+      await s.setProfile(name: 'Ahmed');
+      expect(s.settingsChanged, contains('name'));
       expect(s.data.settings.name, 'Ahmed');
     });
 
@@ -111,14 +111,14 @@ void main() {
       );
     });
 
-    test('theme, cur, accent, country, monthStart, name, phone', () async {
+    test('theme, cur, accent, country, monthStart, name', () async {
       final MoneyStore s = await _store();
       await s.setTheme('light');
       await s.setCurrency('USD');
       await s.setAccent('teal');
       await s.setCountry('SA', currency: 'SAR');
       await s.setMonthStart(25);
-      await s.setProfile(name: 'Ahmed', phone: '01000000000');
+      await s.setProfile(name: 'Ahmed');
       final Map<String, dynamic> merged = mergePayload(
         <String, dynamic>{'settings': s.data.settings.toJson()},
         _remote(<String, dynamic>{

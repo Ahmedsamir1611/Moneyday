@@ -103,7 +103,7 @@ Future<MoneyStore> _store({String avatar = ''}) async {
   await s.load();
   MoneyStore.pushOverride = () async => null;
   MoneyStore.refreshOverride = () async => null;
-  await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+  await s.setProfile(name: 'Ahmed Samir');
   if (avatar.isNotEmpty) await s.setAvatar(avatar);
   return s;
 }

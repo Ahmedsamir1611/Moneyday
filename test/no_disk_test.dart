@@ -48,7 +48,7 @@ void main() {
         accountId: 'a1',
       ),
     );
-    await s.setProfile(name: 'Ahmed', phone: '0100');
+    await s.setProfile(name: 'Ahmed');
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     for (final String key in kUserKeys) {

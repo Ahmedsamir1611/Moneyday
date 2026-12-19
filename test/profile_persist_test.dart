@@ -29,18 +29,16 @@ void main() {
 
   test('the save reaches the screen it came from', () async {
     final MoneyStore s = await _store();
-    await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+    await s.setProfile(name: 'Ahmed Samir');
     expect(s.data.settings.name, 'Ahmed Samir');
-    expect(s.data.settings.phone, '01000000000');
   });
 
   test('it survives leaving the screen and coming back', () async {
     final MoneyStore s = await _store();
-    await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+    await s.setProfile(name: 'Ahmed Samir');
     // Leaving and returning rebuilds the screen from the store's data, and the
     // store must not have rewritten settings in between.
     expect(s.data.settings.name, 'Ahmed Samir');
-    expect(s.data.settings.phone, '01000000000');
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(
       prefs.getString(MoneyStore.kProfile),
@@ -51,7 +49,7 @@ void main() {
 
   test('it survives a refresh from the account', () async {
     final MoneyStore s = await _store();
-    await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+    await s.setProfile(name: 'Ahmed Samir');
     s.accountEmail = 'a@x.com';
     // What a pull does: the account's copy replaces the data, then the device
     // profile is put back.
@@ -60,14 +58,13 @@ void main() {
     });
     s.applyDeviceProfile();
     expect(s.data.settings.name, 'Ahmed Samir');
-    expect(s.data.settings.phone, '01000000000');
   });
 
   test(
     'a relaunch brings it back from the account, not from the disk',
     () async {
       final MoneyStore first = await _store();
-      await first.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+      await first.setProfile(name: 'Ahmed Samir');
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       expect(
         prefs.getString(MoneyStore.kProfile),
@@ -82,7 +79,6 @@ void main() {
         'id': 'u1',
         'display_name': 'Ahmed Samir',
         'name_en': null,
-        'phone': '01000000000',
         'avatar_path': null,
         'lang': 'en',
         'country': 'EG',
@@ -93,7 +89,6 @@ void main() {
       };
       await second.pullProfile();
       expect(second.data.settings.name, 'Ahmed Samir');
-      expect(second.data.settings.phone, '01000000000');
       MoneyStore.readProfileOverride = null;
     },
   );
@@ -101,7 +96,7 @@ void main() {
   test('signing out takes nothing of his off the account', () async {
     final MoneyStore s = await _store();
     s.accountEmail = 'a@x.com';
-    await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+    await s.setProfile(name: 'Ahmed Samir');
     await s.signOut();
     // The name is the account's, so it is still there to come back to; what
     // signing out clears is the session, not the profile.
@@ -116,7 +111,6 @@ void main() {
       'id': 'u1',
       'display_name': 'Ahmed Samir',
       'name_en': null,
-      'phone': '01000000000',
       'avatar_path': null,
       'lang': 'en',
       'country': 'EG',

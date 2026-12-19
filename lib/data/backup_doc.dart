@@ -39,13 +39,12 @@ Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) =>
       'written_at': (now ?? DateTime.now()).toIso8601String(),
       'settings': d.settings.toJson(),
       // The settings document carries the app's preferences; the profile - his
-      // name, phone, address and whether the address is proven - lives on the
+      // name, address and whether the address is proven - lives on the
       // account. A backup that left it out would restore a ledger with no name
       // on it, so it travels here under its own key.
       'profile': <String, dynamic>{
         'name': d.settings.name,
         'name_en': d.settings.nameEn,
-        'phone': d.settings.phone,
         'email': d.settings.email,
         'email_verified': d.settings.emailVerified,
       },
@@ -130,7 +129,6 @@ BackupRead readBackupJson(String text) {
       d.settings = d.settings.copyWith(
         name: '${profile['name'] ?? d.settings.name}',
         nameEn: '${profile['name_en'] ?? d.settings.nameEn}',
-        phone: '${profile['phone'] ?? d.settings.phone}',
         email: '${profile['email'] ?? d.settings.email}',
         emailVerified: profile['email_verified'] == true,
       );

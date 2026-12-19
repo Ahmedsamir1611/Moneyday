@@ -220,7 +220,6 @@ Row budgetRow(String categoryId, double amount) => <String, dynamic>{
 const Map<String, String> kProfileColumnOf = <String, String>{
   'name': 'display_name',
   'nameEn': 'name_en',
-  'phone': 'phone',
   'avatar': 'avatar_path',
   'lang': 'lang',
   'country': 'country',
@@ -233,13 +232,12 @@ const Map<String, String> kProfileColumnOf = <String, String>{
 
 /// Settings as the one `profiles` row holds them.
 ///
-/// The name, phone and avatar come from the device's own record, which is where
+/// The name and avatar come from the device's own record, which is where
 /// they live until this row carries them. `email_verified` is the account's to
 /// state: it is written here when the server says so, and never sent by a save.
 Row profileRow(
   Settings s, {
   String name = '',
-  String phone = '',
   String avatar = '',
   bool? currencyChosen,
 }) => <String, dynamic>{
@@ -252,7 +250,6 @@ Row profileRow(
   'month_start': s.monthStart,
   'display_name': name,
   'name_en': _orNull(s.nameEn),
-  'phone': phone,
   'avatar_path': _orNull(avatar),
 };
 
@@ -280,7 +277,6 @@ Settings settingsFromProfile(Row r, {Settings? fallback}) {
     accent: pick('accent', f.accent),
     name: pick('display_name', f.name),
     nameEn: pick('name_en', f.nameEn),
-    phone: pick('phone', f.phone),
     email: pick('email', f.email),
     emailVerified: r.containsKey('email_verified')
         ? coerce.flag(r['email_verified'])

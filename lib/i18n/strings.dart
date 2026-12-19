@@ -1275,7 +1275,6 @@ class MoneyStrings {
   // A new account has no name and no phone until he adds them: the app does
   // not invent either.
   String get profileAddName => ar ? 'ضيف اسمك' : 'Add your name';
-  String get profileAddPhone => ar ? 'ضيف رقمك' : 'Add your phone';
   String get profileAddPhoto => ar ? 'ضيف صورة' : 'Add a photo';
   String get profileRemovePhoto => ar ? 'شيل الصورة' : 'Remove photo';
   String get profilePhotoSaved => ar ? 'اتحفظت الصورة' : 'Photo saved';
@@ -1299,7 +1298,6 @@ class MoneyStrings {
   String get profileNameOther => ar
       ? 'اسم مختلف في اللغة التانية'
       : 'A different name in the other language';
-  String get profilePhoneLabel => ar ? 'رقم الموبايل' : 'Phone';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
   String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';
   String get photoRemove => ar ? 'امسح الصورة' : 'Remove the picture';

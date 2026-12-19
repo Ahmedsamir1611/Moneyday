@@ -228,13 +228,12 @@ void main() {
       'the device name and phone do not cross to the other account',
       () async {
         final MoneyStore s = await _deviceWith(_doc());
-        await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+        await s.setProfile(name: 'Ahmed Samir');
         s.accountEmail = 'b@y.com';
         await s.scopeDocumentToAccount();
         final SharedPreferences prefs = await SharedPreferences.getInstance();
         expect(prefs.getString(MoneyStore.kProfile), isNull);
         expect(s.data.settings.name, isEmpty);
-        expect(s.data.settings.phone, isEmpty);
       },
     );
   });

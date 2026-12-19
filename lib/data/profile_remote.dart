@@ -1,6 +1,6 @@
 /// The account's own profile row.
 ///
-/// The names, the phone and the picture's key are columns on `profiles`, the
+/// The names and the picture's key are columns on `profiles`, the
 /// same row the settings live on, and the row is made by the database when the
 /// user is made. So there is nothing to insert here: the app reads its row on
 /// the way in and writes the columns he changed.
@@ -20,7 +20,7 @@ import 'supabase_remote.dart' as account;
 
 /// The profile row as the database holds it, or null when there is no session
 /// or no answer. A row a policy hides is also null: there is nothing to apply,
-/// and the phone's own copy stays.
+/// and the device's own copy stays.
 Future<Row?> readAccountProfile() async {
   if (!hasSupabaseSession) return null;
   try {
@@ -37,8 +37,6 @@ String kProfileFieldOf(String column) {
       return 'your name';
     case 'name_en':
       return 'your name in English';
-    case 'phone':
-      return 'your phone';
     case 'avatar_path':
       return 'your picture';
     case 'month_start':
@@ -50,7 +48,7 @@ String kProfileFieldOf(String column) {
   }
 }
 
-/// Writes the columns that changed, and only those: a phone that changed the
+/// Writes the columns that changed, and only those: a device that changed the
 /// theme cannot overwrite the name a second device just set.
 ///
 /// A refusal is raised rather than swallowed, so the screen can print the
@@ -91,7 +89,11 @@ Future<void> saveAccountProfile(Row patch) async {
           'The database is missing a column this app expects.',
         );
       case '23502':
-        throw RemoteRejected('23502', 'A required field is missing.');
+        throw RemoteRejected(
+          '23502',
+          'The account did not accept ${patch.keys.map(kProfileFieldOf).join(', ')}: '
+              'it needs a value there.',
+        );
       case '23514':
         throw RemoteRejected('23514', 'That change is not a valid value.');
       case '23505':

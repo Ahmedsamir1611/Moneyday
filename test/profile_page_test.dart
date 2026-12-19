@@ -1,7 +1,7 @@
 /// The account page: it reads first, and a row edits only itself.
 ///
 /// The defect behind this page: opening the account greeted him with "write
-/// your name and phone" every time, so a page he had already filled in kept
+/// your name" every time, so a page he had already filled in kept
 /// asking. It now opens as a reading page - a header with his initials, name
 /// and address, then one row per field - and a row opens a sheet for its own
 /// field alone. There is no page-wide form and no global Edit.
@@ -15,11 +15,7 @@ import 'package:moneyday/i18n/strings.dart';
 import 'package:moneyday/screens/profile_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<MoneyStore> _store({
-  String name = '',
-  String phone = '',
-  String lang = 'en',
-}) async {
+Future<MoneyStore> _store({String name = '', String lang = 'en'}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{
     MoneyStore.kSession: 'account',
     MoneyStore.kToken: 'token-for-tests',
@@ -29,8 +25,8 @@ Future<MoneyStore> _store({
   MoneyStore.pushOverride = () async => null;
   MoneyStore.refreshOverride = () async => null;
   await s.setLang(lang);
-  if (name.isNotEmpty || phone.isNotEmpty) {
-    await s.setProfile(name: name, phone: phone);
+  if (name.isNotEmpty) {
+    await s.setProfile(name: name);
   }
   return s;
 }
@@ -58,10 +54,7 @@ void main() {
   testWidgets('it opens as a reading page, with no field open', (
     WidgetTester tester,
   ) async {
-    final MoneyStore s = await _store(
-      name: 'Ahmed Samir',
-      phone: '01000000000',
-    );
+    final MoneyStore s = await _store(name: 'Ahmed Samir');
     await tester.pumpWidget(_host(s));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
@@ -70,9 +63,8 @@ void main() {
       findsNWidgets(2),
       reason: 'the header and the Name row',
     );
-    expect(find.text('01000000000'), findsOneWidget);
     expect(find.text('Name'), findsOneWidget);
-    expect(find.text('Phone'), findsOneWidget);
+    expect(find.text('Phone'), findsNothing, reason: 'there is no phone row');
     expect(find.text('Email'), findsOneWidget);
     await _drain(tester);
   });
@@ -84,7 +76,6 @@ void main() {
     await tester.pumpWidget(_host(s));
     await tester.pumpAndSettle();
     expect(find.text('Add your name'), findsWidgets);
-    expect(find.text('Add your phone'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await _drain(tester);
   });
@@ -119,7 +110,6 @@ void main() {
       'id': 'u1',
       'display_name': 'Ahmed',
       'name_en': null,
-      'phone': null,
       'avatar_path': null,
       'lang': 'en',
       'country': 'EG',
