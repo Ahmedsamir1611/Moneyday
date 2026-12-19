@@ -252,7 +252,9 @@ class _MoneydayAppState extends State<MoneydayApp>
       // what the screens are reading by now, so this is a background refresh
       // rather than a wait: nothing on a screen blocks on the network.
       if (hasSupabaseSession) {
-        _store.databaseMode = true;
+        // A restored session is the account, from this launch on: no token, no
+        // document, and the engine is what reads and writes.
+        await _store.enterDatabaseMode();
         // Starting empty is his decision; keeping a copy of what he had is not
         // negotiable. The old document is copied, read back, and only then
         // stops being read - and the share sheet opens once so the copy can

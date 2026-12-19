@@ -1694,6 +1694,9 @@ class MoneyStore extends ChangeNotifier {
     await prefs.remove(kSession);
     await prefs.remove(kEmail);
     await prefs.remove(kVerified);
+    // Signing out of the database clears the mode with the session: the next
+    // launch is a guest until someone signs in again.
+    databaseMode = false;
     session = '';
     accountToken = '';
     accountEmail = '';
@@ -1825,6 +1828,22 @@ class MoneyStore extends ChangeNotifier {
   ///
   /// Attaching it is a deliberate act, because until a remote exists the
   /// document is still the only place a save lands.
+  /// Put this device on the account's database.
+  ///
+  /// Called when a session exists - after signing in, or at launch when one was
+  /// restored. It sets the mode the whole store reads and marks the session as
+  /// an account one, but it deliberately does NOT invent a token: the old
+  /// server is not spoken to in this mode, and a made-up token is how a request
+  /// nobody wants gets sent.
+  Future<void> enterDatabaseMode() async {
+    databaseMode = true;
+    session = 'account';
+    accountToken = '';
+    accountNeedsReauth = false;
+    notifyListeners();
+    await persistIdentity();
+  }
+
   /// True when this device is on the account's database. Set at launch from
   /// the session, and it is what keeps the old document path from running
   /// beside the new one: two persistence paths is exactly how a ledger gets

@@ -85,6 +85,7 @@ void main() {
   });
 
   _onePathOnly();
+  _enterDatabase();
 
   test('the cache is what a signed-in launch starts from', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -134,5 +135,40 @@ void _onePathOnly() {
     // No token: the guest path, which returns immediately and touches nothing.
     expect(await store.pushToAccount(), isNull);
     expect(await store.loadFromAccount(), isNotNull);
+  });
+}
+
+/// Entering the database is a state change, and it invents nothing.
+void _enterDatabase() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('entering the database marks the session and keeps no token', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data = _doc();
+    store.accountToken = 'old-server-token';
+
+    await store.enterDatabaseMode();
+
+    expect(store.databaseMode, isTrue);
+    expect(store.session, 'account', reason: 'the app opens as an account');
+    expect(
+      store.accountToken,
+      isEmpty,
+      reason: 'no token is invented: the old server is not spoken to in this mode',
+    );
+    expect(await store.pushToAccount(), isNull);
+  });
+
+  test('signing out leaves database mode behind with the session', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    store.data = _doc();
+    await store.enterDatabaseMode();
+    await store.signOut();
+    expect(store.databaseMode, isFalse);
+    expect(store.session, isEmpty);
   });
 }
