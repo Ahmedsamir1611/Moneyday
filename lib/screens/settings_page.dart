@@ -671,12 +671,17 @@ class _SettingsPageState extends State<_SettingsPage>
     );
   }
 
-  /// When the copy was made, as a date he reads: day, month, time.
-  String _copyWhen(DateTime? at) {
+  /// When the copy was made, as a date he reads: the month by its name, the
+  /// way every other date in this app is written. A numeric date inside an
+  /// Arabic sentence reorders itself into "04:12 19/12/2026" and reads as
+  /// neither the time nor the date.
+  String _copyWhen(DateTime? at, bool ar) {
     if (at == null) return '';
     final String hh = at.hour.toString().padLeft(2, '0');
     final String mm = at.minute.toString().padLeft(2, '0');
-    return '${at.day}/${at.month}/${at.year} $hh:$mm';
+    return ar
+        ? '$hh:$mm ${at.day}/${at.month}/${at.year}'
+        : '$hh:$mm ${at.day}/${at.month}/${at.year}';
   }
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
@@ -819,7 +824,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   widget.store.legacyExportPath.isEmpty
                       ? t.legacyCopyNone
                       : t.legacyCopyBody(
-                          _copyWhen(widget.store.legacyExportAt),
+                          _copyWhen(widget.store.legacyExportAt, ar),
                         ),
                   style: MoneyText.base(
                     p,

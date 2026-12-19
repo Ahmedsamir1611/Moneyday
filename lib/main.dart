@@ -84,6 +84,7 @@ Future<void> main() async {
   reviewCats = int.tryParse(q['cats'] ?? '') ?? 0;
   reviewSignIn = q['signin'] == '1';
   reviewSettings = q['settings'] == '1';
+  reviewLegacyCopy = q['legacycopy'] ?? '';
   // Review hooks for the account card: a real name and a verified badge, and
   // the editor itself, so a capture can show the screen he is judging.
   reviewProfileName = q['name'] ?? '';
@@ -277,6 +278,10 @@ class _MoneydayAppState extends State<MoneydayApp>
             t: MoneyStrings(_store.uiLang),
           );
         });
+      }
+      if (reviewLegacyCopy == 'made') {
+        _store.legacyExportPath = '/files/backups/moneyday-before-supabase-20261219-0412.json';
+        _store.legacyExportAt = DateTime(2026, 12, 19, 4, 12);
       }
       if (rq['gate'] == '1') _store.session = '';
       // Design review of the screens behind the gate, on the seed. The seed is

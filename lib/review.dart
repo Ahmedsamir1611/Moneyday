@@ -137,6 +137,11 @@ String reviewCatManage = '';
 /// sits at the bottom with it can be captured.
 bool reviewSelectFirst = false;
 
+/// Review only: `?legacycopy=made` shows the Settings row for a copy that
+/// exists, `?legacycopy=none` for the state before one is made. Two states,
+/// two captures: the row must read correctly in both.
+String reviewLegacyCopy = '';
+
 /// Review only: opens the custom bank sheet (name he types, logo he picks) on
 /// the Accounts screen, so it can be captured without tapping the picker first.
 bool reviewCustomBank = false;
