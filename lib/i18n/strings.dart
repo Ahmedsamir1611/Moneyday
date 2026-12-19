@@ -950,7 +950,12 @@ class MoneyStrings {
       ? 'الدخول بجوجل اتقفل قبل ما يكمل.'
       : 'Google sign-in was closed before it finished.';
 
-  /// The collapsed row: how many senders wrote to him, one line, closed.
+  /// The collapsed row: how many senders wrote to him. The number is a badge
+  /// beside this label, not a figure at the end of the sentence: at the end of
+  /// a right aligned line it sat far from the words it belonged to and read as
+  /// a stray digit.
+  String get autoSendersRowLabel =>
+      ar ? 'مرسلين لقيتهم في رسايلك' : 'Senders found in your messages';
   String autoSendersRow(int n) => ar
       ? 'مرسلين لقيتهم في رسايلك · $n'
       : 'Senders found in your messages · $n';

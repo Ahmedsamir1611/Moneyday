@@ -502,17 +502,47 @@ class _AutomationPageState extends State<_AutomationPage> {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  t.autoSendersRow(found.length),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MoneyText.base(
-                    p,
-                    size: 13,
-                    w: FontWeight.w600,
-                    height: 1.25,
-                    tracking: 0,
-                  ),
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        t.autoSendersRowLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w600,
+                          height: 1.25,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // The count, where the eye is already looking: a badge on
+                    // the label rather than a figure at the far end of the row.
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.accentWash,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${found.length}',
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w700,
+                          color: p.accentText,
+                          height: 1.1,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
