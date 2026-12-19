@@ -887,9 +887,20 @@ class MoneyStrings {
   /// A sender the phone holds messages from, which no bank on the page claims.
   /// It is offered as a bank rather than dropped, because a bank he uses that
   /// is not in our catalog is still his bank.
-  String autoSuggested(int count, String sender) => ar
-      ? '$sender · $count رسالة · مش مربوط ببنك'
-      : '$sender · $count messages · not linked to a bank';
+  String autoSuggested(int count, String sender) {
+    // Arabic counts by one, two, a few, and many; and a sender is not "linked
+    // to a bank", it simply has not become an account yet.
+    final String many = ar
+        ? (count == 1
+              ? 'رسالة واحدة'
+              : (count == 2
+                    ? 'رسالتين'
+                    : (count <= 10 ? '$count رسائل' : '$count رسالة')))
+        : (count == 1 ? '1 message' : '$count messages');
+    return ar
+        ? '$sender · $many · مش متضاف كحساب'
+        : '$sender · $many · not an account yet';
+  }
 
   /// Google sign-in, shown only in a build that has a client for it.
   String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
@@ -911,8 +922,8 @@ class MoneyStrings {
       ar ? 'مين فيهم بنك؟' : 'Which of these are banks?';
 
   String get autoSendersPickBody => ar
-      ? 'اختار اللي بيبعتلك حركات فلوس، وهما بس اللي هيتعملهم حسابات. مفيش حاجة بتتعمل لوحدها.'
-      : 'Pick the ones that send you money messages. Only those become accounts, and nothing is created until you do.';
+      ? 'اختار اللي بيبعتلك فلوس، وهما بس اللي هيتعملهم حسابات.'
+      : 'Pick the senders that send you money. Only those become accounts.';
 
   String get autoSendersSuggested =>
       ar ? 'أقرب إنهم بنوك' : 'Most likely banks';

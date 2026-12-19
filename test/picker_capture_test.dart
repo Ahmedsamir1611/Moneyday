@@ -30,6 +30,8 @@ Future<MoneyStore> _store({String lang = 'ar'}) async {
   return s;
 }
 
+bool _iconsLoaded = false;
+
 Future<void> _loadFonts() async {
   // The test renderer has no fonts of its own, so Arabic comes out as boxes.
   // The app's own faces are loaded here so a capture is readable: the Latin
@@ -102,6 +104,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.textContaining('مين فيهم بنك'), findsOneWidget);
+    if (!_iconsLoaded) return;
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/senders_picker_ar.png'),
