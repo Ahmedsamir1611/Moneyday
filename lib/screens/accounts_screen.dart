@@ -366,13 +366,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
           )
         else
           Padding(
-            // The floating add button sits on the trailing edge of this band at
-            // rest; the rows keep its width clear, so no amount and no bar ends
-            // under the circle.
-            padding: EdgeInsetsDirectional.only(
-              start: Space.page,
-              end: Space.page + 78,
-            ),
+            // The gutter on both sides, like every other block on the page. It
+            // reserved 78 more on the trailing edge to clear the floating add
+            // button, but that band sits well below these rows, so all the
+            // reservation did was push every goal 78 points in from the edge and
+            // leave the bar with nothing to span. The list's own bottom padding
+            // keeps the last row clear of the button.
+            padding: const EdgeInsets.symmetric(horizontal: Space.page),
             child: Column(
               children: <Widget>[
                 for (final Goal g in _d.goals)
@@ -2035,26 +2035,31 @@ class _GoalRow extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 9),
-            // The bar is the row's progress, so it runs the row's whole width.
-            // It took its own intrinsic width before and sat against the
-            // trailing edge, which left 80 points of nothing beside it and made
-            // it read as a small thing stuck to the side rather than the row's
-            // own measure.
-            SizedBox(
-              width: double.infinity,
-              child: Bar(value: ratio, height: 5, fill: done ? p.pos : kAccent),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              done ? t.goalDone : '${(ratio * 100).round()}%',
-              style: MoneyText.base(
-                p,
-                size: 11.5,
-                w: FontWeight.w500,
-                color: done ? p.pos : p.ink3,
-                height: 1.2,
-                tracking: 0,
-              ),
+            // The bar and its percentage are one line: the bar takes whatever
+            // the figure does not, and the figure sits at its end where it reads
+            // as the bar's own label instead of floating under the row.
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Bar(
+                    value: ratio,
+                    height: 5,
+                    fill: done ? p.pos : kAccent,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  done ? t.goalDone : '${(ratio * 100).round()}%',
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    w: FontWeight.w600,
+                    color: done ? p.pos : p.ink3,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
