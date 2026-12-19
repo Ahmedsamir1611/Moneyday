@@ -103,6 +103,11 @@ class MainActivity : FlutterFragmentActivity() {
                     pendingImageScope = safeScope(call.argument<String>("scope"))
                     pickImage(result)
                 }
+                "saveAttachment" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    val bytes = call.argument<ByteArray>("bytes")
+                    result.success(saveAttachment(key, bytes, safeScope(call.argument<String>("scope"))))
+                }
                 "readAttachment" -> {
                     val key = call.argument<String>("key") ?: ""
                     result.success(readAttachment(key, safeScope(call.argument<String>("scope"))))
@@ -216,6 +221,20 @@ class MainActivity : FlutterFragmentActivity() {
             if (!(c.isLetterOrDigit())) return null
         }
         return key
+    }
+
+    /// Puts bytes this app downloaded from the account into the account's own
+    /// folder, under the key the caller named, so the picture is a cache from
+    /// then on and the screen draws it without a network.
+    private fun saveAttachment(key: String, bytes: ByteArray?, scope: String): Boolean {
+        val k = safeKey(key) ?: return false
+        if (bytes == null || bytes.isEmpty()) return false
+        return try {
+            java.io.File(attachmentsDir(scope), "$k.jpg").writeBytes(bytes)
+            true
+        } catch (e: Throwable) {
+            false
+        }
     }
 
     private fun readAttachment(key: String, scope: String): Any? {

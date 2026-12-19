@@ -1834,6 +1834,10 @@ class MoneyStore extends ChangeNotifier {
     if (avatar.isNotEmpty) _avatarKey = avatar;
     data.settings = after.copyWith(avatar: _avatarKey);
     _applyProfile();
+    // The picture itself: the account holds the path, the phone holds a copy.
+    // A phone that has never held this one draws his initials for now and gets
+    // the real thing as soon as the download lands.
+    unawaited(ensureAvatarBytes());
     // What this phone holds and the account does not goes up, so the next
     // sign-in - on this phone or another - has it.
     for (final MapEntry<String, String> e in kProfileColumnOf.entries) {
@@ -1886,6 +1890,44 @@ class MoneyStore extends ChangeNotifier {
         return '';
     }
   }
+
+  /// Makes sure the phone holds the picture the account points at.
+  ///
+  /// The account's `avatar_path` is a file in Storage, not a link, so the bytes
+  /// have to be fetched with the session. They are then written into the
+  /// account's own folder under a key made from the path, which is what every
+  /// circle on the screen reads - so the download happens once per device, and
+  /// a phone that never held the picture gets it instead of his initials.
+  Future<void> ensureAvatarBytes() async {
+    final String path = data.settings.avatar.trim();
+    if (path.isEmpty || !databaseMode) return;
+    final String key = localKeyForPath(path);
+    if (_avatarKey == key) return;
+    final Uint8List? held = await readPicture(key);
+    if (held != null && held.isNotEmpty) {
+      _avatarKey = key;
+      await persist();
+      notifyListeners();
+      return;
+    }
+    final Uint8List? bytes = await downloadAvatar(path);
+    if (bytes == null || bytes.isEmpty) {
+      // Still his initials on screen; the next launch and the next sync ask
+      // again, and nothing is written that would claim the picture is here.
+      _avatarRetry?.cancel();
+      _avatarRetry = Timer(const Duration(seconds: 30), () {
+        unawaited(ensureAvatarBytes());
+      });
+      return;
+    }
+    if (await savePicture(key, bytes)) {
+      _avatarKey = key;
+      await persist();
+      notifyListeners();
+    }
+  }
+
+  Timer? _avatarRetry;
 
   /// The value this phone would write into one profile column.
   Object? _profileColumnValue(String key) {
@@ -2311,8 +2353,15 @@ class MoneyStore extends ChangeNotifier {
       // next device reads. It goes out on the same save, before the engine.
       unawaited(_pushProfile());
       if (engine == null) return;
+      // The save goes out at once: the window between what he typed and what
+      // the account holds is the one place a lost phone costs him a row. The
+      // timer that follows only catches a change that arrived while the first
+      // write was still in flight.
+      unawaited(
+        _syncEngine().then((_) => _armRetry()).whenComplete(notifyListeners),
+      );
       _pushTimer?.cancel();
-      _pushTimer = Timer(const Duration(seconds: 1), () async {
+      _pushTimer = Timer(const Duration(seconds: 2), () async {
         await _syncEngine();
         _armRetry();
         notifyListeners();

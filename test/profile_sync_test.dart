@@ -8,6 +8,7 @@
 /// read on the way in and the write on the way out.
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'dart:typed_data';
@@ -280,6 +281,44 @@ void main() {
     readPictureForTests = null;
     uploadAvatarOverride = null;
   });
+
+  test(
+    'a phone that never held the picture fetches it into its own folder',
+    () async {
+      final List<MethodCall> calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('moneyday/files'), (
+            MethodCall call,
+          ) async {
+            calls.add(call);
+            if (call.method == 'readAttachment') return null;
+            if (call.method == 'saveAttachment') return true;
+            return null;
+          });
+      final MoneyStore s = await _phone();
+      s.databaseMode = true;
+      MoneyStore.readProfileOverride = () async =>
+          _row(name: 'Ahmed', avatar: 'user-1/avatar.jpg');
+      downloadAvatarOverride = (String path) async =>
+          Uint8List.fromList(<int>[9, 9, 9]);
+
+      await s.pullProfile();
+      await s.ensureAvatarBytes();
+
+      expect(s.data.settings.avatar, 'user-1/avatar.jpg');
+      expect(s.avatarKey, localKeyForPath('user-1/avatar.jpg'));
+      final MethodCall wrote = calls.firstWhere(
+        (MethodCall c) => c.method == 'saveAttachment',
+      );
+      expect((wrote.arguments as Map<Object?, Object?>)['scope'], isNotEmpty);
+      downloadAvatarOverride = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('moneyday/files'),
+            null,
+          );
+    },
+  );
 
   test('the row is read as a row, not as the document', () async {
     final MoneyStore s = await _phone();

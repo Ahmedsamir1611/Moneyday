@@ -142,6 +142,36 @@ Future<Uint8List?> readPicture(String key) async {
   }
 }
 
+/// Puts bytes into the account's own folder under a key this build made, so a
+/// picture downloaded from the account is drawn from the phone from then on.
+/// Returns whether the file is there afterwards.
+Future<bool> savePicture(String key, Uint8List bytes) async {
+  if (key.isEmpty || bytes.isEmpty || kIsWeb) return false;
+  try {
+    final bool? wrote = await _files.invokeMethod<bool>(
+      'saveAttachment',
+      <String, Object?>{'key': key, 'bytes': bytes, 'scope': attachmentScope},
+    );
+    return wrote ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The key this phone keeps a picture under, for a path on the account. Made
+/// from the path so the same file is cached once and found again without a
+/// table: the path is the row's field, and the key is only the phone's copy.
+String localKeyForPath(String path) {
+  int h1 = 0x811c9dc5;
+  int h2 = 0x01000193;
+  for (final int b in path.codeUnits) {
+    h1 = ((h1 ^ b) * 0x01000193) & 0xFFFFFFFF;
+    h2 = ((h2 + b) * 0x85ebca6b) & 0xFFFFFFFF;
+  }
+  return 'p${h1.toRadixString(16).padLeft(8, '0')}'
+      '${h2.toRadixString(16).padLeft(8, '0')}';
+}
+
 /// Forgets a picture. Returns whether the file is gone, so a screen can say so
 /// rather than showing a removal that did not happen.
 Future<bool> deletePicture(String key) async {
