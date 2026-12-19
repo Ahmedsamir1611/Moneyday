@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../design/motion.dart';
 import '../data/attachments.dart';
 import '../data/format.dart';
+import '../data/receipt.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../data/voice.dart';
@@ -114,6 +115,11 @@ class _EntryPageState extends State<EntryPage> {
   /// The key of the one picture attached to this entry, or empty for none. The
   /// bytes stay in the attachment store; the ledger only ever holds the key.
   late String _pic = widget.entry?.pic ?? '';
+
+  /// A read in flight, and what it found. Nothing is written into the entry
+  /// until he presses the button that says to.
+  bool _reading = false;
+  ReceiptRead? _read;
 
   @override
   void initState() {
@@ -734,6 +740,8 @@ class _EntryPageState extends State<EntryPage> {
                     const SizedBox(height: 16),
                     _photoRow(p, t),
                     const SizedBox(height: 16),
+                    _receiptRow(p, t),
+                    const SizedBox(height: 16),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
@@ -1041,6 +1049,235 @@ class _EntryPageState extends State<EntryPage> {
     widget.store.showToast(t.voiceHeard(fill.heard));
   }
 
+  /// A receipt read, offered as a button and shown before it changes anything.
+  ///
+  /// The picture he picks is read on the server, and what came back is put on
+  /// the sheet as a panel: the total, the date, the shop, how sure the reader
+  /// was, and how many reads are left today. The entry itself is untouched
+  /// until he says to use them, because a wrong total in his ledger is worse
+  /// than a receipt he has to type.
+  Widget _receiptRow(Palette p, MoneyStrings t) {
+    final ReceiptRead? r = _read;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        GestureDetector(
+          onTap: _reading ? null : _readReceipt,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.ring),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  Icons.receipt_long_rounded,
+                  size: 18,
+                  color: _reading ? p.ink3 : p.ink2,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  _reading ? t.receiptReading : t.receiptRead,
+                  style: MoneyText.base(
+                    p,
+                    size: 13,
+                    w: FontWeight.w600,
+                    color: p.ink2,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (r != null && r.ok) ...<Widget>[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _receiptLine(p, t.receiptTotal, formatMoney(r.total)),
+                if (r.date.isNotEmpty)
+                  _receiptLine(p, t.dateLabel, shortDate(r.date, ar: t.ar)),
+                if (r.merchant.isNotEmpty)
+                  _receiptLine(p, t.merchantLabel, r.merchant),
+                if (r.confidence.isNotEmpty)
+                  _receiptLine(
+                    p,
+                    t.receiptConfidence,
+                    t.receiptConfidenceWord(r.confidence),
+                  ),
+                if (r.left >= 0) _receiptLine(p, '', t.receiptLeft(r.left)),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _amountText = _plain(r.total);
+                          _expr = '';
+                          if (r.date.isNotEmpty) {
+                            _when = DateTime(
+                              int.parse(r.date.substring(0, 4)),
+                              int.parse(r.date.substring(5, 7)),
+                              int.parse(r.date.substring(8, 10)),
+                              _when.hour,
+                              _when.minute,
+                            );
+                          }
+                          if (r.merchant.isNotEmpty && _merchant.text.isEmpty) {
+                            _merchant.text = r.merchant;
+                          }
+                          _read = null;
+                        });
+                      },
+                      child: Text(
+                        t.receiptUse,
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w700,
+                          color: kAccent,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _read = null),
+                      child: Text(
+                        t.receiptDismiss,
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w600,
+                          color: p.ink2,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (r != null && !r.ok) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            _receiptSentence(t, r.failure),
+            style: MoneyText.base(
+              p,
+              size: 12,
+              color: p.ink2,
+              height: 1.3,
+              tracking: 0,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _receiptLine(Palette p, String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: <Widget>[
+        if (label.isNotEmpty) ...<Widget>[
+          Text(
+            label,
+            style: MoneyText.base(
+              p,
+              size: 12,
+              color: p.ink3,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: MoneyText.base(
+              p,
+              size: 13,
+              w: FontWeight.w600,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  String _receiptSentence(MoneyStrings t, ReceiptFailure? why) {
+    switch (why) {
+      case ReceiptFailure.notSignedIn:
+        return t.receiptNoSession;
+      case ReceiptFailure.capped:
+        return t.receiptCapped;
+      case ReceiptFailure.aiQuota:
+        return t.receiptAiQuota;
+      case ReceiptFailure.unreadable:
+        return t.receiptUnreadable;
+      case ReceiptFailure.unavailable:
+        return t.receiptUnavailable;
+      case null:
+        return t.receiptUnreadable;
+    }
+  }
+
+  Future<void> _readReceipt() async {
+    setState(() {
+      _reading = true;
+      _read = null;
+    });
+    final PickedPicture picked = await pickPicture();
+    if (!mounted) return;
+    if (picked.error.isNotEmpty) {
+      setState(() => _reading = false);
+      widget.store.showToast(picked.error);
+      return;
+    }
+    if (picked.cancelled || picked.key.isEmpty) {
+      setState(() => _reading = false);
+      return;
+    }
+    final Uint8List? bytes = await readPicture(picked.key);
+    if (!mounted) return;
+    if (bytes == null || bytes.isEmpty) {
+      setState(() {
+        _reading = false;
+        _read = ReceiptRead.unreadable;
+      });
+      return;
+    }
+    final ReceiptRead r = await readReceiptNow(bytes);
+    if (!mounted) return;
+    setState(() {
+      _reading = false;
+      _read = r;
+      // The picture the receipt was read from becomes the entry's picture, so
+      // the row keeps the evidence for the numbers he accepted.
+      if (r.ok) _pic = picked.key;
+    });
+  }
+
   /// One picture on the entry: added, replaced or taken off, never more than
   /// one. The bytes are shrunk and stored by the phone, and the row keeps the
   /// key, so a saved entry carries a reference and not an image.
@@ -1098,7 +1335,18 @@ class _EntryPageState extends State<EntryPage> {
                     builder: (BuildContext c, AsyncSnapshot<Uint8List?> shot) =>
                         shot.data == null
                         ? Container(color: p.surface2)
-                        : Image.memory(shot.data!, fit: BoxFit.cover),
+                        : Image.memory(
+                            shot.data!,
+                            fit: BoxFit.cover,
+                            // A stored file that will not decode is a picture
+                            // he cannot see, not a reason for the sheet to
+                            // break: the tile stays and the key stays.
+                            errorBuilder: (
+                              BuildContext c,
+                              Object e,
+                              StackTrace? s,
+                            ) => Container(color: p.surface2),
+                          ),
                   ),
                 ),
               ),

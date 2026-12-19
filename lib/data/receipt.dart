@@ -14,6 +14,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'api.dart';
 
 /// Why a read did not produce a receipt.
 enum ReceiptFailure {
@@ -82,6 +85,37 @@ class ReceiptRead {
 
 /// The route, as it answers today.
 const String kReceiptPath = '/api/receipt';
+
+/// Where a read is sent: the deployment that holds the AI binding and counts
+/// the day. The phone has no web session, so the token it already signed in
+/// with travels instead.
+Uri receiptEndpoint() => Uri.parse('$kApiOrigin$kReceiptPath');
+
+/// The access token this device already holds, or empty when there is no
+/// session. Never invented: a read with no session says "sign in" rather than
+/// sending a request nobody can answer.
+String receiptToken() {
+  try {
+    return Supabase.instance.client.auth.currentSession?.accessToken ?? '';
+  } catch (_) {
+    return '';
+  }
+}
+
+/// Stands in for the route when a test or a capture needs an answer without a
+/// network. App code never sets it.
+Future<ReceiptRead> Function(Uint8List jpeg)? receiptReaderForTests;
+
+/// One read, through the stand-in when a test set one.
+Future<ReceiptRead> readReceiptNow(Uint8List jpeg) {
+  final Future<ReceiptRead> Function(Uint8List)? stand = receiptReaderForTests;
+  if (stand != null) return stand(jpeg);
+  return readReceipt(
+    endpoint: receiptEndpoint(),
+    token: receiptToken(),
+    jpeg: jpeg,
+  );
+}
 
 /// Sends one picture and reads the answer. Never throws: every way it can fail
 /// comes back as a [ReceiptRead] with a [ReceiptRead.failure] on it.

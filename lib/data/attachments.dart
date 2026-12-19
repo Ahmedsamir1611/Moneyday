@@ -52,7 +52,13 @@ bool get canPickPicture => !kIsWeb;
 /// Opens the phone's picture chooser and stores what he picks. Never throws: a
 /// cancel, a refusal and a file that will not decode all come back as a result
 /// the screen can say out loud.
+/// Stands in for the phone's chooser when a test or a capture needs a picture
+/// without a gallery. App code never sets it.
+Future<PickedPicture> Function()? pickPictureForTests;
+
 Future<PickedPicture> pickPicture() async {
+  final Future<PickedPicture> Function()? stand = pickPictureForTests;
+  if (stand != null) return stand();
   if (kIsWeb) {
     return const PickedPicture(
       error: 'This build cannot open a picture chooser.',
@@ -82,9 +88,15 @@ Future<PickedPicture> pickPicture() async {
   }
 }
 
+/// Stands in for the store when a test or a capture needs bytes without a
+/// gallery. App code never sets it.
+Future<Uint8List?> Function(String key)? readPictureForTests;
+
 /// The stored bytes for a key, or null when there is nothing under it. A screen
 /// that gets null draws the category's normal mark instead of an empty box.
 Future<Uint8List?> readPicture(String key) async {
+  final Future<Uint8List?> Function(String)? stand = readPictureForTests;
+  if (stand != null) return stand(key);
   if (key.isEmpty || kIsWeb) return null;
   try {
     final Uint8List? bytes = await _files.invokeMethod<Uint8List>(

@@ -351,6 +351,48 @@ class MoneyStrings {
   // He rejected the Arabized English ("تاجات"); the Arabic word is وسوم, the
   // same rule that turned "Automation" into "التسجيل التلقائي".
   String get tagsLabel => ar ? 'وسوم' : 'Tags';
+  // Reading a receipt: the read is offered, never taken, and what it found is
+  // shown before anything is written into the entry.
+  String get receiptRead => ar ? 'اقرا إيصال' : 'Read a receipt';
+  String get receiptReading => ar ? 'بيقرا الإيصال…' : 'Reading the receipt…';
+  String get receiptUse => ar ? 'استخدم الأرقام' : 'Use these numbers';
+  String get receiptDismiss => ar ? 'سيبها' : 'Leave it';
+  String receiptLeft(int n) =>
+      localizeDigits(ar ? 'فاضل النهارده: $n' : '$n left today');
+  String get receiptNoSession => ar
+      ? 'قراءة الإيصال محتاجة تكون مسجل دخول.'
+      : 'Reading a receipt needs a signed-in account.';
+  String get receiptCapped => ar
+      ? 'خلصت قراءات النهارده (٤٠). جرّب تاني بكره.'
+      : 'Today\'s 40 reads are used up. Try again tomorrow.';
+  String get receiptAiQuota => ar
+      ? 'حصة الـ AI اللي في حسابك خلصت.'
+      : 'Your account\'s AI quota is spent.';
+  String get receiptUnreadable => ar
+      ? 'مقدرتش أقرا إيصال في الصورة دي.'
+      : 'I could not read a receipt in that picture.';
+  String get receiptUnavailable => ar
+      ? 'الخدمة مش متاحة دلوقتي. جرّب تاني بعد شوية.'
+      : 'The service is not reachable right now. Try again in a bit.';
+  String get receiptConfidence => ar ? 'الثقة' : 'Confidence';
+
+  /// The reader's own word for how sure it is, said in the interface's
+  /// language. An unknown word is passed through rather than swallowed: the
+  /// route may add one, and a blank would say the read said nothing.
+  String receiptConfidenceWord(String word) {
+    switch (word.toLowerCase()) {
+      case 'high':
+        return ar ? 'عالية' : 'High';
+      case 'medium':
+        return ar ? 'متوسطة' : 'Medium';
+      case 'low':
+        return ar ? 'ضعيفة' : 'Low';
+      default:
+        return word;
+    }
+  }
+
+  String get receiptTotal => ar ? 'الإجمالي' : 'Total';
   String get entryPhotoLabel => ar ? 'صورة' : 'Picture';
   String get entryPhotoAdd => ar ? 'ضيف صورة' : 'Add a picture';
   String get entryPhotoChange => ar ? 'غيّر' : 'Change';
