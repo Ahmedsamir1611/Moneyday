@@ -679,9 +679,11 @@ class _SettingsPageState extends State<_SettingsPage>
     if (at == null) return '';
     final String hh = at.hour.toString().padLeft(2, '0');
     final String mm = at.minute.toString().padLeft(2, '0');
-    return ar
-        ? '$hh:$mm ${at.day}/${at.month}/${at.year}'
-        : '$hh:$mm ${at.day}/${at.month}/${at.year}';
+    final String day = shortDate(
+      '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+      ar: ar,
+    );
+    return ar ? '$day، الساعة $hh:$mm' : '$day at $hh:$mm';
   }
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
