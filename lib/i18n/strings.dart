@@ -892,6 +892,17 @@ class MoneyStrings {
       : '$sender · $count messages · not linked to a bank';
 
   /// The copy of the old document, in Settings, with the way to send it again.
+  /// Google sign-in, shown only in a build that has a client for it.
+  String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
+
+  String get googleFailed => ar
+      ? 'الدخول بجوجل ما كملش. جرب تاني، أو دخل بالإيميل.'
+      : 'Google sign-in did not finish. Try again, or sign in with your email.';
+
+  String get googleCancelled => ar
+      ? 'الدخول بجوجل اتقفل قبل ما يكمل.'
+      : 'Google sign-in was closed before it finished.';
+
   String get legacyCopyTitle => ar ? 'نسخة بياناتك القديمة' : 'Your old data';
 
   String legacyCopyBody(String when) => ar

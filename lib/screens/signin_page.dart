@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/auth_supabase.dart';
+import '../data/google_auth.dart';
 import '../data/store.dart';
 import '../data/supabase.dart';
 import '../design/components.dart';
@@ -369,6 +370,33 @@ class _SignInPageState extends State<SignInPage> {
                   ),
                 ),
               ),
+              // Google, when this build has a client for it. It is not shown
+              // otherwise: a button that cannot work is worse than no button.
+              if (googleReady) ...<Widget>[
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: _busy ? null : _google,
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Text(
+                      t.googleContinue,
+                      style: MoneyText.base(
+                        p,
+                        size: 14,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               // The gate offers a way in without an account, which the screen
               // documented and did not have: the app works on the phone, and
@@ -412,6 +440,26 @@ class _SignInPageState extends State<SignInPage> {
         ),
       ),
     );
+  }
+
+  /// Google: the browser does the consent, the session comes back on the
+  /// redirect, and what happens next is the same as any other way in.
+  Future<void> _google() async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    final MoneyStrings t = _t;
+    final SignInResult r = await supabaseSignInWithGoogle();
+    if (!mounted) return;
+    if (!r.ok) {
+      setState(() {
+        _busy = false;
+        _error = r.message == 'cancelled' ? t.googleCancelled : t.googleFailed;
+      });
+      return;
+    }
+    await _afterToken(r);
   }
 
   /// Guest: the app opens with what is on this phone and nothing on an account.
