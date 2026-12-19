@@ -28,6 +28,7 @@ import 'screens/onboarding_page.dart';
 import 'screens/auto_added_sheet.dart';
 import 'screens/reminder_ask.dart';
 import 'screens/signin_page.dart';
+import 'screens/verify_page.dart';
 import 'shell.dart';
 
 Future<void> main() async {
@@ -280,6 +281,36 @@ class _MoneydayAppState extends State<MoneydayApp>
       if (rq['demo'] == '1') {
         _store.loadDemo();
         _store.session = 'account';
+      }
+      // Review hooks for the states a real user meets on day one, which the
+      // gate otherwise hides. Each one only arranges what is already there; no
+      // launch without the flag can start in any of them.
+      if (rq['empty'] == '1' || rq['empty'] == 'all') {
+        _store.loadDemo();
+        _store.session = 'account';
+        if (rq['empty'] == 'all') {
+          _store.reviewEmptyAll();
+        } else {
+          _store.reviewEmptyMonth();
+        }
+      }
+      if (rq['lock'] == '1') {
+        if (rq['demo'] != '1' && rq['empty'] == null) {
+          _store.loadDemo();
+          _store.session = 'account';
+        }
+        unawaited(appLock.setPasscode('123456').then((_) {
+          // setPasscode saves and turns the lock on; it opens the app as part
+          // of setting it, so the review state re-locks straight after.
+          appLock.lockForReview();
+        }));
+      }
+      if (rq['verify'] == '1') {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final BuildContext? c = _navKey.currentContext;
+          if (c == null) return;
+          showVerifyPage(c, store: _store, gate: true);
+        });
       }
       // Review hook: ?pending=1 shows the queued state - the Home line and the
       // word on the Activity row - on the seed, with nothing sent anywhere.

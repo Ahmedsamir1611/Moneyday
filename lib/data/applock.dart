@@ -73,6 +73,13 @@ class AppLock extends ChangeNotifier {
     await _save();
   }
 
+  /// Review only: start the app on the lock screen, so the pad and the wrong
+  /// code state can be seen. Never called by a normal launch.
+  void lockForReview() {
+    unlocked = false;
+    notifyListeners();
+  }
+
   bool verify(String code) => on && _hash.isNotEmpty && _digest(code, _salt) == _hash;
 
   Future<void> setBio(bool value) async {

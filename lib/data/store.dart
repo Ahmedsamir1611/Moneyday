@@ -1596,6 +1596,24 @@ class MoneyStore extends ChangeNotifier {
         .any((SyncOp o) => !o.parked && o.table == 'entries' && o.rowId == id);
   }
 
+  /// Review only: the seed with nothing in the month he is looking at - a
+  /// signed-in account that has not logged anything yet. Never a normal launch.
+  void reviewEmptyMonth() {
+    data.entries.removeWhere((Entry e) => e.month == data.month);
+    notifyListeners();
+  }
+
+  /// Review only: the true first run - no accounts, no entries, no goals, no
+  /// bills, no budgets - while still signed in.
+  void reviewEmptyAll() {
+    data.accounts.clear();
+    data.entries.clear();
+    data.goals.clear();
+    data.bills.clear();
+    data.budgets.clear();
+    notifyListeners();
+  }
+
   /// Review only: put one row in the outbox so the pending state can be seen
   /// without a server that refuses writes. Never called by a normal launch.
   void reviewQueueOne() {
