@@ -722,30 +722,31 @@ class HomeScreenB extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                DayStrip(
-                  key: const ValueKey<String>('bills-day-strip'),
-                  days: strip,
-                  dueDays: dueDays,
-                  today: todayKey,
-                  ar: ar,
-                ),
+                // A week strip with nothing due on it is a section drawn with
+                // no content, and an absence said twice: the strip says it by
+                // being empty and the line under it says it in words. When
+                // nothing is due the words are the whole section.
                 if (upcoming.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: FadeIn(
-                      child: Text(
-                        t.nothingDue,
-                        style: MoneyText.base(
-                          p,
-                          size: 12.5,
-                          color: p.ink3,
-                          height: 1.45,
-                          tracking: 0,
-                        ),
+                  FadeIn(
+                    child: Text(
+                      t.nothingDue,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        color: p.ink3,
+                        height: 1.45,
+                        tracking: 0,
                       ),
                     ),
                   )
-                else
+                else ...<Widget>[
+                  DayStrip(
+                    key: const ValueKey<String>('bills-day-strip'),
+                    days: strip,
+                    dueDays: dueDays,
+                    today: todayKey,
+                    ar: ar,
+                  ),
                   for (int i = 0; i < math.min(3, upcoming.length); i++)
                     _BillRow(
                       bill: upcoming[i],
@@ -758,10 +759,14 @@ class HomeScreenB extends StatelessWidget {
                       t: t,
                       p: p,
                     ),
+                ],
               ],
             ),
           ),
-        CanvasSection(
+        // No budgets, no heading: the section is the budgets, and a title over
+        // nothing is the kind of empty block he has objected to twice.
+        if (budgetRows.isNotEmpty)
+          CanvasSection(
           label: t.budgetTitle,
           child: Column(
             children: <Widget>[

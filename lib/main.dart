@@ -280,6 +280,14 @@ class _MoneydayAppState extends State<MoneydayApp>
       if (rq['demo'] == '1') {
         _store.loadDemo();
         _store.session = 'account';
+        // Review hook: ?bare=1 takes the seed's budgets and bills away, so the
+        // two sections that draw a heading over nothing can be looked at. His
+        // own phone is the state this reproduces, and the seed is the only way
+        // in without his data.
+        if (rq['bare'] == '1') {
+          _store.data.budgets.clear();
+          _store.data.bills.clear();
+        }
       }
       // Review hook: ?hero=over|left draws the Home hero for a design check.
       if (reviewHero.isNotEmpty) _store.loadHeroReview(reviewHero);
