@@ -273,18 +273,31 @@ class StaggerIn extends StatefulWidget {
 
 class _StaggerInState extends State<StaggerIn>
     with SingleTickerProviderStateMixin {
+  late final int _index = widget.index.clamp(0, 8);
+  late final Duration _delay = Duration(milliseconds: 26 * _index);
+  late final Duration _total = _delay + const Duration(milliseconds: 220);
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: _total,
+  );
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _c,
+    // The delay is part of the same timeline rather than a timer of its own: a
+    // timer left running is a frame the test never settles and, in the app, a
+    // callback that can land after the row is gone.
+    curve: Interval(
+      _total.inMilliseconds == 0
+          ? 0
+          : _delay.inMilliseconds / _total.inMilliseconds,
+      1,
+      curve: Curves.easeOutCubic,
+    ),
   );
 
   @override
   void initState() {
     super.initState();
-    final int i = widget.index.clamp(0, 8);
-    Future<void>.delayed(Duration(milliseconds: 26 * i), () {
-      if (mounted) _c.forward();
-    });
+    _c.forward();
   }
 
   @override
@@ -296,11 +309,15 @@ class _StaggerInState extends State<StaggerIn>
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _c,
+      animation: _t,
       builder: (BuildContext context, Widget? kid) {
-        final double t = Curves.easeOutCubic.transform(_c.value);
+        final double t = _t.value;
         return Opacity(
           opacity: t,
+          // A block that is still fading in is still there: a screen reader
+          // must be able to read the whole screen the moment it opens, not
+          // wait out the animation.
+          alwaysIncludeSemantics: true,
           child: Transform.translate(
             offset: Offset(0, 8 * (1 - t)),
             child: kid,

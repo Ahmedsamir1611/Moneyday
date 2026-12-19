@@ -588,10 +588,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
       await showEntryPage(context, store: widget.store, entry: entry);
       if (mounted) setState(() {});
     } else if (pick == 'delete') {
+      // The same exit the multi-delete already draws: the row stays on screen
+      // for one short beat, fading and collapsing, while the delete is written.
+      // A row that vanishes between two frames reads as a glitch, and it also
+      // hides what was removed.
+      setState(() => _gone[entry.id] = entry);
       final String? error = await widget.store.deleteEntryEverywhere(entry.id);
       if (!mounted) return;
       setState(() {});
       widget.store.showToast(error ?? t.deletedToast);
+      _releaseGone(<String>[entry.id]);
     } else if (pick == 'select') {
       setState(() => _selected.add(entry.id));
     }

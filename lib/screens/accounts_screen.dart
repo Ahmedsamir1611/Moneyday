@@ -318,7 +318,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         _openAccount(a);
                       },
                     ),
-                    onLongPress: () => _openAccount(a),
+                    onLongPress: () {
+                      // The press lands before the sheet does: the phone says
+                      // so, so the finger knows the long press was heard.
+                      HapticFeedback.mediumImpact();
+                      _openAccount(a);
+                    },
                   ),
               ],
             ),

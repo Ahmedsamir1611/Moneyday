@@ -253,7 +253,7 @@ class HomeScreenB extends StatelessWidget {
       // to scroll clear of the button as well as of the dock. 212 cleared the
       // dock and left the last row of the accounts block behind the button.
       padding: EdgeInsets.only(bottom: Space.cardGap + bottomInset(context)),
-      children: <Widget>[
+      children: staggerList(<Widget>[
         TopBar(
           title: t.home,
           // The demo note is on whenever the ledger in front of him is the
@@ -443,8 +443,8 @@ class HomeScreenB extends StatelessWidget {
             // cycle is - sits below in small warning text, not in the big number:
             // a large negative under "left over" told him nothing he could act on.
             // In another month the figure is still today's balance, so the card
-          // says so instead of implying it belongs to the month on screen.
-          label: onCurrentCycle ? t.balance : t.currentBalance,
+            // says so instead of implying it belongs to the month on screen.
+            label: onCurrentCycle ? t.balance : t.currentBalance,
             value: formatMoney(d.totalBalance),
             valueNumber: d.totalBalance,
             // The code of the currency the figure is in, not the one chosen for
@@ -715,52 +715,52 @@ class HomeScreenB extends StatelessWidget {
             ),
           ),
         if (onCurrentCycle)
-        CanvasSection(
-          label: t.comingUp,
-          trailing: t.bills,
-          onTrailing: () => onSelectTab(3),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              DayStrip(
-                key: const ValueKey<String>('bills-day-strip'),
-                days: strip,
-                dueDays: dueDays,
-                today: todayKey,
-                ar: ar,
-              ),
-              if (upcoming.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FadeIn(
-                    child: Text(
-                      t.nothingDue,
-                      style: MoneyText.base(
-                        p,
-                        size: 12.5,
-                        color: p.ink3,
-                        height: 1.45,
-                        tracking: 0,
+          CanvasSection(
+            label: t.comingUp,
+            trailing: t.bills,
+            onTrailing: () => onSelectTab(3),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                DayStrip(
+                  key: const ValueKey<String>('bills-day-strip'),
+                  days: strip,
+                  dueDays: dueDays,
+                  today: todayKey,
+                  ar: ar,
+                ),
+                if (upcoming.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: FadeIn(
+                      child: Text(
+                        t.nothingDue,
+                        style: MoneyText.base(
+                          p,
+                          size: 12.5,
+                          color: p.ink3,
+                          height: 1.45,
+                          tracking: 0,
+                        ),
                       ),
                     ),
-                  ),
-                )
-              else
-                for (int i = 0; i < math.min(3, upcoming.length); i++)
-                  _BillRow(
-                    bill: upcoming[i],
-                    due: upcoming[i].nextDue(todayKey),
-                    paid: upcoming[i].isPaidFor(
-                      upcoming[i].nextDue(todayKey).substring(0, 7),
+                  )
+                else
+                  for (int i = 0; i < math.min(3, upcoming.length); i++)
+                    _BillRow(
+                      bill: upcoming[i],
+                      due: upcoming[i].nextDue(todayKey),
+                      paid: upcoming[i].isPaidFor(
+                        upcoming[i].nextDue(todayKey).substring(0, 7),
+                      ),
+                      todayKey: todayKey,
+                      ar: ar,
+                      t: t,
+                      p: p,
                     ),
-                    todayKey: todayKey,
-                    ar: ar,
-                    t: t,
-                    p: p,
-                  ),
-            ],
+              ],
+            ),
           ),
-        ),
         CanvasSection(
           label: t.budgetTitle,
           child: Column(
@@ -854,7 +854,7 @@ class HomeScreenB extends StatelessWidget {
               ofLabel: t.ofLabel,
             ),
           ),
-      ],
+      ]),
     );
   }
 }
@@ -1520,7 +1520,10 @@ class _BalancesBlockState extends State<_BalancesBlock>
                             const SizedBox(height: 1),
                             Text(
                               chosen == null
-                                  ? currencyLabel(widget.d.moneyCurrency, widget.ar)
+                                  ? currencyLabel(
+                                      widget.d.moneyCurrency,
+                                      widget.ar,
+                                    )
                                   : '${currencyLabel(widget.d.moneyCurrency, widget.ar)} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
                               style: MoneyText.base(
                                 p,
