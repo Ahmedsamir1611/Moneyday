@@ -190,8 +190,17 @@ class Session {
 
   /// Settings are columns: send only what changed. Two devices editing different
   /// settings never meet, and there is no whole-document write to get wrong.
-  Future<void> saveSettings(Row changed) async {
-    if (changed.isEmpty) return;
-    await client.from('profiles').update(changed).eq('id', userId);
+  Future<Row> saveSettings(Row changed) async {
+    if (changed.isEmpty) return <String, dynamic>{};
+    // The row comes back so the caller can see what the database actually kept.
+    // A trigger, a default or a cast can turn a write into something else, and
+    // an update that reports success while the column stayed empty is how a
+    // phone number looked saved and was not.
+    final List<Map<String, dynamic>> written = await client
+        .from('profiles')
+        .update(changed)
+        .eq('id', userId)
+        .select();
+    return written.isEmpty ? <String, dynamic>{} : Row.from(written.first);
   }
 }

@@ -1690,6 +1690,17 @@ class MoneyStore extends ChangeNotifier {
       saveFailed = true;
     }
     notifyListeners();
+    if (databaseMode) {
+      // A save on the account is a write to the account, here and now: the
+      // profile's columns, then a picture whose row has an id at last, then the
+      // rows themselves. The caller waits for the answer, so a screen never
+      // says "saved" before the account has it, and a write that is still on
+      // its way is not left in a queue that a closed app takes with it.
+      await _pushProfile();
+      if (_picturesInFlight == null) await _sendLocalPictures();
+      await _syncEngine();
+      return;
+    }
     _schedulePush();
   }
 
@@ -1733,7 +1744,6 @@ class MoneyStore extends ChangeNotifier {
     }
     syncNotice = '';
     await _syncEngine();
-    _armRetry();
     notifyListeners();
   }
 
@@ -1800,32 +1810,7 @@ class MoneyStore extends ChangeNotifier {
   Future<bool> pushNow() async {
     if (!databaseMode || engine == null || usingDemoData) return true;
     await _syncEngine();
-    _armRetry();
-    return lastSyncError.isEmpty && pendingWrites == 0;
-  }
-
-  Timer? _retry;
-
-  /// While anything is waiting, try again on a slow beat: a phone that lost
-  /// signal at the moment of the save should not need him to remember to do
-  /// anything for the write to land.
-  void _armRetry() {
-    if (!databaseMode || usingDemoData || engine == null) return;
-    final int waiting = pendingWrites + refusedWrites;
-    if (waiting == 0) {
-      _retry?.cancel();
-      _retry = null;
-      return;
-    }
-    _retry ??= Timer.periodic(const Duration(seconds: 30), (Timer t) async {
-      if (pendingWrites + refusedWrites == 0) {
-        t.cancel();
-        _retry = null;
-        return;
-      }
-      await _syncEngine();
-      notifyListeners();
-    });
+    return lastSyncError.isEmpty;
   }
 
   /// His name and phone, as typed here. Read back at launch and after every
@@ -2538,13 +2523,10 @@ class MoneyStore extends ChangeNotifier {
       // the account holds is the one place a lost phone costs him a row. The
       // timer that follows only catches a change that arrived while the first
       // write was still in flight.
-      unawaited(
-        _syncEngine().then((_) => _armRetry()).whenComplete(notifyListeners),
-      );
+      unawaited(_syncEngine().whenComplete(notifyListeners));
       _pushTimer?.cancel();
       _pushTimer = Timer(const Duration(seconds: 2), () async {
         await _syncEngine();
-        _armRetry();
         notifyListeners();
       });
       return;
@@ -2565,24 +2547,21 @@ class MoneyStore extends ChangeNotifier {
     final SyncEngine? running = engine;
     if (running == null || !databaseMode) return;
     final SyncReport report = await running.sync();
-    // The state is decided here and nowhere else: a write that landed clears
-    // it, a sync that could not reach the account sets it, and the screens only
-    // read it. Two places deciding is how he saw "not on the server" and
-    // "synced" within a minute of each other.
     offline = report.offline;
-    lastSyncError = report.error.isEmpty ? '' : report.error;
-    // What the server said about a single row, said once: the same refusal
-    // arriving again on the next attempt is not news.
-    final List<Notice> notices = running.takeNotices();
-    if (notices.isNotEmpty) {
-      final String refused = <String>{
-        for (final Notice n in notices)
-          if (n.kind == 'parked') n.detail,
-      }.join(' · ');
-      if (refused.isNotEmpty && refused != syncNotice) {
-        syncNotice = refused;
-        showToast(syncNotice);
-      }
+    // What the server said about a single row is as much a failure as a sync
+    // that could not run: a row it refused is a row that is not saved, and the
+    // screen that asked has to hear it in the server's own words.
+    final String refused = <String>{
+      for (final Notice n in running.takeNotices())
+        if (n.kind == 'parked') n.detail,
+    }.join(' · ');
+    final String said = report.error.isNotEmpty ? report.error : refused;
+    lastSyncError = said;
+    // Said once: the same failure arriving again on the next attempt is not
+    // news, and a message per attempt is how the screen contradicted itself.
+    if (said.isNotEmpty && said != syncNotice) {
+      syncNotice = said;
+      showToast(said);
     }
     notifyListeners();
   }
@@ -3077,8 +3056,9 @@ class MoneyStore extends ChangeNotifier {
       if (period.isNotEmpty) data.month = period;
     }
     notifyListeners();
+    lastSyncError = '';
     await persist();
-    return true;
+    return lastSyncError.isEmpty;
   }
 
   /// A new id for an entry.

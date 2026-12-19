@@ -67,6 +67,8 @@ void main() {
     MoneyStore.saveProfileOverride = null;
   });
 
+  group('every profile column on its own', _columnRoundTrips);
+
   test('signing in brings his names, his phone and his picture back', () async {
     final MoneyStore s = await _phone();
     s.databaseMode = true;
@@ -258,28 +260,33 @@ void main() {
     }
   });
 
-  test('a picture that never reached the account is sent on the next save', () async {
-    final MoneyStore s = await _phone();
-    s.databaseMode = true;
-    MoneyStore.readProfileOverride = () async => _row();
-    await s.pullProfile();
-    final List<Row> sent = <Row>[];
-    MoneyStore.saveProfileOverride = (Row patch) async => sent.add(patch);
-    readPictureForTests = (String key) async =>
-        Uint8List.fromList(<int>[1, 2, 3]);
-    uploadAvatarOverride = (Uint8List bytes) async => 'user-1/avatar.jpg';
+  test(
+    'a picture that never reached the account is sent on the next save',
+    () async {
+      final MoneyStore s = await _phone();
+      s.databaseMode = true;
+      MoneyStore.readProfileOverride = () async => _row();
+      await s.pullProfile();
+      final List<Row> sent = <Row>[];
+      MoneyStore.saveProfileOverride = (Row patch) async => sent.add(patch);
+      readPictureForTests = (String key) async =>
+          Uint8List.fromList(<int>[1, 2, 3]);
+      // The first upload cannot reach the storage.
+      uploadAvatarOverride = (Uint8List bytes) async =>
+          throw StateError('storage is away');
 
-    // The picker stored the picture and the upload failed: the phone keeps the
-    // picture, and the account's column is still empty.
-    await s.setAvatar('pLOCALKEY');
-    expect(s.data.settings.avatar, '');
-    await s.pushProfileNow();
+      await s.setAvatar('pLOCALKEY');
+      expect(s.data.settings.avatar, '', reason: 'nothing reached the account');
 
-    expect(s.data.settings.avatar, 'user-1/avatar.jpg');
-    expect(sent.last['avatar_path'], 'user-1/avatar.jpg');
-    readPictureForTests = null;
-    uploadAvatarOverride = null;
-  });
+      // The next save finds the bytes on the phone and sends them.
+      uploadAvatarOverride = (Uint8List bytes) async => 'user-1/avatar.jpg';
+      await s.pushProfileNow();
+      expect(s.data.settings.avatar, 'user-1/avatar.jpg');
+      readPictureForTests = null;
+      uploadAvatarOverride = null;
+      MoneyStore.saveProfileOverride = null;
+    },
+  );
 
   test('a phone that never held the picture fetches it into memory', () async {
     clearPictureCache();
@@ -322,4 +329,98 @@ void main() {
       expect(s.data.settings.name, 'Ahmed');
     },
   );
+}
+
+/// Every column of the profile row, on its own: written when it changes, and
+/// read back when the app opens. The phone number was the one that came back
+/// empty, so each column is proved separately rather than as one blob.
+void _columnRoundTrips() {
+  for (final MapEntry<String, Object> c in <String, Object>{
+    'name': 'Ahmed Samir',
+    'nameEn': 'Ahmed Samir',
+    'phone': '01000000000',
+    'lang': 'ar',
+    'country': 'SA',
+    'cur': 'SAR',
+    'theme': 'light',
+    'accent': 'rose',
+    'monthStart': 25,
+  }.entries) {
+    test('${c.key} is written and comes back', () async {
+      final MoneyStore s = await _phone();
+      s.databaseMode = true;
+      final Row server = _row(name: 'Ahmed');
+      MoneyStore.readProfileOverride = () async => server;
+      await s.pullProfile();
+      final List<Row> sent = <Row>[];
+      MoneyStore.saveProfileOverride = (Row patch) async {
+        sent.add(patch);
+        // What a database does with the write: the row now holds it.
+        server.addAll(patch);
+      };
+
+      switch (c.key) {
+        case 'name':
+          await s.setProfile(name: 'Ahmed Samir');
+        case 'nameEn':
+          await s.setProfile(nameEn: 'Ahmed Samir');
+        case 'phone':
+          await s.setProfile(phone: '01000000000');
+        case 'lang':
+          await s.setLang('ar');
+        case 'country':
+          await s.setCountry('SA', currency: 'EGP');
+        case 'cur':
+          await s.setCurrency('SAR');
+        case 'theme':
+          await s.setTheme('light');
+        case 'accent':
+          await s.setAccent('rose');
+        case 'monthStart':
+          await s.setMonthStart(25);
+      }
+      await s.pushProfileNow();
+      expect(sent, isNotEmpty, reason: '${c.key} went to the account');
+      expect(
+        sent.last.containsKey(
+          <String, String>{
+            'name': 'display_name',
+            'nameEn': 'name_en',
+            'phone': 'phone',
+            'lang': 'lang',
+            'country': 'country',
+            'cur': 'currency',
+            'theme': 'theme',
+            'accent': 'accent',
+            'monthStart': 'month_start',
+          }[c.key],
+        ),
+        isTrue,
+        reason: '${c.key} is written to its own column',
+      );
+
+      // A relaunch: a new store, nothing on the phone, the row is the truth.
+      final MoneyStore again = MoneyStore();
+      await again.load();
+      again.databaseMode = true;
+      await again.pullProfile();
+      // The account payload carries no names and no phone - they are the
+      // row's own columns - so they are read from the settings, not the payload.
+      final dynamic st = again.data.settings;
+      final String back = <String, String>{
+        'name': st.name,
+        'nameEn': st.nameEn,
+        'phone': st.phone,
+        'lang': st.lang,
+        'country': st.country,
+        'cur': st.currency,
+        'theme': st.theme,
+        'accent': st.accent,
+        'monthStart': '${st.monthStart}',
+      }[c.key]!;
+      expect(back, '${c.value}');
+      MoneyStore.readProfileOverride = null;
+      MoneyStore.saveProfileOverride = null;
+    });
+  }
 }

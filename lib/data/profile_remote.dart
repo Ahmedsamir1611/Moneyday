@@ -12,6 +12,7 @@ library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'coerce.dart' as coerce;
 import 'ledger.dart';
 import 'remote.dart';
 import 'supabase.dart';
@@ -29,6 +30,26 @@ Future<Row?> readAccountProfile() async {
   }
 }
 
+/// A column's name in words a screen can print.
+String kProfileFieldOf(String column) {
+  switch (column) {
+    case 'display_name':
+      return 'your name';
+    case 'name_en':
+      return 'your name in English';
+    case 'phone':
+      return 'your phone';
+    case 'avatar_path':
+      return 'your picture';
+    case 'month_start':
+      return 'the month start';
+    case 'automation_config':
+      return 'the automation rules';
+    default:
+      return column.replaceAll('_', ' ');
+  }
+}
+
 /// Writes the columns that changed, and only those: a phone that changed the
 /// theme cannot overwrite the name a second device just set.
 ///
@@ -40,7 +61,23 @@ Future<void> saveAccountProfile(Row patch) async {
     throw RemoteUnavailable('No account is signed in.');
   }
   try {
-    await account.Session(Supabase.instance.client).saveSettings(patch);
+    final Row kept = await account.Session(Supabase.instance.client)
+        .saveSettings(patch);
+    // What came back is compared with what was sent. A column the database did
+    // not keep - overwritten by a trigger, cast away, silently dropped - is
+    // reported here rather than discovered on the next launch, when the value
+    // is simply gone.
+    final List<String> dropped = <String>[
+      for (final MapEntry<String, dynamic> e in patch.entries)
+        if (coerce.text(kept[e.key]).trim() != coerce.text(e.value).trim())
+          e.key,
+    ];
+    if (kept.isNotEmpty && dropped.isNotEmpty) {
+      throw RemoteRejected(
+        'not-kept',
+        'The account did not keep ${dropped.map(kProfileFieldOf).join(', ')}.',
+      );
+    }
   } on PostgrestException catch (e) {
     switch (e.code) {
       case '42501':
@@ -57,6 +94,12 @@ Future<void> saveAccountProfile(Row patch) async {
         throw RemoteRejected('23502', 'A required field is missing.');
       case '23514':
         throw RemoteRejected('23514', 'That change is not a valid value.');
+      case '23505':
+        throw RemoteRejected('23505', 'Another account already holds that.');
+      case '22001':
+        throw RemoteRejected('22001', 'That value is too long for the column.');
+      case '22P02':
+        throw RemoteRejected('22P02', 'That value does not fit the column.');
       default:
         throw RemoteUnavailable(e.message);
     }
