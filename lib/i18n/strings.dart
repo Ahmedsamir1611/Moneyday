@@ -1710,8 +1710,10 @@ class MoneyStrings {
   String get orLabel => ar ? 'أو' : 'or';
   String get guestEnter => ar ? 'كمل كضيف' : 'Continue as guest';
   String get guestEnterBody => ar
-      ? 'من غير حساب. مفيش حاجة بتتبعت للسيرفر، وكل اللي بتدخله بيفضل على التليفون ده.'
-      : 'No account. Nothing is sent to the server, and everything you enter stays on this phone.';
+      ? 'من غير حساب. مفيش حاجة بتتبعت للسيرفر، وكل اللي بتدخله بيفضل على التليفون ده. '
+            'والصور كمان بتتحفظ على التليفون بس ومش بتتزامن — عايزها على السيرفر؟ اعمل حساب.'
+      : 'No account. Nothing is sent to the server, and everything you enter stays on this phone. '
+            'Pictures are kept on this phone only and are not synced - an account keeps them on the server.';
   String get guestBadge =>
       ar ? 'ضيف · الجهاز ده بس' : 'Guest · this phone only';
   String get guestChoiceTitle =>
