@@ -13,6 +13,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'format.dart';
 import 'models.dart';
 
 /// Navy, the app's own ink, and the accent the screens use for money.
@@ -113,9 +114,9 @@ Future<Uint8List> reportPdf(MoneyData d, {bool ar = false}) async {
           pw.Text(
             ar
                 ? '${d.settings.name.isEmpty ? '' : '${d.settings.name} · '}'
-                    '${entries.length} حركة · ${d.moneyCurrency}'
+                    '${entries.length} حركة · ${currencyLabel(d.moneyCurrency, true)}'
                 : '${d.settings.name.isEmpty ? '' : '${d.settings.name} · '}'
-                    '${entries.length} entries · ${d.moneyCurrency}',
+                    '${entries.length} entries · ${currencyLabel(d.moneyCurrency, false)}',
             style: pw.TextStyle(font: f.of(ar), fontFallback: <pw.Font>[f.of(!ar)], fontSize: 10.5, color: _ink2),
           ),
           pw.SizedBox(height: 14),
@@ -351,8 +352,9 @@ Future<Uint8List> reportPdf(MoneyData d, {bool ar = false}) async {
         pw.Row(children: <pw.Widget>[
           _th(f, ar, ar ? 'الحساب' : 'Account', flex: 3),
           _th(f, ar, ar ? 'النوع' : 'Kind', flex: 2),
-          _th(f, ar, ar ? 'العملة' : 'Currency', width: 60),
-          _th(f, ar, ar ? 'الرصيد' : 'Balance', width: 90, end: true),
+          _th(f, ar, ar ? 'العملة' : 'Currency', width: 52),
+          _th(f, ar, ar ? 'الرصيد' : 'Balance', width: 80, end: true),
+          _th(f, ar, ar ? 'حد الكريدت' : 'Credit limit', width: 80, end: true),
         ]),
         pw.Container(height: 1, color: _ring),
         for (final Account a in d.accounts)
@@ -364,14 +366,22 @@ Future<Uint8List> reportPdf(MoneyData d, {bool ar = false}) async {
             child: pw.Row(children: <pw.Widget>[
               _td(f, ar, a.name, flex: 3),
               _td(f, ar, _kind(a.kind, ar), flex: 2),
-              _td(f, ar, d.currencyOfAccount(a.id), width: 60),
+              _td(f, ar, currencyLabel(d.currencyOfAccount(a.id), ar), width: 52),
+              // A card has no balance to show: its figure is the limit, and the
+              // debt lives on the account's own page. The two columns stay
+              // separate so nothing is read as the other.
               _td(
                 f,
                 ar,
-                a.kind == 'card'
-                    ? '${_money(a.limit)} ${ar ? 'حد' : 'limit'}'
-                    : _money(d.balanceOfAccount(a) ?? 0),
-                width: 90,
+                a.kind == 'card' ? '—' : _money(d.balanceOfAccount(a) ?? 0),
+                width: 80,
+                end: true,
+              ),
+              _td(
+                f,
+                ar,
+                a.kind == 'card' ? _money(a.limit) : '—',
+                width: 80,
                 end: true,
               ),
             ]),
