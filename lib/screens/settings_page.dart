@@ -671,6 +671,14 @@ class _SettingsPageState extends State<_SettingsPage>
     );
   }
 
+  /// When the copy was made, as a date he reads: day, month, time.
+  String _copyWhen(DateTime? at) {
+    if (at == null) return '';
+    final String hh = at.hour.toString().padLeft(2, '0');
+    final String mm = at.minute.toString().padLeft(2, '0');
+    return '${at.day}/${at.month}/${at.year} $hh:$mm';
+  }
+
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
     final bool ar = t.ar;
     // The page was one merged node: a screen reader read the whole of Settings
@@ -794,6 +802,74 @@ class _SettingsPageState extends State<_SettingsPage>
               ),
             ),
           ],
+          const SizedBox(height: 22),
+          Text(t.legacyCopyTitle.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: p.surface2,
+              borderRadius: BorderRadius.circular(Radii.control),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  widget.store.legacyExportPath.isEmpty
+                      ? t.legacyCopyNone
+                      : t.legacyCopyBody(
+                          _copyWhen(widget.store.legacyExportAt),
+                        ),
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.ink2,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    if (widget.store.legacyExportPath.isEmpty)
+                      Expanded(
+                        child: _dialogButton(p, t.legacyCopyMake, () async {
+                          final String path =
+                              await widget.store.exportLegacyDocument();
+                          if (!mounted) return;
+                          if (path.isEmpty) {
+                            widget.store.showToast(t.legacyCopyFailed);
+                            setState(() {});
+                            return;
+                          }
+                          setState(() {});
+                          final String outcome = await shareCsv(path);
+                          if (outcome != 'shared' && mounted) {
+                            widget.store.showToast(t.legacyCopyMade);
+                          }
+                        }, solid: true),
+                      )
+                    else
+                      Expanded(
+                        child: _dialogButton(p, t.legacyCopyShare, () async {
+                          final String outcome =
+                              await shareCsv(widget.store.legacyExportPath);
+                          if (!mounted) return;
+                          if (outcome != 'shared') {
+                            widget.store.showToast(
+                              outcome == 'dismissed'
+                                  ? t.csvNotShared
+                                  : t.csvUnavailable,
+                            );
+                          }
+                        }, solid: true),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 22),
           Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),

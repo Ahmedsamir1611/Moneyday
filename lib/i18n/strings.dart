@@ -892,6 +892,27 @@ class MoneyStrings {
       ? '$sender · $count رسالة · مش مربوط ببنك'
       : '$sender · $count messages · not linked to a bank';
 
+  /// The copy of the old document, in Settings, with the way to send it again.
+  String get legacyCopyTitle => ar ? 'نسخة بياناتك القديمة' : 'Your old data';
+
+  String legacyCopyBody(String when) => ar
+      ? 'ملف فيه كل اللي كان في التطبيق قبل قاعدة البيانات الجديدة، اتعمل $when. التطبيق مش بيقراه، بس هو محفوظ على الموبايل وينفع تبعته لنفسك.'
+      : 'A file with everything the app held before the new database, made $when. The app no longer reads it, but it is kept on the phone and you can send it to yourself.';
+
+  String get legacyCopyNone => ar
+      ? 'لسه ما فيش نسخة. اعملها قبل ما تبدأ من جديد.'
+      : 'No copy yet. Make one before starting fresh.';
+
+  String get legacyCopyMake => ar ? 'اعمل نسخة' : 'Make a copy';
+
+  String get legacyCopyShare => ar ? 'ابعت الملف' : 'Send the file';
+
+  String get legacyCopyMade => ar ? 'النسخة اتعملت.' : 'The copy is made.';
+
+  String get legacyCopyFailed => ar
+      ? 'النسخة ما اتعملتش. هنجرب تاني، وبياناتك زي ما هي.'
+      : 'The copy could not be made. We will try again, and your data is untouched.';
+
   String get autoSuggestedTitle => ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';
 
   String get autoSuggestedAdd => ar ? 'ضيفه' : 'Add';

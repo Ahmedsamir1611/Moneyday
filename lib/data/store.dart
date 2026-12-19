@@ -1043,6 +1043,11 @@ class MoneyStore extends ChangeNotifier {
   /// been written. It is never deleted by the app.
   String legacyExportPath = '';
 
+  /// When the copy was made, so the row in Settings can say it rather than
+  /// leaving him to guess from a file name.
+  DateTime? legacyExportAt;
+  static const String kLegacyExportAt = 'money-tracker.legacy-export-at.v1';
+
   /// Where a copy is written. A function so a test can prove the copy without a
   /// platform channel; on a phone it is the verified writer that reads back.
   Future<String> Function(String name, String content) backupSaver = saveBackup;
@@ -1092,8 +1097,10 @@ class MoneyStore extends ChangeNotifier {
     // same: nothing is retired on the strength of a copy nobody has read.
     if (path.isEmpty) return '';
     legacyExportPath = path;
+    legacyExportAt = DateTime.now();
     documentRetired = true;
     await prefs.setString(kLegacyExport, path);
+    await prefs.setString(kLegacyExportAt, legacyExportAt!.toIso8601String());
     await prefs.setBool(kDocumentRetired, true);
     notifyListeners();
     return path;
@@ -1111,6 +1118,7 @@ class MoneyStore extends ChangeNotifier {
       'bills': _decode(prefs.getString(kBills)),
     };
     legacyExportPath = prefs.getString(kLegacyExport) ?? '';
+    legacyExportAt = DateTime.tryParse(prefs.getString(kLegacyExportAt) ?? '');
     documentRetired = prefs.getBool(kDocumentRetired) ?? false;
     // Once the document is retired the seven keys are not read: they stay on
     // the device untouched, as the copy of what he had, and the cache plus the

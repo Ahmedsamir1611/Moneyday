@@ -36,6 +36,7 @@ void main() {
     final String path = await store.exportLegacyDocument();
     expect(path, isNotEmpty, reason: 'a copy that cannot be read back is no copy');
     expect(store.documentRetired, isTrue);
+    expect(store.legacyExportAt, isNotNull, reason: 'the row says when it was made');
     expect(store.legacyExportPath, path);
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
