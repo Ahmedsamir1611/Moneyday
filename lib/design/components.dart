@@ -2437,7 +2437,10 @@ class _LinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
     const double tickBand = 16;
-    const double top = 8;
+    // The highest point keeps a band of air above it: at 8 it sat against the
+    // chart's top edge and read as clipped rather than as the top of the
+    // scale.
+    const double top = 16;
     const double side = 6;
     final double chartH = size.height - tickBand;
     double maxV = 0;
