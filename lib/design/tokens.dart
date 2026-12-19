@@ -152,10 +152,18 @@ class Space {
   /// moves, so the clearance is for the state it is in when the list stops.
   static const double bottomClear = 162;
 
-  /// The band the dock and the add button own at the bottom of every screen:
-  /// the dock's 90 plus the button's 56 plus one gap. A scrolling screen keeps
-  /// its viewport above this, so no amount, link or row can end up under the
-  /// button at rest, whichever block happens to land there.
+  /// The pill's own height, and how far it floats off the bottom edge.
+  static const double dockPill = 60;
+  static const double dockLift = 16;
+
+  /// What a scrolling screen leaves under its last row so the row can come up
+  /// above the floating pill: the pill, its lift, and one gap. This is the end
+  /// of the scroll, not a band the screen stops at - the list runs on behind
+  /// the pill, and the page shows through around it.
+  static const double dockClear = 92;
+
+  /// Kept for the one screen with a button over the pill: the add button's 56
+  /// plus the room it floats in, so the last row can clear the button too.
   static const double dockBand = 154;
 }
 

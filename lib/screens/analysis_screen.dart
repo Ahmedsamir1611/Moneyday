@@ -333,7 +333,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.cardGap + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.dockClear + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.analysis,

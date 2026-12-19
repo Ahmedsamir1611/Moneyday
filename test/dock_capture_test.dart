@@ -121,14 +121,68 @@ Future<void> _shoot(
   // Home only ever shows totals, so a long page is the Activity list: rows
   // that run past the fold and under the pill. That is the case where content,
   // not empty page, sits behind the bar.
+  if (!long) {
+    // Bills with nothing due: the page is shorter than the screen, which is
+    // the case where a band behind the pill would show as an empty block.
+    await tester.tap(find.byIcon(Icons.calendar_month_rounded));
+    for (int i = 0; i < 14; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
   if (long) {
     await tester.tap(find.byIcon(Icons.receipt_long_rounded));
     for (int i = 0; i < 14; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+    // Mid-list, so rows cross the pill rather than stopping above it.
+    await tester.drag(find.byType(ListView), const Offset(0, -170));
+    for (int i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
   if (!_iconsLoaded) return;
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(file));
+}
+
+Future<void> _shootEnd(WidgetTester tester) async {
+  final MoneyStore store = await _store(long: true);
+  store.lightTheme = true;
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  tester.view.padding = const FakeViewPadding(bottom: 34);
+  tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Shell(
+        store: store,
+        palette: Palette.light,
+        strings: const MoneyStrings('en'),
+      ),
+    ),
+  );
+  for (int i = 0; i < 14; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  await tester.tap(find.byIcon(Icons.receipt_long_rounded));
+  for (int i = 0; i < 14; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  // All the way down: the last row has to come up clear of the pill.
+  for (int d = 0; d < 3; d++) {
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    for (int i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+  for (int i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  if (!_iconsLoaded) return;
+  await expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('goldens/dock_long_end_light.png'),
+  );
 }
 
 void main() {
@@ -160,6 +214,10 @@ void main() {
       light: true,
       file: 'goldens/dock_long_light.png',
     );
+  });
+
+  testWidgets('long page, end of the list', (WidgetTester tester) async {
+    await _shootEnd(tester);
   });
 
   testWidgets('long page, dark', (WidgetTester tester) async {

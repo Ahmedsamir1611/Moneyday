@@ -249,10 +249,10 @@ class HomeScreenB extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      // The add button floats above the dock, so the last block has to be able
-      // to scroll clear of the button as well as of the dock. 212 cleared the
-      // dock and left the last row of the accounts block behind the button.
-      padding: EdgeInsets.only(bottom: Space.cardGap + bottomInset(context)),
+      // The pill floats over this list, and the add button floats above the
+      // pill: the last block has to be able to come up clear of both, so the
+      // end of the scroll is the button's room, not a band the list stops at.
+      padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
       children: staggerList(<Widget>[
         TopBar(
           title: t.home,
