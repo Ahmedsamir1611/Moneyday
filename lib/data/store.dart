@@ -280,16 +280,27 @@ class MoneyStore extends ChangeNotifier {
     final String account = accountEmail.trim().toLowerCase();
     if (account.isEmpty) return null;
     final String owner = prefs.getString(kDocOwner) ?? '';
-    final String lastAddress = prefs.getString(kEmail) ?? '';
+    // The address the phone held before this sign-in, not the one it is being
+    // signed in with: persisting the identity overwrites the stored address,
+    // and comparing the new one with itself called every phone its own.
+    final String lastAddress = addressBeforeSignIn;
     // The document and the row cache both belong to the account that wrote
     // them. The cache is the one that showed a second account the first one's
     // money, so it is held to the same rule as the document.
     final List<String> keys = <String>[...allKeys, ...LocalCache.allKeys];
+    // Only rows count as something to protect. The cache's schema number and
+    // watermarks are on every phone that ever synced, including one holding
+    // nothing, and reading them as "another account's ledger" is what left a
+    // sign-in stuck: the cache was set aside, the store was marked unloaded,
+    // and nothing ever loaded it again.
+    final bool hasRows =
+        allKeys.any((String k) => prefs.get(k) != null) ||
+        LocalCache.hasRows(prefs);
     final OwnerVerdict verdict = ownerVerdict(
       stored: owner,
       lastAddress: lastAddress,
       account: account,
-      hasDocument: keys.any((String k) => prefs.get(k) != null),
+      hasDocument: hasRows,
     );
     if (verdict == OwnerVerdict.same) {
       // Its own document: stamp it with the owner it was matched by, so the
@@ -336,7 +347,10 @@ class MoneyStore extends ChangeNotifier {
     _profileNameEn = '';
     _profilePhone = '';
     await prefs.remove(kProfile);
-    loaded = false;
+    // The store is empty but it is open: the caller reads the (now empty)
+    // cache and syncs this account's rows. Leaving it unloaded held the app on
+    // the gate with no error, because nothing ever set it back.
+    loaded = true;
     demoPendingClear = false;
     demoCleared = false;
     serverRev = -1;
@@ -1151,6 +1165,9 @@ class MoneyStore extends ChangeNotifier {
     await applyCurrencyDefault();
     accountToken = prefs.getString(kToken) ?? '';
     accountEmail = prefs.getString(kEmail) ?? '';
+    // A launch opens the account the phone was last signed in with, so that is
+    // the address the guard compares against until a sign-in replaces it.
+    addressBeforeSignIn = accountEmail.trim().toLowerCase();
     accountVerified = prefs.getBool(kVerified) ?? false;
     serverRev = prefs.getInt(kRev) ?? -1;
     // A missing token is not a decision to sign out. The session and the
@@ -1835,6 +1852,22 @@ class MoneyStore extends ChangeNotifier {
   /// server is not spoken to in this mode, and a made-up token is how a request
   /// nobody wants gets sent.
   Future<void> enterDatabaseMode() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    // The address this phone was last signed in with has to be stamped before
+    // the new one overwrites it. Without that the guard compares the new
+    // address with itself, calls the phone its own, and a second account
+    // inherits the first one's ledger - which is the defect it exists for.
+    final String previous = (prefs.getString(kEmail) ?? '')
+        .trim()
+        .toLowerCase();
+    final String next = accountEmail.trim().toLowerCase();
+    addressBeforeSignIn = previous;
+    if (previous.isNotEmpty &&
+        next.isNotEmpty &&
+        previous != next &&
+        (prefs.getString(kDocOwner) ?? '').isEmpty) {
+      await prefs.setString(kDocOwner, previous);
+    }
     databaseMode = true;
     session = 'account';
     accountToken = '';
@@ -1875,7 +1908,15 @@ class MoneyStore extends ChangeNotifier {
     // shown as this account's and pushed up as its own. This is the call that
     // was missing: the rule was written and tested, and never wired in, which
     // is how two accounts on one phone showed the same data.
-    final String? refused = await scopeDocumentToAccount();
+    String? refused;
+    try {
+      refused = await scopeDocumentToAccount();
+    } catch (_) {
+      // The guard must never be the reason a sign-in cannot finish: a phone
+      // that cannot be read is opened as it is, and the next launch tries the
+      // guard again.
+      refused = null;
+    }
     if (refused != null) {
       lastSyncError = refused;
       return false;
@@ -1893,6 +1934,10 @@ class MoneyStore extends ChangeNotifier {
     if (report.error.isNotEmpty) lastSyncError = report.error;
     return true;
   }
+
+  /// The address this phone was signed in with before the sign-in that is
+  /// opening now. Read before the new one is persisted.
+  String addressBeforeSignIn = '';
 
   /// The row a screen-level change becomes, or null for a table this seam does
   /// not carry yet (categories, bills' paid months, budgets - each has its own

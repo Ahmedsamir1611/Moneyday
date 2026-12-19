@@ -45,6 +45,19 @@ class LocalCache {
 
   static String keyOf(String table) => 'moneyday.v2.$table';
 
+  /// True when the cache holds at least one row. The schema number and the
+  /// watermarks are not rows: a phone that once synced has both and may hold
+  /// nothing at all, and treating that as "another account's data" made the
+  /// sign-in set aside an empty cache and never finish opening.
+  static bool hasRows(SharedPreferences prefs) {
+    for (final String table in tables) {
+      final String? raw = prefs.getString(keyOf(table));
+      if (raw == null || raw.isEmpty || raw == '[]') continue;
+      return true;
+    }
+    return false;
+  }
+
   /// Every key this cache writes. Switching accounts uses it to set a phone's
   /// cache aside whole: the rows here belong to the account that pulled them,
   /// and a second account reading them is the defect this list exists for.
