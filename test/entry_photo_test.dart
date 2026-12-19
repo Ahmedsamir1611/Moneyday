@@ -36,9 +36,12 @@ void main() {
     expect(entryFromRow(row).pic, 'pic-abc123.jpg');
   });
 
-  test('a row with no picture stores null, not an empty string', () {
+  test('a row with no picture does not name the column at all', () {
+    // The column comes with a migration. Naming it before that migration is
+    // applied would make every save fail, so an entry without a picture leaves
+    // it out and saves on both sides of it.
     final Map<String, dynamic> row = entryRow(_entry());
-    expect(row['photo_key'], isNull);
+    expect(row.containsKey('photo_key'), isFalse);
     expect(entryFromRow(row).pic, '');
   });
 }

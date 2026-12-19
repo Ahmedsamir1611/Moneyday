@@ -45,7 +45,11 @@ Row entryRow(Entry e) => <String, dynamic>{
   'tags': e.tags,
   'bill_id': _orNull(e.billId),
   'source': _orNull(e.source),
-  'photo_key': _orNull(e.pic),
+  // Left out entirely when there is no picture, not written as null: the
+  // column arrives with a migration, and a build that names a column the
+  // database does not have yet cannot save a single entry. An entry with no
+  // picture therefore saves on both sides of that migration.
+  if (e.pic.isNotEmpty) 'photo_key': e.pic,
 };
 
 /// An entry read from the `entries` table.
