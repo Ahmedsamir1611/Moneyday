@@ -18,7 +18,7 @@ import 'api.dart';
 /// True once the app signs in to the account's database. Off while the path is
 /// unverified: a build whose only sign-in is a path nobody has walked is worse
 /// than a build on the old one.
-const bool kUseSupabaseAuth = false;
+const bool kUseSupabaseAuth = true;
 
 bool get supabaseAuthReady {
   if (!kUseSupabaseAuth) return false;
@@ -72,11 +72,20 @@ Future<SignInResult> supabaseSignIn(String email, String password) async {
 /// Create the account. The project sends its own confirmation mail; until the
 /// address is confirmed there is no session, which is why the result carries
 /// none and the screen asks for the code.
-Future<SignInResult> supabaseSignUp(String email, String password) async {
+Future<SignInResult> supabaseSignUp(
+  String email,
+  String password, {
+  String username = '',
+}) async {
   try {
     final AuthResponse answer = await Supabase.instance.client.auth.signUp(
       email: email.trim(),
       password: password,
+      // The name he typed travels as account data. The database's own record is
+      // the email; this is the label he chose for himself.
+      data: <String, dynamic>{
+        if (username.trim().isNotEmpty) 'username': username.trim(),
+      },
     );
     final Session? session = answer.session;
     return SignInResult(

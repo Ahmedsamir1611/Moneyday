@@ -907,6 +907,16 @@ class MoneyStrings {
 
   String get legacyCopyShare => ar ? 'ابعت الملف' : 'Send the file';
 
+  String get legacyCopyRestore => ar ? 'استرجع النسخة' : 'Restore the copy';
+
+  String legacyCopyRestored(int n) => ar
+      ? 'رجعت $n حركة من النسخة.'
+      : 'Brought back $n entries from the copy.';
+
+  String get legacyCopyRestoreFailed => ar
+      ? 'الملف ده مش نسخة من التطبيق. مفيش حاجة اتغيرت.'
+      : 'That file is not a copy from this app. Nothing changed.';
+
   String get legacyCopyMade => ar ? 'النسخة اتعملت.' : 'The copy is made.';
 
   String get legacyCopyFailed => ar

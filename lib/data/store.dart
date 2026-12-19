@@ -1078,6 +1078,70 @@ class MoneyStore extends ChangeNotifier {
     kBills,
   ];
 
+  /// Read a copy of the old document back in.
+  ///
+  /// The copy exists so "start empty" is not "lose everything": he can bring
+  /// his old ledger back from the file, either into the database through the
+  /// engine or into a guest device. Returns the number of entries read, or -1
+  /// when the text is not a document this app wrote.
+  Future<int> importLegacyDocument(String json) async {
+    Map<String, dynamic> doc;
+    try {
+      final dynamic decoded = jsonDecode(json);
+      if (decoded is! Map) return -1;
+      doc = <String, dynamic>{
+        for (final MapEntry<dynamic, dynamic> e in decoded.entries)
+          if ('${e.key}'.startsWith('money-tracker.') && e.value is String)
+            '${e.key}': e.value,
+      };
+    } catch (_) {
+      return -1;
+    }
+    if (doc.isEmpty) return -1;
+    final MoneyData read = fromPayload(<String, dynamic>{
+      'settings': _decode(doc[kSettings] as String?),
+      'entries': _decode(doc[kEntries] as String?),
+      'accounts': _decode(doc[kAccounts] as String?),
+      'categories': _decode(doc[kCategories] as String?),
+      'budgets': _decode(doc[kBudgets] as String?),
+      'goals': _decode(doc[kGoals] as String?),
+      'bills': _decode(doc[kBills] as String?),
+    });
+    if (read.entries.isEmpty && read.accounts.isEmpty) return -1;
+
+    if (databaseMode && engine != null) {
+      // Into the database, row by row, through the engine: the same path a
+      // normal save takes, so nothing arrives by a door the sync does not know.
+      final Map<String, List<Row>> rows = rowsOf(read);
+      for (final String table in <String>['accounts', 'categories', 'bills', 'entries', 'goals']) {
+        for (final Row row in rows[table] ?? const <Row>[]) {
+          if (engine!.ledger.byId(table, rowKey(table, row)) == null) {
+            engine!.insert(table, row);
+          }
+        }
+      }
+      for (final MapEntry<String, double> b in read.budgets.entries) {
+        engine!.upsert('budgets', budgetRow(b.key, b.value),
+            onConflict: 'category_id');
+      }
+      for (final Row row in rows['bill_periods'] ?? const <Row>[]) {
+        engine!.upsert('bill_periods', row, onConflict: 'bill_id,period');
+      }
+      await engine!.sync();
+      data = projectLedger(
+        engine!.ledger,
+        settings: read.settings,
+        month: data.month,
+      );
+    } else {
+      data = read;
+      data.month = data.month.isEmpty ? data.month : data.month;
+    }
+    await persist();
+    notifyListeners();
+    return read.entries.length;
+  }
+
   /// Copy the old document to a file he can keep, and stop reading it.
   ///
   /// Starting empty on the new database is his decision, but losing the old

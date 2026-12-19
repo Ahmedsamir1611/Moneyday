@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/auth_supabase.dart';
 import '../data/store.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
@@ -130,7 +131,9 @@ class _SignInPageState extends State<SignInPage> {
         });
         return;
       }
-      final SignInResult created = await _api.signUp(email, username, password);
+      final SignInResult created = supabaseAuthReady
+          ? await supabaseSignUp(email, password, username: username)
+          : await _api.signUp(email, username, password);
       if (!mounted) return;
       if (!created.ok) {
         setState(() {
@@ -157,7 +160,9 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
 
-    final SignInResult r = await _api.login(email, _password.text);
+    final SignInResult r = supabaseAuthReady
+        ? await supabaseSignIn(email, _password.text)
+        : await _api.login(email, _password.text);
     if (!mounted) return;
     if (!r.ok) {
       final String m = (r.message ?? '').toLowerCase();
@@ -193,7 +198,14 @@ class _SignInPageState extends State<SignInPage> {
     // Guest mode is a trial: what he typed is offered once, in memory, and the
     // read below replaces the store. Nothing is copied anywhere unless he says
     // yes to that one question afterwards.
-    final String? loadError = await widget.store.loadFromAccount();
+    // On the account's own database the document is not read at all: the
+    // session puts the store in database mode and the engine brings the rows.
+    final String? loadError = supabaseAuthReady
+        ? await widget.store
+              .enterDatabaseMode()
+              .then((_) => widget.store.connectAccount())
+              .then((bool ok) => ok ? null : t.accountLoadFailed)
+        : await widget.store.loadFromAccount();
     if (!mounted) return;
     if (loadError != null) {
       setState(() {

@@ -872,6 +872,25 @@ class _SettingsPageState extends State<_SettingsPage>
                           }
                         }, solid: true),
                       ),
+                      const SizedBox(width: 10),
+                      // The copy is only worth keeping if it can come back: this
+                      // reads the file the app itself wrote and puts it in.
+                      Expanded(
+                        child: _dialogButton(p, t.legacyCopyRestore, () async {
+                          final String text = await readBackup(
+                            widget.store.legacyExportPath,
+                          );
+                          final int n =
+                              await widget.store.importLegacyDocument(text);
+                          if (!mounted) return;
+                          widget.store.showToast(
+                            n < 0
+                                ? t.legacyCopyRestoreFailed
+                                : t.legacyCopyRestored(n),
+                          );
+                          setState(() {});
+                        }),
+                      ),
                   ],
                 ),
               ],
