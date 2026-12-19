@@ -93,6 +93,14 @@ String _clean(String s) {
 class VoiceInput {
   static final SpeechToText _speech = SpeechToText();
 
+  /// Stands in for the phone's recogniser when a test or a capture needs a
+  /// sentence without a microphone. App code never sets it.
+  static Future<VoiceResult> Function(
+    String locale,
+    void Function(String text) onPartial,
+  )?
+  testListener;
+
   /// Whether this phone can listen at all, asked the first time a screen needs
   /// it. False on web and on a phone with no recogniser installed.
   static Future<bool> available() async {
@@ -111,6 +119,9 @@ class VoiceInput {
     required String locale,
     void Function(String text)? onPartial,
   }) async {
+    final Future<VoiceResult> Function(String, void Function(String))? stand =
+        testListener;
+    if (stand != null) return stand(locale, onPartial ?? (String _) {});
     try {
       if (!_speech.isAvailable) {
         final bool ok = await _speech.initialize();

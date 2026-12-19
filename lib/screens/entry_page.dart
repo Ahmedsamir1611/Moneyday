@@ -25,6 +25,7 @@ Future<void> showEntryPage(
   required MoneyStore store,
   String type = 'out',
   Entry? entry,
+  DateTime? now,
 }) {
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
@@ -33,6 +34,7 @@ Future<void> showEntryPage(
         store: store,
         type: type,
         entry: entry,
+        now: now,
         p: scope.palette,
         t: scope.strings,
       ),
@@ -48,11 +50,17 @@ class EntryPage extends StatefulWidget {
     required this.p,
     required this.t,
     this.entry,
+    this.now,
   });
 
   final MoneyStore store;
   final String type;
   final Entry? entry;
+
+  /// The moment a new entry starts on. Left null by the app, which means now;
+  /// a capture passes a fixed one so the sheet it photographs is the same every
+  /// run.
+  final DateTime? now;
   final Palette p;
   final MoneyStrings t;
 
@@ -138,7 +146,7 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   DateTime _readWhen() {
-    final DateTime now = DateTime.now();
+    final DateTime now = widget.now ?? DateTime.now();
     int y = now.year;
     int m = now.month;
     int d = now.day;
@@ -910,7 +918,11 @@ class _EntryPageState extends State<EntryPage> {
                     // While the phone is listening the line shows the sentence
                     // as it arrives, so he can see it is hearing him rather
                     // than watching a spinner that says nothing.
-                    _listening || _heard.isNotEmpty ? _heard : sub,
+                    // The recogniser hands back Latin digits; the line he reads
+                    // follows the interface like every other figure.
+                    _listening || _heard.isNotEmpty
+                        ? localizeDigits(_heard)
+                        : sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(

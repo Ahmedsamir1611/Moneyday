@@ -38,9 +38,9 @@ Future<void> _loadFonts() async {
     _iconsLoaded = true;
     final FontLoader loader = FontLoader('MaterialIcons')
       ..addFont(
-        File(icons).readAsBytes().then(
-          (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
-        ),
+        File(icons)
+            .readAsBytes()
+            .then((List<int> b) => ByteData.view(Uint8List.fromList(b).buffer)),
       );
     await loader.load();
   }
@@ -61,9 +61,7 @@ Future<MoneyStore> _store() async {
   s.data = MoneyData(
     settings: Settings(lang: 'ar'),
     accounts: <Account>[Account(id: 'a1', name: 'Cash', opening: 100)],
-    categories: <Category>[
-      Category(id: 'food', en: 'Food', ar: 'الأكل'),
-    ],
+    categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
     budgets: <String, double>{},
     goals: <Goal>[],
     bills: <Bill>[],
@@ -98,7 +96,11 @@ void main() {
           store: store,
           child: Builder(
             builder: (BuildContext c) => TextButton(
-              onPressed: () => showEntryPage(c, store: store),
+              onPressed: () => showEntryPage(
+                c,
+                store: store,
+                now: DateTime(2026, 12, 19, 14, 20),
+              ),
               child: const Text('open'),
             ),
           ),
@@ -117,13 +119,6 @@ void main() {
       await tester.tap(target);
       await _settle(tester);
     }
-    // ignore: avoid_print
-    print('PAD TEXTS: ' +
-        tester
-            .widgetList<Text>(find.byType(Text))
-            .map((Text t) => t.data ?? '')
-            .where((String s) => s.isNotEmpty)
-            .join(' | '));
     for (final String k in <String>['٥', '٠', '٠']) {
       final Finder key = find.text(k);
       expect(key, findsWidgets, reason: 'key $k is on the pad');
