@@ -383,6 +383,20 @@ class MoneyStrings {
   // The backup: one file the app made and reads back. It is not a spreadsheet
   // and the copy says so, because an import screen that looks like a CSV one is
   // how someone loads the wrong file.
+  // The reports: they leave and change nothing. The copy says so once, above
+  // them, rather than on each row.
+  String get reportsLabel => ar ? 'التقارير' : 'Reports';
+  String get reportsNote => ar
+      ? 'التقرير بيطلع ومش بيغيّر أي حاجة في حسابك.'
+      : 'A report goes out and changes nothing in your account.';
+  String get reportExcel => ar ? 'تقرير Excel' : 'Excel report';
+  String get reportExcelBody => ar
+      ? 'ملف واحد، ست شيتات: الحركات، الملخص، الحسابات، التصنيفات، الميزانيات، الفواتير.'
+      : 'One file, six sheets: transactions, summary, accounts, categories, budgets, bills.';
+  String get reportPdf => ar ? 'تقرير PDF' : 'PDF report';
+  String get reportPdfBody => ar
+      ? 'ثلاث صفحات: الملخص ووين راحت الفلوس، وبعدين الحركات والحسابات، وبعدين التصنيفات.'
+      : 'Three pages: the summary and where it went, then the entries and accounts, then the categories.';
   String get backupTitle => ar ? 'النسخة الاحتياطية' : 'Backup';
   String get backupBody => ar
       ? 'ملف واحد فيه كل حاجة: الحسابات بأرصدتها وحدودها، وكل الحركات، والتصنيفات والميزانيات والفواتير والأهداف والإعدادات. الاسترجاع بيرجّع الدفتر كله زي ما كان.'

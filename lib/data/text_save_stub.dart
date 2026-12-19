@@ -4,3 +4,6 @@
 const bool kTextSaveSupported = false;
 
 String downloadText(String filename, String content) => filename;
+
+/// No file system in this build.
+Future<String> saveBytes(String filename, List<int> bytes) async => '';

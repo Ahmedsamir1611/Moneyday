@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/backup_doc.dart';
+import '../data/report_excel.dart';
+import '../data/report_pdf.dart';
 import '../data/text_save.dart';
 import '../data/format.dart';
 import '../data/models.dart';
@@ -1021,6 +1023,36 @@ class _SettingsPageState extends State<_SettingsPage>
           // What a dismissed banner leaves behind: the same count, the same two
           // actions, so nothing sits on the phone without a way to move it.
           const SizedBox(height: 22),
+          // Reports first, and plainly: they leave the app and change nothing,
+          // so they sit as rows on the page rather than in a card.
+          Text(t.reportsLabel.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 6),
+          Text(
+            t.reportsNote,
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              color: p.ink3,
+              height: 1.4,
+              tracking: 0,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _reportRow(
+            p,
+            t.reportExcel,
+            t.reportExcelBody,
+            Icons.table_chart_outlined,
+            _exportExcel,
+          ),
+          _reportRow(
+            p,
+            t.reportPdf,
+            t.reportPdfBody,
+            Icons.picture_as_pdf_outlined,
+            _exportPdf,
+          ),
+          const SizedBox(height: 22),
           Text(t.dataLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
           Container(
@@ -1702,6 +1734,92 @@ class _SettingsPageState extends State<_SettingsPage>
         ),
       ),
     );
+  }
+
+  /// A report row: a name, one line of what it is, and the mark. Plain, because
+  /// nothing here changes anything.
+  Widget _reportRow(
+    Palette p,
+    String title,
+    String body,
+    IconData icon,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20, color: p.ink2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: MoneyText.base(
+                      p,
+                      size: 13.5,
+                      w: FontWeight.w600,
+                      height: 1.25,
+                      tracking: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    body,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink3,
+                      height: 1.35,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              MoneyScope.of(context).rtl
+                  ? Icons.chevron_left_rounded
+                  : Icons.chevron_right_rounded,
+              size: 18,
+              color: p.ink3,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The workbook for the period on screen, built from the app's own figures
+  /// and written as a real .xlsx.
+  Future<void> _exportExcel() async {
+    final String month = store.data.month;
+    final String filename = 'moneyday-report-$month.xlsx';
+    final List<int> bytes = reportWorkbook(
+      store.data,
+      ar: store.uiLang == 'ar',
+    );
+    final String path = await saveBytes(filename, bytes);
+    if (!mounted) return;
+    await _savedDialog(filename: filename, path: path);
+  }
+
+  /// The PDF for the period on screen, from the same figures.
+  Future<void> _exportPdf() async {
+    final String month = store.data.month;
+    final String filename = 'moneyday-report-$month.pdf';
+    final List<int> bytes = await reportPdf(
+      store.data,
+      ar: store.uiLang == 'ar',
+    );
+    final String path = await saveBytes(filename, bytes);
+    if (!mounted) return;
+    await _savedDialog(filename: filename, path: path);
   }
 
   String _size(MoneyData d) {

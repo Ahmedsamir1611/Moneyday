@@ -23,3 +23,14 @@ Future<String> saveText(String filename, String content) async {
 Future<String> shareText(String path) async => 'unavailable';
 
 Future<bool> openCsv(String path) async => false;
+
+/// The browser's own download, for bytes rather than text.
+Future<String> saveBytes(String filename, List<int> bytes) async {
+  final html.Blob blob = html.Blob(<Object>[bytes]);
+  final String url = html.Url.createObjectUrlFromBlob(blob);
+  html.AnchorElement(href: url)
+    ..download = filename
+    ..click();
+  html.Url.revokeObjectUrl(url);
+  return filename;
+}

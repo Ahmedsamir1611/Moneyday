@@ -24,6 +24,20 @@ Future<String> saveText(String filename, String content) async {
   }
 }
 
+/// Writes bytes - a workbook is not text - and returns the path, or empty when
+/// the write failed. Same rule as [saveText]: nothing is claimed until a path
+/// comes back.
+Future<String> saveBytes(String filename, List<int> bytes) async {
+  try {
+    final Directory dir = await getApplicationDocumentsDirectory();
+    final File file = File('${dir.path}/$filename');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  } catch (_) {
+    return '';
+  }
+}
+
 /// Hands the saved file to the share sheet. Returns 'shared' when a target
 /// took it, 'dismissed' when he closed the sheet without choosing.
 Future<String> shareText(String path) async {

@@ -162,7 +162,8 @@ _Sheet _categories(MoneyData d, bool ar) {
     ],
   ];
   for (final MapEntry<String, double> r in rowsData) {
-    rows.add(<_Cell>[_Cell.text(r.key), _Cell.number(r.value)]);
+    // ringRows hands back ids; the sheet prints the name he reads on screen.
+    rows.add(<_Cell>[_Cell.text(_categoryName(d, r.key, ar)), _Cell.number(r.value)]);
   }
   return _Sheet(ar ? 'التصنيفات' : 'Categories', rows);
 }
