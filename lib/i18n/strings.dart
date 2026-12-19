@@ -1560,6 +1560,17 @@ class MoneyStrings {
   String get transferType => ar ? 'تحويل' : 'Transfer';
   String get errDate => ar ? 'اختار التاريخ.' : 'Pick a date.';
   String get errAccount => ar ? 'اختار حساب الأول.' : 'Pick an account first.';
+
+  /// On a row whose write the server has not taken yet. It is not a warning
+  /// about his money, it is the truth about the save.
+  String get pendingSend =>
+      ar ? 'لسه ما وصلش للسيرفر' : 'not on the server yet';
+
+  /// The save itself failed. The row stays on the phone and the screen stays
+  /// open, so nothing reads as saved when it is not.
+  String get notSentYet => ar
+      ? 'اتحفظ على الموبايل بس السيرفر ما استقبلوش. جرّب تاني.'
+      : 'Saved on this phone only - the server has not taken it. Try again.';
   String get errSameAccount =>
       ar ? 'اختار حسابين مختلفين.' : 'Pick two different accounts.';
 

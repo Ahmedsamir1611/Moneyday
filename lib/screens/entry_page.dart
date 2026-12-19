@@ -80,6 +80,7 @@ class _EntryPageState extends State<EntryPage> {
 
   /// Listening for a spoken entry, and the sentence as it is being recognised.
   bool _listening = false;
+  bool _sending = false;
   String _heard = '';
 
   /// Set once he picks a category himself, which ends the suggestion here.
@@ -533,6 +534,20 @@ class _EntryPageState extends State<EntryPage> {
     final bool written = await widget.store.upsertEntry(entry);
     if (!written) return;
     await _rememberAccount(_accountId);
+    // The tick is the promise that it is saved. On the database that promise
+    // belongs to the server, so the screen waits for it: a write it refused
+    // keeps the page open and says so, and the row stays queued on the phone.
+    if (widget.store.databaseMode) {
+      setState(() => _sending = true);
+      final bool accepted = await widget.store.pushNow();
+      if (!mounted) return;
+      setState(() => _sending = false);
+      if (!accepted) {
+        setState(() => _error = widget.t.notSentYet);
+        widget.store.showToast(widget.t.notSentYet);
+        return;
+      }
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -945,11 +960,20 @@ class _EntryPageState extends State<EntryPage> {
                 color: kAccent,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
-                Icons.check_rounded,
-                size: 20,
-                color: Colors.white,
-              ),
+              child: _sending
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.check_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
             ),
           ),
         ],

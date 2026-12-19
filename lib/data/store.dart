@@ -1586,6 +1586,54 @@ class MoneyStore extends ChangeNotifier {
   Timer? _pushTimer;
   String lastSyncError = '';
 
+  /// Entries whose write is still in the outbox: on the phone, not yet taken by
+  /// the server. A row that reads as saved before this clears is a row the app
+  /// is lying about.
+  bool entryPending(String id) {
+    final Ledger? l = ledgerCache;
+    if (usingDemoData || l == null) return false;
+    return l.outbox
+        .any((SyncOp o) => !o.parked && o.table == 'entries' && o.rowId == id);
+  }
+
+  /// How many writes are waiting in all.
+  int get pendingWrites {
+    final Ledger? l = ledgerCache;
+    if (usingDemoData || l == null) return 0;
+    return l.outbox.where((SyncOp o) => !o.parked).length;
+  }
+
+  /// Push what is waiting, now, and say whether the server took it.
+  Future<bool> pushNow() async {
+    if (!databaseMode || engine == null || usingDemoData) return true;
+    await _syncEngine();
+    _armRetry();
+    return lastSyncError.isEmpty && pendingWrites == 0;
+  }
+
+  Timer? _retry;
+
+  /// While anything is waiting, try again on a slow beat: a phone that lost
+  /// signal at the moment of the save should not need him to remember to do
+  /// anything for the write to land.
+  void _armRetry() {
+    if (!databaseMode || usingDemoData || engine == null) return;
+    if (pendingWrites == 0) {
+      _retry?.cancel();
+      _retry = null;
+      return;
+    }
+    _retry ??= Timer.periodic(const Duration(seconds: 30), (Timer t) async {
+      if (pendingWrites == 0) {
+        t.cancel();
+        _retry = null;
+        return;
+      }
+      await _syncEngine();
+      notifyListeners();
+    });
+  }
+
   /// His name and phone, as typed here. Read back at launch and after every
   /// account read, so nothing the server returns can empty them.
   String _profileName = '';
@@ -1812,7 +1860,11 @@ class MoneyStore extends ChangeNotifier {
     if (databaseMode) {
       if (engine == null || usingDemoData) return;
       _pushTimer?.cancel();
-      _pushTimer = Timer(const Duration(seconds: 1), _syncEngine);
+      _pushTimer = Timer(const Duration(seconds: 1), () async {
+        await _syncEngine();
+        _armRetry();
+        notifyListeners();
+      });
       return;
     }
     // The old server's push needs its own token; a session without one is a

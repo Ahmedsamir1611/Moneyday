@@ -330,6 +330,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             byDay[day]![i].merchant,
                             entryAccountLine(d, byDay[day]![i], t),
                             byDay[day]![i].time,
+                            // A write the server has not taken says so on the
+                            // row itself, not only in a flag nobody draws.
+                            if (widget.store.entryPending(byDay[day]![i].id))
+                              t.pendingSend,
                           ].where((String s) => s.isNotEmpty).join(' · '),
                           // The unit, on every row: a display currency of USD
                           // with an EGP account left a bare 150 that could be
