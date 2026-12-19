@@ -18,6 +18,7 @@ import 'data/auto_notice.dart';
 import 'data/reminders.dart';
 import 'data/sms_inbox.dart';
 import 'data/store.dart';
+import 'data/csv_export.dart';
 import 'data/supabase.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
@@ -250,6 +251,14 @@ class _MoneydayAppState extends State<MoneydayApp>
       // what the screens are reading by now, so this is a background refresh
       // rather than a wait: nothing on a screen blocks on the network.
       if (hasSupabaseSession) {
+        // Starting empty is his decision; keeping a copy of what he had is not
+        // negotiable. The old document is copied, read back, and only then
+        // stops being read - and the share sheet opens once so the copy can
+        // leave the phone, not just sit in a folder he cannot reach.
+        if (!_store.documentRetired) {
+          final String path = await _store.exportLegacyDocument();
+          if (path.isNotEmpty) await shareCsv(path);
+        }
         _store.engineFactory = buildEngine;
         unawaited(_store.connectAccount());
       }

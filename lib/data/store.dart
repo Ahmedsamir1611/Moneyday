@@ -1037,6 +1037,68 @@ class MoneyStore extends ChangeNotifier {
 
   final MoneyApi api = MoneyApi();
 
+  // ------------------------------------------------- the old document, kept --
+
+  /// Where the copy of the old document went on this device, empty until it has
+  /// been written. It is never deleted by the app.
+  String legacyExportPath = '';
+
+  /// Where a copy is written. A function so a test can prove the copy without a
+  /// platform channel; on a phone it is the verified writer that reads back.
+  Future<String> Function(String name, String content) backupSaver = saveBackup;
+  static const String kLegacyExport = 'money-tracker.legacy-export.v1';
+
+  /// True once the app has stopped reading the old document. Set only after the
+  /// copy above has been written AND read back, so the switch can never leave
+  /// him with neither.
+  bool documentRetired = false;
+  static const String kDocumentRetired = 'money-tracker.document-retired.v1';
+
+  /// The seven keys the old build wrote, as one JSON document.
+  static const List<String> kLegacyKeys = <String>[
+    kSettings,
+    kEntries,
+    kAccounts,
+    kCategories,
+    kBudgets,
+    kGoals,
+    kBills,
+  ];
+
+  /// Copy the old document to a file he can keep, and stop reading it.
+  ///
+  /// Starting empty on the new database is his decision, but losing the old
+  /// data is not part of it. So the copy is written first, read back to prove it
+  /// is the same bytes, and only then is the document retired - and retired
+  /// means ignored, not deleted: the keys stay on the device exactly as they
+  /// were, so nothing is destroyed by this switch.
+  Future<String> exportLegacyDocument() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final Map<String, dynamic> doc = <String, dynamic>{};
+    for (final String key in kLegacyKeys) {
+      final String? value = prefs.getString(key);
+      if (value != null && value.isNotEmpty) doc[key] = value;
+    }
+    if (doc.isEmpty) return '';
+    final DateTime now = DateTime.now();
+    final String stamp =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}'
+        '-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
+    final String path = await backupSaver(
+      'moneyday-before-supabase-$stamp.json',
+      const JsonEncoder.withIndent('  ').convert(doc),
+    );
+    // An empty path means the copy was not written or did not read back the
+    // same: nothing is retired on the strength of a copy nobody has read.
+    if (path.isEmpty) return '';
+    legacyExportPath = path;
+    documentRetired = true;
+    await prefs.setString(kLegacyExport, path);
+    await prefs.setBool(kDocumentRetired, true);
+    notifyListeners();
+    return path;
+  }
+
   Future<void> load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final Map<String, dynamic> raw = <String, dynamic>{
@@ -1048,7 +1110,13 @@ class MoneyStore extends ChangeNotifier {
       'goals': _decode(prefs.getString(kGoals)),
       'bills': _decode(prefs.getString(kBills)),
     };
-    final bool any = raw.values.any((dynamic v) => v != null);
+    legacyExportPath = prefs.getString(kLegacyExport) ?? '';
+    documentRetired = prefs.getBool(kDocumentRetired) ?? false;
+    // Once the document is retired the seven keys are not read: they stay on
+    // the device untouched, as the copy of what he had, and the cache plus the
+    // database are the truth from here.
+    final bool any =
+        !documentRetired && raw.values.any((dynamic v) => v != null);
     if (any) {
       data = fromPayload(raw);
       if (migrateToTree(data)) await _persistCategories();
