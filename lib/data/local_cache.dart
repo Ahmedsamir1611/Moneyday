@@ -45,6 +45,17 @@ class LocalCache {
 
   static String keyOf(String table) => 'moneyday.v2.$table';
 
+  /// Every key this cache writes. Switching accounts uses it to set a phone's
+  /// cache aside whole: the rows here belong to the account that pulled them,
+  /// and a second account reading them is the defect this list exists for.
+  static List<String> get allKeys => <String>[
+    kSchema,
+    kUpgraded,
+    kWatermarks,
+    kOutbox,
+    for (final String table in tables) keyOf(table),
+  ];
+
   /// Read the cache into a ledger. A table that cannot be read is left empty:
   /// half a cache is worth more than none, and the pull will fill it.
   static Ledger load(SharedPreferences prefs) {

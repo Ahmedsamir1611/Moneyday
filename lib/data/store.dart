@@ -281,11 +281,15 @@ class MoneyStore extends ChangeNotifier {
     if (account.isEmpty) return null;
     final String owner = prefs.getString(kDocOwner) ?? '';
     final String lastAddress = prefs.getString(kEmail) ?? '';
+    // The document and the row cache both belong to the account that wrote
+    // them. The cache is the one that showed a second account the first one's
+    // money, so it is held to the same rule as the document.
+    final List<String> keys = <String>[...allKeys, ...LocalCache.allKeys];
     final OwnerVerdict verdict = ownerVerdict(
       stored: owner,
       lastAddress: lastAddress,
       account: account,
-      hasDocument: allKeys.any((String k) => prefs.getString(k) != null),
+      hasDocument: keys.any((String k) => prefs.get(k) != null),
     );
     if (verdict == OwnerVerdict.same) {
       // Its own document: stamp it with the owner it was matched by, so the
@@ -301,8 +305,8 @@ class MoneyStore extends ChangeNotifier {
     // Another account's document. Keep it whole, in its own key, and read it
     // back before anything is removed: a copy that cannot be read is not a copy.
     final Map<String, dynamic> held = <String, dynamic>{
-      for (final String key in allKeys)
-        if (prefs.getString(key) != null) key: prefs.getString(key),
+      for (final String key in keys)
+        if (prefs.get(key) != null) key: prefs.get(key),
     };
     final String from = (owner.isEmpty ? lastAddress : owner).toLowerCase();
     final String stamp = DateTime.now()
@@ -322,9 +326,10 @@ class MoneyStore extends ChangeNotifier {
       // A file as well, when this build can write one: the key survives a
       // reinstall of the app's storage, the file survives the app.
       await saveBackup('account-$from-$stamp.json', heldJson);
-      for (final String key in allKeys) {
+      for (final String key in keys) {
         await prefs.remove(key);
       }
+      ledgerCache = null;
     }
     data = emptyData();
     _profileName = '';
@@ -1001,11 +1006,25 @@ class MoneyStore extends ChangeNotifier {
     // has never saved since. That way the old document cannot sit on screen
     // beside the database, and nothing has to be deleted to make it so.
     session = prefs.getString(kSession) ?? '';
-    final Ledger cached = LocalCache.load(prefs);
+    // Whose rows are on this phone. A session that is not the account the
+    // device document came from reads nothing until it is set aside, so a
+    // second account never sees the first one's ledger - not even for the
+    // frame before the sync runs.
+    final String signedIn = (prefs.getString(kEmail) ?? '').trim();
+    final bool foreign =
+        signedIn.isNotEmpty &&
+        ownerVerdict(
+              stored: prefs.getString(kDocOwner) ?? '',
+              lastAddress: '',
+              account: signedIn,
+            ) ==
+            OwnerVerdict.other;
+    final Ledger cached = foreign ? Ledger() : LocalCache.load(prefs);
     final bool hasCache =
         cached.visible('entries').isNotEmpty ||
         cached.visible('accounts').isNotEmpty;
     final bool any =
+        !foreign &&
         raw.values.any((dynamic v) => v != null) &&
         (session != 'account' || !hasCache);
     if (any) {
@@ -1842,6 +1861,16 @@ class MoneyStore extends ChangeNotifier {
   /// path rather than an error.
   Future<bool> connectAccount() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    // Before anything is read: a phone that holds another account's rows sets
+    // them aside. The sync merges into this ledger, so a leftover row would be
+    // shown as this account's and pushed up as its own. This is the call that
+    // was missing: the rule was written and tested, and never wired in, which
+    // is how two accounts on one phone showed the same data.
+    final String? refused = await scopeDocumentToAccount();
+    if (refused != null) {
+      lastSyncError = refused;
+      return false;
+    }
     final Ledger ledger = ledgerCache ?? LocalCache.load(prefs);
     ledgerCache = ledger;
     final SyncEngine? built = (engineFactory ?? (Ledger l) => null)(ledger);
