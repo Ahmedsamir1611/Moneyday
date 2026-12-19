@@ -1101,6 +1101,41 @@ class MoneyStrings {
       : 'This phone has no speech recognition for Arabic. Add it in Google settings, or type the entry.';
 
   /// Google sign-in, shown only in a build that has a client for it.
+  /// A copy of this account's ledger that the phone set aside when another
+  /// account opened on it. Only ever the signed-in account's own copies.
+  String get stashTitle => ar ? 'نسخة محفوظة' : 'A copy on this phone';
+
+  String get stashBody => ar
+      ? 'لما دخلت بحساب تاني على التليفون ده، بيانات الحساب ده اتحفظت هنا. تقدر ترجّعها.'
+      : 'When another account opened on this phone, this account\'s data was kept here. You can put it back.';
+
+  String stashContents(DateTime? at, int accounts, int entries, int pending) {
+    // The month by its name, like every other date here: a numeric date inside
+    // an Arabic sentence reorders itself and reads as neither date nor time.
+    final String when = at == null
+        ? ''
+        : '${at.day} ${(ar ? kMonthNamesAr : kMonthNames)[at.month - 1]} ${at.year}';
+    final String parts = ar
+        ? '$accounts حساب · $entries حركة'
+        : '$accounts account(s) · $entries movement(s)';
+    final String waits = pending == 0
+        ? ''
+        : (ar ? ' · $pending لسه ما وصلش للسيرفر' : ' · $pending not sent yet');
+    return localizeDigits(
+      when.isEmpty ? '$parts$waits' : '$when · $parts$waits',
+    );
+  }
+
+  String get stashRestoreGo => ar ? 'رجّعها' : 'Put it back';
+
+  String get stashRestored => ar
+      ? 'رجعت. اللي كان لسه ما وصلش بيدأ يطلع للسيرفر دلوقتي.'
+      : 'Restored. What had not been sent is going to the server now.';
+
+  String get stashRestoreFailed => ar
+      ? 'النسخة ما رجعتش. جرّب تاني.'
+      : 'The copy could not be put back. Try again.';
+
   String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
 
   String get googleFailed => ar

@@ -313,6 +313,16 @@ class MoneyStore extends ChangeNotifier {
       await prefs.setString(kDocOwner, account);
       return null;
     }
+    // Nothing is set aside while a write is still waiting to be sent. The
+    // outbox travels with the cache, so switching accounts with work in it
+    // would take a change that exists nowhere else and put it behind a key
+    // nobody reads. Better to refuse the switch and say why.
+    final String queued = prefs.getString(LocalCache.kOutbox) ?? '';
+    if (queued.isNotEmpty && queued != '[]') {
+      return uiLang == 'ar'
+          ? 'فيه تغييرات لسه ما وصلتش للسيرفر. لازم تترفع قبل ما تدخل بحساب تاني.'
+          : 'Some changes have not reached the server yet. They have to be sent before another account can open on this phone.';
+    }
     // Another account's document. Keep it whole, in its own key, and read it
     // back before anything is removed: a copy that cannot be read is not a copy.
     final Map<String, dynamic> held = <String, dynamic>{
@@ -1606,8 +1616,19 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signOut() async {
+  Future<String?> signOut() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    // A sign-out never takes unsent work with it. The outbox lives in the same
+    // device cache the next account sets aside, so signing out with a write
+    // still waiting is how a 500 EGP account disappeared: it was on the phone,
+    // not on the server, and the switch cleared the phone.
+    final Ledger? held = ledgerCache;
+    final int waiting = held?.outbox.length ?? 0;
+    if (waiting > 0) {
+      return uiLang == 'ar'
+          ? 'فيه $waiting تغيير لسه ما وصلش للسيرفر. سيب التطبيق يرفعهم الأول، أو دوس "جرّب تاني" في الإعدادات، وبعدها اخرج.'
+          : '$waiting change(s) have not reached the server yet. Let the app send them first, or tap "Try again" in Settings, then sign out.';
+    }
     // What happens to the ledger on this phone is decided here, not left to be
     // inherited: it stays, and it is marked as the account it came from, so a
     // different account signing in next sets it aside instead of taking it.
@@ -1628,6 +1649,7 @@ class MoneyStore extends ChangeNotifier {
     accountVerified = false;
     accountNeedsReauth = false;
     notifyListeners();
+    return null;
   }
 
   Future<void> persist() async {
@@ -1647,6 +1669,34 @@ class MoneyStore extends ChangeNotifier {
   /// and a failed push is retried by the next save or the next sign-in.
   Timer? _pushTimer;
   String lastSyncError = '';
+
+  /// The server's own words for the last write it refused, in the order they
+  /// came. It is on the store so a screen can show it: a refusal that is only
+  /// written to a list nobody reads is how a row sat on the phone saying "not
+  /// on the server yet" with no reason and no end.
+  String syncNotice = '';
+
+  /// How many of the waiting writes the server has refused. They are still in
+  /// the outbox, so nothing is lost, and retryParked() asks again.
+  int get refusedWrites {
+    final Ledger? l = ledgerCache;
+    if (usingDemoData || l == null) return 0;
+    return l.outbox.where((SyncOp o) => o.parked).length;
+  }
+
+  /// Ask again for the writes the server refused, after he has seen why.
+  Future<void> retryParked() async {
+    final Ledger? l = ledgerCache;
+    if (l == null) return;
+    for (final SyncOp op in l.outbox) {
+      op.parked = false;
+      op.nextAttempt = null;
+    }
+    syncNotice = '';
+    await _syncEngine();
+    _armRetry();
+    notifyListeners();
+  }
 
   /// Entries whose write is still in the outbox: on the phone, not yet taken by
   /// the server. A row that reads as saved before this clears is a row the app
@@ -1717,13 +1767,14 @@ class MoneyStore extends ChangeNotifier {
   /// anything for the write to land.
   void _armRetry() {
     if (!databaseMode || usingDemoData || engine == null) return;
-    if (pendingWrites == 0) {
+    final int waiting = pendingWrites + refusedWrites;
+    if (waiting == 0) {
       _retry?.cancel();
       _retry = null;
       return;
     }
     _retry ??= Timer.periodic(const Duration(seconds: 30), (Timer t) async {
-      if (pendingWrites == 0) {
+      if (pendingWrites + refusedWrites == 0) {
         t.cancel();
         _retry = null;
         return;
@@ -2026,6 +2077,18 @@ class MoneyStore extends ChangeNotifier {
     if (running == null || !databaseMode) return;
     final SyncReport report = await running.sync();
     if (report.error.isNotEmpty) lastSyncError = report.error;
+    // What the server said about a single row, shown rather than stored.
+    final List<Notice> notices = running.takeNotices();
+    if (notices.isNotEmpty) {
+      final List<String> refused = <String>[
+        for (final Notice n in notices)
+          if (n.kind == 'parked') n.detail,
+      ];
+      if (refused.isNotEmpty) {
+        syncNotice = refused.toSet().join(' · ');
+        showToast(syncNotice);
+      }
+    }
     notifyListeners();
   }
 
