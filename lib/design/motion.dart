@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 /// Motion for the whole app, in one place: short, fast, and never in the way.
 /// Nothing here gates a tap or a save; every animation is decoration over a
 /// state that has already changed.
-const Duration kPageIn = Duration(milliseconds: 240);
-const Duration kPageOut = Duration(milliseconds: 180);
-const Duration kSheetIn = Duration(milliseconds: 260);
+const Duration kPageIn = Duration(milliseconds: 320);
+const Duration kPageOut = Duration(milliseconds: 220);
+const Duration kSheetIn = Duration(milliseconds: 300);
 const Duration kSheetOut = Duration(milliseconds: 200);
 const Duration kCount = Duration(milliseconds: 520);
 const Duration kGrow = Duration(milliseconds: 460);
@@ -32,17 +32,34 @@ Route<T> appPageRoute<T>(Widget child) {
     opaque: true,
     transitionDuration: kPageIn,
     reverseTransitionDuration: kPageOut,
-    pageBuilder: (BuildContext context, Animation<double> a, Animation<double> b) => child,
-    transitionsBuilder: (BuildContext context, Animation<double> a, Animation<double> b, Widget kid) {
-      final Animation<double> eased = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-      return FadeTransition(
-        opacity: eased,
-        child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.035), end: Offset.zero).animate(eased),
-          child: kid,
-        ),
-      );
-    },
+    pageBuilder: (
+      BuildContext context,
+      Animation<double> a,
+      Animation<double> b,
+    ) => child,
+    transitionsBuilder:
+        (
+          BuildContext context,
+          Animation<double> a,
+          Animation<double> b,
+          Widget kid,
+        ) {
+          final Animation<double> eased = CurvedAnimation(
+            parent: a,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: eased,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.06),
+                end: Offset.zero,
+              ).animate(eased),
+              child: kid,
+            ),
+          );
+        },
   );
 }
 
@@ -91,7 +108,8 @@ class _AnimatedAmountState extends State<AnimatedAmount> {
       tween: Tween<double>(begin: _from, end: _to),
       duration: kCount,
       curve: Curves.easeOutCubic,
-      builder: (BuildContext context, double v, Widget? _) => widget.builder(context, v),
+      builder: (BuildContext context, double v, Widget? _) =>
+          widget.builder(context, v),
     );
   }
 }
@@ -118,7 +136,10 @@ class GrowIn extends StatefulWidget {
 }
 
 class _GrowInState extends State<GrowIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: kGrow);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: kGrow,
+  );
 
   @override
   void initState() {
@@ -158,7 +179,10 @@ class _GrowInState extends State<GrowIn> with SingleTickerProviderStateMixin {
             ),
           );
         }
-        return Transform.scale(scale: 0.96 + 0.04 * t, child: Opacity(opacity: t, child: kid));
+        return Transform.scale(
+          scale: 0.96 + 0.04 * t,
+          child: Opacity(opacity: t, child: kid),
+        );
       },
       child: widget.child,
     );
@@ -176,8 +200,12 @@ class PulseDot extends StatefulWidget {
   State<PulseDot> createState() => _PulseDotState();
 }
 
-class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000))..repeat();
+class _PulseDotState extends State<PulseDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2000),
+  )..repeat();
 
   @override
   void dispose() {
@@ -209,7 +237,10 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
               Container(
                 width: widget.size,
                 height: widget.size,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color,
+                ),
               ),
             ],
           ),
@@ -227,8 +258,9 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
 /// static screens (Settings, Automation) use it so nothing on them appears all
 /// at once.
 List<Widget> staggerList(List<Widget> children) => <Widget>[
-      for (int i = 0; i < children.length; i++) StaggerIn(index: i, child: children[i]),
-    ];
+  for (int i = 0; i < children.length; i++)
+    StaggerIn(index: i, child: children[i]),
+];
 
 class StaggerIn extends StatefulWidget {
   const StaggerIn({super.key, required this.index, required this.child});
@@ -239,8 +271,12 @@ class StaggerIn extends StatefulWidget {
   State<StaggerIn> createState() => _StaggerInState();
 }
 
-class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+class _StaggerInState extends State<StaggerIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
 
   @override
   void initState() {
@@ -265,7 +301,10 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
         final double t = Curves.easeOutCubic.transform(_c.value);
         return Opacity(
           opacity: t,
-          child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: kid),
+          child: Transform.translate(
+            offset: Offset(0, 8 * (1 - t)),
+            child: kid,
+          ),
         );
       },
       child: widget.child,
@@ -273,13 +312,18 @@ class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMix
   }
 }
 
-
 /// A row or a button that answers the finger: it dips a little while it is
 /// held and comes back on release, so a tap is felt before anything changes on
 /// screen. It never delays the tap itself - the callback fires exactly as a
 /// plain GestureDetector's would.
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = 0.985});
+  const Pressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.scale = 0.985,
+  });
 
   final Widget child;
   final VoidCallback? onTap;
@@ -315,7 +359,6 @@ class _PressableState extends State<Pressable> {
     );
   }
 }
-
 
 /// A plain fade for a line of text that appears rather than arrives: an empty
 /// state, a hint. No height factor, so it is safe anywhere in a scroll view.
@@ -354,7 +397,7 @@ class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-        opacity: CurvedAnimation(parent: _c, curve: Curves.easeOut),
-        child: widget.child,
-      );
+    opacity: CurvedAnimation(parent: _c, curve: Curves.easeOut),
+    child: widget.child,
+  );
 }

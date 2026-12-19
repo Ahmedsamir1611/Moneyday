@@ -41,6 +41,9 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   Timer? _scrollSettle;
   late int _tab = widget.initialTab;
 
+  /// Which side the incoming screen slides in from: set on every tab change.
+  double _tabFromX = 0.07;
+
   /// Replays on every tab change. The stack itself never moves in the tree, so
   /// each tab keeps its scroll position; only the fade and the small rise run.
   late final AnimationController _tabIn = AnimationController(
@@ -51,7 +54,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   void _goTo(int i) {
     if (i == _tab) return;
-    setState(() => _tab = i);
+    // The new screen arrives from the side he moved towards, so the bar reads
+    // as travel between screens rather than as a swap of one for another.
+    setState(() {
+      _tabFromX = i > _tab ? 0.07 : -0.07;
+      _tab = i;
+    });
     _tabIn.forward(from: 0);
   }
 
@@ -120,7 +128,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                           child: SlideTransition(
                             position:
                                 Tween<Offset>(
-                                  begin: const Offset(0, 0.018),
+                                  begin: Offset(_tabFromX, 0.01),
                                   end: Offset.zero,
                                 ).animate(
                                   CurvedAnimation(
@@ -238,42 +246,65 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                                           bool moving,
                                           Widget? _,
                                         ) {
-                                          if (moving) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          return Semantics(
-                                            button: true,
-                                            label: t.addTitle,
-                                            child: GestureDetector(
-                                              onTap: () => showEntryPage(
-                                                c,
-                                                store: widget.store,
+                                          // It leaves and returns with
+                                          // movement rather than blinking out:
+                                          // a button that vanishes reads as a
+                                          // glitch, and one that slides away
+                                          // reads as the list taking the screen.
+                                          return AnimatedSlide(
+                                            offset: moving
+                                                ? const Offset(0, 0.6)
+                                                : Offset.zero,
+                                            duration: const Duration(
+                                              milliseconds: 220,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            child: AnimatedOpacity(
+                                              opacity: moving ? 0 : 1,
+                                              duration: const Duration(
+                                                milliseconds: 180,
                                               ),
-                                              behavior: HitTestBehavior.opaque,
-                                              child: Container(
-                                                width: 56,
-                                                height: 56,
-                                                alignment: Alignment.center,
-                                                decoration: BoxDecoration(
-                                                  color: kAccent,
-                                                  shape: BoxShape.circle,
-                                                  boxShadow: <BoxShadow>[
-                                                    BoxShadow(
-                                                      color:
-                                                          palette.accentBloom,
-                                                      blurRadius: 24,
-                                                      spreadRadius: -6,
-                                                      offset: const Offset(
-                                                        0,
-                                                        8,
+                                              child: IgnorePointer(
+                                                ignoring: moving,
+                                                child: Semantics(
+                                                  button: true,
+                                                  label: t.addTitle,
+                                                  child: GestureDetector(
+                                                    onTap: () => showEntryPage(
+                                                      c,
+                                                      store: widget.store,
+                                                    ),
+                                                    behavior:
+                                                        HitTestBehavior.opaque,
+                                                    child: Container(
+                                                      width: 56,
+                                                      height: 56,
+                                                      alignment:
+                                                          Alignment.center,
+                                                      decoration: BoxDecoration(
+                                                        color: kAccent,
+                                                        shape: BoxShape.circle,
+                                                        boxShadow: <BoxShadow>[
+                                                          BoxShadow(
+                                                            color: palette
+                                                                .accentBloom,
+                                                            blurRadius: 24,
+                                                            spreadRadius: -6,
+                                                            offset:
+                                                                const Offset(
+                                                                  0,
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      child: const Icon(
+                                                        Icons.add_rounded,
+                                                        size: 26,
+                                                        color: Colors.white,
                                                       ),
                                                     ),
-                                                  ],
-                                                ),
-                                                child: const Icon(
-                                                  Icons.add_rounded,
-                                                  size: 26,
-                                                  color: Colors.white,
+                                                  ),
                                                 ),
                                               ),
                                             ),

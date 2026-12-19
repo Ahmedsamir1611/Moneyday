@@ -645,16 +645,20 @@ class _MoneydayAppState extends State<MoneydayApp>
               },
               child: shell,
             );
+            // Motion is part of the app, not a preference of the phone: a
+            // device with "remove animations" switched on would otherwise open
+            // every screen, every sheet and every count instantly, and the app
+            // would read as dead - which is exactly what he reported. So the
+            // flag is cleared here, once, for everything below it.
+            final MediaQueryData base = MediaQuery.of(context);
+            MediaQueryData m = base.copyWith(disableAnimations: false);
             if (_inset > 0) {
-              final MediaQueryData m = MediaQuery.of(context);
-              shell = MediaQuery(
-                data: m.copyWith(
-                  padding: m.padding.copyWith(bottom: _inset),
-                  viewPadding: m.viewPadding.copyWith(bottom: _inset),
-                ),
-                child: shell,
+              m = m.copyWith(
+                padding: m.padding.copyWith(bottom: _inset),
+                viewPadding: m.viewPadding.copyWith(bottom: _inset),
               );
             }
+            shell = MediaQuery(data: m, child: shell);
             return shell;
           },
         ),

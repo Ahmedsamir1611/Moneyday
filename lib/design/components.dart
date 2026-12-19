@@ -1691,7 +1691,7 @@ class ChipRow extends StatelessWidget {
 }
 
 /// The floating dock, .mt-tabs: 68 high, radius 22, accent bar over the tab.
-class Dock extends StatelessWidget {
+class Dock extends StatefulWidget {
   const Dock({
     super.key,
     required this.labels,
@@ -1706,6 +1706,50 @@ class Dock extends StatelessWidget {
   final List<IconData> icons;
   final int index;
   final ValueChanged<int> onChanged;
+
+  @override
+  State<Dock> createState() => _DockState();
+}
+
+class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    value: 1,
+  );
+
+  /// The slot the fill is on, as a fraction of the bar: a double, because the
+  /// fill travels between slots rather than jumping. It is what makes the bar
+  /// answer a tap with movement instead of a swap.
+  double _pos = 0;
+  double _target = 0;
+  Animation<double>? _travel;
+
+  @override
+  void initState() {
+    super.initState();
+    _pos = widget.index.toDouble();
+    _target = _pos;
+  }
+
+  @override
+  void didUpdateWidget(Dock old) {
+    super.didUpdateWidget(old);
+    if (widget.index != _target) {
+      _travel = Tween<double>(
+        begin: _pos,
+        end: widget.index.toDouble(),
+      ).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutCubic));
+      _target = widget.index.toDouble();
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1735,44 +1779,90 @@ class Dock extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
-            children: <Widget>[
-              for (int i = 0; i < labels.length; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == index,
-                    label: labels[i],
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(i),
-                      child: Center(
-                        child: Container(
-                          width: 46,
-                          height: 36,
-                          alignment: Alignment.center,
-                          // The chosen tab sits on a filled accent oval, the way
-                          // the bar he pointed at does it, and its icon is drawn
-                          // in white on top of that fill. The other tabs have
-                          // nothing behind them.
-                          decoration: i == index
-                              ? BoxDecoration(
-                                  color: kAccent,
-                                  borderRadius: BorderRadius.circular(999),
-                                )
-                              : null,
-                          child: Icon(
-                            icons[i],
-                            size: 24,
-                            color: i == index ? Colors.white : p.ink3,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) {
+              final int n = widget.labels.length;
+              final double slot = box.maxWidth / n;
+              const double pillWidth = 46;
+              return AnimatedBuilder(
+                animation: _c,
+                builder: (BuildContext context, Widget? _) {
+                  if (_travel != null) _pos = _travel!.value;
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      // The fill itself, travelling under the icons.
+                      PositionedDirectional(
+                        start: _pos * slot + (slot - pillWidth) / 2,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: pillWidth,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: kAccent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-            ],
+                      Row(
+                        children: <Widget>[
+                          for (int i = 0; i < n; i++)
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: i == widget.index,
+                                label: widget.labels[i],
+                                excludeSemantics: true,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => widget.onChanged(i),
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: pillWidth,
+                                      height: 36,
+                                      child: TweenAnimationBuilder<double>(
+                                        tween: Tween<double>(
+                                          end: i == widget.index ? 1 : 0,
+                                        ),
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        builder:
+                                            (
+                                              BuildContext context,
+                                              double t,
+                                              Widget? _,
+                                            ) => Transform.scale(
+                                              // The chosen icon lifts a little as
+                                              // its fill arrives, and the colour
+                                              // crosses over with it rather than
+                                              // switching in one frame.
+                                              scale: 1 + 0.14 * t,
+                                              child: Icon(
+                                                widget.icons[i],
+                                                size: 24,
+                                                color: Color.lerp(
+                                                  p.ink3,
+                                                  Colors.white,
+                                                  t,
+                                                ),
+                                              ),
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
@@ -2578,6 +2668,7 @@ class DayStrip extends StatelessWidget {
       ],
     );
   }
+
   String _weekday(String ymd) {
     final List<String> parts = ymd.split('-');
     final DateTime date = DateTime(
@@ -2588,8 +2679,6 @@ class DayStrip extends StatelessWidget {
     final int idx = date.weekday % 7; // DateTime: Mon=1 … Sun=7
     return (ar ? kWeekdaysAr : kWeekdaysEn)[idx];
   }
-
-
 }
 
 /// Two readings of the same data, as screen-level tabs: two labels over a
