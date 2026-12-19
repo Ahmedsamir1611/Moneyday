@@ -1,5 +1,56 @@
 import 'period.dart';
 
+/// Arabic-Indic digits, in one place.
+///
+/// The Arabic interface prints ٠١٢٣ and the English one prints 0123. It is a
+/// shape, never a value: the stored rows, the sync and the backup all keep plain
+/// numbers, and everything that reads a number parses Latin digits.
+///
+/// The switch is here rather than passed through eighty-six call sites, so a
+/// screen cannot print one number in one alphabet and the next in the other.
+/// [MoneyStore] sets it from the language, and it defaults to off, which is what
+/// the tests and the English build see.
+bool kArabicNumerals = false;
+
+/// Sets the digit shape from the interface language.
+void setNumeralsForLanguage(String lang) {
+  kArabicNumerals = lang == 'ar';
+}
+
+/// Latin digits to Arabic-Indic when the Arabic interface is on. Anything that
+/// is not a digit is left exactly as it is.
+String localizeDigits(String s) {
+  if (!kArabicNumerals || s.isEmpty) return s;
+  final StringBuffer out = StringBuffer();
+  for (int i = 0; i < s.length; i++) {
+    final int c = s.codeUnitAt(i);
+    if (c >= 0x30 && c <= 0x39) {
+      out.writeCharCode(0x0660 + (c - 0x30));
+    } else {
+      out.write(s[i]);
+    }
+  }
+  return out.toString();
+}
+
+/// Arabic-Indic back to Latin, for anything that reads a number a person typed
+/// or pasted: a keyboard may give ٥ and the parser must still see 5.
+String toLatinDigits(String s) {
+  if (s.isEmpty) return s;
+  final StringBuffer out = StringBuffer();
+  for (int i = 0; i < s.length; i++) {
+    final int c = s.codeUnitAt(i);
+    if (c >= 0x0660 && c <= 0x0669) {
+      out.writeCharCode(0x30 + (c - 0x0660));
+    } else if (c >= 0x06F0 && c <= 0x06F9) {
+      out.writeCharCode(0x30 + (c - 0x06F0));
+    } else {
+      out.write(s[i]);
+    }
+  }
+  return out.toString();
+}
+
 /// Number formatting for money, matching the web app's plain thousands
 /// grouping with tabular figures (no currency symbol: the app prints the
 /// currency code separately, in a smaller span).
@@ -26,9 +77,9 @@ String formatMoney(num value, {bool signed = false}) {
   final String body = fracPart == 0
       ? out.toString()
       : '$out.${fracPart.toString().padLeft(2, '0')}';
-  if (neg && cents != 0) return '-$body';
-  if (signed && cents != 0) return '+$body';
-  return body;
+  if (neg && cents != 0) return localizeDigits('-$body');
+  if (signed && cents != 0) return localizeDigits('+$body');
+  return localizeDigits(body);
 }
 
 const List<String> kMonthNames = <String>[
@@ -111,7 +162,7 @@ String shortDate(String ymd, {required bool ar}) {
   final int m = int.tryParse(p[1]) ?? 1;
   final int d = int.tryParse(p[2]) ?? 1;
   final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
-  return ar ? '$d $name' : '$d ${name.substring(0, 3)}';
+  return localizeDigits(ar ? '$d $name' : '$d ${name.substring(0, 3)}');
 }
 
 /// The currencies the app offers, with the Arabic name where one is needed.

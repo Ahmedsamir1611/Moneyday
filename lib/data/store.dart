@@ -133,7 +133,15 @@ class MoneyStore extends ChangeNotifier {
   /// What the app is drawing with. Settings changes these, and the root rebuild
   /// redraws every screen, so a theme or language choice takes effect at once.
   bool lightTheme = false;
-  String uiLang = 'en';
+  String _uiLang = 'en';
+
+  /// The interface language, and the digit shape with it: one place sets both,
+  /// so a screen can never print Arabic words with Latin figures.
+  String get uiLang => _uiLang;
+  set uiLang(String v) {
+    _uiLang = v;
+    setNumeralsForLanguage(v);
+  }
 
   /// The accent he picked, by the web app's own name for it.
   String accent = 'indigo';
@@ -865,6 +873,8 @@ class MoneyStore extends ChangeNotifier {
     // every launch - which for an Arabic-first user reads as the app losing him.
     settingsChanged.add('lang');
     uiLang = lang;
+    // The digits follow the language, set here so no screen has to remember.
+    setNumeralsForLanguage(lang);
     data.settings = data.settings.copyWith(lang: lang);
     notifyListeners();
     await persist();

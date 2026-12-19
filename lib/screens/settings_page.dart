@@ -14,7 +14,6 @@ import '../data/text_save.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/applock.dart';
-import '../data/backup.dart';
 import '../data/file_pick.dart';
 import '../data/store.dart';
 import '../data/version.dart';
@@ -145,121 +144,6 @@ class _SettingsPageState extends State<_SettingsPage>
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
-  }
-
-  /// The backups on this phone, newest first, as a sheet. Tapping one reads it
-  /// back through the same payload reader every other load uses.
-  Future<void> _restore(Palette p, MoneyStrings t) async {
-    final List<String> files = await listBackups();
-    if (!mounted) return;
-    final String? picked = await showModalBottomSheet<String>(
-      useSafeArea: true,
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => Directionality(
-        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            Space.page,
-            18,
-            Space.page,
-            20 + bottomInset(ctx),
-          ),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-            border: Border.all(color: p.ring),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                t.restoreTitle,
-                style: MoneyText.base(
-                  p,
-                  size: 18,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: -0.01,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                t.restoreNote,
-                style: MoneyText.base(
-                  p,
-                  size: 12,
-                  color: p.ink3,
-                  height: 1.45,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 14),
-              if (files.isEmpty)
-                Text(
-                  t.restoreNone,
-                  style: MoneyText.base(
-                    p,
-                    size: 12.5,
-                    color: p.ink2,
-                    height: 1.3,
-                    tracking: 0,
-                  ),
-                )
-              else
-                for (final String f in files)
-                  GestureDetector(
-                    onTap: () => Navigator.of(ctx).pop(f),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(Icons.history_rounded, size: 17, color: p.ink2),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              f.split('/').last,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textDirection: TextDirection.ltr,
-                              style: MoneyText.base(
-                                p,
-                                size: 12,
-                                w: FontWeight.w600,
-                                color: p.ink,
-                                height: 1.2,
-                                tracking: 0,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (picked == null) return;
-    final String text = await readBackup(picked);
-    final String? bad = text.isEmpty
-        ? 'unreadable'
-        : await store.restoreBackupPayload(text);
-    if (!mounted) return;
-    store.showToast(bad == null ? t.restoreDone : bad);
   }
 
   /// Picking the file and reading it, without a sheet around it: the card on
@@ -1028,10 +912,6 @@ class _SettingsPageState extends State<_SettingsPage>
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                // The rescue copies the app writes before it clears anything are
-                // only worth having if he can put one back.
-                _action(p, t.restoreLabel, () => _restore(p, t)),
                 const SizedBox(height: 12),
                 Text(
                   t.storageNote,
