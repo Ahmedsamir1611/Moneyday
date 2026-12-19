@@ -26,7 +26,15 @@ Future<void> _loadFonts() async {
       'assets/fonts/IBMPlexSans-SemiBold.ttf',
       'assets/fonts/IBMPlexSans-Bold.ttf',
     ],
-    'PlexArabic': <String>['assets/fonts/IBMPlexSansArabic-Bold.ttf'],
+    // All four weights: only Bold was loaded before, so every regular-weight
+    // Arabic label came out as a blank bar on this screen while the same run
+    // rendered Activity correctly.
+    'PlexArabic': <String>[
+      'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+      'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+      'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+      'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+    ],
   };
   const String icons =
       '/home/sandbox/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
@@ -127,7 +135,7 @@ void main() {
       store,
       HomeScreenB(store: store, onOpenActivity: () {}, onSelectTab: (int _) {}),
     ));
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.textContaining('لسه ما وصلش'), findsOneWidget);
