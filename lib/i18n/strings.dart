@@ -911,6 +911,11 @@ class MoneyStrings {
   /// Above the account chips, so they cannot be mistaken for senders.
   String get autoGoesInto => ar ? 'بيتسجل في' : 'Goes into';
 
+  /// Above the sender numbers, the pair to "Goes into": without it the chips
+  /// were a row of phone numbers with nothing saying what they were, and the
+  /// line for having none read as a fourth sentence of the paragraph above.
+  String get autoReadsFrom => ar ? 'بيقرا من' : 'Reads from';
+
   /// The rules he taught, listed on the bank they belong to.
   String get autoRulesTaught => ar ? 'قواعد علّمتها' : 'Rules you taught';
 

@@ -333,8 +333,8 @@ class _AutomationPageState extends State<_AutomationPage> {
           _queue(p, t, held, context),
           const SizedBox(height: 20),
         ] else ...<Widget>[_quietQueue(p, t), const SizedBox(height: 20)],
-        Text(t.autoImportTitle.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 10),
+        // No section label over the import row: it said the row's own title
+        // again, one line above it, the same words twice.
         _import(p, t),
       ]),
     );
@@ -874,6 +874,8 @@ class _AutomationPageState extends State<_AutomationPage> {
               // line about a bank app being missing. A control that cannot do
               // anything is worse than no control.
               const SizedBox(height: 10),
+              Text(t.autoReadsFrom, style: MoneyText.label(p)),
+              const SizedBox(height: 6),
               if (b.senders.isEmpty)
                 Text(
                   t.autoNoSenders,
@@ -1474,27 +1476,12 @@ class _AutomationPageState extends State<_AutomationPage> {
                   ),
                 ),
               ),
-              // If Android will not show the prompt again, the app takes him to
-              // the page where the switch lives instead of leaving him to hunt.
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () async {
-                  await SmsInbox.openSystemSettings();
-                  if (mounted) setState(() {});
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Text(
-                  t.smsOpenSettings,
-                  style: MoneyText.base(
-                    p,
-                    size: 10.5,
-                    w: FontWeight.w600,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-              ),
+              // No second link under the button. It said "open app settings"
+              // one line under a button that, after a refusal, already opens
+              // them - two controls for one action - and before a refusal it
+              // read as the caption of a button called "Allow". The button
+              // asks first and becomes the settings route once the phone has
+              // stopped asking, so its label always names what it does.
             ],
           ),
         ],
