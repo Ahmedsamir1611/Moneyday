@@ -380,6 +380,44 @@ class MoneyStrings {
 
   /// The dialog that follows a CSV save. It says saved only after the file is
   /// actually on the device; a browser hand-off says so instead.
+  // The backup: one file the app made and reads back. It is not a spreadsheet
+  // and the copy says so, because an import screen that looks like a CSV one is
+  // how someone loads the wrong file.
+  String get backupTitle => ar ? 'النسخة الاحتياطية' : 'Backup';
+  String get backupBody => ar
+      ? 'ملف واحد فيه كل حاجة: الحسابات بأرصدتها وحدودها، وكل الحركات، والتصنيفات والميزانيات والفواتير والأهداف والإعدادات. الاسترجاع بيرجّع الدفتر كله زي ما كان.'
+      : 'One file with everything: the accounts with their balances and limits, every movement, the categories, budgets, bills, goals and settings. Restoring puts the whole ledger back as it was.';
+  String get backupExport => ar ? 'صدّر نسخة' : 'Export a backup';
+  String get backupRestore => ar ? 'استرجع من ملف' : 'Restore from a file';
+  String backupPickFailed(String why) => ar
+      ? 'مقدرتش أقرا الملف: $why'
+      : 'Could not read that file: $why';
+  String get backupNotOne => ar
+      ? 'الملف ده مش نسخة احتياطية من موني داي.'
+      : 'That file is not a Moneyday backup.';
+  String get backupBroken => ar
+      ? 'الملف ناقص أو بايظ، مش هرجّعه نصّه.'
+      : 'That backup is damaged. It will not be half-restored.';
+  String backupFromNewer(String version) => ar
+      ? 'النسخة دي من إصدار أحدث ($version). حدّث التطبيق الأول.'
+      : 'This backup was written by a newer version ($version). Update the app first.';
+  String get backupRestoreTitle => ar ? 'استرجاع النسخة' : 'Restore this backup';
+  String backupRestoreBody(String filename) => ar
+      ? 'هيستبدل كل اللي في التطبيق دلوقتي باللي في $filename. مش هيضيف فوقهم.'
+      : 'This replaces everything in the app with what is in $filename. It does not add to it.';
+  String get backupRestoreGo => ar ? 'استرجع' : 'Restore';
+  String get backupRestored => ar ? 'الدفتر رجع زي ما كان.' : 'The ledger is back.';
+  String get backupNote => ar
+      ? 'الملف بياني ومقروء، وممكن تفتحه أو تحتفظ بيه بره التطبيق.'
+      : 'The file is plain and readable: you can open it, or keep it outside the app.';
+  String get backupSavedTitle => ar ? 'النسخة اتحفظت' : 'Backup saved';
+  String get backupHandedTitle => ar ? 'النسخة اتنزّلت' : 'Backup handed to the browser';
+  String get backupCouldNotSave => ar ? 'مقدرتش أحفظ الملف' : 'Could not save the file';
+  String get backupFailedBody => ar
+      ? 'مفيش ملف اتكتب، فالنسخة لسه مش موجودة بره التطبيق.'
+      : 'No file was written, so the backup is not outside the app yet.';
+  String get backupNotShared => ar ? 'المشاركة اتلغت' : 'Not shared';
+  String get backupUnavailable => ar ? 'مقدرتش' : 'Could not';
   String get csvSavedTitle => ar ? 'الملف اتحفظ' : 'File saved';
   String get csvHandedTitle =>
       ar ? 'الملف نزل في المتصفح' : 'File handed to your browser';

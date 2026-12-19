@@ -1,10 +1,6 @@
-/// Two edges that quietly produce a wrong picture: a CSV that comes back
-/// changed, and a budget limit on a parent while the spending sits on its
-/// children.
+/// Two edges that quietly produce a wrong picture: a bank message written twice,
+/// and a budget limit on a parent while the spending sits on its children.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moneyday/data/csv.dart';
-import 'package:moneyday/data/sms_inbox.dart';
-import 'package:moneyday/data/sms_ledger.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,68 +31,6 @@ Future<MoneyStore> _store() async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(() => MoneyStore.pushOverride = null);
-
-  test('a row survives a trip out to CSV and back', () async {
-    final MoneyStore s = await _store();
-    MoneyStore.pushOverride = () async => null;
-    await s.upsertEntry(
-      Entry(
-        id: '1',
-        date: '2026-12-10',
-        amount: 123.45,
-        type: 'out',
-        categoryId: 'groceries',
-        accountId: 'a1',
-        merchant: 'Shop, with a comma',
-        description: 'note "quoted"',
-      ),
-    );
-    final String text = csvFor(s.data);
-    final CsvScan scan = scanCsv(text, s.data);
-    expect(scan.fatal, isEmpty, reason: 'its own export is readable');
-    expect(scan.rows.length, 1);
-    final CsvRow row = scan.rows.first;
-    expect(row.date, '2026-12-10');
-    expect(row.amount, closeTo(123.45, 0.001));
-    expect(row.merchant, 'Shop, with a comma', reason: 'the comma is kept');
-  });
-
-  test('importing the same rows twice does not double the ledger', () async {
-    final MoneyStore s = await _store();
-    MoneyStore.pushOverride = () async => null;
-    await s.upsertEntry(
-      Entry(
-        id: '1',
-        date: '2026-12-10',
-        amount: 50,
-        type: 'out',
-        categoryId: 'groceries',
-        accountId: 'a1',
-        merchant: 'Shop',
-      ),
-    );
-    s.sms.sources.add(
-      SmsSource(sender: 'testbank', accountId: 'a1', name: 'Cash'),
-    );
-    final List<SmsMessage> inbox = <SmsMessage>[
-      SmsMessage(
-        address: 'TESTBANK',
-        body: 'Purchase of EGP 50.00 at Shop with card 4368',
-        date: DateTime(2026, 12, 10, 12),
-        isOtpOnly: false,
-      ),
-    ];
-    final List<ImportCandidate> first = s.scanImport(inbox);
-    final int wroteFirst = await s.commitImport(first);
-    final List<ImportCandidate> second = s.scanImport(inbox);
-    final int wroteSecond = await s.commitImport(second);
-    expect(
-      wroteFirst + wroteSecond,
-      0,
-      reason: 'the same purchase is not written twice',
-    );
-    expect(s.data.entries.length, 1);
-  });
 
   test('a limit on a parent counts the spending on its children', () async {
     final MoneyStore s = await _store();

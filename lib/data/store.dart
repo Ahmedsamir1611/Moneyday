@@ -13,7 +13,6 @@ import 'account_scope.dart';
 import 'ids.dart';
 import 'api.dart';
 import 'balance_rule.dart';
-import 'csv.dart';
 import 'format.dart';
 import 'models.dart';
 import 'period.dart';
@@ -2461,115 +2460,18 @@ class MoneyStore extends ChangeNotifier {
     return 'a${max + 1}';
   }
 
-  /// The ledger as the web app's CSV, ready to keep or hand to the web app.
-  String exportCsv() => csvFor(data);
-
-  /// Writes the rows he confirmed from an imported file. Already-here rows are
-  /// skipped by the scan and skipped again here, so importing twice is safe.
-  Future<int> commitCsv(CsvScan scan) async {
-    int written = 0;
-    int skipped = 0;
-    lastImportSkipped = 0;
-    lastImportRefusals = <BalanceRefusal>[];
-    final Set<String> seen = <String>{};
-    for (final CsvRow r in scan.rows) {
-      if (!r.ok) continue;
-      String accountId = accountIdFor(r.accountName, data) ?? '';
-      if (accountId.isEmpty && r.accountName.isNotEmpty) {
-        final Account made = Account(
-          id: nextAccountId(),
-          name: r.accountName,
-          kind: 'bank',
-          opening: 0,
-          currency: data.defaultCurrency,
-        );
-        data.accounts.add(made);
-        accountId = made.id;
-      }
-      if (accountId.isEmpty) continue;
-      String toId = '';
-      if (r.type == 'xfer') {
-        toId = accountIdFor(r.toName, data) ?? '';
-        if (toId.isEmpty && r.toName.isNotEmpty) {
-          final Account made = Account(
-            id: nextAccountId(),
-            name: r.toName,
-            kind: 'bank',
-            opening: 0,
-            currency: data.defaultCurrency,
-          );
-          data.accounts.add(made);
-          toId = made.id;
-        }
-        if (toId.isEmpty) continue;
-      }
-      final String categoryId = r.type == 'xfer'
-          ? ''
-          : (categoryIdFor(r.categoryName, data) ?? 'other');
-      final String key = <String>[
-        r.date,
-        r.type,
-        (r.amount * 100).round().toString(),
-        categoryId.isEmpty ? 'other' : categoryId,
-        accountId,
-        r.type == 'xfer' ? toId : '0',
-        r.note.toLowerCase(),
-      ].join('|');
-      if (seen.contains(key)) continue;
-      final bool there = data.entries.any(
-        (Entry e) =>
-            e.date == r.date &&
-            e.type == r.type &&
-            (e.amount - r.amount).abs() < 0.005 &&
-            e.accountId == accountId &&
-            e.description.toLowerCase() == r.note.toLowerCase(),
-      );
-      if (there) continue;
-      seen.add(key);
-      final Entry made = Entry(
-        id: nextEntryId(),
-        date: r.date,
-        amount: r.amount,
-        type: r.type,
-        categoryId: categoryId,
-        accountId: accountId,
-        toAccountId: toId,
-        merchant: r.merchant,
-        description: r.note,
-        month: r.date.substring(0, 7),
-        time: r.time.isEmpty ? '00:00' : r.time,
-        tags: r.tags,
-      );
-      // One row that does not fit must not throw away a file he confirmed: it
-      // is named and skipped, and the count says how many went and how many
-      // did not. A whole file refused is worse than two rows named.
-      final BalanceRefusal? refusal = refusalFor(
-        data,
-        accountId: made.accountId,
-        amount: made.amount,
-        kind: made.type,
-        date: made.date,
-      );
-      if (refusal != null) {
-        skipped++;
-        lastImportRefusals.add(refusal);
-        continue;
-      }
-      data.entries.add(made);
-      noteNewRow('entries', '${made.id}');
-      written++;
-    }
+  /// Puts a backup file's ledger in place of the one here.
+  ///
+  /// A restore replaces; it does not move money into the ledger. That is why the
+  /// no-negative-balance rule does not apply to it: a backup is the ledger as it
+  /// was, and it comes back as it was. Nothing here goes through the entry path.
+  Future<void> restoreBackup(MoneyData restored) async {
+    data = restored;
+    // Every row of a restore is a row the account has not seen under this
+    // build's ids, so the diff that persist writes carries them all.
     notifyListeners();
-    if (written > 0) await persist();
-    lastImportSkipped = skipped;
-    return written;
+    await persist();
   }
-
-  /// How many rows of the last import were refused, and why. The screen says
-  /// both numbers: how many went in and how many did not, with the account and
-  /// the amount for each one that did not.
-  int lastImportSkipped = 0;
-  List<BalanceRefusal> lastImportRefusals = <BalanceRefusal>[];
 
   /// What the old messages say, without writing anything.
   ///

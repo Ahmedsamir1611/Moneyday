@@ -7,12 +7,12 @@ import '../design/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/csv_export.dart';
+import '../data/backup_doc.dart';
+import '../data/text_save.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/backup.dart';
-import '../data/csv.dart';
 import '../data/file_pick.dart';
 import '../data/store.dart';
 import '../data/version.dart';
@@ -133,11 +133,7 @@ class _SettingsPageState extends State<_SettingsPage>
     });
   }
 
-  bool _copied = false;
 
-  /// What the download button says after a save, or null for its normal label.
-  String? _shareState;
-  bool _copyFailed = false;
   Timer? _timer;
 
   MoneyStore get store => widget.store;
@@ -264,11 +260,11 @@ class _SettingsPageState extends State<_SettingsPage>
     store.showToast(bad == null ? t.restoreDone : bad);
   }
 
-  /// Reading a CSV he brings from the web app: it says what it found and what
-  /// is already here, and writes nothing until he adds.
-  Future<void> _importCsv(Palette p, MoneyStrings t) async {
-    final TextEditingController paste = TextEditingController();
-    CsvScan? scan;
+  /// The backup: one file the app made, restored whole.
+  ///
+  /// This is not an import screen for a spreadsheet. It says so, and it says
+  /// what a restore does: it puts the file's ledger in place of the one here.
+  Future<void> _backupSheet(Palette p, MoneyStrings t) async {
     String note = '';
     await showModalBottomSheet<void>(
       useSafeArea: true,
@@ -278,216 +274,184 @@ class _SettingsPageState extends State<_SettingsPage>
       builder: (BuildContext ctx) => Directionality(
         textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
         child: StatefulBuilder(
-          builder:
-              (
-                BuildContext ctx,
-                void Function(void Function()) setSheet,
-              ) => Container(
-                padding: EdgeInsets.fromLTRB(
-                  Space.page,
-                  16,
-                  Space.page,
-                  18 + MediaQuery.viewInsetsOf(ctx).bottom,
-                ),
-                decoration: BoxDecoration(
-                  color: p.sheet,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(Radii.panel),
-                  ),
-                  border: Border.all(color: p.ring),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      t.csvImportTitle,
-                      style: MoneyText.base(
-                        p,
-                        size: 15,
-                        w: FontWeight.w700,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      t.csvImportHint,
-                      style: MoneyText.base(
-                        p,
-                        size: 11.5,
-                        color: p.ink3,
-                        height: 1.4,
-                        tracking: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (canPickCsv)
-                      _action(p, t.csvPickFile, () async {
-                        final PickedCsv got = await pickCsv();
-                        if (!ctx.mounted) return;
-                        if (got.cancelled) return;
-                        if (!got.ok) {
-                          setSheet(() => note = t.csvPickFailed(got.error));
-                          return;
-                        }
-                        final CsvScan read = scanCsv(got.text, store.data);
-                        setSheet(() {
-                          scan = read;
-                          note =
-                              '${got.name} · ${read.fatal.isNotEmpty ? read.fatal : t.csvImportFound(read.ok, read.dup, read.errors)}';
-                        });
-                      }, solid: true),
-                    if (canPickCsv) const SizedBox(height: 8),
-                    Text(
-                      t.csvOrPaste,
-                      style: MoneyText.base(
-                        p,
-                        size: 10.5,
-                        color: p.ink3,
-                        height: 1.3,
-                        tracking: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      height: 96,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: TextField(
-                        controller: paste,
-                        maxLines: null,
-                        expands: true,
-                        textAlignVertical: TextAlignVertical.top,
-                        style: MoneyText.base(
-                          p,
-                          size: 11,
-                          w: FontWeight.w500,
-                          color: p.ink,
-                          height: 1.3,
-                          tracking: 0,
-                        ),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: 'date,type,category,account,...',
-                          hintStyle: MoneyText.base(
-                            p,
-                            size: 11,
-                            color: p.ink3,
-                            height: 1.3,
-                            tracking: 0,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (scan != null && scan!.rows.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 8),
-                      Text(
-                        t.csvImportFound(scan!.ok, scan!.dup, scan!.errors),
-                        style: MoneyText.base(
-                          p,
-                          size: 11.5,
-                          w: FontWeight.w600,
-                          color: p.ink2,
-                          height: 1.3,
-                          tracking: 0,
-                        ),
-                      ),
-                    ],
-                    if (note.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 6),
-                      Text(
-                        note,
-                        style: MoneyText.base(
-                          p,
-                          size: 11,
-                          w: FontWeight.w500,
-                          color: p.ink3,
-                          height: 1.3,
-                          tracking: 0,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _action(p, t.csvImportRead, () {
-                            final CsvScan got = scanCsv(paste.text, store.data);
-                            setSheet(() {
-                              scan = got;
-                              note = got.fatal.isNotEmpty ? got.fatal : '';
-                            });
-                          }),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _action(
-                            p,
-                            t.csvImportAdd(scan?.ok ?? 0),
-                            () async {
-                              final CsvScan? got = scan;
-                              if (got == null || got.ok == 0) {
-                                setSheet(() => note = t.csvImportNothing);
-                                return;
-                              }
-                              final int wrote = await store.commitCsv(got);
-                              if (!ctx.mounted) return;
-                              Navigator.of(ctx).pop();
-                              store.showToast(t.csvImportDone(wrote));
-                            },
-                            solid: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+          builder: (BuildContext ctx, void Function(void Function()) setSheet) =>
+              Container(
+            padding: const EdgeInsets.fromLTRB(Space.page, 16, Space.page, 20),
+            decoration: BoxDecoration(
+              color: p.sheet,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(Radii.panel),
               ),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  t.backupTitle,
+                  style: MoneyText.base(
+                    p,
+                    size: 15,
+                    w: FontWeight.w700,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t.backupBody,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink2,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _action(p, t.backupExport, _exportBackup, solid: true),
+                const SizedBox(height: 10),
+                if (canPickText)
+                  _action(p, t.backupRestore, () async {
+                    final PickedText got = await pickText();
+                    if (!mounted) return;
+                    if (got.cancelled) return;
+                    if (!got.ok) {
+                      setSheet(() => note = t.backupPickFailed(got.error));
+                      return;
+                    }
+                    final BackupRead read = readBackupJson(got.text);
+                    if (!read.ok) {
+                      final BackupRefusal why = read.refusal!;
+                      setSheet(() => note = why.reason == 'newer'
+                          ? t.backupFromNewer(read.writtenBy)
+                          : (why.reason == 'broken'
+                              ? t.backupBroken
+                              : t.backupNotOne));
+                      return;
+                    }
+                    Navigator.of(ctx).pop();
+                    await _restoreBackupFile(read, got.name);
+                  }),
+                if (note.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    note,
+                    style: MoneyText.base(
+                      p,
+                      size: 12,
+                      color: p.neg,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  t.backupNote,
+                  style: MoneyText.base(
+                    p,
+                    size: 11.5,
+                    color: p.ink3,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Future<void> _copy() async {
-    final String csv = buildCsv(store.data);
-    bool ok = true;
-    try {
-      await Clipboard.setData(ClipboardData(text: csv));
-    } catch (_) {
-      ok = false;
-    }
+  /// A restore replaces the ledger, and it says so before it does.
+  Future<void> _restoreBackupFile(BackupRead read, String filename) async {
+    final MoneyStrings t = MoneyStrings(store.uiLang);
+    final Palette p = store.lightTheme ? Palette.light : Palette.dark;
+    bool go = false;
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (BuildContext ctx) => Directionality(
+        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.panel),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  t.backupRestoreTitle,
+                  style: MoneyText.base(
+                    p,
+                    size: 15,
+                    w: FontWeight.w700,
+                    height: 1.25,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t.backupRestoreBody(filename),
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink2,
+                    height: 1.45,
+                    tracking: 0,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _action(p, t.cancel, () {
+                        Navigator.of(ctx).pop();
+                      }),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _action(
+                        p,
+                        t.backupRestoreGo,
+                        () {
+                          go = true;
+                          Navigator.of(ctx).pop();
+                        },
+                        solid: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!go) return;
+    await store.restoreBackup(read.data!);
     if (!mounted) return;
-    setState(() {
-      _copied = ok;
-      _copyFailed = !ok;
-    });
-    _timer?.cancel();
-    _timer = Timer(const Duration(seconds: 2), () {
-      if (mounted)
-        setState(() {
-          _copied = false;
-          _copyFailed = false;
-        });
-    });
+    store.showToast(t.backupRestored);
   }
 
-  /// Saves the file first, then says what happened. The dialog claims saved
-  /// only when the file is on the device, and a cancelled share does not
-  /// change what the dialog says, because the file is still there.
-  Future<void> _download() async {
-    final String csv = buildCsv(store.data);
-    final String filename = csvFilename(store.data, DateTime.now());
-    final String path = await saveCsv(filename, csv);
+  Future<void> _exportBackup() async {
+    final String json = backupJson(store.data);
+    final DateTime now = DateTime.now();
+    final String filename =
+        'moneyday-backup-${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}.json';
+    final String path = await saveText(filename, json);
     if (!mounted) return;
-    setState(() => _shareState = null);
     await _savedDialog(filename: filename, path: path);
   }
 
@@ -532,8 +496,8 @@ class _SettingsPageState extends State<_SettingsPage>
                     Expanded(
                       child: Text(
                         ok
-                            ? (kCsvCanOpen ? t.csvSavedTitle : t.csvHandedTitle)
-                            : t.csvCouldNotSave,
+                            ? (kTextCanOpen ? t.backupSavedTitle : t.backupHandedTitle)
+                            : t.backupCouldNotSave,
                         style: MoneyText.base(
                           p,
                           size: 14.5,
@@ -559,7 +523,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   )
                 else
                   Text(
-                    t.csvFailedBody,
+                    t.backupFailedBody,
                     style: MoneyText.base(
                       p,
                       size: 11.5,
@@ -571,17 +535,17 @@ class _SettingsPageState extends State<_SettingsPage>
                 const SizedBox(height: 14),
                 Row(
                   children: <Widget>[
-                    if (ok && kCsvCanOpen) ...<Widget>[
+                    if (ok && kTextCanOpen) ...<Widget>[
                       Expanded(
                         child: _dialogButton(p, t.shareLabel, () async {
-                          final String outcome = await shareCsv(path);
+                          final String outcome = await shareText(path);
                           if (!mounted) return;
                           Navigator.of(ctx).pop();
                           if (outcome != 'shared') {
                             store.showToast(
                               outcome == 'dismissed'
-                                  ? t.csvNotShared
-                                  : t.csvUnavailable,
+                                  ? t.backupNotShared
+                                  : t.backupUnavailable,
                             );
                           }
                         }, solid: true),
@@ -1072,29 +1036,19 @@ class _SettingsPageState extends State<_SettingsPage>
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: _action(
-                        p,
-                        _copied
-                            ? t.copiedToast
-                            : (_copyFailed ? t.copyFailed : t.copyCsv),
-                        _copy,
-                      ),
+                      child: _action(p, t.backupExport, _exportBackup),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _action(
                         p,
-                        _shareState ?? t.downloadCsv,
-                        _download,
+                        t.backupTitle,
+                        () => _backupSheet(p, t),
                         solid: true,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                // The way in: the file the web app wrote, read before anything is
-                // written, with what is already here marked.
-                _action(p, t.csvImportTitle, () => _importCsv(p, t)),
                 const SizedBox(height: 10),
                 // The rescue copies the app writes before it clears anything are
                 // only worth having if he can put one back.
@@ -1723,7 +1677,7 @@ class _SettingsPageState extends State<_SettingsPage>
   }
 
   String _size(MoneyData d) {
-    final int n = buildCsv(d).length;
+    final int n = backupJson(d).length;
     return n < 1024 ? '$n B' : '${(n / 1024).toStringAsFixed(1)} KB';
   }
 }

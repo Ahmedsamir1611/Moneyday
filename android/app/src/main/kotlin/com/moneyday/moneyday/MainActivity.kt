@@ -97,7 +97,7 @@ class MainActivity : FlutterFragmentActivity() {
         // anywhere - Downloads, Drive, a share - can be read without pasting.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, filesChannel).setMethodCallHandler { call, result ->
             when (call.method) {
-                "pickCsv" -> pickCsv(result)
+                "pickText" -> pickText(result)
                 "pickImage" -> pickImage(result)
                 "readAttachment" -> {
                     val key = call.argument<String>("key") ?: ""
@@ -151,7 +151,7 @@ class MainActivity : FlutterFragmentActivity() {
     /// Opens the system document chooser. CSV first, then any text, and no
     /// restriction at all as a last resort: some file managers report a generic
     /// type for a .csv, and refusing those would be the app's fault, not his.
-    private fun pickCsv(result: MethodChannel.Result) {
+    private fun pickText(result: MethodChannel.Result) {
         if (pendingPick != null) {
             result.error("busy", "A file chooser is already open.", null)
             return
