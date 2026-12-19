@@ -746,18 +746,14 @@ class _SettingsPageState extends State<_SettingsPage>
                   tracking: -0.01,
                 ),
               ),
+              // The same door Home has, in the same place: reading bank
+              // messages is set up here as often as it is looked at, and it
+              // was two screens away from the settings that arm it.
+              const Spacer(),
+              AutomationButton(store: widget.store),
             ],
           ),
-          const SizedBox(height: 20),
-          // Who this is, at the top and centred: the block he taps to reach the
-          // account's own page. Change password lives there now, with the rest
-          // of the account, rather than twice on two screens.
-          ProfileHeaderBlock(
-            store: widget.store,
-            compact: true,
-            onTap: () => showProfilePage(context, store: widget.store),
-          ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 18),
           Text(t.appearanceLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
           Row(
@@ -1206,6 +1202,16 @@ class _SettingsPageState extends State<_SettingsPage>
             ),
           ),
           const SizedBox(height: 28),
+          // Who this is, at the bottom of the page: the account is where he
+          // ends up, not the first thing he is shown. At the top it was an
+          // empty avatar and "add your name" over a page about settings, and
+          // it took the place where the settings themselves should start.
+          ProfileHeaderBlock(
+            store: widget.store,
+            compact: true,
+            onTap: () => showProfilePage(context, store: widget.store),
+          ),
+          const SizedBox(height: 22),
           // Sign out alone at the end: its own card, its own space above it,
           // and the only red thing on the page.
           Semantics(
