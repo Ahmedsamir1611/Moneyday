@@ -137,7 +137,11 @@ class Space {
   static const double s4 = 16;
   static const double s5 = 24;
   static const double s6 = 32;
-  static const double page = 18; // --pad-page
+  // 18 was a wider gutter than a 364 phone can afford: it took 36 of 364 in
+  // margins, so cards and rows lost a tenth of the screen to nothing. 14 is
+  // the smallest that still reads as a margin at this width, and it is the one
+  // number every screen takes its gutter from.
+  static const double page = 14; // --pad-page
   static const double cardGap = 16; // --gap-card
 
   /// The height of a row that carries a mark and an amount, set by the account

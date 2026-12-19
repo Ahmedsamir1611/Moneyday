@@ -2035,7 +2035,15 @@ class _GoalRow extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 9),
-            Bar(value: ratio, height: 5, fill: done ? p.pos : kAccent),
+            // The bar is the row's progress, so it runs the row's whole width.
+            // It took its own intrinsic width before and sat against the
+            // trailing edge, which left 80 points of nothing beside it and made
+            // it read as a small thing stuck to the side rather than the row's
+            // own measure.
+            SizedBox(
+              width: double.infinity,
+              child: Bar(value: ratio, height: 5, fill: done ? p.pos : kAccent),
+            ),
             const SizedBox(height: 6),
             Text(
               done ? t.goalDone : '${(ratio * 100).round()}%',
