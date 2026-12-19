@@ -13,6 +13,7 @@ import '../review.dart';
 import 'account_scope.dart';
 import 'attachments.dart';
 import 'avatar_store.dart';
+import 'picture_store.dart';
 import 'ids.dart';
 import 'api.dart';
 import 'balance_rule.dart';
@@ -1353,6 +1354,7 @@ class MoneyStore extends ChangeNotifier {
     final int i = data.categories.indexWhere((Category c) => c.id == id);
     if (i < 0) return -1;
     final Category c = data.categories[i];
+    _dropPicture(c.pic);
     if (c.isMain) return -1;
     // A destination is only needed when something would be left without a
     // category. Nothing to move means nothing to lose, so an unused category
@@ -1649,6 +1651,15 @@ class MoneyStore extends ChangeNotifier {
   Timer? _pushTimer;
   String lastSyncError = '';
 
+  /// Why the store refused the last row it was handed, in words a screen can
+  /// print.
+  ///
+  /// A toast is drawn by the shell, so a refusal that happens while a page is
+  /// open over it - the entry page, for one - was written where nobody could
+  /// see it: he tapped save, nothing happened, and nothing said why. The
+  /// sentence lives here as well, so the page that asked can show it.
+  String lastRefusal = '';
+
   /// The server's own words for the last write it refused, in the order they
   /// came. It is on the store so a screen can show it: a refusal that is only
   /// written to a list nobody reads is how a row sat on the phone saying "not
@@ -1889,6 +1900,98 @@ class MoneyStore extends ChangeNotifier {
       default:
         return '';
     }
+  }
+
+  /// Sends the pictures the phone still holds as keys, now rather than on the
+  /// next save. The app never calls it; a test does.
+  Future<void> sendLocalPicturesNow() => _sendLocalPictures();
+
+  /// Sends every picture the phone still holds as a key, now that its row has
+  /// an id to name it by.
+  ///
+  /// A picture is picked before its row exists, so the row cannot be written
+  /// with a path at that moment: it carries the phone's key until this runs.
+  /// One pass over the three tables that carry a picture, and each field
+  /// becomes the path on the account. It converges: a field that already holds
+  /// a path is left alone, and a run that fails changes nothing.
+  Future<void> _sendLocalPictures() {
+    if (!databaseMode) return Future<void>.value();
+    // One pass at a time: a save that lands while a picture is still uploading
+    // joins the pass that is running instead of starting a second one.
+    final Future<void>? running = _picturesInFlight;
+    if (running != null) return running;
+    final Future<void> pass = _sendLocalPicturesPass().whenComplete(() {
+      _picturesInFlight = null;
+    });
+    _picturesInFlight = pass;
+    return pass;
+  }
+
+  Future<void>? _picturesInFlight;
+
+  Future<void> _sendLocalPicturesPass() async {
+    try {
+      for (final Entry e in List<Entry>.of(data.entries)) {
+        if (e.pic.isEmpty || isAccountPath(e.pic)) continue;
+        final String path = picturePathOf('entries', e.id);
+        if (path.isEmpty) continue;
+        final String? done = await _sendOne(e.pic, path);
+        if (done != null) await upsertEntry(e.copyWith(pic: done));
+      }
+      for (final Account a in List<Account>.of(data.accounts)) {
+        if (a.pic.isEmpty || isAccountPath(a.pic)) continue;
+        final String path = picturePathOf('accounts', a.id);
+        if (path.isEmpty) continue;
+        final String? done = await _sendOne(a.pic, path);
+        if (done != null) {
+          await saveAccount(
+            Account(
+              id: a.id,
+              name: a.name,
+              opening: a.opening,
+              kind: a.kind,
+              icon: a.icon,
+              currency: a.currency,
+              limit: a.limit,
+              graceDays: a.graceDays,
+              keys: a.keys,
+              pic: done,
+            ),
+          );
+        }
+      }
+      for (final Category c in List<Category>.of(data.categories)) {
+        if (c.pic.isEmpty || isAccountPath(c.pic)) continue;
+        final String path = picturePathOf('categories', c.id);
+        if (path.isEmpty) continue;
+        final String? done = await _sendOne(c.pic, path);
+        if (done != null) await setCategoryPicture(c.id, done);
+      }
+    } catch (_) {
+      // Offline or refused: nothing is rewritten, and the next save asks again.
+    }
+  }
+
+  /// One picture: the bytes from the phone's copy, to the account. Null when
+  /// there is nothing to send or the account refused it.
+  Future<String?> _sendOne(String localKey, String path) async {
+    final Uint8List? bytes = await readPicture(localKey);
+    if (bytes == null || bytes.isEmpty) return null;
+    try {
+      return await uploadPictureAt(path, bytes);
+    } catch (e) {
+      lastSyncError = pictureRefusal(e).isEmpty
+          ? 'A picture did not reach the account.'
+          : pictureRefusal(e);
+      return null;
+    }
+  }
+
+  /// Removes a row's picture from the account when the row goes. A picture
+  /// nobody points at is a file that would sit in the bucket for ever.
+  void _dropPicture(String field) {
+    if (field.isEmpty || !isAccountPath(field)) return;
+    unawaited(deletePictureAt(field));
   }
 
   /// Makes sure the phone holds the picture the account points at.
@@ -2352,6 +2455,9 @@ class MoneyStore extends ChangeNotifier {
       // The profile is a row on the account like any other, and it is what the
       // next device reads. It goes out on the same save, before the engine.
       unawaited(_pushProfile());
+      // Pictures whose row now exists go up before the rows are written, so a
+      // row never reaches the account pointing at a file it cannot see.
+      unawaited(_sendLocalPictures());
       if (engine == null) return;
       // The save goes out at once: the window between what he typed and what
       // the account holds is the one place a lost phone costs him a row. The
@@ -2598,6 +2704,9 @@ class MoneyStore extends ChangeNotifier {
   /// lands on is the month he just wrote into.
   Future<void> deleteEntry(String id) async {
     noteRemoval('entries', '$id');
+    for (final Entry e in data.entries) {
+      if (e.id == id) _dropPicture(e.pic);
+    }
     data.entries.removeWhere((Entry e) => e.id == id);
     notifyListeners();
     await persist();
@@ -2613,6 +2722,9 @@ class MoneyStore extends ChangeNotifier {
   /// their account, would leave the balances on two screens disagreeing, which
   /// is the defect this round is about.
   Future<String?> deleteAccountEverywhere(String id) async {
+    for (final Account a in data.accounts) {
+      if (a.id == id) _dropPicture(a.pic);
+    }
     final int at = data.accounts.indexWhere((Account a) => a.id == id);
     if (at < 0) return null;
     noteRemoval('accounts', id);
@@ -2652,6 +2764,9 @@ class MoneyStore extends ChangeNotifier {
   /// row returns and the screen says so rather than showing a balance it cannot
   /// stand behind.
   Future<String?> deleteEntryEverywhere(String id) async {
+    for (final Entry e in data.entries) {
+      if (e.id == id) _dropPicture(e.pic);
+    }
     final int at = data.entries.indexWhere((Entry e) => e.id == id);
     if (at < 0) return null;
     noteRemoval('entries', '$id');
@@ -2819,12 +2934,11 @@ class MoneyStore extends ChangeNotifier {
       final String from = data.currencyOfAccount(entry.accountId);
       final String to = data.currencyOfAccount(entry.toAccountId);
       if (from != to) {
-        showToast(
-          MoneyStrings(uiLang).transferCurrencyMismatch(
-            currencyLabel(from, uiLang == 'ar'),
-            currencyLabel(to, uiLang == 'ar'),
-          ),
+        lastRefusal = MoneyStrings(uiLang).transferCurrencyMismatch(
+          currencyLabel(from, uiLang == 'ar'),
+          currencyLabel(to, uiLang == 'ar'),
         );
+        showToast(lastRefusal);
         return false;
       }
     }
@@ -2840,9 +2954,15 @@ class MoneyStore extends ChangeNotifier {
       skipId: entry.id,
     );
     if (refusal != null) {
-      showToast(refusalSentence(refusal, MoneyStrings(uiLang), uiLang == 'ar'));
+      lastRefusal = refusalSentence(
+        refusal,
+        MoneyStrings(uiLang),
+        uiLang == 'ar',
+      );
+      showToast(lastRefusal);
       return false;
     }
+    lastRefusal = '';
     final int i = data.entries.indexWhere((Entry e) => e.id == entry.id);
     final bool isNew = i < 0;
     if (!isNew) {

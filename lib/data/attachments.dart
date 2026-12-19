@@ -16,6 +16,8 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
+import 'picture_store.dart';
+
 /// What came back from the phone's picture chooser.
 class PickedPicture {
   const PickedPicture({
@@ -131,6 +133,19 @@ Future<Uint8List?> readPicture(String key) async {
   final Future<Uint8List?> Function(String)? stand = readPictureForTests;
   if (stand != null) return stand(key);
   if (key.isEmpty || kIsWeb) return null;
+  // A field that holds a path on the account is read through the phone's own
+  // copy, which is fetched once and then found again by a key made from the
+  // path. A picture he never opened on this phone still costs one download and
+  // nothing else.
+  if (isAccountPath(key)) {
+    final String cached = localKeyForPath(key);
+    final Uint8List? held = await readPicture(cached);
+    if (held != null && held.isNotEmpty) return held;
+    final Uint8List? bytes = await downloadPictureAt(key);
+    if (bytes == null || bytes.isEmpty) return null;
+    await savePicture(cached, bytes);
+    return bytes;
+  }
   try {
     final Uint8List? bytes = await _files.invokeMethod<Uint8List>(
       'readAttachment',

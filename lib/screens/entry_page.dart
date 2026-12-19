@@ -553,7 +553,16 @@ class _EntryPageState extends State<EntryPage> {
     // The screen stays open when the store refuses the row, so a refusal is
     // never mistaken for a save.
     final bool written = await widget.store.upsertEntry(entry);
-    if (!written) return;
+    if (!written) {
+      // The reason is the store's, and it belongs on this page: the shell's
+      // toast is behind it, so a refusal that only went there said nothing.
+      setState(() {
+        _error = widget.store.lastRefusal.isEmpty
+            ? widget.t.notSentYet
+            : widget.store.lastRefusal;
+      });
+      return;
+    }
     await _rememberAccount(_accountId);
     // The tick is the promise that it is saved. On the database that promise
     // belongs to the server, so the screen waits for it: a write it refused

@@ -13,14 +13,18 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'picture_store.dart';
 import 'remote.dart';
 import 'supabase.dart';
 
-const String kAvatarBucket = 'avatars';
+const String kAvatarBucket = kPictureBucket;
 
 /// Where one account's picture lives. Empty when nobody is signed in.
 String avatarPathFor(String userId) =>
     userId.isEmpty ? '' : '$userId/avatar.jpg';
+
+/// The bucket is the one every picture uses; the profile's file is the only
+/// one that sits directly under the user's id.
 
 /// The path for the account signed in now.
 String get currentAvatarPath => avatarPathFor(supabaseUserId);
