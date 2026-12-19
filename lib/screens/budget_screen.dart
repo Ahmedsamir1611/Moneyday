@@ -49,7 +49,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     if (_editing) {
       final TextEditingController? c = _draft[id];
       if (c != null) {
-        final double? v = double.tryParse(c.text.trim().replaceAll(',', ''));
+        final double? v = double.tryParse(toLatinDigits(c.text.trim()).replaceAll(',', ''));
         return v == null || v < 0 ? 0 : v;
       }
     }
@@ -87,7 +87,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Future<void> _save() async {
     final Map<String, double> next = <String, double>{};
     _draft.forEach((String id, TextEditingController c) {
-      final double? v = double.tryParse(c.text.trim().replaceAll(',', ''));
+      final double? v = double.tryParse(toLatinDigits(c.text.trim()).replaceAll(',', ''));
       if (v != null && v > 0) next[id] = v;
     });
     await widget.store.saveBudgets(next);

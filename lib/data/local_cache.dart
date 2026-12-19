@@ -73,7 +73,9 @@ class LocalCache {
         if (decoded is List) {
           for (final dynamic item in decoded) {
             if (item is Map) {
-              ledger.outbox.add(SyncOp.fromJson(Map<String, dynamic>.from(item)));
+              ledger.outbox.add(
+                SyncOp.fromJson(Map<String, dynamic>.from(item)),
+              );
             }
           }
         }

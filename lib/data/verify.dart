@@ -21,7 +21,12 @@ enum VerifyState {
 /// One answer from the verifier, with the server's words when it refused, so
 /// the screen can show what actually happened rather than a phrasing of it.
 class VerifyResult {
-  const VerifyResult(this.state, {this.message = '', this.retryAfter = 60, this.expiresIn = 600});
+  const VerifyResult(
+    this.state, {
+    this.message = '',
+    this.retryAfter = 60,
+    this.expiresIn = 600,
+  });
   final VerifyState state;
   final String message;
 
@@ -45,11 +50,14 @@ class UnreachableVerifier implements EmailVerifier {
   const UnreachableVerifier();
 
   @override
-  Future<VerifyResult> requestCode(String address) async => const VerifyResult(VerifyState.unreachable);
+  Future<VerifyResult> requestCode(String address) async =>
+      const VerifyResult(VerifyState.unreachable);
 
   @override
-  Future<VerifyResult> submitCode(String address, String code) async => const VerifyResult(VerifyState.unreachable);
+  Future<VerifyResult> submitCode(String address, String code) async =>
+      const VerifyResult(VerifyState.unreachable);
 
   @override
-  Future<VerifyResult> status(String address) async => const VerifyResult(VerifyState.unreachable);
+  Future<VerifyResult> status(String address) async =>
+      const VerifyResult(VerifyState.unreachable);
 }

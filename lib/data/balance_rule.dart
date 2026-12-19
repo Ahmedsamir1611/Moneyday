@@ -151,12 +151,7 @@ BalanceRefusal? refusalFor(
 /// the other leg of a transfer between two currencies is not added, because
 /// nothing is ever converted. A transfer that leaves a wallet in dollars cannot
 /// silently fund a balance in pounds.
-double balanceAsOf(
-  MoneyData d,
-  Account a,
-  String on, {
-  String skipId = '',
-}) {
+double balanceAsOf(MoneyData d, Account a, String on, {String skipId = ''}) {
   double v = a.opening;
   final String mine = d.currencyOfAccount(a.id);
   for (final Entry e in d.entries) {

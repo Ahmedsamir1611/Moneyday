@@ -174,8 +174,10 @@ class SmsInbox {
       // could not read. Counted so the line on the page adds up: walked =
       // codes + kept + this. It used to be invisible, and the four numbers on
       // the screen described three different sets.
-      unreturnedCount =
-          (scanned - (raw.length + skippedSender)).clamp(0, scanned);
+      unreturnedCount = (scanned - (raw.length + skippedSender)).clamp(
+        0,
+        scanned,
+      );
       // The phone's own verdict, kept as a verdict: refused, failed, or read.
       if (!channelAnswered) {
         lastOutcome = SmsRead.noPermission;
@@ -207,7 +209,8 @@ class SmsInbox {
     if (kIsWeb) return const <SmsMessage>[];
     try {
       final dynamic raw = await _channel.invokeMethod<dynamic>('takeQueue');
-      if (raw is! String || raw.isEmpty || raw == '[]') return const <SmsMessage>[];
+      if (raw is! String || raw.isEmpty || raw == '[]')
+        return const <SmsMessage>[];
       final dynamic decoded = jsonDecode(raw);
       if (decoded is! List) return const <SmsMessage>[];
       return <SmsMessage>[

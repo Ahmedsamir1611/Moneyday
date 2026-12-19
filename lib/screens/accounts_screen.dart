@@ -1156,7 +1156,7 @@ class _AccountSheetState extends State<_AccountSheet> {
       setState(() => _error = widget.t.errAccountName);
       return;
     }
-    final String raw = _opening.text.trim().replaceAll(',', '');
+    final String raw = toLatinDigits(_opening.text.trim()).replaceAll(',', '');
     final double opening = raw.isEmpty
         ? 0
         : (double.tryParse(raw) ?? double.nan);
@@ -1166,7 +1166,7 @@ class _AccountSheetState extends State<_AccountSheet> {
     }
     // Saving an existing account is him naming it: the automation must not
     // rename it again from a later message.
-    final String rawLimit = _limit.text.trim().replaceAll(',', '');
+    final String rawLimit = toLatinDigits(_limit.text.trim()).replaceAll(',', '');
     final double limit = rawLimit.isEmpty
         ? 0
         : (double.tryParse(rawLimit) ?? 0);
@@ -1513,27 +1513,27 @@ class _AccountSheetState extends State<_AccountSheet> {
                           ),
                         )
                       else
-                      PickerField(
-                        palette: p,
-                        value: _currency,
-                        icon: Icons.payments_rounded,
-                        onTap: () async {
-                          final int? picked = await showPickerList(
-                            context,
-                            title: t.currencyLabel,
-                            options: kCurrencies,
-                            selected: kCurrencies
-                                .indexOf(_currency)
-                                .clamp(0, kCurrencies.length - 1),
-                            p: p,
-                            t: t,
-                            ar: ar,
-                            store: widget.store,
-                          );
-                          if (picked != null)
-                            setState(() => _currency = kCurrencies[picked]);
-                        },
-                      ),
+                        PickerField(
+                          palette: p,
+                          value: _currency,
+                          icon: Icons.payments_rounded,
+                          onTap: () async {
+                            final int? picked = await showPickerList(
+                              context,
+                              title: t.currencyLabel,
+                              options: kCurrencies,
+                              selected: kCurrencies
+                                  .indexOf(_currency)
+                                  .clamp(0, kCurrencies.length - 1),
+                              p: p,
+                              t: t,
+                              ar: ar,
+                              store: widget.store,
+                            );
+                            if (picked != null)
+                              setState(() => _currency = kCurrencies[picked]);
+                          },
+                        ),
                       const SizedBox(height: 14),
                       _field(
                         p,
@@ -1724,7 +1724,8 @@ class _AccountSheetState extends State<_AccountSheet> {
       context,
       title: t.linkSenderAction,
       options: <String>[
-        for (final SmsSenderCount s in found) '${s.address} · ${s.count}',
+        for (final SmsSenderCount s in found)
+          '${s.address} · ${formatCount(s.count)}',
       ],
       selected: 0,
       p: p,
@@ -2038,7 +2039,7 @@ class _GoalRow extends StatelessWidget {
             Bar(value: ratio, height: 5, fill: done ? p.pos : kAccent),
             const SizedBox(height: 6),
             Text(
-              done ? t.goalDone : '${(ratio * 100).round()}%',
+              done ? t.goalDone : '${formatCount((ratio * 100).round())}%',
               style: MoneyText.base(
                 p,
                 size: 11.5,
@@ -2103,7 +2104,7 @@ class _GoalSheetState extends State<_GoalSheet> {
       setState(() => _error = widget.t.errGoalName);
       return;
     }
-    final String rawTarget = _target.text.trim().replaceAll(',', '');
+    final String rawTarget = toLatinDigits(_target.text.trim()).replaceAll(',', '');
     final double target = rawTarget.isEmpty
         ? double.nan
         : (double.tryParse(rawTarget) ?? double.nan);
@@ -2111,7 +2112,7 @@ class _GoalSheetState extends State<_GoalSheet> {
       setState(() => _error = widget.t.errAmount);
       return;
     }
-    final String rawSaved = _saved.text.trim().replaceAll(',', '');
+    final String rawSaved = toLatinDigits(_saved.text.trim()).replaceAll(',', '');
     final double saved = rawSaved.isEmpty
         ? 0
         : (double.tryParse(rawSaved) ?? double.nan);
@@ -2183,9 +2184,7 @@ class _GoalSheetState extends State<_GoalSheet> {
               // target with the account's currency while the display was
               // something else, and never said which currency the figure was.
               Text(
-                t.goalIn(
-                  currencyLabel(widget.store.data.moneyCurrency, ar),
-                ),
+                t.goalIn(currencyLabel(widget.store.data.moneyCurrency, ar)),
                 style: MoneyText.base(
                   p,
                   size: 12,

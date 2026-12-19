@@ -4,11 +4,12 @@
 /// `to` destination, `n` note, `m` month, `tm` time, `tags`).
 library;
 
+import 'format.dart';
 import 'period.dart';
 
 num _num(dynamic v) {
   if (v is num) return v;
-  if (v is String) return num.tryParse(v.replaceAll(',', '')) ?? 0;
+  if (v is String) return num.tryParse(toLatinDigits(v).replaceAll(',', '')) ?? 0;
   return 0;
 }
 
@@ -482,7 +483,7 @@ class Goal {
 int? parseDueDay(String text) {
   final String t = text.trim();
   if (t.isEmpty) return 1;
-  final int? n = int.tryParse(t);
+  final int? n = int.tryParse(toLatinDigits(t));
   if (n == null || n < 1 || n > 31) return null;
   return n;
 }
@@ -993,8 +994,7 @@ class MoneyData {
   /// compare against. Spending money is not a failure: with no income recorded
   /// in the period and no budget set, there is nothing to be over, and a new
   /// account must not be greeted with "over by" on its first day.
-  bool get overrunSpeaks =>
-      (income > 0 || budgetTotal > 0) && spent > income;
+  bool get overrunSpeaks => (income > 0 || budgetTotal > 0) && spent > income;
 
   /// What this period moved, split by the currency of the account each entry
   /// was filed against.
@@ -1038,10 +1038,11 @@ class MoneyData {
 
   /// Spending in currencies other than the money's, named on their own line so
   /// the screen never claims he spent nothing when he spent.
-  List<MapEntry<String, double>> get otherCurrencySpend => <MapEntry<String, double>>[
-    for (final MapEntry<String, double> e in spentByCurrency.entries)
-      if (e.key != moneyCurrency && e.value > 0.0001) e,
-  ];
+  List<MapEntry<String, double>> get otherCurrencySpend =>
+      <MapEntry<String, double>>[
+        for (final MapEntry<String, double> e in spentByCurrency.entries)
+          if (e.key != moneyCurrency && e.value > 0.0001) e,
+      ];
 
   double get income => incomeByCurrency[moneyCurrency] ?? 0;
   double get spent => spentByCurrency[moneyCurrency] ?? 0;
@@ -1120,7 +1121,8 @@ class MoneyData {
           // A cash advance: the debt grows and the destination really holds it.
           // Only when the two ends are one currency: a number never crosses a
           // currency boundary unconverted, and there is no rate here.
-          if (currencyOfAccount(e.toAccountId) == currencyOfAccount(e.accountId)) {
+          if (currencyOfAccount(e.toAccountId) ==
+              currencyOfAccount(e.accountId)) {
             final String into = currencyOfAccount(e.toAccountId);
             out[into] = (out[into] ?? 0) + e.amount;
           }
@@ -1169,7 +1171,8 @@ class MoneyData {
   }
 
   /// The accounts a bill can be paid from: those in its own currency.
-  List<Account> accountsForBill(Bill b) => accountsInCurrency(currencyOfBill(b));
+  List<Account> accountsForBill(Bill b) =>
+      accountsInCurrency(currencyOfBill(b));
 
   /// True when any entry is filed against this account, on either leg.
   ///
@@ -1178,9 +1181,8 @@ class MoneyData {
   /// changing an account's currency once it holds entries would relabel every
   /// one of them - a 500 pound expense becoming a 500 dollar expense - with
   /// nothing said. An account with no entries is free to change.
-  bool accountHasEntries(String id) => entries.any(
-    (Entry e) => e.accountId == id || e.toAccountId == id,
-  );
+  bool accountHasEntries(String id) =>
+      entries.any((Entry e) => e.accountId == id || e.toAccountId == id);
 
   /// The accounts that hold [currency], the default currency included.
   ///
@@ -1398,8 +1400,10 @@ class MoneyData {
     bool sameCurrency(Entry e) => currencyOfAccount(e.accountId) == cur;
     final List<Entry> spends =
         entries
-            .where((Entry e) =>
-                e.type == 'out' && e.accountId == card.id && sameCurrency(e))
+            .where(
+              (Entry e) =>
+                  e.type == 'out' && e.accountId == card.id && sameCurrency(e),
+            )
             .toList()
           ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
     double paid = 0;

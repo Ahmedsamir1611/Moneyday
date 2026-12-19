@@ -1,9 +1,12 @@
+import '../data/format.dart';
+
 /// Copy for the two screens.
 ///
 /// Arabic is the web app's own wording, read out of the served bundle's ar
 /// dictionary (tabShort, leftToSpend, ringTitle, otherLabel and so on), not
 /// written fresh here. Two strings are still ours because the bundle has no
 /// equivalent: [demoNote] and [nextBatch], both developer notes on screen.
+
 class MoneyStrings {
   const MoneyStrings(this.lang);
   final String lang;
@@ -34,7 +37,7 @@ class MoneyStrings {
   /// the boundary, and every screen that speaks in months follows it.
   String get monthStartLabel => ar ? 'بداية الشهر' : 'Month starts on';
 
-  String dayOfMonth(int day) => ar ? 'يوم $day' : 'Day $day';
+  String dayOfMonth(int day) => localizeDigits(ar ? 'يوم $day' : 'Day $day');
 
   String get monthStartBody => ar
       ? 'الشهر عندك من اليوم ده للشهر اللي بعده. يوم 1 يعني الشهر الميلادي.'
@@ -88,7 +91,7 @@ class MoneyStrings {
   String get today => ar ? 'النهاردة' : 'Today';
   String get yesterday => ar ? 'امبارح' : 'Yesterday';
   String get daily => ar ? 'متوسط اليوم' : 'Daily average';
-  String daysLeft(int n) => ar ? '$n يوم فاضل' : '$n days left';
+  String daysLeft(int n) => localizeDigits(ar ? '$n يوم فاضل' : '$n days left');
 
   // Analysis, from the app's own dictionary (anFlow, anNet, anSavings...).
   String get anRange => ar ? 'المدة' : 'Range';
@@ -122,7 +125,7 @@ class MoneyStrings {
   String get noChange => ar ? 'زي الشهر اللي فات' : 'Same as last month';
 
   String rangeLabel(int months) =>
-      months == 1 ? '1 $monthWord' : '$months $anMonthsShort';
+      localizeDigits(months == 1 ? '1 $monthWord' : '$months $anMonthsShort');
 
   // Home's Insights and Coming up, from the same dictionary (insights,
   // biggest, vsLast, daily, comingUp, nothingDue, dueLabel, dueToday, paid).
@@ -177,19 +180,24 @@ class MoneyStrings {
   /// Egyptian Arabic: he has gone past his income by this much, and no income
   /// is recorded this month. "زيادة" alone read as "an increase", and "ومع"
   /// made a sentence that did not parse.
-  String overNoIncome(String amount) => ar
-      ? 'أكتر من الدخل بـ $amount، ومفيش دخل متسجل الشهر ده'
-      : 'Over by $amount with no income recorded this month';
+  String overNoIncome(String amount) => localizeDigits(
+    ar
+        ? 'أكتر من الدخل بـ $amount، ومفيش دخل متسجل الشهر ده'
+        : 'Over by $amount with no income recorded this month',
+  );
 
   /// Under an overspent hero: what the overspend is measured against.
-  String ofIncome(String income) => ar ? 'من دخل $income' : 'of $income income';
+  String ofIncome(String income) =>
+      localizeDigits(ar ? 'من دخل $income' : 'of $income income');
 
   /// Under a hero with money left: what is actually left, spread over the days
   /// that are left. Not the average spent so far - that is a different number
   /// and reads as advice.
-  String perDayLeft(String amount, int days) => ar
-      ? 'حوالي $amount في اليوم لآخر $days يوم'
-      : 'about $amount a day for the last $days ${days == 1 ? 'day' : 'days'}';
+  String perDayLeft(String amount, int days) => localizeDigits(
+    ar
+        ? 'حوالي $amount في اليوم لآخر $days يوم'
+        : 'about $amount a day for the last $days ${days == 1 ? 'day' : 'days'}',
+  );
 
   /// A spent-per-day figure, named so it cannot be mistaken for a budget.
   String get spentPerDaySoFar =>
@@ -204,9 +212,11 @@ class MoneyStrings {
       if (days == 2) return 'يومين فاضلين في الدورة، $perDay في اليوم';
       final int rest = days % 100;
       final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
-      return '$days $unit فاضلة في الدورة، $perDay في اليوم';
+      return localizeDigits('$days $unit فاضلة في الدورة، $perDay في اليوم');
     }
-    return '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day of it';
+    return localizeDigits(
+      '$days ${days == 1 ? 'day' : 'days'} left this cycle, $perDay a day of it',
+    );
   }
 
   /// Where he is in his cycle, the way the old card said it.
@@ -218,13 +228,15 @@ class MoneyStrings {
       if (days == 2) return 'فاضلين في الدورة يومين';
       final int rest = days % 100;
       final String unit = rest >= 3 && rest <= 10 ? 'أيام' : 'يوم';
-      return 'فاضلة في الدورة $days $unit';
+      return localizeDigits('فاضلة في الدورة $days $unit');
     }
-    return '$days ${days == 1 ? 'day' : 'days'} left this cycle';
+    return localizeDigits(
+      '$days ${days == 1 ? 'day' : 'days'} left this cycle',
+    );
   }
 
   String dayOfCycle(int day, int total) =>
-      ar ? 'يوم $day من $total' : 'Day $day of $total';
+      localizeDigits(ar ? 'يوم $day من $total' : 'Day $day of $total');
   String get closeToLimit => ar ? 'قربت من الحد' : 'Close to the limit';
   String get atLimit => ar ? 'واصل للحد' : 'Right at the limit';
   String get leftInCat => ar ? 'فاضل' : 'left';
@@ -314,15 +326,18 @@ class MoneyStrings {
       ? 'ده بيمسح الحساب وكل اللي فيه، ومش ممكن ترجع بعده. متأكد؟'
       : 'This deletes the account and everything in it, and it cannot be undone. Are you sure?';
   String get selectAll => ar ? 'اختر الكل' : 'Select all';
-  String selectedCount(int n) => ar ? '$n متحددين' : '$n selected';
+  String selectedCount(int n) =>
+      localizeDigits(ar ? '$n متحددين' : '$n selected');
   String get editEntryLabel => ar ? 'عدّل الحركة' : 'Edit entry';
-  String deletedMany(int n) => ar ? 'اتمسحوا $n' : 'Deleted $n';
+  String deletedMany(int n) => localizeDigits(ar ? 'اتمسحوا $n' : 'Deleted $n');
 
   /// The line the confirmation shows before anything is removed. It names the
   /// account and says exactly what goes with it.
-  String deleteAccountConfirm(String name, int entries) => ar
-      ? 'امسح $name؟ هيتمسح معاه $entries ${entries == 1 ? 'حركة' : 'حركة'} من سجلك، والحساب مش هيرجع.'
-      : 'Delete $name? Its $entries ${entries == 1 ? 'entry' : 'entries'} go with it, and the account cannot be brought back.';
+  String deleteAccountConfirm(String name, int entries) => localizeDigits(
+    ar
+        ? 'امسح $name؟ هيتمسح معاه $entries حركة من سجلك، والحساب مش هيرجع.'
+        : 'Delete $name? Its $entries ${entries == 1 ? 'entry' : 'entries'} go with it, and the account cannot be brought back.',
+  );
   String get typeLabel => ar ? 'النوع' : 'Type';
   String get category => ar ? 'التصنيف' : 'Category';
   String get fromAccount => ar ? 'من' : 'From';
@@ -403,41 +418,51 @@ class MoneyStrings {
       : 'One file with everything: the accounts with their balances and limits, every movement, the categories, budgets, bills, goals and settings. Restoring puts the whole ledger back as it was.';
   String get backupExport => ar ? 'صدّر نسخة' : 'Export a backup';
   String get backupRestore => ar ? 'استرجع من ملف' : 'Restore from a file';
-  String backupPickFailed(String why) => ar
-      ? 'مقدرتش أقرا الملف: $why'
-      : 'Could not read that file: $why';
+  String backupPickFailed(String why) => localizeDigits(
+    ar ? 'مقدرتش أقرا الملف: $why' : 'Could not read that file: $why',
+  );
   String get backupNotOne => ar
       ? 'الملف ده مش نسخة احتياطية من موني داي.'
       : 'That file is not a Moneyday backup.';
   String get backupBroken => ar
       ? 'الملف ناقص أو بايظ، مش هرجّعه نصّه.'
       : 'That backup is damaged. It will not be half-restored.';
-  String backupFromNewer(String version) => ar
-      ? 'النسخة دي من إصدار أحدث ($version). حدّث التطبيق الأول.'
-      : 'This backup was written by a newer version ($version). Update the app first.';
-  String get backupRestoreTitle => ar ? 'استرجاع النسخة' : 'Restore this backup';
-  String backupRestoreBody(String filename) => ar
-      ? 'هيستبدل كل اللي في التطبيق دلوقتي باللي في $filename. مش هيضيف فوقهم.'
-      : 'This replaces everything in the app with what is in $filename. It does not add to it.';
+  String backupFromNewer(String version) => localizeDigits(
+    ar
+        ? 'النسخة دي من إصدار أحدث ($version). حدّث التطبيق الأول.'
+        : 'This backup was written by a newer version ($version). Update the app first.',
+  );
+  String get backupRestoreTitle =>
+      ar ? 'استرجاع النسخة' : 'Restore this backup';
+  String backupRestoreBody(String filename) => localizeDigits(
+    ar
+        ? 'هيستبدل كل اللي في التطبيق دلوقتي باللي في $filename. مش هيضيف فوقهم.'
+        : 'This replaces everything in the app with what is in $filename. It does not add to it.',
+  );
 
   /// What the file holds, in figures: the number of accounts and of entries.
   /// A restore asks for a decision, so it says the size of what it replaces.
-  String backupContents(int accounts, int entries) => ar
-      ? '$accounts حساب · $entries حركة'
-      : '$accounts accounts · $entries entries';
+  String backupContents(int accounts, int entries) => localizeDigits(
+    ar
+        ? '$accounts حساب · $entries حركة'
+        : '$accounts accounts · $entries entries',
+  );
 
   /// The promise the backup file makes, in one line, beside the export.
   String get backupHolds => ar
       ? 'الحسابات بأنواعها وعملاتها وأرصدتها الافتتاحية وحدودها، وكل حركة، والتصنيفات والميزانيات والفواتير والأهداف والإعدادات.'
       : 'The accounts with their kinds, currencies, opening balances and limits, every entry, and the categories, budgets, bills, goals and settings.';
   String get backupRestoreGo => ar ? 'استرجع' : 'Restore';
-  String get backupRestored => ar ? 'الدفتر رجع زي ما كان.' : 'The ledger is back.';
+  String get backupRestored =>
+      ar ? 'الدفتر رجع زي ما كان.' : 'The ledger is back.';
   String get backupNote => ar
       ? 'الملف بياني ومقروء، وممكن تفتحه أو تحتفظ بيه بره التطبيق.'
       : 'The file is plain and readable: you can open it, or keep it outside the app.';
   String get backupSavedTitle => ar ? 'النسخة اتحفظت' : 'Backup saved';
-  String get backupHandedTitle => ar ? 'النسخة اتنزّلت' : 'Backup handed to the browser';
-  String get backupCouldNotSave => ar ? 'مقدرتش أحفظ الملف' : 'Could not save the file';
+  String get backupHandedTitle =>
+      ar ? 'النسخة اتنزّلت' : 'Backup handed to the browser';
+  String get backupCouldNotSave =>
+      ar ? 'مقدرتش أحفظ الملف' : 'Could not save the file';
   String get backupFailedBody => ar
       ? 'مفيش ملف اتكتب، فالنسخة لسه مش موجودة بره التطبيق.'
       : 'No file was written, so the backup is not outside the app yet.';
@@ -479,16 +504,19 @@ class MoneyStrings {
   /// Said right after he saves a bill, so a reminder he just set cannot sit
   /// silent because of a permission he never saw.
   String get notifOffTitle => ar ? 'الإشعارات مقفولة' : 'Notifications are off';
-  String billNotifOffBody(int day) => ar
-      ? 'الفاتورة دي هتفكرك الساعة 9 الصبح يوم $day. بس الإشعارات مقفولة على التليفون، فمش هيوصلك حاجة لحد ما تسمح بيها.'
-      : 'This bill will remind you at 9:00 on day $day. Notifications are off on this phone, so nothing will arrive until you allow them.';
+  String billNotifOffBody(int day) => localizeDigits(
+    ar
+        ? 'الفاتورة دي هتفكرك الساعة 9 الصبح يوم $day. بس الإشعارات مقفولة على التليفون، فمش هيوصلك حاجة لحد ما تسمح بيها.'
+        : 'This bill will remind you at 9:00 on day $day. Notifications are off on this phone, so nothing will arrive until you allow them.',
+  );
   String get notifAllow => ar ? 'اسمح بالإشعارات' : 'Allow notifications';
   String get notifLater => ar ? 'مش دلوقتي' : 'Not now';
   String get billNotifOnBody => ar
       ? 'هتفكرك الساعة 9 الصبح يوم الاستحقاق.'
       : 'It will remind you at 9:00 on the day it is due.';
   String get remindersRearm => ar ? 'ظبّطها تاني' : 'Re-arm';
-  String remindersNext(String when) => ar ? 'الجاي $when' : 'Next $when';
+  String remindersNext(String when) =>
+      localizeDigits(ar ? 'الجاي $when' : 'Next $when');
   String get remindersToastOn => ar ? 'التنبيهات اتظبطت' : 'Reminders are set';
   String get remindersToastOff => ar
       ? 'مفيش إذن تنبيهات، افتحها من إعدادات الموبايل.'
@@ -510,9 +538,11 @@ class MoneyStrings {
   /// the page says so rather than letting a switch on a screen imply one.
   /// The reader is armed and the phone will leave it alone.
   /// The read that proves the reader works: written while the app was closed.
-  String smsLastBackground(String when, int count) => ar
-      ? 'آخر قراية والتطبيق مقفول: $when · $count'
-      : 'Last read with the app closed: $when · $count';
+  String smsLastBackground(String when, int count) => localizeDigits(
+    ar
+        ? 'آخر قراية والتطبيق مقفول: $when · $count'
+        : 'Last read with the app closed: $when · $count',
+  );
 
   String get smsNoBackgroundYet => ar
       ? 'لسه مفيش قراية والتطبيق مقفول.'
@@ -520,9 +550,11 @@ class MoneyStrings {
 
   /// The catch-up, labelled as what it is: messages written when he opened the
   /// app, which proves the queue was drained and NOT that the reader works.
-  String smsCaughtUp(String when, int count) => ar
-      ? 'لما فتحت التطبيق اتقروا: $count ($when)'
-      : 'Caught up when you opened the app: $count ($when)';
+  String smsCaughtUp(String when, int count) => localizeDigits(
+    ar
+        ? 'لما فتحت التطبيق اتقروا: $count ($when)'
+        : 'Caught up when you opened the app: $count ($when)',
+  );
 
   String get smsReaderOn =>
       ar ? 'القراءة شغالة في الخلفية.' : 'Reading runs in the background.';
@@ -545,7 +577,7 @@ class MoneyStrings {
       ? 'بيقرأ الرسايل الجديدة كل مرة ترجع للتطبيق. مفيش قراءة والتطبيق مقفول.'
       : 'New messages are read each time you come back to the app. Nothing is read while it is closed.';
   String smsLastCheck(String when) =>
-      ar ? 'آخر قراءة $when' : 'Last check $when';
+      localizeDigits(ar ? 'آخر قراءة $when' : 'Last check $when');
 
   /// What a scan looked at, and why it kept what it kept. A zero on its own
   /// tells him nothing; these are the numbers he can read back to us.
@@ -576,9 +608,11 @@ class MoneyStrings {
         : base;
   }
 
-  String smsSkipped(int codes, int noAmount) => ar
-      ? 'اتخطى $codes كود، و$noAmount من غير مبلغ'
-      : 'Skipped $codes codes, $noAmount with no amount';
+  String smsSkipped(int codes, int noAmount) => localizeDigits(
+    ar
+        ? 'اتخطى $codes كود، و$noAmount من غير مبلغ'
+        : 'Skipped $codes codes, $noAmount with no amount',
+  );
   String get smsNoPermissionAtRead => ar
       ? 'القراية نفسها بتقول إن مفيش صلاحية، مع إن الشاشة بتقول ممنوحة.'
       : 'The read itself reports no permission, even though the screen shows it granted.';
@@ -592,9 +626,9 @@ class MoneyStrings {
       if (n == 1) return 'قرأت رسالة واحدة';
       if (n == 2) return 'قرأت رسالتين';
       if (n >= 3 && n <= 10) return 'قرأت $n رسايل';
-      return 'قرأت $n رسالة';
+      return localizeDigits('قرأت $n رسالة');
     }
-    return n == 1 ? 'Read 1 message' : 'Read $n messages';
+    return localizeDigits(n == 1 ? 'Read 1 message' : 'Read $n messages');
   }
 
   // ---- Automation ----
@@ -642,9 +676,11 @@ class MoneyStrings {
           : found == 2
           ? 'اتنين يتضافوا'
           : (found >= 3 && found <= 10 ? '$found يتضافوا' : '$found تتضاف');
-      return 'قريت $r · $f';
+      return localizeDigits('قريت $r · $f');
     }
-    return 'Read $read ${read == 1 ? 'message' : 'messages'} · $found to add';
+    return localizeDigits(
+      'Read $read ${read == 1 ? 'message' : 'messages'} · $found to add',
+    );
   }
 
   /// A press that found nothing new says so, rather than looking dead.
@@ -674,10 +710,10 @@ class MoneyStrings {
       if (n == 1) return 'يوم واحد فاضل';
       if (n == 2) return 'يومين فاضلين';
       if (n >= 3 && n <= 10) return '$n أيام فاضلة';
-      return '$n يوم فاضل';
+      return localizeDigits('$n يوم فاضل');
     }
     if (n == 0) return 'No days left';
-    return n == 1 ? '1 day left' : '$n days left';
+    return localizeDigits(n == 1 ? '1 day left' : '$n days left');
   }
 
   String get insightBiggest => ar ? 'أكبر مصاريف' : 'Biggest payments';
@@ -690,7 +726,7 @@ class MoneyStrings {
     if (at == null) return ar ? 'لسه متزامنش' : 'Not synced yet';
     final String hm =
         '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
-    return ar ? 'متزامن · $hm' : 'Synced · $hm';
+    return localizeDigits(ar ? 'متزامن · $hm' : 'Synced · $hm');
   }
 
   String get autoImportToast =>
@@ -701,14 +737,17 @@ class MoneyStrings {
       if (n == 1) return 'رسالة محتاجة تتعلم';
       if (n == 2) return 'رسالتين محتاجين تتعلموا';
       if (n >= 3 && n <= 10) return '$n رسايل محتاجة تتعلم';
-      return '$n رسالة محتاجة تتعلم';
+      return localizeDigits('$n رسالة محتاجة تتعلم');
     }
-    return n == 1 ? '1 message to teach' : '$n messages to teach';
+    return localizeDigits(
+      n == 1 ? '1 message to teach' : '$n messages to teach',
+    );
   }
 
   /// The read failed, and this is what the phone said. No guessing at a cause.
-  String smsReadFailed(String why) =>
-      ar ? 'آخر قراءة فشلت: $why' : 'The last read failed: $why';
+  String smsReadFailed(String why) => localizeDigits(
+    ar ? 'آخر قراءة فشلت: $why' : 'The last read failed: $why',
+  );
   String get smsOpenSettings =>
       ar ? 'افتح إعدادات التطبيق' : 'Open app settings';
 
@@ -721,14 +760,17 @@ class MoneyStrings {
   String get csvPickFile => ar ? 'اختار ملف CSV' : 'Choose a CSV file';
   String get csvOrPaste =>
       ar ? 'أو الصق محتوى الملف هنا' : "Or paste the file's contents here";
-  String csvPickFailed(String why) =>
-      ar ? 'الملف ماتقراش: $why' : 'That file could not be read: $why';
+  String csvPickFailed(String why) => localizeDigits(
+    ar ? 'الملف ماتقراش: $why' : 'That file could not be read: $why',
+  );
   String get csvImportRead => ar ? 'اقرا الملف' : 'Read the file';
   String csvImportFound(int ok, int dup, int err) {
     if (ar) {
-      return 'يتضاف $ok · موجود قبل كده $dup · مش مفهوم $err';
+      return localizeDigits('يتضاف $ok · موجود قبل كده $dup · مش مفهوم $err');
     }
-    return '$ok to add · $dup already here · $err not understood';
+    return localizeDigits(
+      '$ok to add · $dup already here · $err not understood',
+    );
   }
 
   String csvImportAdd(int n) {
@@ -736,25 +778,27 @@ class MoneyStrings {
       if (n == 1) return 'ضيف حركة';
       if (n == 2) return 'ضيف حركتين';
       if (n <= 10) return 'ضيف $n حركات';
-      return 'ضيف $n حركة';
+      return localizeDigits('ضيف $n حركة');
     }
-    return n == 1 ? 'Add 1 entry' : 'Add $n entries';
+    return localizeDigits(n == 1 ? 'Add 1 entry' : 'Add $n entries');
   }
 
   String get csvImportNothing => ar ? 'مفيش حاجة تتضاف' : 'Nothing to add';
-  String csvImportDone(int n) => ar ? 'اتضاف $n' : '$n added';
+  String csvImportDone(int n) => localizeDigits(ar ? 'اتضاف $n' : '$n added');
 
   /// How many more messages from the same sender are waiting behind the one
   /// shown, so a long list reads as a few decisions.
   String autoMoreWaiting(int n) =>
-      ar ? 'و$n كمان' : (n == 1 ? 'and 1 more' : 'and $n more');
+      localizeDigits(ar ? 'و$n كمان' : (n == 1 ? 'and 1 more' : 'and $n more'));
 
   String get autoIgnore => ar ? 'تجاهل' : 'Ignore';
-  String autoIgnored(int n) => ar
-      ? 'اتشال $n رسالة من المرسل ده، ومش هيقرا منه تاني'
-      : (n == 1
-            ? 'Ignored that sender and dropped 1 message'
-            : 'Ignored that sender and dropped $n messages');
+  String autoIgnored(int n) => localizeDigits(
+    ar
+        ? 'اتشال $n رسالة من المرسل ده، ومش هيقرا منه تاني'
+        : (n == 1
+              ? 'Ignored that sender and dropped 1 message'
+              : 'Ignored that sender and dropped $n messages'),
+  );
 
   String get autoWhichBank => ar ? 'البنك' : 'Which bank';
   String get autoWhichAccount => ar ? 'الحساب' : 'Which account';
@@ -766,7 +810,8 @@ class MoneyStrings {
   String get banksLabel => ar ? 'بنوك' : 'Banks';
   String get bankAnyName => ar ? 'اسم أي بنك' : 'Any bank by name';
   String get bankAdd => ar ? 'ضيف' : 'Add';
-  String bankAdded(String name) => ar ? 'اتضاف $name' : '$name added';
+  String bankAdded(String name) =>
+      localizeDigits(ar ? 'اتضاف $name' : '$name added');
   String get bankAlreadyThere =>
       ar ? 'البنك ده موجود بالفعل' : 'That bank is already there';
 
@@ -805,9 +850,11 @@ class MoneyStrings {
           : (n >= 3 && n <= 10)
           ? '$n مرسلين'
           : '$n مرسل';
-      return 'من $range · $c';
+      return localizeDigits('من $range · $c');
     }
-    return 'From $range · ${n == 1 ? '1 sender' : '$n senders'}';
+    return localizeDigits(
+      'From $range · ${n == 1 ? '1 sender' : '$n senders'}',
+    );
   }
 
   String get importNoneChosen =>
@@ -816,11 +863,16 @@ class MoneyStrings {
   String get importNoAccount => ar ? 'مفيش حساب' : 'No account';
   String get importClearTicks => ar ? 'شيل العلامات' : 'Untick all';
   String get importClose => ar ? 'تمام' : 'Done';
-  String importDone(int n) =>
-      ar ? 'اتضاف $n' : (n == 1 ? 'Added 1 entry' : 'Added $n entries');
-  String importResult(int added, int already, int bad) => ar
-      ? 'اتضاف $added · كان موجود $already · مش عارفينه $bad'
-      : 'Added $added · already here $already · could not place $bad';
+  String importDone(int n) => localizeDigits(
+    localizeDigits(
+      ar ? 'اتضاف $n' : (n == 1 ? 'Added 1 entry' : 'Added $n entries'),
+    ),
+  );
+  String importResult(int added, int already, int bad) => localizeDigits(
+    ar
+        ? 'اتضاف $added · كان موجود $already · مش عارفينه $bad'
+        : 'Added $added · already here $already · could not place $bad',
+  );
   String get importNothingPicked =>
       ar ? 'مفيش حاجة مختارة' : 'Nothing selected';
 
@@ -828,22 +880,29 @@ class MoneyStrings {
   /// One recording: the merchant is the headline, the money and the account
   /// are the line under it.
   String autoWroteOne(String merchant) =>
-      ar ? 'اتسجل: $merchant' : 'Recorded: $merchant';
+      localizeDigits(ar ? 'اتسجل: $merchant' : 'Recorded: $merchant');
 
   /// Several recordings in one go, counted the way Arabic counts them.
   String autoWroteMany(int n) {
     if (ar) {
       if (n == 2) return 'اتسجلت حركتين';
       if (n <= 10) return 'اتسجلت $n حركات';
-      return 'اتسجلت $n حركة';
+      return localizeDigits('اتسجلت $n حركة');
     }
-    return n == 1 ? '1 movement recorded' : '$n movements recorded';
+    return localizeDigits(
+      n == 1 ? '1 movement recorded' : '$n movements recorded',
+    );
   }
 
   String autoWroteInto(String amount, String currency, String account) =>
-      ar ? '$amount $currency في $account' : '$amount $currency into $account';
+      localizeDigits(
+        ar
+            ? '$amount $currency في $account'
+            : '$amount $currency into $account',
+      );
 
-  String autoWroteMore(int n) => ar ? 'و$n كمان' : 'and $n more';
+  String autoWroteMore(int n) =>
+      localizeDigits(ar ? 'و$n كمان' : 'and $n more');
 
   /// Why the Add button is quiet, said before he taps rather than after.
   String get importTickHint => ar
@@ -855,7 +914,7 @@ class MoneyStrings {
       if (n == 1) return 'رسالة واحدة جاهزة';
       if (n == 2) return 'رسالتين جاهزين';
       if (n <= 10) return '$n رسايل جاهزة';
-      return '$n رسالة جاهزة';
+      return localizeDigits('$n رسالة جاهزة');
     }
     return n == 0
         ? 'Nothing to add'
@@ -868,9 +927,11 @@ class MoneyStrings {
       if (n == 1) return 'ضيف رسالة';
       if (n == 2) return 'ضيف رسالتين';
       if (n <= 10) return 'ضيف $n رسايل';
-      return 'ضيف $n رسالة';
+      return localizeDigits('ضيف $n رسالة');
     }
-    return n == 0 ? 'Add' : (n == 1 ? 'Add 1 message' : 'Add $n messages');
+    return localizeDigits(
+      n == 0 ? 'Add' : (n == 1 ? 'Add 1 message' : 'Add $n messages'),
+    );
   }
 
   // ---- The accounts the automation reads from ----
@@ -878,7 +939,7 @@ class MoneyStrings {
   String get autoAccountsEmpty =>
       ar ? 'لسه مفيش حسابات متوصلة' : 'No accounts linked yet';
   String autoFedBy(String senders) =>
-      ar ? 'بيقرا من $senders' : 'Reads from $senders';
+      localizeDigits(ar ? 'بيقرا من $senders' : 'Reads from $senders');
 
   /// The Accounts list says which accounts the messages feed, so the two
   /// places are visibly one model.
@@ -969,7 +1030,8 @@ class MoneyStrings {
   }
 
   /// Voice entry: what it heard, and the two ways it can come back empty.
-  String voiceHeard(String heard) => ar ? 'سمعت: $heard' : 'Heard: $heard';
+  String voiceHeard(String heard) =>
+      localizeDigits(ar ? 'سمعت: $heard' : 'Heard: $heard');
 
   String get voiceNothing => ar ? 'مسمعتش حاجة.' : 'Nothing was heard.';
 
@@ -989,9 +1051,13 @@ class MoneyStrings {
       : 'Google sign-in was closed before it finished.';
 
   /// The collapsed row: how many senders wrote to him, one line, closed.
-  String autoSendersRow(int n) => ar
-      ? 'مرسلين لقيتهم في رسايلك · $n'
-      : 'Senders found in your messages · $n';
+  String autoSendersRow(int n) => localizeDigits(
+    localizeDigits(
+      ar
+          ? 'مرسلين لقيتهم في رسايلك · $n'
+          : 'Senders found in your messages · $n',
+    ),
+  );
 
   String get autoSendersPickTitle =>
       ar ? 'مين فيهم بنك؟' : 'Which of these are banks?';
@@ -1005,9 +1071,11 @@ class MoneyStrings {
 
   String get autoSendersOthers => ar ? 'الباقي' : 'Everything else';
 
-  String autoSendersAdd(int n) => ar
-      ? (n == 0 ? 'اختار مرسل' : 'ضيف $n')
-      : (n == 0 ? 'Pick a sender' : 'Add $n');
+  String autoSendersAdd(int n) => localizeDigits(
+    ar
+        ? (n == 0 ? 'اختار مرسل' : 'ضيف $n')
+        : (n == 0 ? 'Pick a sender' : 'Add $n'),
+  );
 
   String get autoSuggestedTitle =>
       ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';
@@ -1032,11 +1100,11 @@ class MoneyStrings {
           ? 'مفيش حركة جديدة'
           : (written == 1 ? 'اتسجلت حركة واحدة' : 'اتسجلت $written حركات');
       if (held == 0) return w;
-      return '$w · $held مستنية تتعلم';
+      return localizeDigits('$w · $held مستنية تتعلم');
     }
     final String w = written == 1 ? 'wrote 1 entry' : 'wrote $written entries';
     if (held == 0) return w;
-    return '$w · $held waiting';
+    return localizeDigits('$w · $held waiting');
   }
 
   String autoSources(int n) {
@@ -1044,9 +1112,9 @@ class MoneyStrings {
       if (n == 1) return 'مصدر واحد';
       if (n == 2) return 'مصدرين';
       if (n >= 3 && n <= 10) return '$n مصادر';
-      return '$n مصدر';
+      return localizeDigits('$n مصدر');
     }
-    return n == 1 ? '1 source' : '$n sources';
+    return localizeDigits(n == 1 ? '1 source' : '$n sources');
   }
 
   String get accountLabel => ar ? 'الحساب' : 'Account';
@@ -1073,12 +1141,17 @@ class MoneyStrings {
       : 'A payment this month is not linked to a bill.';
   String get errDuplicateBill =>
       ar ? 'فيه فاتورة بالاسم ده.' : 'A bill with that name already exists.';
-  String deletePaymentQ(String amount, String name, String date) => ar
-      ? 'تمسح دفعة $amount لـ$name بتاريخ $date؟'
-      : 'Delete the $amount $name payment from $date?';
-  String clearedMarks(int n) => ar
-      ? 'اتمسح $n تعليم مدفوع: مفيش دفعة وراهم.'
-      : '$n paid ${n == 1 ? 'mark was' : 'marks were'} cleared, because no payment backed ${n == 1 ? 'it' : 'them'}.';
+  String deletePaymentQ(String amount, String name, String date) =>
+      localizeDigits(
+        ar
+            ? 'تمسح دفعة $amount لـ$name بتاريخ $date؟'
+            : 'Delete the $amount $name payment from $date?',
+      );
+  String clearedMarks(int n) => localizeDigits(
+    ar
+        ? 'اتمسح $n تعليم مدفوع: مفيش دفعة وراهم.'
+        : '$n paid ${n == 1 ? 'mark was' : 'marks were'} cleared, because no payment backed ${n == 1 ? 'it' : 'them'}.',
+  );
   String get themeLabel => ar ? 'المظهر' : 'Theme';
   String get lightLabel => ar ? 'فاتح' : 'Light';
   String get darkLabel => ar ? 'غامق' : 'Dark';
@@ -1111,8 +1184,9 @@ class MoneyStrings {
   String get profileRemovePhoto => ar ? 'شيل الصورة' : 'Remove photo';
   String get profilePhotoSaved => ar ? 'اتحفظت الصورة' : 'Photo saved';
   String get profilePhotoRemoved => ar ? 'اتشالت الصورة' : 'Photo removed';
-  String goalIn(String cur) => ar ? 'الهدف بالـ $cur' : 'Goal in $cur';
-  String maxChars(int n) => ar ? 'بحد أقصى $n' : 'up to $n';
+  String goalIn(String cur) =>
+      localizeDigits(ar ? 'الهدف بالـ $cur' : 'Goal in $cur');
+  String maxChars(int n) => localizeDigits(ar ? 'بحد أقصى $n' : 'up to $n');
   String get profileEditTitle => ar ? 'بياناتك' : 'Your details';
   String get edit => ar ? 'عدّل' : 'Edit';
   String get profileNameLabel => ar ? 'الاسم' : 'Name';
@@ -1164,9 +1238,9 @@ class MoneyStrings {
       if (n == 1) return 'تصنيف فرعي واحد';
       if (n == 2) return 'تصنيفين فرعيين';
       if (n <= 10) return '$n تصنيفات فرعية';
-      return '$n تصنيف فرعي';
+      return localizeDigits('$n تصنيف فرعي');
     }
-    return n == 1 ? '1 sub-category' : '$n sub-categories';
+    return localizeDigits(n == 1 ? '1 sub-category' : '$n sub-categories');
   }
 
   String get noCategoriesYet => ar
@@ -1206,12 +1280,20 @@ class MoneyStrings {
     if (ar) {
       if (n == 0) return 'مفيش حركات بتستخدم التصنيف ده. امسحه لو مش محتاجه.';
       if (n == 1)
-        return 'حركة واحدة بتستخدم التصنيف ده. هتتنقل للتصنيف اللي تختاره.';
+        return localizeDigits(
+          'حركة واحدة بتستخدم التصنيف ده. هتتنقل للتصنيف اللي تختاره.',
+        );
       if (n == 2)
-        return 'حركتين بيستخدموا التصنيف ده. هيتنقلوا للتصنيف اللي تختاره.';
+        return localizeDigits(
+          'حركتين بيستخدموا التصنيف ده. هيتنقلوا للتصنيف اللي تختاره.',
+        );
       if (n <= 10)
-        return '$n حركات بيستخدموا التصنيف ده. هيتنقلوا للتصنيف اللي تختاره.';
-      return '$n حركة بتستخدم التصنيف ده. هتتنقل للتصنيف اللي تختاره.';
+        return localizeDigits(
+          '$n حركات بيستخدموا التصنيف ده. هيتنقلوا للتصنيف اللي تختاره.',
+        );
+      return localizeDigits(
+        '$n حركة بتستخدم التصنيف ده. هتتنقل للتصنيف اللي تختاره.',
+      );
     }
     if (n == 0) return 'No entries use this category. You can delete it.';
     return n == 1
@@ -1221,7 +1303,7 @@ class MoneyStrings {
 
   /// The delete walk: one entry at a time, each with its own destination.
   String deleteWalkProgress(int i, int n) =>
-      ar ? 'حركة $i من $n' : 'Entry $i of $n';
+      localizeDigits(ar ? 'حركة $i من $n' : 'Entry $i of $n');
   String get pickForEntry => ar ? 'هتتنقل فين؟' : 'Where should this go?';
   String get next => ar ? 'التالي' : 'Next';
   String get deleteCategoryEmpty => ar
@@ -1239,7 +1321,7 @@ class MoneyStrings {
       if (n == 1) return 'التصنيف اتمسح، وحركة واحدة اتنقلت';
       if (n == 2) return 'التصنيف اتمسح، وحركتين اتنقلوا';
       if (n <= 10) return 'التصنيف اتمسح، و$n حركات اتنقلوا';
-      return 'التصنيف اتمسح، و$n حركة اتنقلت';
+      return localizeDigits('التصنيف اتمسح، و$n حركة اتنقلت');
     }
     return n == 0
         ? 'Category deleted'
@@ -1381,7 +1463,7 @@ class MoneyStrings {
     if (n == 1) return one;
     if (n == 2) return two;
     if (n >= 3 && n <= 10) return '$n $few';
-    return '$n $many';
+    return localizeDigits('$n $many');
   }
 
   String _arSeconds(int n) =>
@@ -1417,24 +1499,34 @@ class MoneyStrings {
   }
 
   String get resetResend => ar ? 'اطلب كود تاني' : 'Ask for another code';
-  String resetResendIn(int seconds) => ar
-      ? 'كود تاني بعد ${_arSeconds(seconds)}'
-      : 'Another code in ${seconds}s';
+  String resetResendIn(int seconds) => localizeDigits(
+    localizeDigits(
+      ar
+          ? 'كود تاني بعد ${_arSeconds(seconds)}'
+          : 'Another code in ${seconds}s',
+    ),
+  );
   String get resetNothingYet => ar
       ? 'لو مفيش حاجة وصلت في دقيقتين، اطلب كود تاني.'
       : 'If nothing has come in a couple of minutes, ask for another one.';
-  String resetWrong(int left) => ar
-      ? 'الكود غلط. فاضل ${left < 0 ? 0 : left} محاولات.'
-      : 'Wrong code. ${left < 0 ? 0 : left} tries left.';
+  String resetWrong(int left) => localizeDigits(
+    ar
+        ? 'الكود غلط. فاضل ${left < 0 ? 0 : left} محاولات.'
+        : 'Wrong code. ${left < 0 ? 0 : left} tries left.',
+  );
   String get resetExpired => ar
       ? 'الكود ده انتهى. اطلب واحد تاني.'
       : 'That code has expired. Ask for another one.';
-  String resetThrottled(int s) => ar
-      ? 'طلبات كتير. جرب تاني بعد ${_arSeconds(s)}.'
-      : 'Too many requests. Try again in ${s}s.';
-  String resetLocked(int s) => ar
-      ? 'أكواد غلط كتير. مقفول لمدة ${_arSeconds(s)}.'
-      : 'Too many wrong codes. Locked for ${s}s.';
+  String resetThrottled(int s) => localizeDigits(
+    ar
+        ? 'طلبات كتير. جرب تاني بعد ${_arSeconds(s)}.'
+        : 'Too many requests. Try again in ${s}s.',
+  );
+  String resetLocked(int s) => localizeDigits(
+    ar
+        ? 'أكواد غلط كتير. مقفول لمدة ${_arSeconds(s)}.'
+        : 'Too many wrong codes. Locked for ${s}s.',
+  );
   String get resetBadFormat =>
       ar ? 'الكود ٦ أرقام.' : 'The code is six digits.';
   String get resetNet => ar
@@ -1487,9 +1579,11 @@ class MoneyStrings {
   String get lockUsePasscode => ar ? 'استخدم الرقم السري' : 'Use passcode';
 
   /// After five wrong tries. Says how long in the language he is reading.
-  String lockLockout(int seconds) => ar
-      ? 'محاولات كتير. جرب تاني بعد $seconds ثانية.'
-      : 'Too many tries. Try again in ${seconds}s.';
+  String lockLockout(int seconds) => localizeDigits(
+    ar
+        ? 'محاولات كتير. جرب تاني بعد $seconds ثانية.'
+        : 'Too many tries. Try again in ${seconds}s.',
+  );
 
   // ---- Guest mode ----
   String get accountLoadFailed => ar
@@ -1506,9 +1600,9 @@ class MoneyStrings {
       if (n == 1) return 'على يوم واحد';
       if (n == 2) return 'على يومين';
       if (n >= 3 && n <= 10) return 'على $n أيام';
-      return 'على $n يوم';
+      return localizeDigits('على $n يوم');
     }
-    return n == 1 ? 'over 1 day' : 'over $n days';
+    return localizeDigits(n == 1 ? 'over 1 day' : 'over $n days');
   }
 
   String get orLabel => ar ? 'أو' : 'or';
@@ -1532,10 +1626,14 @@ class MoneyStrings {
       } else {
         made = '$n حركة';
       }
-      return 'عملت $made وإنت مش داخل بحساب. تحب تحتفظ بيهم وتنقلهم على حسابك، ولا تبدأ نضيف بحسابك بس؟';
+      return localizeDigits(
+        'عملت $made وإنت مش داخل بحساب. تحب تحتفظ بيهم وتنقلهم على حسابك، ولا تبدأ نضيف بحسابك بس؟',
+      );
     }
     made = n == 1 ? '1 entry' : '$n entries';
-    return 'You made $made without signing in. Keep them and move them to your account, or start clean with your account only?';
+    return localizeDigits(
+      'You made $made without signing in. Keep them and move them to your account, or start clean with your account only?',
+    );
   }
 
   String get guestKeep => ar
@@ -1550,7 +1648,7 @@ class MoneyStrings {
       if (n == 1) return 'حركة واحدة من وضع الضيف لسه على الجهاز';
       if (n == 2) return 'حركتين من وضع الضيف لسه على الجهاز';
       if (n >= 3 && n <= 10) return '$n حركات من وضع الضيف لسه على الجهاز';
-      return '$n حركة من وضع الضيف لسه على الجهاز';
+      return localizeDigits('$n حركة من وضع الضيف لسه على الجهاز');
     }
     return n == 1
         ? '1 guest entry is still on this phone'
@@ -1562,18 +1660,22 @@ class MoneyStrings {
   String get importExplain => ar
       ? 'هينقلهم للحساب اللي انت داخل بيه على الجهاز ده، ومن غير ما يكرر حاجة موجودة.'
       : 'Moves them into the account you are signed into on this phone, without repeating anything already there.';
-  String importedCount(int n) => ar
-      ? (n == 0
-            ? 'مفيش جديد اتنقل'
-            : (n == 1 ? 'اتنقلت حركة واحدة' : 'اتنقلوا $n حركات'))
-      : (n == 0
-            ? 'Nothing new to move'
-            : (n == 1 ? 'Moved 1 entry' : 'Moved $n entries'));
-  String unattributedCount(int n) => ar
-      ? '$n حركة محتاجة حساب مش موجود هنا'
-      : (n == 1
-            ? '1 entry needs an account that is not here'
-            : '$n entries need an account that is not here');
+  String importedCount(int n) => localizeDigits(
+    ar
+        ? (n == 0
+              ? 'مفيش جديد اتنقل'
+              : (n == 1 ? 'اتنقلت حركة واحدة' : 'اتنقلوا $n حركات'))
+        : (n == 0
+              ? 'Nothing new to move'
+              : (n == 1 ? 'Moved 1 entry' : 'Moved $n entries')),
+  );
+  String unattributedCount(int n) => localizeDigits(
+    ar
+        ? '$n حركة محتاجة حساب مش موجود هنا'
+        : (n == 1
+              ? '1 entry needs an account that is not here'
+              : '$n entries need an account that is not here'),
+  );
   String get verifiedLabel => ar ? 'موثّق' : 'Verified';
   String get notVerifiedLabel => ar ? 'مش موثّق' : 'Not verified';
   String get emailLabel => ar ? 'البريد الإلكتروني' : 'Email';
@@ -1612,7 +1714,7 @@ class MoneyStrings {
     if (n == 1) return 'يوم واحد';
     if (n == 2) return 'يومان';
     final int rest = n % 100;
-    return rest >= 3 && rest <= 10 ? '$n أيام' : '$n يوم';
+    return localizeDigits(rest >= 3 && rest <= 10 ? '$n أيام' : '$n يوم');
   }
 
   String get todayLabel => ar ? 'النهاردة' : 'today';
@@ -1639,34 +1741,50 @@ class MoneyStrings {
   /// No balance: the movement is refused and the sentence names the account and
   /// what is actually in it. A generic refusal would leave him guessing which
   /// account, and how short he was.
-  String noBalance(String account, String amount, String currency) => ar
-      ? 'مفيش رصيد كفاية في $account. المتاح $amount $currency.'
-      : 'Not enough in $account. It holds $amount $currency.';
+  String noBalance(String account, String amount, String currency) =>
+      localizeDigits(
+        ar
+            ? 'مفيش رصيد كفاية في $account. المتاح $amount $currency.'
+            : 'Not enough in $account. It holds $amount $currency.',
+      );
 
   /// An account with nothing in it: he sets the balance first, then records
   /// against it. His own order, in his own words.
-  String setBalanceFirst(String account) => ar
-      ? 'حدد رصيد $account الأول، وبعدين سجل الحركة.'
-      : 'Set the balance of $account first, then record the movement.';
+  String setBalanceFirst(String account) => localizeDigits(
+    ar
+        ? 'حدد رصيد $account الأول، وبعدين سجل الحركة.'
+        : 'Set the balance of $account first, then record the movement.',
+  );
 
   /// A card at its limit. A card's balance is a debt, so the sentence is about
   /// the credit left, not about a balance.
-  String noCreditLeft(String card, String left, String currency) => ar
-      ? 'الكارت $card وصل لحد الكريدت. الفاضي $left $currency.'
-      : '$card is at its credit limit. $left $currency left.';
+  String noCreditLeft(String card, String left, String currency) =>
+      localizeDigits(
+        ar
+            ? 'الكارت $card وصل لحد الكريدت. الفاضي $left $currency.'
+            : '$card is at its credit limit. $left $currency left.',
+      );
 
   /// A card made before limits existed. Asking for the limit is the only
   /// honest sentence: there is no credit figure to compare against.
-  String setCardLimit(String card) => ar
-      ? 'حدد حد الكريدت لكارت $card الأول.'
-      : 'Set the credit limit on $card first.';
+  String setCardLimit(String card) => localizeDigits(
+    ar
+        ? 'حدد حد الكريدت لكارت $card الأول.'
+        : 'Set the credit limit on $card first.',
+  );
 
   /// A bank message that took the account under. The message is real money that
   /// already moved, so it is recorded and the ledger is what is wrong: usually a
   /// movement before it was never written.
-  String accountNowShort(String account, String amount, String currency) => ar
-      ? 'الحساب $account بقى ناقص $amount $currency بعد الرسالة. غالباً فيه حركة قبليها مش متسجلة.'
-      : '$account is now $amount $currency short after this message. A movement before it is probably missing.';
+  String accountNowShort(
+    String account,
+    String amount,
+    String currency,
+  ) => localizeDigits(
+    ar
+        ? 'الحساب $account بقى ناقص $amount $currency بعد الرسالة. غالباً فيه حركة قبليها مش متسجلة.'
+        : '$account is now $amount $currency short after this message. A movement before it is probably missing.',
+  );
 
   /// The save itself failed. The row stays on the phone and the screen stays
   /// open, so nothing reads as saved when it is not.
@@ -1702,43 +1820,56 @@ class MoneyStrings {
   /// A bill is paid from an account in its own currency. Saying which one is
   /// the whole point: the alternative is writing a pound figure into a dollar
   /// balance.
-  String payCurrencyMismatch(String currency) => ar
-      ? 'الفاتورة بتتدفع من حساب بنفس عملتها ($currency).'
-      : 'A bill is paid from an account in its own currency ($currency).';
+  String payCurrencyMismatch(String currency) => localizeDigits(
+    ar
+        ? 'الفاتورة بتتدفع من حساب بنفس عملتها ($currency).'
+        : 'A bill is paid from an account in its own currency ($currency).',
+  );
 
   /// Spending in another currency, said in words rather than left out.
   /// The budget screen counts one currency. Money spent in another one under
   /// a budgeted category is named here, never folded in and never dropped.
-  String budgetOtherCurrency(String figures) => ar
-      ? 'فيه كمان $figures اتصرفوا الشهر ده في فئات ليها ميزانية، ومش محسوبين فيها.'
-      : 'Another $figures was spent this month in budgeted categories, and is not counted in the budget.';
+  String budgetOtherCurrency(String figures) => localizeDigits(
+    ar
+        ? 'فيه كمان $figures اتصرفوا الشهر ده في فئات ليها ميزانية، ومش محسوبين فيها.'
+        : 'Another $figures was spent this month in budgeted categories, and is not counted in the budget.',
+  );
 
   /// The bills total counts one currency. Bills filed against an account in
   /// another one are named here, never added to it and never dropped.
-  String billsOtherCurrency(String figures) => ar
-      ? 'فيه كمان $figures فواتير بعملة تانية، ومش محسوبين في الإجمالي.'
-      : 'Another $figures of bills is in another currency, and is not counted in the total.';
+  String billsOtherCurrency(String figures) => localizeDigits(
+    ar
+        ? 'فيه كمان $figures فواتير بعملة تانية، ومش محسوبين في الإجمالي.'
+        : 'Another $figures of bills is in another currency, and is not counted in the total.',
+  );
 
-  String plusSpent(String figure) => ar ? 'وكمان $figure' : 'plus $figure';
+  String plusSpent(String figure) =>
+      localizeDigits(ar ? 'وكمان $figure' : 'plus $figure');
 
-  String currencyLocked(String currency) => ar
-      ? 'الحساب ده فيه حركات، فعمولته ثابتة. حركاته كلها بـ $currency.'
-      : 'This account has entries, so its currency stays as it is. They are all in $currency.';
+  String currencyLocked(String currency) => localizeDigits(
+    ar
+        ? 'الحساب ده فيه حركات، فعمولته ثابتة. حركاته كلها بـ $currency.'
+        : 'This account has entries, so its currency stays as it is. They are all in $currency.',
+  );
 
   /// A transfer moves a number from one account to another and has no rate, so
   /// both ends have to hold the same currency. Saying it is the whole point:
   /// the alternative is moving 200 pounds into a dollar account as 200 dollars.
-  String transferSameCurrency(String currency) => ar
-      ? 'التحويل بيفضل في نفس العملة، ومفيش عندك حساب تاني بـ $currency.'
-      : 'A transfer stays in one currency, and you have no other account in $currency.';
+  String transferSameCurrency(String currency) => localizeDigits(
+    ar
+        ? 'التحويل بيفضل في نفس العملة، ومفيش عندك حساب تاني بـ $currency.'
+        : 'A transfer stays in one currency, and you have no other account in $currency.',
+  );
 
   /// A transfer between two accounts in different currencies. The picker
   /// already hides those accounts; this is the refusal behind it, because a
   /// number never crosses a currency boundary unconverted and there is no rate
   /// here to convert it with.
-  String transferCurrencyMismatch(String from, String to) => ar
-      ? 'التحويل لازم يكون بنفس العملة: الحساب ده $from والحساب التاني $to.'
-      : 'A transfer has to stay in one currency: this account is $from and the other is $to.';
+  String transferCurrencyMismatch(String from, String to) => localizeDigits(
+    ar
+        ? 'التحويل لازم يكون بنفس العملة: الحساب ده $from والحساب التاني $to.'
+        : 'A transfer has to stay in one currency: this account is $from and the other is $to.',
+  );
 
   /// When a bill starts and when it stops. A rent or a subscription has no end;
   /// a loan or an installment plan runs a set number of months and then stops.
@@ -1752,9 +1883,11 @@ class MoneyStrings {
   String get endsAfter => ar ? 'بعد شهور' : 'After months';
   String get endsOn => ar ? 'في تاريخ' : 'On a date';
   String get monthsUnit => ar ? 'شهر' : 'months';
-  String billMonths(int n) => ar
-      ? (n == 1 ? 'شهر واحد' : (n == 2 ? 'شهرين' : '$n شهور'))
-      : (n == 1 ? '1 month' : '$n months');
+  String billMonths(int n) => localizeDigits(
+    ar
+        ? (n == 1 ? 'شهر واحد' : (n == 2 ? 'شهرين' : '$n شهور'))
+        : (n == 1 ? '1 month' : '$n months'),
+  );
 
   /// The first run on an empty account: Home said nothing about what to do,
   /// so the only way to make the first account was to find the Accounts tab.
@@ -1858,13 +1991,15 @@ class MoneyStrings {
 
   /// What is still owed on a charge a repayment only part-paid, so a row never
   /// implies more is due than the header says.
-  String cardLeftOn(String amount) => ar ? 'فاضل $amount' : '$amount left';
+  String cardLeftOn(String amount) =>
+      localizeDigits(ar ? 'فاضل $amount' : '$amount left');
   String get cardChargesLabel => ar ? 'المشتريات' : 'Charges';
   String get cardRepaymentsLabel => ar ? 'السداد' : 'Repayments';
   String get recentTransactions => ar ? 'آخر الحركات' : 'Recent transactions';
-  String cardDueOn(String date) => ar ? 'مستحق $date' : 'due $date';
+  String cardDueOn(String date) =>
+      localizeDigits(ar ? 'مستحق $date' : 'due $date');
   String cardAvailableOf(String left, String limit) =>
-      ar ? '$left من $limit' : '$left of $limit';
+      localizeDigits(ar ? '$left من $limit' : '$left of $limit');
 
   String get noResults =>
       ar ? 'مفيش حاجة مطابقة للفلتر ده.' : 'Nothing matches this filter.';
@@ -1900,21 +2035,27 @@ class MoneyStrings {
 
   String get autoAddedRemove => ar ? 'امسحهم' : 'Remove them';
 
-  String autoAddedRemoveTitle(int n) => ar
-      ? (n == 1
-            ? 'مسح الحركة اللي ضافها الأوتوميشن؟'
-            : 'مسح $n حركة ضافها الأوتوميشن؟')
-      : (n == 1
-            ? 'Remove the entry the automation added?'
-            : 'Remove the $n entries the automation added?');
+  String autoAddedRemoveTitle(int n) => localizeDigits(
+    ar
+        ? (n == 1
+              ? 'مسح الحركة اللي ضافها الأوتوميشن؟'
+              : 'مسح $n حركة ضافها الأوتوميشن؟')
+        : (n == 1
+              ? 'Remove the entry the automation added?'
+              : 'Remove the $n entries the automation added?'),
+  );
 
-  String autoAddedRemoveBody(String accounts) => ar
-      ? 'هيتشالوا من الحساب كمان، من: $accounts. مفيش رجوع بعد كده.'
-      : 'They are removed from the account too, on: $accounts. This cannot be undone.';
+  String autoAddedRemoveBody(String accounts) => localizeDigits(
+    ar
+        ? 'هيتشالوا من الحساب كمان، من: $accounts. مفيش رجوع بعد كده.'
+        : 'They are removed from the account too, on: $accounts. This cannot be undone.',
+  );
 
-  String autoAddedDone(int n) => ar
-      ? (n == 1 ? 'اتشالت حركة واحدة' : 'اتشالوا $n حركة')
-      : (n == 1 ? '1 entry removed' : '$n entries removed');
+  String autoAddedDone(int n) => localizeDigits(
+    ar
+        ? (n == 1 ? 'اتشالت حركة واحدة' : 'اتشالوا $n حركة')
+        : (n == 1 ? '1 entry removed' : '$n entries removed'),
+  );
 
   String entriesCount(int n) {
     if (ar) {
@@ -1922,9 +2063,9 @@ class MoneyStrings {
       if (n == 1) return 'حركة واحدة';
       if (n == 2) return 'حركتان';
       final int rest = n % 100;
-      return rest >= 3 && rest <= 10 ? '$n حركات' : '$n حركة';
+      return localizeDigits(rest >= 3 && rest <= 10 ? '$n حركات' : '$n حركة');
     }
-    return n == 1 ? '1 entry' : '$n entries';
+    return localizeDigits(n == 1 ? '1 entry' : '$n entries');
   }
 
   // Developer notes, ours rather than the app's: no equivalent in the bundle.

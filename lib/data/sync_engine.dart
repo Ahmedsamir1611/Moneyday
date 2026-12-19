@@ -111,7 +111,8 @@ class SyncEngine {
     current.pending = true;
 
     for (final SyncOp queued in ledger.outbox) {
-      if (queued.table != table || queued.rowId != key || queued.parked) continue;
+      if (queued.table != table || queued.rowId != key || queued.parked)
+        continue;
       if (queued.kind == TableOp.update || queued.kind == TableOp.insert) {
         queued.row.addAll(patch);
         return queued;
@@ -138,7 +139,9 @@ class SyncEngine {
       throw StateError('remove of a row the ledger does not hold: $table/$key');
     }
     ledger.rememberTombstone(table, key, current.rev + 1);
-    return update(table, key, <String, dynamic>{'deleted_at': _clock().toUtc().toIso8601String()});
+    return update(table, key, <String, dynamic>{
+      'deleted_at': _clock().toUtc().toIso8601String(),
+    });
   }
 
   /// Insert or update on a key. Used for a bill period, whose identity is the
@@ -151,7 +154,8 @@ class SyncEngine {
     // two would each name a revision the other invalidates, and the second
     // would come back as a conflict that is really just two keystrokes.
     for (final SyncOp queued in ledger.outbox) {
-      if (queued.table != table || queued.rowId != key || queued.parked) continue;
+      if (queued.table != table || queued.rowId != key || queued.parked)
+        continue;
       if (queued.kind == TableOp.insert ||
           queued.kind == TableOp.update ||
           queued.kind == TableOp.upsert) {
@@ -245,8 +249,12 @@ class SyncEngine {
         return false;
 
       case TableOp.update:
-        final Row? written =
-            await remote.update(op.table, op.match, op.row, op.expectedRev);
+        final Row? written = await remote.update(
+          op.table,
+          op.match,
+          op.row,
+          op.expectedRev,
+        );
         if (written != null) {
           _adopt(op.table, written);
           return true;
@@ -259,16 +267,25 @@ class SyncEngine {
           // Hidden by the policy or gone: forget it locally, without pretending
           // it was our write.
           ledger.table(op.table).remove(op.rowId);
-          ledger.notices.add(Notice(op.table, op.rowId, 'conflict',
-              'This row is no longer on the server.'));
+          ledger.notices.add(
+            Notice(
+              op.table,
+              op.rowId,
+              'conflict',
+              'This row is no longer on the server.',
+            ),
+          );
           return true;
         }
         _conflict(op, theirs);
         return true;
 
       case TableOp.upsert:
-        final Row? written =
-            await remote.upsert(op.table, op.row, op.onConflict);
+        final Row? written = await remote.upsert(
+          op.table,
+          op.row,
+          op.onConflict,
+        );
         if (written != null) {
           _adopt(op.table, written);
           return true;
@@ -287,14 +304,16 @@ class SyncEngine {
       if (was != now) changed.add('$key: $was → $now');
     }
     ledger.put(op.table, theirs, rev: (theirs['rev'] as num?)?.toInt() ?? 0);
-    ledger.notices.add(Notice(
-      op.table,
-      op.rowId,
-      'conflict',
-      changed.isEmpty
-          ? 'Updated from your other device.'
-          : 'Updated from your other device: ${changed.join(', ')}',
-    ));
+    ledger.notices.add(
+      Notice(
+        op.table,
+        op.rowId,
+        'conflict',
+        changed.isEmpty
+            ? 'Updated from your other device.'
+            : 'Updated from your other device: ${changed.join(', ')}',
+      ),
+    );
     mine?.pending = false;
   }
 
@@ -305,7 +324,9 @@ class SyncEngine {
     // Anything still queued for this row now names the revision the server
     // just gave it: an insert followed by an edit is one row, not a conflict.
     for (final SyncOp queued in ledger.outbox) {
-      if (queued.table == table && queued.rowId == key && queued.kind == TableOp.update) {
+      if (queued.table == table &&
+          queued.rowId == key &&
+          queued.kind == TableOp.update) {
         queued.expectedRev = rev;
       }
     }
@@ -313,7 +334,9 @@ class SyncEngine {
 
   void _settle(SyncOp op) {
     // A row is still pending if anything else in the queue touches it.
-    final bool more = ledger.outbox.any((SyncOp o) => o.rowId == op.rowId && o != op);
+    final bool more = ledger.outbox.any(
+      (SyncOp o) => o.rowId == op.rowId && o != op,
+    );
     final LedgerRow? row = ledger.byId(op.table, op.rowId);
     if (row != null) row.pending = more;
   }
@@ -323,8 +346,14 @@ class SyncEngine {
     if (op.tries >= kBackoff.length) {
       op.parked = true;
       report.parked++;
-      ledger.notices.add(Notice(op.table, op.rowId, 'parked',
-          'This change has not been saved yet. It will be tried again when you ask.'));
+      ledger.notices.add(
+        Notice(
+          op.table,
+          op.rowId,
+          'parked',
+          'This change has not been saved yet. It will be tried again when you ask.',
+        ),
+      );
       return;
     }
     op.nextAttempt = _clock().add(kBackoff[op.tries - 1]);

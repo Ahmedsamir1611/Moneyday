@@ -42,7 +42,10 @@ Future<String> saveBytes(String filename, List<int> bytes) async {
 /// took it, 'dismissed' when he closed the sheet without choosing.
 Future<String> shareText(String path) async {
   final ShareResult result = await SharePlus.instance.share(
-    ShareParams(files: <XFile>[XFile(path)], fileNameOverrides: <String>[path.split('/').last]),
+    ShareParams(
+      files: <XFile>[XFile(path)],
+      fileNameOverrides: <String>[path.split('/').last],
+    ),
   );
   if (result.status == ShareResultStatus.success) return 'shared';
   if (result.status == ShareResultStatus.dismissed) return 'dismissed';

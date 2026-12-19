@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/format.dart';
 import '../data/attachments.dart';
 import '../data/models.dart';
 import '../data/store.dart';
@@ -713,7 +714,7 @@ Future<void> _deleteSheet({
                           ),
                         ),
                         Text(
-                          e.amount.toStringAsFixed(2),
+                          localizeDigits(e.amount.toStringAsFixed(2)),
                           style: MoneyText.base(
                             p,
                             size: 13.5,

@@ -134,7 +134,6 @@ class _SettingsPageState extends State<_SettingsPage>
     });
   }
 
-
   Timer? _timer;
 
   MoneyStore get store => widget.store;
@@ -162,9 +161,11 @@ class _SettingsPageState extends State<_SettingsPage>
     final BackupRead read = readBackupJson(got.text);
     if (!read.ok) {
       final BackupRefusal why = read.refusal!;
-      store.showToast(why.reason == 'newer'
-          ? t.backupFromNewer(read.writtenBy)
-          : (why.reason == 'broken' ? t.backupBroken : t.backupNotOne));
+      store.showToast(
+        why.reason == 'newer'
+            ? t.backupFromNewer(read.writtenBy)
+            : (why.reason == 'broken' ? t.backupBroken : t.backupNotOne),
+      );
       return;
     }
     await _restoreBackupFile(read, got.name);
@@ -242,15 +243,10 @@ class _SettingsPageState extends State<_SettingsPage>
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: _action(
-                        p,
-                        t.backupRestoreGo,
-                        () {
-                          go = true;
-                          Navigator.of(ctx).pop();
-                        },
-                        solid: true,
-                      ),
+                      child: _action(p, t.backupRestoreGo, () {
+                        go = true;
+                        Navigator.of(ctx).pop();
+                      }, solid: true),
                     ),
                   ],
                 ),
@@ -317,7 +313,9 @@ class _SettingsPageState extends State<_SettingsPage>
                     Expanded(
                       child: Text(
                         ok
-                            ? (kTextCanOpen ? t.backupSavedTitle : t.backupHandedTitle)
+                            ? (kTextCanOpen
+                                  ? t.backupSavedTitle
+                                  : t.backupHandedTitle)
                             : t.backupCouldNotSave,
                         style: MoneyText.base(
                           p,
@@ -460,7 +458,6 @@ class _SettingsPageState extends State<_SettingsPage>
   /// way every other date in this app is written. A numeric date inside an
   /// Arabic sentence reorders itself into "04:12 19/12/2026" and reads as
   /// neither the time nor the date.
-
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
     final bool ar = t.ar;
@@ -898,9 +895,7 @@ class _SettingsPageState extends State<_SettingsPage>
                 const SizedBox(height: 12),
                 Row(
                   children: <Widget>[
-                    Expanded(
-                      child: _action(p, t.backupExport, _exportBackup),
-                    ),
+                    Expanded(child: _action(p, t.backupExport, _exportBackup)),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _action(
@@ -1623,6 +1618,9 @@ class _SettingsPageState extends State<_SettingsPage>
 
   String _size(MoneyData d) {
     final int n = backupJson(d).length;
-    return n < 1024 ? '$n B' : '${(n / 1024).toStringAsFixed(1)} KB';
+    // The size is a figure he reads, so it follows the interface's digits.
+    return localizeDigits(
+      n < 1024 ? '$n B' : '${(n / 1024).toStringAsFixed(1)} KB',
+    );
   }
 }

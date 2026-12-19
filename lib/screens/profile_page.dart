@@ -357,9 +357,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       nameEn: english
                           ? value
                           : widget.store.data.settings.nameEn,
-                      phone: phone
-                          ? value
-                          : widget.store.data.settings.phone,
+                      phone: phone ? value : widget.store.data.settings.phone,
                     );
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },

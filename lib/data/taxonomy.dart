@@ -49,7 +49,13 @@ const List<CatSeed> kCategoryTree = <CatSeed>[
   CatSeed('transit', 'Metro and bus', 'مترو وأتوبيس', 'bus', 'transport'),
   CatSeed('car', 'Car maintenance', 'صيانة العربية', 'car', 'transport'),
   CatSeed('parking', 'Parking', 'انتظار', 'parking', 'transport'),
-  CatSeed('car-insurance', 'Car insurance', 'تأمين العربية', 'shield', 'transport'),
+  CatSeed(
+    'car-insurance',
+    'Car insurance',
+    'تأمين العربية',
+    'shield',
+    'transport',
+  ),
   CatSeed('car-license', 'Car licence', 'رخصة وترخيص', 'card', 'transport'),
   CatSeed('tolls', 'Tolls', 'كوبري ومحاور', 'receipt', 'transport'),
   // Health
@@ -74,7 +80,13 @@ const List<CatSeed> kCategoryTree = <CatSeed>[
   CatSeed('spa', 'Massage and spa', 'مساج وسبا', 'heart', 'personal'),
   // Family and social
   CatSeed('family', 'Family and social', 'العيلة والمناسبات', 'people'),
-  CatSeed('family-support', 'Family support', 'مصاريف العيلة', 'people', 'family'),
+  CatSeed(
+    'family-support',
+    'Family support',
+    'مصاريف العيلة',
+    'people',
+    'family',
+  ),
   CatSeed('gifts', 'Gifts', 'هدايا', 'gift', 'family'),
   CatSeed('weddings', 'Weddings', 'أفراح', 'ring', 'family'),
   CatSeed('charity', 'Charity and zakat', 'صدقة وزكاة', 'heart', 'family'),
@@ -94,8 +106,20 @@ const List<CatSeed> kCategoryTree = <CatSeed>[
   CatSeed('tuition', 'Tuition', 'مصاريف دراسة', 'book', 'study'),
   CatSeed('courses', 'Courses', 'كورسات', 'book', 'study'),
   CatSeed('books', 'Books', 'كتب', 'book', 'study'),
-  CatSeed('school-supplies', 'School supplies', 'أدوات مدرسية', 'basket', 'study'),
-  CatSeed('exams', 'Exams and certificates', 'امتحانات وشهادات', 'receipt', 'study'),
+  CatSeed(
+    'school-supplies',
+    'School supplies',
+    'أدوات مدرسية',
+    'basket',
+    'study',
+  ),
+  CatSeed(
+    'exams',
+    'Exams and certificates',
+    'امتحانات وشهادات',
+    'receipt',
+    'study',
+  ),
   CatSeed('education', 'Education', 'تعليم', 'cap', 'study'),
   // Travel
   CatSeed('trips', 'Travel', 'سفر', 'suitcase'),
@@ -124,13 +148,55 @@ const List<CatSeed> kCategoryTree = <CatSeed>[
   // Installments
   CatSeed('installments', 'Installments', 'أقساط', 'card'),
   CatSeed('inst-car', 'Car installment', 'قسط عربية', 'car', 'installments'),
-  CatSeed('inst-mobile', 'Mobile installment', 'قسط موبايل', 'phone', 'installments'),
-  CatSeed('inst-phone', 'Phone installment', 'قسط تليفون', 'phone', 'installments'),
-  CatSeed('inst-furniture', 'Furniture installment', 'قسط أثاث', 'sofa', 'installments'),
-  CatSeed('inst-appliance', 'Appliance installment', 'قسط أجهزة', 'box', 'installments'),
-  CatSeed('inst-tv', 'TV and electronics installment', 'قسط إلكترونيات', 'laptop', 'installments'),
-  CatSeed('inst-education', 'Education installment', 'قسط تعليم', 'book', 'installments'),
-  CatSeed('inst-other', 'Other installment', 'قسط تاني', 'receipt', 'installments'),
+  CatSeed(
+    'inst-mobile',
+    'Mobile installment',
+    'قسط موبايل',
+    'phone',
+    'installments',
+  ),
+  CatSeed(
+    'inst-phone',
+    'Phone installment',
+    'قسط تليفون',
+    'phone',
+    'installments',
+  ),
+  CatSeed(
+    'inst-furniture',
+    'Furniture installment',
+    'قسط أثاث',
+    'sofa',
+    'installments',
+  ),
+  CatSeed(
+    'inst-appliance',
+    'Appliance installment',
+    'قسط أجهزة',
+    'box',
+    'installments',
+  ),
+  CatSeed(
+    'inst-tv',
+    'TV and electronics installment',
+    'قسط إلكترونيات',
+    'laptop',
+    'installments',
+  ),
+  CatSeed(
+    'inst-education',
+    'Education installment',
+    'قسط تعليم',
+    'book',
+    'installments',
+  ),
+  CatSeed(
+    'inst-other',
+    'Other installment',
+    'قسط تاني',
+    'receipt',
+    'installments',
+  ),
   // Pets
   CatSeed('pets', 'Pets', 'حيوانات', 'teddy'),
   CatSeed('pet-food', 'Pet food', 'أكل حيوانات', 'basket', 'pets'),
@@ -174,4 +240,3 @@ const Map<String, String> kLegacyCategoryMap = <String, String>{
 /// A category he made himself before the tree existed has no parent. It goes
 /// under Life, which is the tree's own catch-all, rather than being dropped.
 const String kLegacyCustomParent = 'life';
-

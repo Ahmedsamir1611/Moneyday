@@ -35,7 +35,11 @@ abstract class Remote {
   /// Every synced table has updated_at. A table without it answers 42703, which
   /// is not a network problem: it is a schema that has drifted from this
   /// contract, and it must be fixed in the schema, not retried.
-  Future<List<Row>> selectSince(String table, String sinceIso, {int limit = 500});
+  Future<List<Row>> selectSince(
+    String table,
+    String sinceIso, {
+    int limit = 500,
+  });
 
   /// One row by its identity, or null when the policy hides it or it is not
   /// there.

@@ -65,15 +65,19 @@ class ReceiptRead {
   final int left;
   final ReceiptFailure? failure;
 
-  static const ReceiptRead unreadable =
-      ReceiptRead(failure: ReceiptFailure.unreadable);
+  static const ReceiptRead unreadable = ReceiptRead(
+    failure: ReceiptFailure.unreadable,
+  );
   static const ReceiptRead capped = ReceiptRead(failure: ReceiptFailure.capped);
-  static const ReceiptRead notSignedIn =
-      ReceiptRead(failure: ReceiptFailure.notSignedIn);
-  static const ReceiptRead unavailable =
-      ReceiptRead(failure: ReceiptFailure.unavailable);
-  static const ReceiptRead aiQuota =
-      ReceiptRead(failure: ReceiptFailure.aiQuota);
+  static const ReceiptRead notSignedIn = ReceiptRead(
+    failure: ReceiptFailure.notSignedIn,
+  );
+  static const ReceiptRead unavailable = ReceiptRead(
+    failure: ReceiptFailure.unavailable,
+  );
+  static const ReceiptRead aiQuota = ReceiptRead(
+    failure: ReceiptFailure.aiQuota,
+  );
 }
 
 /// The route, as it answers today.

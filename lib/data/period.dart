@@ -11,7 +11,8 @@ library;
 /// The largest start day that exists in every month.
 const int kMaxMonthStart = 28;
 
-int clampStartDay(int day) => day < 1 ? 1 : (day > kMaxMonthStart ? kMaxMonthStart : day);
+int clampStartDay(int day) =>
+    day < 1 ? 1 : (day > kMaxMonthStart ? kMaxMonthStart : day);
 
 String _ym(int year, int month) => '$year-${month.toString().padLeft(2, '0')}';
 
@@ -38,8 +39,10 @@ String periodKeyOfDate(String date, int startDay) {
 /// One period forward ([delta] 1) or back ([delta] -1).
 String shiftPeriodKey(String month, int delta) {
   final List<String> parts = month.split('-');
-  final int y = int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? DateTime.now().year;
-  final int m = int.tryParse(parts.length > 1 ? parts[1] : '') ?? DateTime.now().month;
+  final int y =
+      int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? DateTime.now().year;
+  final int m =
+      int.tryParse(parts.length > 1 ? parts[1] : '') ?? DateTime.now().month;
   final DateTime moved = DateTime(y, m + delta, 1);
   return _ym(moved.year, moved.month);
 }
@@ -47,32 +50,47 @@ String shiftPeriodKey(String month, int delta) {
 /// The first day of the period named [month].
 DateTime periodStartOf(String month, int startDay) {
   final List<String> parts = month.split('-');
-  final int y = int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? DateTime.now().year;
-  final int m = int.tryParse(parts.length > 1 ? parts[1] : '') ?? DateTime.now().month;
+  final int y =
+      int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? DateTime.now().year;
+  final int m =
+      int.tryParse(parts.length > 1 ? parts[1] : '') ?? DateTime.now().month;
   final int last = DateTime(y, m + 1, 0).day;
   final int s = clampStartDay(startDay);
   return DateTime(y, m, s > last ? last : s);
 }
 
 /// The last day of the period named [month], inclusive.
-DateTime periodEndOf(String month, int startDay) =>
-    periodStartOf(shiftPeriodKey(month, 1), startDay).subtract(const Duration(days: 1));
+DateTime periodEndOf(String month, int startDay) => periodStartOf(
+  shiftPeriodKey(month, 1),
+  startDay,
+).subtract(const Duration(days: 1));
 
 /// How many days the period named [month] holds.
 int periodLength(String month, int startDay) =>
-    periodEndOf(month, startDay).difference(periodStartOf(month, startDay)).inDays + 1;
+    periodEndOf(
+      month,
+      startDay,
+    ).difference(periodStartOf(month, startDay)).inDays +
+    1;
 
 /// Where [date] sits inside [month], counting the first day as 1, or 0 when the
 /// date is not in that period at all.
 int periodDayOf(String date, String month, int startDay) {
   if (periodKeyOfDate(date, startDay) != month) return 0;
   final List<String> parts = date.split('-');
-  final DateTime day = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+  final DateTime day = DateTime(
+    int.parse(parts[0]),
+    int.parse(parts[1]),
+    int.parse(parts[2]),
+  );
   return day.difference(periodStartOf(month, startDay)).inDays + 1;
 }
 
 /// The date at position [day] (1-based) in the period named [month].
 String dateAtPeriodDay(String month, int startDay, int day) {
-  final DateTime d = periodStartOf(month, startDay).add(Duration(days: day - 1));
+  final DateTime d = periodStartOf(
+    month,
+    startDay,
+  ).add(Duration(days: day - 1));
   return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }

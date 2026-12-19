@@ -7,7 +7,12 @@
 library;
 
 class AutoRule {
-  const AutoRule({required this.text, required this.dir, this.en = '', this.ar = ''});
+  const AutoRule({
+    required this.text,
+    required this.dir,
+    this.en = '',
+    this.ar = '',
+  });
 
   /// The shape he taught, as it is shown back to him.
   final String text;
@@ -18,16 +23,22 @@ class AutoRule {
   final String en;
   final String ar;
 
-  String label(bool useAr) => useAr && ar.isNotEmpty ? ar : (en.isNotEmpty ? en : text);
+  String label(bool useAr) =>
+      useAr && ar.isNotEmpty ? ar : (en.isNotEmpty ? en : text);
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'t': text, 'd': dir, 'en': en, 'ar': ar};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    't': text,
+    'd': dir,
+    'en': en,
+    'ar': ar,
+  };
 
   static AutoRule fromJson(Map<String, dynamic> j) => AutoRule(
-        text: '${j['t'] ?? ''}',
-        dir: (j['d'] as num?)?.toInt() ?? 0,
-        en: '${j['en'] ?? ''}',
-        ar: '${j['ar'] ?? ''}',
-      );
+    text: '${j['t'] ?? ''}',
+    dir: (j['d'] as num?)?.toInt() ?? 0,
+    en: '${j['en'] ?? ''}',
+    ar: '${j['ar'] ?? ''}',
+  );
 }
 
 /// How a bank's account link stands. The page says which of these it is instead
@@ -45,9 +56,9 @@ class AutoBank {
     this.sms = true,
     this.notif = false,
     this.accountId = '',
-  })  : senders = senders ?? <String>[],
-        pkgs = pkgs ?? <String>[],
-        rules = rules ?? <AutoRule>[];
+  }) : senders = senders ?? <String>[],
+       pkgs = pkgs ?? <String>[],
+       rules = rules ?? <AutoRule>[];
 
   /// The catalog id (`hsbc`, `qnb`), or `custom:<slug>` for one he typed.
   final String id;
@@ -68,7 +79,8 @@ class AutoBank {
   /// The account its money goes into, empty when nothing is linked.
   String accountId;
 
-  String name(bool useAr) => useAr && ar.isNotEmpty ? ar : (en.isNotEmpty ? en : id);
+  String name(bool useAr) =>
+      useAr && ar.isNotEmpty ? ar : (en.isNotEmpty ? en : id);
 
   bool accepts(String sender) {
     final String s = _norm(sender);
@@ -79,30 +91,36 @@ class AutoBank {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'en': en,
-        'ar': ar,
-        'senders': senders,
-        'pkgs': pkgs,
-        'rules': rules.map((AutoRule r) => r.toJson()).toList(),
-        'sms': sms,
-        'notif': notif,
-        'acct': accountId,
-      };
+    'id': id,
+    'en': en,
+    'ar': ar,
+    'senders': senders,
+    'pkgs': pkgs,
+    'rules': rules.map((AutoRule r) => r.toJson()).toList(),
+    'sms': sms,
+    'notif': notif,
+    'acct': accountId,
+  };
 
   static AutoBank fromJson(Map<String, dynamic> j) => AutoBank(
-        id: '${j['id'] ?? ''}',
-        en: '${j['en'] ?? ''}',
-        ar: '${j['ar'] ?? ''}',
-        senders: <String>[...?(j['senders'] as List<dynamic>?)?.map((dynamic e) => '$e')],
-        pkgs: <String>[...?(j['pkgs'] as List<dynamic>?)?.map((dynamic e) => '$e')],
-        rules: <AutoRule>[
-          ...?(j['rules'] as List<dynamic>?)?.map((dynamic e) => AutoRule.fromJson(Map<String, dynamic>.from(e as Map<dynamic, dynamic>))),
-        ],
-        sms: j['sms'] != false,
-        notif: j['notif'] == true,
-        accountId: '${j['acct'] ?? ''}',
-      );
+    id: '${j['id'] ?? ''}',
+    en: '${j['en'] ?? ''}',
+    ar: '${j['ar'] ?? ''}',
+    senders: <String>[
+      ...?(j['senders'] as List<dynamic>?)?.map((dynamic e) => '$e'),
+    ],
+    pkgs: <String>[...?(j['pkgs'] as List<dynamic>?)?.map((dynamic e) => '$e')],
+    rules: <AutoRule>[
+      ...?(j['rules'] as List<dynamic>?)?.map(
+        (dynamic e) => AutoRule.fromJson(
+          Map<String, dynamic>.from(e as Map<dynamic, dynamic>),
+        ),
+      ),
+    ],
+    sms: j['sms'] != false,
+    notif: j['notif'] == true,
+    accountId: '${j['acct'] ?? ''}',
+  );
 }
 
 /// Every bank the automation knows, and the lookups the page and the reader
@@ -164,11 +182,13 @@ class AutoBook {
   void learn(String id, AutoRule rule) {
     final AutoBank? b = byId(id);
     if (b == null) return;
-    if (b.rules.any((AutoRule r) => r.text == rule.text && r.dir == rule.dir)) return;
+    if (b.rules.any((AutoRule r) => r.text == rule.text && r.dir == rule.dir))
+      return;
     b.rules.add(rule);
   }
 
-  List<Map<String, dynamic>> toJson() => banks.map((AutoBank b) => b.toJson()).toList();
+  List<Map<String, dynamic>> toJson() =>
+      banks.map((AutoBank b) => b.toJson()).toList();
 
   static AutoBook fromJson(dynamic raw) {
     if (raw is List) {
@@ -191,4 +211,5 @@ String ruleShape(String body) {
   return tight.length > 90 ? tight.substring(0, 90) : tight;
 }
 
-String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');
+String _norm(String s) =>
+    s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]'), '');

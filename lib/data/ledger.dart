@@ -103,32 +103,32 @@ class SyncOp {
   String get rowId => rowKey(table, match);
 
   Row toJson() => <String, dynamic>{
-        'id': id,
-        'table': table,
-        'kind': kind.name,
-        'row': row,
-        'match': match,
-        'expected_rev': expectedRev,
-        'on_conflict': onConflict,
-        'tries': tries,
-        'next_attempt': nextAttempt?.toUtc().toIso8601String(),
-        'parked': parked,
-      };
+    'id': id,
+    'table': table,
+    'kind': kind.name,
+    'row': row,
+    'match': match,
+    'expected_rev': expectedRev,
+    'on_conflict': onConflict,
+    'tries': tries,
+    'next_attempt': nextAttempt?.toUtc().toIso8601String(),
+    'parked': parked,
+  };
 
   static SyncOp fromJson(Row j) => SyncOp(
-        id: '${j['id']}',
-        table: '${j['table']}',
-        kind: TableOp.values.firstWhere((TableOp k) => k.name == j['kind']),
-        row: Map<String, dynamic>.from(j['row'] as Map),
-        match: Map<String, dynamic>.from(j['match'] as Map),
-        expectedRev: (j['expected_rev'] as num?)?.toInt() ?? 0,
-        onConflict: '${j['on_conflict'] ?? ''}',
-        tries: (j['tries'] as num?)?.toInt() ?? 0,
-        nextAttempt: j['next_attempt'] == null
-            ? null
-            : DateTime.tryParse('${j['next_attempt']}'),
-        parked: j['parked'] == true,
-      );
+    id: '${j['id']}',
+    table: '${j['table']}',
+    kind: TableOp.values.firstWhere((TableOp k) => k.name == j['kind']),
+    row: Map<String, dynamic>.from(j['row'] as Map),
+    match: Map<String, dynamic>.from(j['match'] as Map),
+    expectedRev: (j['expected_rev'] as num?)?.toInt() ?? 0,
+    onConflict: '${j['on_conflict'] ?? ''}',
+    tries: (j['tries'] as num?)?.toInt() ?? 0,
+    nextAttempt: j['next_attempt'] == null
+        ? null
+        : DateTime.tryParse('${j['next_attempt']}'),
+    parked: j['parked'] == true,
+  );
 }
 
 /// Something the user should be told about, once.
@@ -148,7 +148,8 @@ class Notice {
 /// The whole local picture: rows by table, the tombstones, the watermarks and
 /// the queue.
 class Ledger {
-  final Map<String, Map<String, LedgerRow>> tables = <String, Map<String, LedgerRow>>{};
+  final Map<String, Map<String, LedgerRow>> tables =
+      <String, Map<String, LedgerRow>>{};
 
   /// key -> the revision of the tombstone. A row deleted here or elsewhere stays
   /// known, so a stale server row cannot bring it back.
@@ -160,15 +161,17 @@ class Ledger {
   final List<SyncOp> outbox = <SyncOp>[];
   final List<Notice> notices = <Notice>[];
 
-  Map<String, LedgerRow> table(String name) => tables.putIfAbsent(name, () => <String, LedgerRow>{});
+  Map<String, LedgerRow> table(String name) =>
+      tables.putIfAbsent(name, () => <String, LedgerRow>{});
 
   Iterable<LedgerRow> rows(String name) => table(name).values;
 
   /// The rows a screen shows: everything not tombstoned.
   List<Row> visible(String name) => <Row>[
-        for (final LedgerRow r in table(name).values)
-          if (tombstones[name]?[r.key] == null && r.row['deleted_at'] == null) r.row,
-      ];
+    for (final LedgerRow r in table(name).values)
+      if (tombstones[name]?[r.key] == null && r.row['deleted_at'] == null)
+        r.row,
+  ];
 
   LedgerRow? byId(String name, String key) => table(name)[key];
 
@@ -177,13 +180,21 @@ class Ledger {
   /// File a row under its own identity.
   LedgerRow put(String name, Row row, {int rev = 0, bool pending = false}) {
     final String key = rowKey(name, row);
-    final LedgerRow held = LedgerRow(Row.from(row), key: key, rev: rev, pending: pending);
+    final LedgerRow held = LedgerRow(
+      Row.from(row),
+      key: key,
+      rev: rev,
+      pending: pending,
+    );
     table(name)[key] = held;
     return held;
   }
 
   void rememberTombstone(String name, String key, int rev) {
-    final Map<String, int> t = tombstones.putIfAbsent(name, () => <String, int>{});
+    final Map<String, int> t = tombstones.putIfAbsent(
+      name,
+      () => <String, int>{},
+    );
     if ((t[key] ?? -1) < rev) t[key] = rev;
   }
 }

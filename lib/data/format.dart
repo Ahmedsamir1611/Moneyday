@@ -33,8 +33,16 @@ String localizeDigits(String s) {
   return out.toString();
 }
 
+/// A plain count, percentage or size for display: Latin digits in the English
+/// UI, Arabic-Indic in the Arabic one. Stored values never go through this.
+String formatCount(num v) {
+  final bool whole = v == v.roundToDouble();
+  return localizeDigits(whole ? v.round().toString() : v.toString());
+}
+
 /// Arabic-Indic back to Latin, for anything that reads a number a person typed
-/// or pasted: a keyboard may give ٥ and the parser must still see 5.
+/// or pasted: a keyboard may give ٥ and the parser must still see 5. The Arabic
+/// thousands and decimal marks come back as , and . for the same reason.
 String toLatinDigits(String s) {
   if (s.isEmpty) return s;
   final StringBuffer out = StringBuffer();
@@ -44,6 +52,10 @@ String toLatinDigits(String s) {
       out.writeCharCode(0x30 + (c - 0x0660));
     } else if (c >= 0x06F0 && c <= 0x06F9) {
       out.writeCharCode(0x30 + (c - 0x06F0));
+    } else if (c == 0x066C) {
+      out.write(',');
+    } else if (c == 0x066B) {
+      out.write('.');
     } else {
       out.write(s[i]);
     }
@@ -155,8 +167,30 @@ const List<String> kWeekdaysAr = <String>[
   'السبت',
 ];
 
+/// A date key as `yyyy-MM-dd`. Entries written by the web app can arrive as
+/// `yyyyMMdd`, and a header that printed those raw is a date that is not a date.
+String isoFromKey(String key) {
+  final String k = key.replaceAll('-', '');
+  if (k.length != 8) return key;
+  return '${k.substring(0, 4)}-${k.substring(4, 6)}-${k.substring(6, 8)}';
+}
+
+/// "14:20" in the reader's digits, and "2:20 م" in Arabic. The value stored is
+/// the same 24-hour string; only what is printed changes.
+String formatTime(String hhmm, {required bool ar}) {
+  final List<String> p = hhmm.split(':');
+  if (p.length < 2) return localizeDigits(hhmm);
+  final int h = int.tryParse(p[0]) ?? 0;
+  final String mm = p[1].padLeft(2, '0');
+  if (!ar) return localizeDigits('$h:$mm');
+  final String suffix = h < 12 ? 'ص' : 'م';
+  final int h12 = h % 12 == 0 ? 12 : h % 12;
+  return localizeDigits('$h12:$mm $suffix');
+}
+
 /// "18 Dec" / "18 ديسمبر" for a `yyyy-MM-dd` date.
-String shortDate(String ymd, {required bool ar}) {
+String shortDate(String raw, {required bool ar}) {
+  final String ymd = isoFromKey(raw);
   final List<String> p = ymd.split('-');
   if (p.length < 3) return ymd;
   final int m = int.tryParse(p[1]) ?? 1;

@@ -21,11 +21,11 @@ import 'models.dart';
 /// One cell: text, a number, or a heading.
 class _Cell {
   const _Cell.text(this.text, {this.head = false, this.bold = false})
-      : number = null,
-        money = false;
+    : number = null,
+      money = false;
   const _Cell.number(this.number, {this.bold = false, this.money = true})
-      : text = '',
-        head = false;
+    : text = '',
+      head = false;
 
   final String text;
   final double? number;
@@ -71,19 +71,26 @@ _Sheet _transactions(MoneyData d, bool ar) {
     ..sort((Entry a, Entry b) => a.date.compareTo(b.date));
   double net = 0;
   for (final Entry e in list) {
-    final double signed = e.type == 'in' ? e.amount : (e.isTransfer ? 0 : -e.amount);
+    final double signed = e.type == 'in'
+        ? e.amount
+        : (e.isTransfer ? 0 : -e.amount);
     net += signed;
     rows.add(<_Cell>[
       _Cell.text(e.date),
       _Cell.text(_typeWord(e, ar)),
       _Cell.text(e.isTransfer ? '—' : _categoryName(d, e.categoryId, ar)),
-      _Cell.text(e.isTransfer
-          ? '${_accountName(d, e.accountId)} → ${_accountName(d, e.toAccountId)}'
-          : _accountName(d, e.accountId)),
+      _Cell.text(
+        e.isTransfer
+            ? '${_accountName(d, e.accountId)} → ${_accountName(d, e.toAccountId)}'
+            : _accountName(d, e.accountId),
+      ),
       _Cell.number(signed),
-      _Cell.text(<String>[e.merchant, e.description]
-          .where((String s) => s.trim().isNotEmpty)
-          .join(' · ')),
+      _Cell.text(
+        <String>[
+          e.merchant,
+          e.description,
+        ].where((String s) => s.trim().isNotEmpty).join(' · '),
+      ),
     ]);
   }
   rows.add(<_Cell>[]);
@@ -140,7 +147,9 @@ _Sheet _accounts(MoneyData d, bool ar) {
       _Cell.text(_kindWord(a.kind, ar)),
       _Cell.text(d.currencyOfAccount(a.id)),
       _Cell.number(a.opening),
-      a.kind == 'card' ? _Cell.text(ar ? 'دين' : 'a debt') : _Cell.number(bal ?? 0),
+      a.kind == 'card'
+          ? _Cell.text(ar ? 'دين' : 'a debt')
+          : _Cell.number(bal ?? 0),
       a.kind == 'card' ? _Cell.number(a.limit) : _Cell.text('—'),
     ]);
   }
@@ -163,7 +172,10 @@ _Sheet _categories(MoneyData d, bool ar) {
   ];
   for (final MapEntry<String, double> r in rowsData) {
     // ringRows hands back ids; the sheet prints the name he reads on screen.
-    rows.add(<_Cell>[_Cell.text(_categoryName(d, r.key, ar)), _Cell.number(r.value)]);
+    rows.add(<_Cell>[
+      _Cell.text(_categoryName(d, r.key, ar)),
+      _Cell.number(r.value),
+    ]);
   }
   return _Sheet(ar ? 'التصنيفات' : 'Categories', rows);
 }
@@ -275,14 +287,18 @@ String _col(int i) {
 String _sheetXml(_Sheet sheet, {required bool ar}) {
   final StringBuffer b = StringBuffer()
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
-    ..write('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">')
+    ..write(
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+    )
     ..write('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
-    ..write('<cols><col min="1" max="1" width="14" customWidth="1"/>'
-        '<col min="2" max="2" width="14" customWidth="1"/>'
-        '<col min="3" max="3" width="22" customWidth="1"/>'
-        '<col min="4" max="4" width="22" customWidth="1"/>'
-        '<col min="5" max="5" width="16" customWidth="1"/>'
-        '<col min="6" max="6" width="40" customWidth="1"/></cols>')
+    ..write(
+      '<cols><col min="1" max="1" width="14" customWidth="1"/>'
+      '<col min="2" max="2" width="14" customWidth="1"/>'
+      '<col min="3" max="3" width="22" customWidth="1"/>'
+      '<col min="4" max="4" width="22" customWidth="1"/>'
+      '<col min="5" max="5" width="16" customWidth="1"/>'
+      '<col min="6" max="6" width="40" customWidth="1"/></cols>',
+    )
     ..write('<sheetData>');
   for (int r = 0; r < sheet.rows.length; r++) {
     final List<_Cell> row = sheet.rows[r];
@@ -292,11 +308,15 @@ String _sheetXml(_Sheet sheet, {required bool ar}) {
       final _Cell cell = row[c];
       final String ref = '${_col(c)}${r + 1}';
       if (cell.number != null) {
-        b.write('<c r="$ref" s="${cell.bold ? 3 : (cell.money ? 2 : 1)}">'
-            '<v>${cell.number}</v></c>');
+        b.write(
+          '<c r="$ref" s="${cell.bold ? 3 : (cell.money ? 2 : 1)}">'
+          '<v>${cell.number}</v></c>',
+        );
       } else if (cell.text.isNotEmpty) {
-        b.write('<c r="$ref" s="${cell.head ? 4 : (cell.bold ? 5 : 0)}" t="inlineStr">'
-            '<is><t xml:space="preserve">${_esc(cell.text)}</t></is></c>');
+        b.write(
+          '<c r="$ref" s="${cell.head ? 4 : (cell.bold ? 5 : 0)}" t="inlineStr">'
+          '<is><t xml:space="preserve">${_esc(cell.text)}</t></is></c>',
+        );
       }
     }
     b.write('</row>');
@@ -305,7 +325,8 @@ String _sheetXml(_Sheet sheet, {required bool ar}) {
   return b.toString();
 }
 
-const String _styles = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const String _styles =
+    '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
 <fonts count="4">
@@ -341,43 +362,66 @@ Uint8List _zip(List<_Sheet> sheets) {
 
   final StringBuffer types = StringBuffer()
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
-    ..write('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">')
-    ..write('<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>')
+    ..write(
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+    )
+    ..write(
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
+    )
     ..write('<Default Extension="xml" ContentType="application/xml"/>')
-    ..write('<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>')
-    ..write('<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>');
+    ..write(
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+    )
+    ..write(
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+    );
   for (int i = 0; i < sheets.length; i++) {
-    types.write('<Override PartName="/xl/worksheets/sheet${i + 1}.xml" '
-        'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+    types.write(
+      '<Override PartName="/xl/worksheets/sheet${i + 1}.xml" '
+      'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
+    );
   }
   types.write('</Types>');
   add('[Content_Types].xml', types.toString());
 
-  add('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-      '</Relationships>');
+  add(
+    '_rels/.rels',
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '</Relationships>',
+  );
 
   final StringBuffer wb = StringBuffer()
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
-    ..write('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>');
+    ..write(
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>',
+    );
   for (int i = 0; i < sheets.length; i++) {
-    wb.write('<sheet name="${_esc(sheets[i].name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>');
+    wb.write(
+      '<sheet name="${_esc(sheets[i].name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>',
+    );
   }
   wb.write('</sheets></workbook>');
   add('xl/workbook.xml', wb.toString());
 
   final StringBuffer rels = StringBuffer()
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
-    ..write('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">');
+    ..write(
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    );
   for (int i = 0; i < sheets.length; i++) {
-    rels.write('<Relationship Id="rId${i + 1}" '
-        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
-        'Target="worksheets/sheet${i + 1}.xml"/>');
+    rels.write(
+      '<Relationship Id="rId${i + 1}" '
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+      'Target="worksheets/sheet${i + 1}.xml"/>',
+    );
   }
-  rels.write('<Relationship Id="rId${sheets.length + 1}" '
-      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>');
+  rels.write(
+    '<Relationship Id="rId${sheets.length + 1}" '
+    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+  );
   rels.write('</Relationships>');
   add('xl/_rels/workbook.xml.rels', rels.toString());
 

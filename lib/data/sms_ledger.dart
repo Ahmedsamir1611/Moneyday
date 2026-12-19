@@ -62,30 +62,30 @@ class SmsSource {
   bool ignored;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'sender': sender,
-        'account': accountId,
-        'name': name,
-        'named': named,
-        if (currency.isNotEmpty) 'cur': currency,
-        if (learnedOutgoing != null) 'out': learnedOutgoing,
-        if (lastSeen != null) 'seen': lastSeen!.toIso8601String(),
-        'written': written,
-        if (created) 'created': true,
-        if (ignored) 'ignored': true,
-      };
+    'sender': sender,
+    'account': accountId,
+    'name': name,
+    'named': named,
+    if (currency.isNotEmpty) 'cur': currency,
+    if (learnedOutgoing != null) 'out': learnedOutgoing,
+    if (lastSeen != null) 'seen': lastSeen!.toIso8601String(),
+    'written': written,
+    if (created) 'created': true,
+    if (ignored) 'ignored': true,
+  };
 
   factory SmsSource.fromJson(Map<String, dynamic> j) => SmsSource(
-        sender: '${j['sender'] ?? ''}',
-        accountId: '${j['account'] ?? ''}',
-        name: '${j['name'] ?? ''}',
-        named: j['named'] == true,
-        currency: '${j['cur'] ?? ''}',
-        learnedOutgoing: j['out'] is bool ? j['out'] as bool : null,
-        lastSeen: DateTime.tryParse('${j['seen'] ?? ''}'),
-        written: (j['written'] is num) ? (j['written'] as num).toInt() : 0,
-        created: j['created'] == true,
-        ignored: j['ignored'] == true,
-      );
+    sender: '${j['sender'] ?? ''}',
+    accountId: '${j['account'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    named: j['named'] == true,
+    currency: '${j['cur'] ?? ''}',
+    learnedOutgoing: j['out'] is bool ? j['out'] as bool : null,
+    lastSeen: DateTime.tryParse('${j['seen'] ?? ''}'),
+    written: (j['written'] is num) ? (j['written'] as num).toInt() : 0,
+    created: j['created'] == true,
+    ignored: j['ignored'] == true,
+  );
 }
 
 /// A message the app could not read, waiting for him to teach it.
@@ -117,26 +117,26 @@ class HeldSms {
   final String merchant;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'sender': sender,
-        'body': body,
-        'at': at.toIso8601String(),
-        'reason': reason,
-        if (amount > 0) 'a': amount,
-        if (currency.isNotEmpty) 'cur': currency,
-        if (merchant.isNotEmpty) 'm': merchant,
-      };
+    'id': id,
+    'sender': sender,
+    'body': body,
+    'at': at.toIso8601String(),
+    'reason': reason,
+    if (amount > 0) 'a': amount,
+    if (currency.isNotEmpty) 'cur': currency,
+    if (merchant.isNotEmpty) 'm': merchant,
+  };
 
   factory HeldSms.fromJson(Map<String, dynamic> j) => HeldSms(
-        id: '${j['id'] ?? ''}',
-        sender: '${j['sender'] ?? ''}',
-        body: '${j['body'] ?? ''}',
-        at: DateTime.tryParse('${j['at'] ?? ''}') ?? DateTime(1970),
-        reason: '${j['reason'] ?? ''}',
-        amount: (j['a'] is num) ? (j['a'] as num).toDouble() : 0,
-        currency: '${j['cur'] ?? ''}',
-        merchant: '${j['m'] ?? ''}',
-      );
+    id: '${j['id'] ?? ''}',
+    sender: '${j['sender'] ?? ''}',
+    body: '${j['body'] ?? ''}',
+    at: DateTime.tryParse('${j['at'] ?? ''}') ?? DateTime(1970),
+    reason: '${j['reason'] ?? ''}',
+    amount: (j['a'] is num) ? (j['a'] as num).toDouble() : 0,
+    currency: '${j['cur'] ?? ''}',
+    merchant: '${j['m'] ?? ''}',
+  );
 }
 
 /// The sender as a key: letters, digits and the marks an address carries, so
@@ -192,14 +192,16 @@ class SmsLedger {
   bool writesInto(String accountId) => forAccount(accountId) != null;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'sources': <Map<String, dynamic>>[for (final SmsSource s in sources) s.toJson()],
-        'held': <Map<String, dynamic>>[for (final HeldSms h in held) h.toJson()],
-        'written': written,
-        'collapsed': collapsed,
-        if (armedAt != null) 'armed': armedAt!.toIso8601String(),
-        if (refs.isNotEmpty) 'refs': refs,
-        if (refOf.isNotEmpty) 'refOf': refOf,
-      };
+    'sources': <Map<String, dynamic>>[
+      for (final SmsSource s in sources) s.toJson(),
+    ],
+    'held': <Map<String, dynamic>>[for (final HeldSms h in held) h.toJson()],
+    'written': written,
+    'collapsed': collapsed,
+    if (armedAt != null) 'armed': armedAt!.toIso8601String(),
+    if (refs.isNotEmpty) 'refs': refs,
+    if (refOf.isNotEmpty) 'refOf': refOf,
+  };
 
   void load(Map<String, dynamic> j) {
     sources.clear();

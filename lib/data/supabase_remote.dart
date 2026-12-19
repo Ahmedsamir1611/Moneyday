@@ -26,7 +26,11 @@ class SupabaseRemote implements Remote {
   /// engine subtracts a minute from the watermark before calling this, which is
   /// why a row written by a slow transaction cannot be missed.
   @override
-  Future<List<Row>> selectSince(String table, String sinceIso, {int limit = 500}) async {
+  Future<List<Row>> selectSince(
+    String table,
+    String sinceIso, {
+    int limit = 500,
+  }) async {
     final List<Map<String, dynamic>> rows = await client
         .from(table)
         .select()
@@ -43,8 +47,11 @@ class SupabaseRemote implements Remote {
   /// equality, which is the same statement PostgREST would build for an id.
   @override
   Future<Row?> selectOne(String table, Row match) async {
-    final List<Map<String, dynamic>> rows =
-        await client.from(table).select().match(match.cast<String, Object>()).limit(1);
+    final List<Map<String, dynamic>> rows = await client
+        .from(table)
+        .select()
+        .match(match.cast<String, Object>())
+        .limit(1);
     return rows.isEmpty ? null : Row.from(rows.first);
   }
 
@@ -56,11 +63,15 @@ class SupabaseRemote implements Remote {
   @override
   Future<Row?> insert(String table, Row row) async {
     try {
-      final Map<String, dynamic> written =
-          await client.from(table).insert(row).select().single();
+      final Map<String, dynamic> written = await client
+          .from(table)
+          .insert(row)
+          .select()
+          .single();
       return Row.from(written);
     } on PostgrestException catch (e) {
-      if (e.code == '23505') return null; // duplicate key: the write already landed
+      if (e.code == '23505')
+        return null; // duplicate key: the write already landed
       throw _fail(e);
     }
   }
@@ -71,7 +82,12 @@ class SupabaseRemote implements Remote {
   /// revision the device read; if another device wrote first, the filter matches
   /// nothing, `.select()` comes back empty, and the engine knows.
   @override
-  Future<Row?> update(String table, Row match, Row patch, int expectedRev) async {
+  Future<Row?> update(
+    String table,
+    Row match,
+    Row patch,
+    int expectedRev,
+  ) async {
     try {
       final List<Map<String, dynamic>> written = await client
           .from(table)
@@ -90,8 +106,11 @@ class SupabaseRemote implements Remote {
   @override
   Future<Row?> upsert(String table, Row row, String onConflict) async {
     try {
-      final Map<String, dynamic> written =
-          await client.from(table).upsert(row, onConflict: onConflict).select().single();
+      final Map<String, dynamic> written = await client
+          .from(table)
+          .upsert(row, onConflict: onConflict)
+          .select()
+          .single();
       return Row.from(written);
     } on PostgrestException catch (e) {
       throw _fail(e);
@@ -105,11 +124,17 @@ class SupabaseRemote implements Remote {
       // 42501 is the row-level policy refusing. It is not a network problem and
       // a retry will not fix it: something in the row is not the caller's.
       case '42501':
-        return RemoteRejected('42501', 'That change is not allowed on this account.');
+        return RemoteRejected(
+          '42501',
+          'That change is not allowed on this account.',
+        );
       // Foreign key and check constraint: the row does not fit the ledger, for
       // example a transfer with no second account.
       case '23503':
-        return RemoteRejected('23503', 'That change points at something that does not exist.');
+        return RemoteRejected(
+          '23503',
+          'That change points at something that does not exist.',
+        );
       case '23514':
         return RemoteRejected('23514', 'That change is not a valid row.');
       case '23502':
@@ -119,9 +144,15 @@ class SupabaseRemote implements Remote {
       // connection forever: the app retries, the user sees nothing, and the
       // real fault is never mentioned.
       case '42703':
-        return RemoteRejected('42703', 'The database is missing a column this app expects.');
+        return RemoteRejected(
+          '42703',
+          'The database is missing a column this app expects.',
+        );
       case '42P01':
-        return RemoteRejected('42P01', 'The database is missing a table this app expects.');
+        return RemoteRejected(
+          '42P01',
+          'The database is missing a table this app expects.',
+        );
       default:
         // Everything else - a timeout, a 5xx, a dropped connection - is worth
         // another try, so it stays in the outbox.
@@ -149,8 +180,11 @@ class Session {
   String get userId => client.auth.currentUser!.id;
 
   Future<Row> profile() async {
-    final Map<String, dynamic> row =
-        await client.from('profiles').select().eq('id', userId).single();
+    final Map<String, dynamic> row = await client
+        .from('profiles')
+        .select()
+        .eq('id', userId)
+        .single();
     return Row.from(row);
   }
 

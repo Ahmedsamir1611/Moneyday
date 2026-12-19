@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../data/format.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
@@ -138,7 +139,7 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
                             p: p,
                             controller: _hourCtl,
                             count: 12,
-                            label: (int i) => '${i + 1}',
+                            label: (int i) => formatCount(i + 1),
                             onChanged: (int i) => setState(() => _hour = i + 1),
                           ),
                           Padding(
@@ -159,7 +160,8 @@ class _ScrollTimeSheetState extends State<_ScrollTimeSheet> {
                             p: p,
                             controller: _minuteCtl,
                             count: 60,
-                            label: (int i) => i.toString().padLeft(2, '0'),
+                            label: (int i) =>
+                                localizeDigits(i.toString().padLeft(2, '0')),
                             onChanged: (int i) => setState(() => _minute = i),
                           ),
                         ],

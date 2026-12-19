@@ -70,7 +70,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   double _totalIn(MoneyData d, String month, String type) {
     double v = 0;
     for (final Entry e in d.entries) {
-      if (d.inPeriod(month, e) && e.type == type && _counts(d, e)) v += e.amount;
+      if (d.inPeriod(month, e) && e.type == type && _counts(d, e))
+        v += e.amount;
     }
     return v;
   }
@@ -172,7 +173,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // screen of five flat rows becomes the shape he actually thinks in.
     final Map<String, double> byCat = <String, double>{};
     for (final Entry e in d.entries) {
-      if (e.type != _type || !months.contains(e.month) || !_counts(d, e)) continue;
+      if (e.type != _type || !months.contains(e.month) || !_counts(d, e))
+        continue;
       final Category? main = d.mainOf(d.categoryOf(e.categoryId));
       if (_openMain.isNotEmpty) {
         // Inside one main category: its own sub-categories are the rows.
@@ -284,7 +286,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // By account, in the same mode: what left each account, or what landed in it.
     final Map<String, double> byAccount = <String, double>{};
     for (final Entry e in d.entries) {
-      if (e.type != _type || !months.contains(e.month) || !_counts(d, e)) continue;
+      if (e.type != _type || !months.contains(e.month) || !_counts(d, e))
+        continue;
       byAccount[e.accountId] = (byAccount[e.accountId] ?? 0) + e.amount;
     }
     final List<MapEntry<String, double>> accountRows =
@@ -414,7 +417,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     margin: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   Expanded(
-                    child: _Stat(label: t.spent, value: _money(formatMoney(spent))),
+                    child: _Stat(
+                      label: t.spent,
+                      value: _money(formatMoney(spent)),
+                    ),
                   ),
                 ],
               ),
@@ -442,7 +448,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   Expanded(
                     child: _Stat(
                       label: t.anSavings,
-                      value: rate == null ? '-' : '$rate%',
+                      value: rate == null ? '-' : '${formatCount(rate)}%',
                       sub: t.anOfIncome,
                       color: (rate ?? 0) < 0 ? p.neg : null,
                     ),
@@ -461,7 +467,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
                 Text(
                   <String>[
-                    for (final MapEntry<String, double> o in d.otherCurrencySpend)
+                    for (final MapEntry<String, double> o
+                        in d.otherCurrencySpend)
                       t.plusSpent(
                         '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
                       ),
@@ -503,8 +510,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           // The period sits in the head rather than at the edge, where the
           // floating Add button covers it in one of the two languages.
           label: _incomeMode
-              ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}'
-              : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${months.length} ${t.anMonthsShort}'}',
+              ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${formatCount(months.length)} ${t.anMonthsShort}'}'
+              : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${formatCount(months.length)} ${t.anMonthsShort}'}',
           child: catRows.isEmpty
               ? Text(
                   t.anEmpty,
@@ -782,7 +789,7 @@ class _TrendRow extends StatelessWidget {
                   ),
                   const SizedBox(width: 2),
                   Text(
-                    '${delta!.abs()}%',
+                    '${formatCount(delta!.abs())}%',
                     style: MoneyText.base(
                       p,
                       size: 11.5,
@@ -799,7 +806,7 @@ class _TrendRow extends StatelessWidget {
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
-                '0%',
+                '${formatCount(0)}%',
                 style: MoneyText.base(
                   p,
                   size: 11.5,

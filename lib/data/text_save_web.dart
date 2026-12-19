@@ -8,7 +8,9 @@ const bool kTextCanOpen = false;
 /// browser cannot say whether the save finished, so the dialog that follows
 /// says the file was handed over rather than claiming where it landed.
 Future<String> saveText(String filename, String content) async {
-  final html.Blob blob = html.Blob(<Object>[content], 'application/json;charset=utf-8');
+  final html.Blob blob = html.Blob(<Object>[
+    content,
+  ], 'application/json;charset=utf-8');
   final String url = html.Url.createObjectUrlFromBlob(blob);
   final html.AnchorElement a = html.AnchorElement(href: url)
     ..download = filename
@@ -16,7 +18,10 @@ Future<String> saveText(String filename, String content) async {
   html.document.body!.children.add(a);
   a.click();
   a.remove();
-  Future<void>.delayed(const Duration(seconds: 30), () => html.Url.revokeObjectUrl(url));
+  Future<void>.delayed(
+    const Duration(seconds: 30),
+    () => html.Url.revokeObjectUrl(url),
+  );
   return filename;
 }
 

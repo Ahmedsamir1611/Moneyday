@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -80,7 +81,8 @@ class AppLock extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool verify(String code) => on && _hash.isNotEmpty && _digest(code, _salt) == _hash;
+  bool verify(String code) =>
+      on && _hash.isNotEmpty && _digest(code, _salt) == _hash;
 
   Future<void> setBio(bool value) async {
     bio = value && on;
@@ -100,14 +102,17 @@ class AppLock extends ChangeNotifier {
 
   Future<void> _save() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kKey, jsonEncode(<String, dynamic>{
-      'on': on,
-      'bio': bio,
-      'salt': _salt,
-      'hash': _hash,
-      'fails': fails,
-      'waitUntil': _waitUntil,
-    }));
+    await prefs.setString(
+      kKey,
+      jsonEncode(<String, dynamic>{
+        'on': on,
+        'bio': bio,
+        'salt': _salt,
+        'hash': _hash,
+        'fails': fails,
+        'waitUntil': _waitUntil,
+      }),
+    );
     notifyListeners();
   }
 

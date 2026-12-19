@@ -197,7 +197,7 @@ class _BillsScreenState extends State<BillsScreen> {
           // account used to be labelled in pounds.
           currency: currencyLabel(d.moneyCurrency, ar),
           paidLine:
-              '${t.paidCount} $paidCount ${ar ? 'من' : 'of'} ${active.length}',
+              '${t.paidCount} ${formatCount(paidCount)} ${ar ? 'من' : 'of'} ${formatCount(active.length)}',
           subsLabel: t.subsTotal,
           subsValue:
               '${formatMoney(subs)} ${currencyLabel(d.moneyCurrency, ar)}',
@@ -492,7 +492,7 @@ class _BillLine extends StatelessWidget {
       off
           ? (bill.paused ? t.pausedTag : t.skippedTag)
           : (bill.sub ? t.subscription : t.billKind),
-      '${t.dueLabel} ${bill.day}',
+      '${t.dueLabel} ${formatCount(bill.day)}',
       if (account != null && account!.isNotEmpty) account!,
     ];
 
@@ -878,7 +878,8 @@ class _BillSheetState extends State<_BillSheet> {
   String _resolvedEnd() {
     if (_endMode == 0) return '';
     if (_endMode == 2) return _endOn;
-    final int typed = int.tryParse(_endAfterText.text.trim()) ?? _endAfter;
+    final int typed =
+        int.tryParse(toLatinDigits(_endAfterText.text.trim())) ?? _endAfter;
     final int months = typed.clamp(1, 120);
     if (months <= 0 || _startMonth.isEmpty) return '';
     _endAfter = months;
@@ -950,7 +951,7 @@ class _BillSheetState extends State<_BillSheet> {
       return;
     }
     final double? amount = double.tryParse(
-      _amount.text.trim().replaceAll(',', ''),
+      toLatinDigits(_amount.text.trim()).replaceAll(',', ''),
     );
     if (amount == null || amount <= 0) {
       setState(() => _error = widget.t.errAmount);
@@ -1685,8 +1686,9 @@ class _PaySheetState extends State<_PaySheet> {
     text: _plain(widget.bill.amount),
   );
   late final TextEditingController _date = TextEditingController(
-    text: prettyDate(_defaultDate(widget.month)),
+    text: prettyDate(_defaultDate(widget.month), ar: widget.t.ar),
   );
+
   /// The accounts this bill can be paid from: those in its own currency. A
   /// bill's amount is a bare number, and the account it is filed against is
   /// what makes it pounds or dollars, so paying from another currency would
@@ -1732,7 +1734,7 @@ class _PaySheetState extends State<_PaySheet> {
 
   Future<void> _record() async {
     final double? amount = double.tryParse(
-      _amount.text.trim().replaceAll(',', ''),
+      toLatinDigits(_amount.text.trim()).replaceAll(',', ''),
     );
     if (amount == null || amount <= 0) {
       setState(() => _error = widget.t.errAmount);
@@ -1760,9 +1762,14 @@ class _PaySheetState extends State<_PaySheet> {
     // A refusal is said on the sheet that caused it, and the sheet stays open so
     // he can pick another account. Closing it would look like the payment went.
     if (paid == null) {
-      setState(() => _error = widget.t.payCurrencyMismatch(
-        currencyLabel(widget.store.data.currencyOfBill(widget.bill), widget.t.ar),
-      ));
+      setState(
+        () => _error = widget.t.payCurrencyMismatch(
+          currencyLabel(
+            widget.store.data.currencyOfBill(widget.bill),
+            widget.t.ar,
+          ),
+        ),
+      );
       return;
     }
     widget.store.showToast(widget.t.paymentRecorded);
@@ -2120,40 +2127,67 @@ class _PaySheetState extends State<_PaySheet> {
 }
 
 /// A stored date shown the way the rest of the app writes one.
-String prettyDate(String raw) {
+String prettyDate(String raw, {bool ar = false}) {
   final List<String> parts = raw.split('-');
   if (parts.length != 3) return raw;
   final int? y = int.tryParse(parts[0]);
   final int? m = int.tryParse(parts[1]);
   final int? d = int.tryParse(parts[2]);
-  if (y == null || m == null || d == null || m < 1 || m > 12 || d < 1 || d > 31) {
+  if (y == null ||
+      m == null ||
+      d == null ||
+      m < 1 ||
+      m > 12 ||
+      d < 1 ||
+      d > 31) {
     return raw;
   }
-  const List<String> months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '$d ${months[m - 1]} $y';
+  final String name = (ar ? kMonthNamesAr : kMonthNames)[m - 1];
+  // The field shows the date the way the screen writes dates, so its digits
+  // follow the interface too. parseDateInput reads them back either way.
+  return localizeDigits(ar ? '$d $name $y' : '$d ${name.substring(0, 3)} $y');
 }
 
 /// A date he typed, in either the pretty form or the plain one, as
 /// yyyy-mm-dd. Empty when it is neither.
 String parseDateInput(String raw) {
-  final String text = raw.trim();
+  final String text = toLatinDigits(raw).trim();
   final Match? iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(text);
   if (iso != null) return text;
-  final Match? pretty = RegExp(
-    r'^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$',
-  ).firstMatch(text);
+  final Match? pretty = RegExp(r'^(\d{1,2})\s+(\S+)\s+(\d{4})$')
+      .firstMatch(text);
   if (pretty == null) return '';
-  const List<String> months = <String>[
-    'jan', 'feb', 'mar', 'apr', 'may', 'jun',
-    'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
-  ];
-  final int m = months.indexOf(pretty.group(2)!.toLowerCase().substring(0, 3)) + 1;
+  final String word = pretty.group(2)!;
+  int m = 0;
+  final String lower = word.toLowerCase();
+  if (lower.length >= 3) {
+    const List<String> en = <String>[
+      'jan',
+      'feb',
+      'mar',
+      'apr',
+      'may',
+      'jun',
+      'jul',
+      'aug',
+      'sep',
+      'oct',
+      'nov',
+      'dec',
+    ];
+    m = en.indexOf(lower.substring(0, 3)) + 1;
+  }
+  if (m == 0) {
+    for (int k = 0; k < kMonthNamesAr.length; k++) {
+      if (kMonthNamesAr[k] == word) {
+        m = k + 1;
+        break;
+      }
+    }
+  }
   if (m == 0) return '';
-  final int d = int.parse(pretty.group(1)!);
-  final int y = int.parse(pretty.group(3)!);
-  if (d < 1 || d > 31) return '';
+  final int? d = int.tryParse(pretty.group(1)!);
+  final int? y = int.tryParse(pretty.group(3)!);
+  if (d == null || y == null || d < 1 || d > 31) return '';
   return '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
 }

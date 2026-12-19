@@ -7,11 +7,13 @@
 /// converted in one file, once.
 library;
 
+import 'format.dart';
+
 /// A decimal column (`numeric`) as a double. Accepts a number or a string,
 /// because the client can see either.
 double money(dynamic v) {
   if (v is num) return v.toDouble();
-  if (v is String) return double.tryParse(v.replaceAll(',', '')) ?? 0;
+  if (v is String) return double.tryParse(toLatinDigits(v).replaceAll(',', '')) ?? 0;
   return 0;
 }
 
@@ -43,4 +45,5 @@ String text(dynamic v) => v == null ? '' : '$v';
 bool flag(dynamic v) => v == true || v == 'true' || v == 1;
 
 /// An instant, for a `timestamptz` column.
-DateTime? instant(dynamic v) => v is String ? DateTime.tryParse(v)?.toUtc() : null;
+DateTime? instant(dynamic v) =>
+    v is String ? DateTime.tryParse(v)?.toUtc() : null;

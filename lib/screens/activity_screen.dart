@@ -329,7 +329,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           sub: <String>[
                             byDay[day]![i].merchant,
                             entryAccountLine(d, byDay[day]![i], t),
-                            byDay[day]![i].time,
+                            formatTime(byDay[day]![i].time, ar: t.ar),
                           ].where((String s) => s.isNotEmpty).join(' · '),
                           // The unit, on every row: a display currency of USD
                           // with an EGP account left a bare 150 that could be
@@ -706,14 +706,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final String yd =
         '${y.year}-${y.month.toString().padLeft(2, '0')}-${y.day.toString().padLeft(2, '0')}';
     if (day == yd) return t.yesterday;
-    final List<String> parts = day.split('-');
+    final List<String> parts = isoFromKey(day).split('-');
     if (parts.length < 3) return day;
     final int m = int.parse(parts[1]);
     final int d = int.parse(parts[2]);
     final String name = (t.ar
         ? kMonthNamesAr
         : kMonthNames)[(m - 1).clamp(0, 11)];
-    return '$d $name';
+    return localizeDigits('$d $name');
   }
 }
 

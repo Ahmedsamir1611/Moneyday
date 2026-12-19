@@ -299,11 +299,13 @@ class _MoneydayAppState extends State<MoneydayApp>
           _store.loadDemo();
           _store.session = 'account';
         }
-        unawaited(appLock.setPasscode('123456').then((_) {
-          // setPasscode saves and turns the lock on; it opens the app as part
-          // of setting it, so the review state re-locks straight after.
-          appLock.lockForReview();
-        }));
+        unawaited(
+          appLock.setPasscode('123456').then((_) {
+            // setPasscode saves and turns the lock on; it opens the app as part
+            // of setting it, so the review state re-locks straight after.
+            appLock.lockForReview();
+          }),
+        );
       }
       if (rq['verify'] == '1') {
         WidgetsBinding.instance.addPostFrameCallback((_) {

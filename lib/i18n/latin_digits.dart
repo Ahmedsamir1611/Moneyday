@@ -66,19 +66,33 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
   @override
   String get showMenuTooltip => _inner.showMenuTooltip;
   @override
-  String aboutListTileTitle(String applicationName) => _inner.aboutListTileTitle(applicationName);
+  String aboutListTileTitle(String applicationName) =>
+      _inner.aboutListTileTitle(applicationName);
   @override
   String get licensesPageTitle => _inner.licensesPageTitle;
   @override
-  String licensesPackageDetailText(int licenseCount) => _inner.licensesPackageDetailText(licenseCount);
+  String licensesPackageDetailText(int licenseCount) =>
+      _inner.licensesPackageDetailText(licenseCount);
   @override
-  String pageRowsInfoTitle(int firstRow, int lastRow, int rowCount, bool rowCountIsApproximate) => _inner.pageRowsInfoTitle(firstRow, lastRow, rowCount, rowCountIsApproximate);
+  String pageRowsInfoTitle(
+    int firstRow,
+    int lastRow,
+    int rowCount,
+    bool rowCountIsApproximate,
+  ) => _inner.pageRowsInfoTitle(
+    firstRow,
+    lastRow,
+    rowCount,
+    rowCountIsApproximate,
+  );
   @override
   String get rowsPerPageTitle => _inner.rowsPerPageTitle;
   @override
-  String tabLabel({required int tabIndex, required int tabCount}) => _inner.tabLabel(tabIndex: tabIndex, tabCount: tabCount);
+  String tabLabel({required int tabIndex, required int tabCount}) =>
+      _inner.tabLabel(tabIndex: tabIndex, tabCount: tabCount);
   @override
-  String selectedRowCountTitle(int selectedRowCount) => _inner.selectedRowCountTitle(selectedRowCount);
+  String selectedRowCountTitle(int selectedRowCount) =>
+      _inner.selectedRowCountTitle(selectedRowCount);
   @override
   String get cancelButtonLabel => _inner.cancelButtonLabel;
   @override
@@ -110,9 +124,11 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
   @override
   String get postMeridiemAbbreviation => _inner.postMeridiemAbbreviation;
   @override
-  String get timePickerHourModeAnnouncement => _inner.timePickerHourModeAnnouncement;
+  String get timePickerHourModeAnnouncement =>
+      _inner.timePickerHourModeAnnouncement;
   @override
-  String get timePickerMinuteModeAnnouncement => _inner.timePickerMinuteModeAnnouncement;
+  String get timePickerMinuteModeAnnouncement =>
+      _inner.timePickerMinuteModeAnnouncement;
   @override
   String get modalBarrierDismissLabel => _inner.modalBarrierDismissLabel;
   @override
@@ -138,11 +154,13 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
   @override
   String get bottomSheetLabel => _inner.bottomSheetLabel;
   @override
-  String scrimOnTapHint(String modalRouteContentName) => _inner.scrimOnTapHint(modalRouteContentName);
+  String scrimOnTapHint(String modalRouteContentName) =>
+      _inner.scrimOnTapHint(modalRouteContentName);
   @override
   ScriptCategory get scriptCategory => _inner.scriptCategory;
   @override
-  DateTime? parseCompactDate(String? inputString) => _inner.parseCompactDate(inputString);
+  DateTime? parseCompactDate(String? inputString) =>
+      _inner.parseCompactDate(inputString);
   @override
   int get firstDayOfWeekIndex => _inner.firstDayOfWeekIndex;
   @override
@@ -162,9 +180,11 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
   @override
   String get dateRangeEndLabel => _inner.dateRangeEndLabel;
   @override
-  String dateRangeStartDateSemanticLabel(String formattedDate) => _inner.dateRangeStartDateSemanticLabel(formattedDate);
+  String dateRangeStartDateSemanticLabel(String formattedDate) =>
+      _inner.dateRangeStartDateSemanticLabel(formattedDate);
   @override
-  String dateRangeEndDateSemanticLabel(String formattedDate) => _inner.dateRangeEndDateSemanticLabel(formattedDate);
+  String dateRangeEndDateSemanticLabel(String formattedDate) =>
+      _inner.dateRangeEndDateSemanticLabel(formattedDate);
   @override
   String get invalidDateFormatLabel => _inner.invalidDateFormatLabel;
   @override
@@ -210,15 +230,18 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
   @override
   String get expansionTileCollapsedHint => _inner.expansionTileCollapsedHint;
   @override
-  String get expansionTileExpandedTapHint => _inner.expansionTileExpandedTapHint;
+  String get expansionTileExpandedTapHint =>
+      _inner.expansionTileExpandedTapHint;
   @override
-  String get expansionTileCollapsedTapHint => _inner.expansionTileCollapsedTapHint;
+  String get expansionTileCollapsedTapHint =>
+      _inner.expansionTileCollapsedTapHint;
   @override
   String get expandedHint => _inner.expandedHint;
   @override
   String get collapsedHint => _inner.collapsedHint;
   @override
-  String get refreshIndicatorSemanticLabel => _inner.refreshIndicatorSemanticLabel;
+  String get refreshIndicatorSemanticLabel =>
+      _inner.refreshIndicatorSemanticLabel;
   @override
   String get keyboardKeyAlt => _inner.keyboardKeyAlt;
   @override
@@ -315,39 +338,58 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
   String get keyboardKeySpace => _inner.keyboardKeySpace;
 
   @override
-  String formatDecimal(int number) => toLatinDigits(_inner.formatDecimal(number));
+  String formatDecimal(int number) =>
+      toLatinDigits(_inner.formatDecimal(number));
 
   @override
-  String formatMinute(TimeOfDay timeOfDay) => toLatinDigits(_inner.formatMinute(timeOfDay));
+  String formatMinute(TimeOfDay timeOfDay) =>
+      toLatinDigits(_inner.formatMinute(timeOfDay));
 
   @override
   String formatYear(DateTime date) => toLatinDigits(_inner.formatYear(date));
 
   @override
-  String formatCompactDate(DateTime date) => toLatinDigits(_inner.formatCompactDate(date));
+  String formatCompactDate(DateTime date) =>
+      toLatinDigits(_inner.formatCompactDate(date));
 
   @override
-  String formatShortDate(DateTime date) => toLatinDigits(_inner.formatShortDate(date));
+  String formatShortDate(DateTime date) =>
+      toLatinDigits(_inner.formatShortDate(date));
 
   @override
-  String formatMediumDate(DateTime date) => toLatinDigits(_inner.formatMediumDate(date));
+  String formatMediumDate(DateTime date) =>
+      toLatinDigits(_inner.formatMediumDate(date));
 
   @override
-  String formatFullDate(DateTime date) => toLatinDigits(_inner.formatFullDate(date));
+  String formatFullDate(DateTime date) =>
+      toLatinDigits(_inner.formatFullDate(date));
 
   @override
-  String formatMonthYear(DateTime date) => toLatinDigits(_inner.formatMonthYear(date));
+  String formatMonthYear(DateTime date) =>
+      toLatinDigits(_inner.formatMonthYear(date));
 
   @override
-  String formatShortMonthDay(DateTime date) => toLatinDigits(_inner.formatShortMonthDay(date));
+  String formatShortMonthDay(DateTime date) =>
+      toLatinDigits(_inner.formatShortMonthDay(date));
 
   @override
-  String formatHour(TimeOfDay timeOfDay, {bool alwaysUse24HourFormat = false}) =>
-      toLatinDigits(_inner.formatHour(timeOfDay, alwaysUse24HourFormat: alwaysUse24HourFormat));
+  String formatHour(
+    TimeOfDay timeOfDay, {
+    bool alwaysUse24HourFormat = false,
+  }) => toLatinDigits(
+    _inner.formatHour(timeOfDay, alwaysUse24HourFormat: alwaysUse24HourFormat),
+  );
 
   @override
-  String formatTimeOfDay(TimeOfDay timeOfDay, {bool alwaysUse24HourFormat = false}) =>
-      toLatinDigits(_inner.formatTimeOfDay(timeOfDay, alwaysUse24HourFormat: alwaysUse24HourFormat));
+  String formatTimeOfDay(
+    TimeOfDay timeOfDay, {
+    bool alwaysUse24HourFormat = false,
+  }) => toLatinDigits(
+    _inner.formatTimeOfDay(
+      timeOfDay,
+      alwaysUse24HourFormat: alwaysUse24HourFormat,
+    ),
+  );
 
   @override
   String remainingTextFieldCharacterCount(int remaining) =>
@@ -378,18 +420,21 @@ class LatinDigitsMaterialLocalizations implements MaterialLocalizations {
 
   @override
   String get reorderItemToEnd => _inner.reorderItemToEnd;
-
 }
 
-class LatinDigitsLocalizationsDelegate extends LocalizationsDelegate<MaterialLocalizations> {
+class LatinDigitsLocalizationsDelegate
+    extends LocalizationsDelegate<MaterialLocalizations> {
   const LatinDigitsLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) => GlobalMaterialLocalizations.delegate.isSupported(locale);
+  bool isSupported(Locale locale) =>
+      GlobalMaterialLocalizations.delegate.isSupported(locale);
 
   @override
   Future<MaterialLocalizations> load(Locale locale) async =>
-      LatinDigitsMaterialLocalizations(await GlobalMaterialLocalizations.delegate.load(locale));
+      LatinDigitsMaterialLocalizations(
+        await GlobalMaterialLocalizations.delegate.load(locale),
+      );
 
   @override
   bool shouldReload(LatinDigitsLocalizationsDelegate old) => false;

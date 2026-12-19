@@ -284,7 +284,7 @@ class HomeScreenB extends StatelessWidget {
                     child: Text(
                       store.pendingWrites == 1
                           ? t.pendingSend
-                          : '${t.pendingSend} · ${store.pendingWrites}',
+                          : '${t.pendingSend} · ${formatCount(store.pendingWrites)}',
                       style: MoneyText.base(p, size: 12.5, color: p.ink2),
                     ),
                   ),
@@ -649,7 +649,8 @@ class HomeScreenB extends StatelessWidget {
                       Expanded(
                         child: _Insight(
                           label: t.vsLast,
-                          value: '${vsDelta > 0 ? '+' : ''}$vsDelta%',
+                          value:
+                              '${vsDelta > 0 ? '+' : ''}${formatCount(vsDelta)}%',
                           color: vsDelta > 0 ? p.neg : p.pos,
                           sub: '${t.lastMonthNote} ${formatMoney(lastSame)}',
                         ),
@@ -666,7 +667,7 @@ class HomeScreenB extends StatelessWidget {
                       Expanded(
                         child: _Insight(
                           label: t.anSavings,
-                          value: '$savingsRate%',
+                          value: '${formatCount(savingsRate)}%',
                           sub: t.anOfIncome,
                         ),
                       ),
@@ -820,7 +821,7 @@ class HomeScreenB extends StatelessWidget {
                             textDirection: TextDirection.ltr,
                             child: Text(
                               key: ValueKey<String>('budget-share-$i'),
-                              '${(budgetRows[i].value * 100).round()}%',
+                              '${formatCount((budgetRows[i].value * 100).round())}%',
                               textAlign: TextAlign.end,
                               style: MoneyText.base(
                                 p,
@@ -1215,7 +1216,7 @@ class _GoalBlock extends StatelessWidget {
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
-                '${(pct * 100).round()}%',
+                '${formatCount((pct * 100).round())}%',
                 style: MoneyText.base(
                   p,
                   size: 12,
@@ -1549,7 +1550,7 @@ class _BalancesBlockState extends State<_BalancesBlock>
                                       widget.d.moneyCurrency,
                                       widget.ar,
                                     )
-                                  : '${currencyLabel(widget.d.moneyCurrency, widget.ar)} · ${total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0}%',
+                                  : '${currencyLabel(widget.d.moneyCurrency, widget.ar)} · ${formatCount(total > 0 ? ((money[chosen.id]! / total) * 100).round() : 0)}%',
                               style: MoneyText.base(
                                 p,
                                 size: 9.5,
@@ -1645,7 +1646,9 @@ class _BalancesBlockState extends State<_BalancesBlock>
               SizedBox(
                 width: 34,
                 child: Text(
-                  total > 0 ? '${((money[a.id]! / total) * 100).round()}%' : '',
+                  total > 0
+                      ? '${formatCount(((money[a.id]! / total) * 100).round())}%'
+                      : '',
                   textAlign: TextAlign.right,
                   style: MoneyText.base(
                     p,

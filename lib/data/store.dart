@@ -342,7 +342,6 @@ class MoneyStore extends ChangeNotifier {
     return null;
   }
 
-
   /// The account's copy as it was last read, in its own shapes. It is what
   /// says whether a row belongs to the web app and must be left exactly as it
   /// is: this app can read those rows now, but writing them back in its own
@@ -1610,8 +1609,9 @@ class MoneyStore extends ChangeNotifier {
   bool entryPending(String id) {
     final Ledger? l = ledgerCache;
     if (usingDemoData || l == null) return false;
-    return l.outbox
-        .any((SyncOp o) => !o.parked && o.table == 'entries' && o.rowId == id);
+    return l.outbox.any(
+      (SyncOp o) => !o.parked && o.table == 'entries' && o.rowId == id,
+    );
   }
 
   /// Review only: the seed with nothing in the month he is looking at - a
@@ -1638,13 +1638,15 @@ class MoneyStore extends ChangeNotifier {
     final Ledger l = ledgerCache ?? Ledger();
     ledgerCache = l;
     final String id = data.entries.isEmpty ? 'review-1' : data.entries.first.id;
-    l.outbox.add(SyncOp(
-      id: 'review-op',
-      table: 'entries',
-      kind: TableOp.insert,
-      row: <String, dynamic>{'id': id},
-      match: <String, dynamic>{'id': id},
-    ));
+    l.outbox.add(
+      SyncOp(
+        id: 'review-op',
+        table: 'entries',
+        kind: TableOp.insert,
+        row: <String, dynamic>{'id': id},
+        match: <String, dynamic>{'id': id},
+      ),
+    );
     notifyListeners();
   }
 
@@ -2724,12 +2726,14 @@ class MoneyStore extends ChangeNotifier {
       if (a.kind == 'card') continue;
       final double v = balanceAsOf(data, a, _todayKey());
       if (v < -0.004) {
-        found.add(AccountShort(
-          accountId: a.id,
-          name: a.name,
-          currency: data.currencyOfAccount(a.id),
-          shortBy: -v,
-        ));
+        found.add(
+          AccountShort(
+            accountId: a.id,
+            name: a.name,
+            currency: data.currencyOfAccount(a.id),
+            shortBy: -v,
+          ),
+        );
       }
     }
     shortAccounts = found;

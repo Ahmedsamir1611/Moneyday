@@ -171,7 +171,7 @@ class _EntryPageState extends State<EntryPage> {
         ? kMonthNamesAr
         : kMonthNames)[(_when.month - 1).clamp(0, 11)];
     return ar
-        ? '${_when.day} $name ${_when.year}'
+        ? localizeDigits('${_when.day} $name ${_when.year}')
         : '${_when.day} ${name.substring(0, 3)} ${_when.year}';
   }
 
@@ -179,7 +179,7 @@ class _EntryPageState extends State<EntryPage> {
     final int h = _when.hour % 12 == 0 ? 12 : _when.hour % 12;
     final String mm = _when.minute.toString().padLeft(2, '0');
     final String ap = _when.hour < 12 ? 'AM' : 'PM';
-    return '$h:$mm $ap';
+    return localizeDigits('$h:$mm $ap');
   }
 
   Future<void> _pickDate(Palette p, MoneyStrings t) async {
@@ -366,7 +366,7 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   double get _amountValue =>
-      double.tryParse(_amountText.replaceAll(',', '')) ?? 0;
+      double.tryParse(toLatinDigits(_amountText).replaceAll(',', '')) ?? 0;
 
   static const String _ops = '÷×−+';
 

@@ -13,10 +13,18 @@ const String kApiOrigin = 'https://moneyloops.pages.dev';
 /// 409 retry can be exercised against a server that answers the same contract
 /// without touching the real account.
 String apiOriginOverride = '';
-String get apiOrigin => apiOriginOverride.isEmpty ? kApiOrigin : apiOriginOverride;
+String get apiOrigin =>
+    apiOriginOverride.isEmpty ? kApiOrigin : apiOriginOverride;
 
 class SignInResult {
-  const SignInResult({this.token, this.email, this.username, this.verified = false, this.message, this.unreachable = false});
+  const SignInResult({
+    this.token,
+    this.email,
+    this.username,
+    this.verified = false,
+    this.message,
+    this.unreachable = false,
+  });
   final String? token;
   final String? email;
   final String? username;
@@ -36,7 +44,15 @@ class SignInResult {
 /// record does not carry the field at all, so a build can say so instead of
 /// reading a missing field as "not verified".
 class MeResult {
-  const MeResult({this.ok = false, this.email = '', this.username = '', this.verified = false, this.hasVerified = false, this.unreachable = false, this.deadToken = false});
+  const MeResult({
+    this.ok = false,
+    this.email = '',
+    this.username = '',
+    this.verified = false,
+    this.hasVerified = false,
+    this.unreachable = false,
+    this.deadToken = false,
+  });
   final bool ok;
   final String email;
   final String username;
@@ -50,7 +66,16 @@ class MeResult {
 /// store uses, each as a JSON string, plus the base the server had when it
 /// answered.
 class DataResult {
-  const DataResult({this.payload, this.message, this.unreachable = false, this.deadToken = false, this.rev = -1, this.conflict = false, this.conflictData, this.conflictRev = -1});
+  const DataResult({
+    this.payload,
+    this.message,
+    this.unreachable = false,
+    this.deadToken = false,
+    this.rev = -1,
+    this.conflict = false,
+    this.conflictData,
+    this.conflictRev = -1,
+  });
   final Map<String, dynamic>? payload;
   final String? message;
   final bool unreachable;
@@ -71,7 +96,14 @@ class DataResult {
 
 /// What POST /api/verify/start answered.
 class ResetStart {
-  const ResetStart({required this.ok, this.retryAfter = 60, this.expiresIn = 600, this.code, this.message, this.unreachable = false});
+  const ResetStart({
+    required this.ok,
+    this.retryAfter = 60,
+    this.expiresIn = 600,
+    this.code,
+    this.message,
+    this.unreachable = false,
+  });
   final bool ok;
   final int retryAfter;
   final int expiresIn;
@@ -83,7 +115,16 @@ class ResetStart {
 /// What POST /api/verify/check answered. The four refusals are distinct on
 /// purpose: wrong code, expired, throttled and locked each need their own line.
 class ResetCheck {
-  const ResetCheck({required this.ok, this.token, this.expiresIn = 1800, this.code, this.message, this.attemptsLeft = -1, this.retryAfter = -1, this.unreachable = false});
+  const ResetCheck({
+    required this.ok,
+    this.token,
+    this.expiresIn = 1800,
+    this.code,
+    this.message,
+    this.attemptsLeft = -1,
+    this.retryAfter = -1,
+    this.unreachable = false,
+  });
   final bool ok;
   final String? token;
   final int expiresIn;
@@ -103,11 +144,16 @@ class MoneyApiClient {
           .post(
             Uri.parse('$kApiOrigin/api/auth/login'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'email': identity, 'password': password}),
+            body: jsonEncode(<String, String>{
+              'email': identity,
+              'password': password,
+            }),
           )
           .timeout(const Duration(seconds: 20));
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
       if (r.statusCode == 200 && j['token'] is String) {
         return SignInResult(
           token: j['token'] as String,
@@ -116,8 +162,12 @@ class MoneyApiClient {
           verified: j['verified'] == true,
         );
       }
-      final String? message = (j['error'] is String ? j['error'] as String : null) ?? (j['message'] is String ? j['message'] as String : null);
-      return SignInResult(message: message ?? 'Sign-in failed (${r.statusCode}).');
+      final String? message =
+          (j['error'] is String ? j['error'] as String : null) ??
+          (j['message'] is String ? j['message'] as String : null);
+      return SignInResult(
+        message: message ?? 'Sign-in failed (${r.statusCode}).',
+      );
     } catch (_) {
       return const SignInResult(unreachable: true);
     }
@@ -125,17 +175,27 @@ class MoneyApiClient {
 
   /// Creates an account. The server decides whether the email or the username
   /// is already taken, and its own words come back in [SignInResult.message].
-  Future<SignInResult> signUp(String email, String username, String password) async {
+  Future<SignInResult> signUp(
+    String email,
+    String username,
+    String password,
+  ) async {
     try {
       final http.Response r = await http
           .post(
             Uri.parse('$kApiOrigin/api/auth/signup'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'email': email, 'username': username, 'password': password}),
+            body: jsonEncode(<String, String>{
+              'email': email,
+              'username': username,
+              'password': password,
+            }),
           )
           .timeout(const Duration(seconds: 20));
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
       if (r.statusCode == 200 && j['token'] is String) {
         return SignInResult(
           token: j['token'] as String,
@@ -144,8 +204,12 @@ class MoneyApiClient {
           verified: j['verified'] == true,
         );
       }
-      final String? message = (j['error'] is String ? j['error'] as String : null) ?? (j['message'] is String ? j['message'] as String : null);
-      return SignInResult(message: message ?? 'Could not create the account (${r.statusCode}).');
+      final String? message =
+          (j['error'] is String ? j['error'] as String : null) ??
+          (j['message'] is String ? j['message'] as String : null);
+      return SignInResult(
+        message: message ?? 'Could not create the account (${r.statusCode}).',
+      );
     } catch (_) {
       return const SignInResult(unreachable: true);
     }
@@ -180,12 +244,17 @@ class MoneyApiClient {
           .post(
             Uri.parse('$kApiOrigin/api/auth/reset'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'token': token, 'password': password}),
+            body: jsonEncode(<String, String>{
+              'token': token,
+              'password': password,
+            }),
           )
           .timeout(const Duration(seconds: 20));
       if (r.statusCode == 200) return null;
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
       return (j['error'] as String?) ?? 'resetfailed';
     } catch (_) {
       return 'unreachable';
@@ -202,11 +271,16 @@ class MoneyApiClient {
           .post(
             Uri.parse('$kApiOrigin/api/verify/start'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'purpose': 'reset', 'email': email}),
+            body: jsonEncode(<String, String>{
+              'purpose': 'reset',
+              'email': email,
+            }),
           )
           .timeout(const Duration(seconds: 20));
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
       if (r.statusCode == 200) {
         return ResetStart(
           ok: true,
@@ -214,7 +288,11 @@ class MoneyApiClient {
           expiresIn: (j['expiresIn'] as num?)?.toInt() ?? 600,
         );
       }
-      return ResetStart(ok: false, code: j['code'] as String?, message: j['error'] as String?);
+      return ResetStart(
+        ok: false,
+        code: j['code'] as String?,
+        message: j['error'] as String?,
+      );
     } catch (_) {
       return const ResetStart(ok: false, unreachable: true);
     }
@@ -228,13 +306,23 @@ class MoneyApiClient {
           .post(
             Uri.parse('$kApiOrigin/api/verify/check'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'purpose': 'reset', 'email': email, 'code': code}),
+            body: jsonEncode(<String, String>{
+              'purpose': 'reset',
+              'email': email,
+              'code': code,
+            }),
           )
           .timeout(const Duration(seconds: 20));
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
       if (r.statusCode == 200 && j['token'] is String) {
-        return ResetCheck(ok: true, token: j['token'] as String, expiresIn: (j['expiresIn'] as num?)?.toInt() ?? 1800);
+        return ResetCheck(
+          ok: true,
+          token: j['token'] as String,
+          expiresIn: (j['expiresIn'] as num?)?.toInt() ?? 1800,
+        );
       }
       return ResetCheck(
         ok: false,
@@ -255,13 +343,20 @@ class MoneyApiClient {
   /// word about his address.
   Future<MeResult> fetchMe(String token) async {
     try {
-      final http.Response r = await http.get(
-        Uri.parse('$apiOrigin/api/auth/me'),
-        headers: <String, String>{'authorization': 'Bearer $token', 'accept': 'application/json'},
-      ).timeout(const Duration(seconds: 20));
+      final http.Response r = await http
+          .get(
+            Uri.parse('$apiOrigin/api/auth/me'),
+            headers: <String, String>{
+              'authorization': 'Bearer $token',
+              'accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
       if (r.statusCode == 200) {
         final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-        final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+        final Map<String, dynamic> j = body is Map<String, dynamic>
+            ? body
+            : <String, dynamic>{};
         return MeResult(
           ok: true,
           email: j['email'] is String ? j['email'] as String : '',
@@ -279,20 +374,35 @@ class MoneyApiClient {
 
   Future<DataResult> fetchData(String token) async {
     try {
-      final http.Response r = await http.get(
-        Uri.parse('$apiOrigin/api/data'),
-        headers: <String, String>{'authorization': 'Bearer $token', 'accept': 'application/json'},
-      ).timeout(const Duration(seconds: 20));
+      final http.Response r = await http
+          .get(
+            Uri.parse('$apiOrigin/api/data'),
+            headers: <String, String>{
+              'authorization': 'Bearer $token',
+              'accept': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
       if (r.statusCode == 200) {
         final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-        if (body is Map<String, dynamic> && body['data'] is Map<String, dynamic>) {
+        if (body is Map<String, dynamic> &&
+            body['data'] is Map<String, dynamic>) {
           final int rev = (body['rev'] as num?)?.toInt() ?? -1;
           return DataResult(payload: body, rev: rev);
         }
-        return const DataResult(message: 'The account answered with something this build does not read.');
+        return const DataResult(
+          message:
+              'The account answered with something this build does not read.',
+        );
       }
-      if (r.statusCode == 401) return const DataResult(deadToken: true, message: 'That session is no longer valid.');
-      return DataResult(message: 'The account did not answer with data (${r.statusCode}).');
+      if (r.statusCode == 401)
+        return const DataResult(
+          deadToken: true,
+          message: 'That session is no longer valid.',
+        );
+      return DataResult(
+        message: 'The account did not answer with data (${r.statusCode}).',
+      );
     } catch (_) {
       return const DataResult(unreachable: true);
     }
@@ -301,7 +411,11 @@ class MoneyApiClient {
   /// Writes the merged ledger back with the revision it was read at. A 409 is
   /// not a failure: it means another device wrote first, and the server's copy
   /// comes back so the caller can merge and put again.
-  Future<DataResult> putData(String token, {required int base, required Map<String, dynamic> data}) async {
+  Future<DataResult> putData(
+    String token, {
+    required int base,
+    required Map<String, dynamic> data,
+  }) async {
     try {
       final http.Response r = await http
           .put(
@@ -316,19 +430,38 @@ class MoneyApiClient {
           .timeout(const Duration(seconds: 25));
       if (r.statusCode == 200 || r.statusCode == 201) {
         final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-        final int rev = body is Map<String, dynamic> ? ((body['rev'] as num?)?.toInt() ?? -1) : -1;
-        return DataResult(payload: body is Map<String, dynamic> ? body : <String, dynamic>{}, rev: rev);
+        final int rev = body is Map<String, dynamic>
+            ? ((body['rev'] as num?)?.toInt() ?? -1)
+            : -1;
+        return DataResult(
+          payload: body is Map<String, dynamic> ? body : <String, dynamic>{},
+          rev: rev,
+        );
       }
       if (r.statusCode == 409) {
         final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-        final Map<String, dynamic> serverData = body is Map<String, dynamic> && body['data'] is Map<String, dynamic>
+        final Map<String, dynamic> serverData =
+            body is Map<String, dynamic> && body['data'] is Map<String, dynamic>
             ? body['data'] as Map<String, dynamic>
             : <String, dynamic>{};
-        final int rev = body is Map<String, dynamic> ? ((body['rev'] as num?)?.toInt() ?? -1) : -1;
-        return DataResult(conflict: true, conflictData: serverData, conflictRev: rev, message: 'Another device wrote first.');
+        final int rev = body is Map<String, dynamic>
+            ? ((body['rev'] as num?)?.toInt() ?? -1)
+            : -1;
+        return DataResult(
+          conflict: true,
+          conflictData: serverData,
+          conflictRev: rev,
+          message: 'Another device wrote first.',
+        );
       }
-      if (r.statusCode == 401) return const DataResult(deadToken: true, message: 'That session is no longer valid.');
-      return DataResult(message: 'The account did not accept the save (${r.statusCode}).');
+      if (r.statusCode == 401)
+        return const DataResult(
+          deadToken: true,
+          message: 'That session is no longer valid.',
+        );
+      return DataResult(
+        message: 'The account did not accept the save (${r.statusCode}).',
+      );
     } catch (_) {
       return const DataResult(unreachable: true);
     }
@@ -357,19 +490,35 @@ class ApiVerifier implements EmailVerifier {
           .post(
             Uri.parse('$kApiOrigin/api/verify/start'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'purpose': 'signup', 'email': address}),
+            body: jsonEncode(<String, String>{
+              'purpose': 'signup',
+              'email': address,
+            }),
           )
           .timeout(const Duration(seconds: 20));
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
-      final int retry = j['retryAfter'] is num ? (j['retryAfter'] as num).toInt() : 60;
-      final int expires = j['expiresIn'] is num ? (j['expiresIn'] as num).toInt() : 600;
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
+      final int retry = j['retryAfter'] is num
+          ? (j['retryAfter'] as num).toInt()
+          : 60;
+      final int expires = j['expiresIn'] is num
+          ? (j['expiresIn'] as num).toInt()
+          : 600;
       if (r.statusCode == 200 && j['ok'] == true) {
-        return VerifyResult(VerifyState.codeSent, retryAfter: retry, expiresIn: expires);
+        return VerifyResult(
+          VerifyState.codeSent,
+          retryAfter: retry,
+          expiresIn: expires,
+        );
       }
       return VerifyResult(
         VerifyState.refused,
-        message: (j['error'] as String?) ?? (j['message'] as String?) ?? 'the server refused (${r.statusCode})',
+        message:
+            (j['error'] as String?) ??
+            (j['message'] as String?) ??
+            'the server refused (${r.statusCode})',
         retryAfter: retry,
       );
     } catch (_) {
@@ -387,17 +536,26 @@ class ApiVerifier implements EmailVerifier {
           .post(
             Uri.parse('$kApiOrigin/api/verify/check'),
             headers: <String, String>{'content-type': 'application/json'},
-            body: jsonEncode(<String, String>{'purpose': 'signup', 'email': address.trim(), 'code': code.trim()}),
+            body: jsonEncode(<String, String>{
+              'purpose': 'signup',
+              'email': address.trim(),
+              'code': code.trim(),
+            }),
           )
           .timeout(const Duration(seconds: 20));
       final dynamic body = r.body.isEmpty ? null : jsonDecode(r.body);
-      final Map<String, dynamic> j = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final Map<String, dynamic> j = body is Map<String, dynamic>
+          ? body
+          : <String, dynamic>{};
       if (r.statusCode == 200 && j['verified'] == true) {
         return const VerifyResult(VerifyState.verified);
       }
       return VerifyResult(
         VerifyState.refused,
-        message: (j['error'] as String?) ?? (j['message'] as String?) ?? 'the code was not accepted (${r.statusCode})',
+        message:
+            (j['error'] as String?) ??
+            (j['message'] as String?) ??
+            'the code was not accepted (${r.statusCode})',
       );
     } catch (_) {
       return const VerifyResult(VerifyState.unreachable);
@@ -405,5 +563,6 @@ class ApiVerifier implements EmailVerifier {
   }
 
   @override
-  Future<VerifyResult> status(String address) async => const VerifyResult(VerifyState.none);
+  Future<VerifyResult> status(String address) async =>
+      const VerifyResult(VerifyState.none);
 }

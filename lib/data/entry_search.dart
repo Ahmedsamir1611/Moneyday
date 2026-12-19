@@ -106,11 +106,7 @@ bool _startsRtl(String text) {
 /// types. A row titled by its merchant, or by "Transfer", is found by those
 /// words; a row titled by a category is found by that category in either
 /// language, whichever one the screen happens to be in.
-String entrySearchText(
-  MoneyData d,
-  Entry e, {
-  String accountName = '',
-}) {
+String entrySearchText(MoneyData d, Entry e, {String accountName = ''}) {
   final Category? cat = d.categoryOf(e.categoryId);
   // Its parent too: he types "transp" for the Transport group and expects the
   // taxi rows under it, which is how he reads his own spending.

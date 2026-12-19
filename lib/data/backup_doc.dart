@@ -31,7 +31,8 @@ const int kBackupVersion = 1;
 const String kBackupFormat = 'moneyday.backup';
 
 /// The whole ledger as the backup file.
-Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) => <String, dynamic>{
+Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) =>
+    <String, dynamic>{
       'format': kBackupFormat,
       'version': kBackupVersion,
       'written_by': kAppVersion,
@@ -58,12 +59,8 @@ Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) => <String, dynamic
         for (final Category c in d.categories) c.toJson(),
       ],
       'budgets': d.budgets,
-      'goals': <Map<String, dynamic>>[
-        for (final Goal g in d.goals) g.toJson(),
-      ],
-      'bills': <Map<String, dynamic>>[
-        for (final Bill b in d.bills) b.toJson(),
-      ],
+      'goals': <Map<String, dynamic>>[for (final Goal g in d.goals) g.toJson()],
+      'bills': <Map<String, dynamic>>[for (final Bill b in d.bills) b.toJson()],
     };
 
 /// The file as text, ready to be written out.

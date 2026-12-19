@@ -2410,7 +2410,7 @@ class _ImportSheetState extends State<_ImportSheet> {
   String _senderLabel(SmsSenderCount s) {
     final Account? match = widget.store.data.matchAccount(s.address).account;
     final String who = match?.name ?? s.address;
-    return '$who · ${s.count}';
+    return '$who · ${formatCount(s.count)}';
   }
 
   /// What can actually be added: rows that are not already in the ledger and
@@ -2886,7 +2886,7 @@ class _ImportSheetState extends State<_ImportSheet> {
     final bool dead = c.dup || c.noAccount;
     final String who =
         widget.store.data.accountOf(c.accountId)?.name ?? c.bankName;
-    final String when = '${c.when.day}/${c.when.month}';
+    final String when = localizeDigits('${c.when.day}/${c.when.month}');
     return GestureDetector(
       onTap: dead
           ? null
@@ -2945,7 +2945,9 @@ class _ImportSheetState extends State<_ImportSheet> {
             ),
             const SizedBox(width: 8),
             Text(
-              '${c.outgoing ? '-' : '+'}${c.amount.toStringAsFixed(c.amount == c.amount.roundToDouble() ? 0 : 2)}',
+              localizeDigits(
+                '${c.outgoing ? '-' : '+'}${c.amount.toStringAsFixed(c.amount == c.amount.roundToDouble() ? 0 : 2)}',
+              ),
               style: MoneyText.base(
                 p,
                 size: 12.5,
