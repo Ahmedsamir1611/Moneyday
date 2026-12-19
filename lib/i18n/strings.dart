@@ -351,6 +351,10 @@ class MoneyStrings {
   // He rejected the Arabized English ("تاجات"); the Arabic word is وسوم, the
   // same rule that turned "Automation" into "التسجيل التلقائي".
   String get tagsLabel => ar ? 'وسوم' : 'Tags';
+  String get entryPhotoLabel => ar ? 'صورة' : 'Picture';
+  String get entryPhotoAdd => ar ? 'ضيف صورة' : 'Add a picture';
+  String get entryPhotoChange => ar ? 'غيّر' : 'Change';
+  String get entryPhotoRemove => ar ? 'شيل' : 'Remove';
   String get tagHint => ar ? 'ضيف وسوم' : 'Add a tag';
 
   // One subtitle per tab, under the tab's own name in the header.

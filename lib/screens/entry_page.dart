@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'accounts_screen.dart';
@@ -5,6 +7,7 @@ import 'accounts_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/motion.dart';
+import '../data/attachments.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
@@ -107,6 +110,10 @@ class _EntryPageState extends State<EntryPage> {
   bool _confirmDelete = false;
   bool _keypad = false;
   String _lastMerchant = '';
+
+  /// The key of the one picture attached to this entry, or empty for none. The
+  /// bytes stay in the attachment store; the ledger only ever holds the key.
+  late String _pic = widget.entry?.pic ?? '';
 
   @override
   void initState() {
@@ -535,6 +542,7 @@ class _EntryPageState extends State<EntryPage> {
       month: date.substring(0, 7),
       time: _timeStr(),
       tags: _tags,
+      pic: _pic,
     );
     // The screen stays open when the store refuses the row, so a refusal is
     // never mistaken for a save.
@@ -723,6 +731,8 @@ class _EntryPageState extends State<EntryPage> {
                       const SizedBox(height: 8),
                     ],
                     _tagsRow(p, t),
+                    const SizedBox(height: 16),
+                    _photoRow(p, t),
                     const SizedBox(height: 16),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1029,6 +1039,90 @@ class _EntryPageState extends State<EntryPage> {
       if (edit.merchant != null) _merchant.text = edit.merchant!;
     });
     widget.store.showToast(t.voiceHeard(fill.heard));
+  }
+
+  /// One picture on the entry: added, replaced or taken off, never more than
+  /// one. The bytes are shrunk and stored by the phone, and the row keeps the
+  /// key, so a saved entry carries a reference and not an image.
+  Widget _photoRow(Palette p, MoneyStrings t) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _label(p, t.entryPhotoLabel),
+        const SizedBox(height: 8),
+        if (_pic.isEmpty)
+          GestureDetector(
+            onTap: _addPhoto,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: p.ring),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 18,
+                    color: p.ink2,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    t.entryPhotoAdd,
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w600,
+                      color: p.ink2,
+                      height: 1.2,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Row(
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: FutureBuilder<Uint8List?>(
+                    future: readPicture(_pic),
+                    builder: (BuildContext c, AsyncSnapshot<Uint8List?> shot) =>
+                        shot.data == null
+                        ? Container(color: p.surface2)
+                        : Image.memory(shot.data!, fit: BoxFit.cover),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TextButton(onPressed: _addPhoto, child: Text(t.entryPhotoChange)),
+              TextButton(
+                onPressed: () => setState(() => _pic = ''),
+                child: Text(t.entryPhotoRemove),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _addPhoto() async {
+    final PickedPicture picked = await pickPicture();
+    if (!mounted) return;
+    if (picked.error.isNotEmpty) {
+      widget.store.showToast(picked.error);
+      return;
+    }
+    if (picked.cancelled || picked.key.isEmpty) return;
+    setState(() => _pic = picked.key);
   }
 
   Widget _typeSwitch(Palette p, MoneyStrings t) {
@@ -2089,7 +2183,13 @@ class _EntryPageState extends State<EntryPage> {
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
-                      widget.store.data.currencyOfAccount(current.id),
+                      // The same word the amount line uses: an Arabic sheet
+                      // says ج.م in both places, and the code stays Latin in
+                      // reports and file names.
+                      currencyLabel(
+                        widget.store.data.currencyOfAccount(current.id),
+                        widget.t.ar,
+                      ),
                       style: MoneyText.base(
                         p,
                         size: 11.5,
@@ -2275,7 +2375,10 @@ class _EntryPageState extends State<EntryPage> {
                         Directionality(
                           textDirection: TextDirection.ltr,
                           child: Text(
-                            widget.store.data.currencyOfAccount(a.id),
+                            currencyLabel(
+                              widget.store.data.currencyOfAccount(a.id),
+                              widget.t.ar,
+                            ),
                             style: MoneyText.base(
                               p,
                               size: 11.5,

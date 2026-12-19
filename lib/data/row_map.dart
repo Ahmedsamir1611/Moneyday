@@ -45,6 +45,7 @@ Row entryRow(Entry e) => <String, dynamic>{
   'tags': e.tags,
   'bill_id': _orNull(e.billId),
   'source': _orNull(e.source),
+  'photo_key': _orNull(e.pic),
 };
 
 /// An entry read from the `entries` table.
@@ -67,6 +68,7 @@ Entry entryFromRow(Row r) => Entry(
   tags: coerce.tags(r['tags']),
   billId: coerce.text(r['bill_id']),
   source: coerce.text(r['source']),
+  pic: coerce.text(r['photo_key']),
 );
 
 // ----------------------------------------------------------------- accounts --

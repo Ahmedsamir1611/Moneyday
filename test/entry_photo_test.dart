@@ -1,0 +1,44 @@
+/// One picture per entry: the row keeps a key, the document carries it, and a
+/// row with no picture stays exactly as it was.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/row_map.dart';
+
+Entry _entry({String pic = ''}) => Entry(
+  id: 'e1',
+  date: '2026-12-19',
+  amount: 75,
+  type: 'out',
+  categoryId: 'food',
+  accountId: 'a1',
+  merchant: 'بقالة',
+  time: '14:20',
+  pic: pic,
+);
+
+void main() {
+  test('a picture key travels with the entry and comes back', () {
+    final Entry e = _entry(pic: 'pic-abc123.jpg');
+    final Map<String, dynamic> doc = e.toJson();
+    expect(doc['p'], 'pic-abc123.jpg');
+    expect(Entry.fromJson(doc).pic, 'pic-abc123.jpg');
+  });
+
+  test('an entry without a picture writes no key at all', () {
+    final Map<String, dynamic> doc = _entry().toJson();
+    expect(doc.containsKey('p'), isFalse);
+    expect(Entry.fromJson(doc).pic, '');
+  });
+
+  test('the database row carries the key and reads it back', () {
+    final Map<String, dynamic> row = entryRow(_entry(pic: 'pic-abc123.jpg'));
+    expect(row['photo_key'], 'pic-abc123.jpg');
+    expect(entryFromRow(row).pic, 'pic-abc123.jpg');
+  });
+
+  test('a row with no picture stores null, not an empty string', () {
+    final Map<String, dynamic> row = entryRow(_entry());
+    expect(row['photo_key'], isNull);
+    expect(entryFromRow(row).pic, '');
+  });
+}

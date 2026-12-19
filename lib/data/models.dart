@@ -34,12 +34,17 @@ class Entry {
     this.tags = const <String>[],
     this.billId = '',
     this.source = '',
+    this.pic = '',
   });
 
   /// A copy with one field changed. Used when a category is deleted: the entry
   /// itself does not change, only where it is filed.
-  Entry copyWith({String? categoryId, String? accountId, String? merchant}) =>
-      Entry(
+  Entry copyWith({
+    String? categoryId,
+    String? accountId,
+    String? merchant,
+    String? pic,
+  }) => Entry(
         id: id,
         date: date,
         amount: amount,
@@ -54,6 +59,7 @@ class Entry {
         tags: tags,
         billId: billId,
         source: source,
+        pic: pic ?? this.pic,
       );
 
   /// The row's id. A uuid for a row this app made; a number as text for a row
@@ -83,6 +89,12 @@ class Entry {
   /// now on and never invented for rows that predate it.
   final String source;
 
+  /// The key of one picture he attached to this entry, if any - a key and
+  /// nothing else. The bytes live in the attachment store, so a document never
+  /// grows by an image and the web version, which does not know the key, draws
+  /// the row exactly as it did.
+  final String pic;
+
   bool get isIncome => type == 'in';
   bool get isTransfer => type == 'xfer';
 
@@ -103,6 +115,7 @@ class Entry {
     tags: tags,
     billId: billId,
     source: source,
+    pic: pic,
   );
 
   factory Entry.fromJson(Map<String, dynamic> j) {
@@ -130,6 +143,7 @@ class Entry {
           : const <String>[],
       billId: _str(j['bill']),
       source: _str(j['src']),
+      pic: _str(j['p']),
     );
   }
 
@@ -210,6 +224,7 @@ class Entry {
     'tags': tags,
     if (billId.isNotEmpty) 'bill': billId,
     if (source.isNotEmpty) 'src': source,
+    if (pic.isNotEmpty) 'p': pic,
   };
 }
 
