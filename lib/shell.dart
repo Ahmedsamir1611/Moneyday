@@ -190,28 +190,14 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                           ),
                         ),
                       ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 156,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: <Color>[
-                                  palette.canvas,
-                                  palette.canvas.withValues(alpha: 0.62),
-                                  palette.canvas.withValues(alpha: 0),
-                                ],
-                                stops: const <double>[0, 0.42, 1],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      // Nothing is painted behind the dock. A 156 point
+                      // gradient used to fade the page into the canvas under the
+                      // bar, so a page's content dissolved into a band before it
+                      // reached the bottom; he asked for the icons to sit on the
+                      // page with nothing drawn behind them. The bar itself is
+                      // opaque and carries a border, so it still reads as a bar
+                      // over a row it passes, and every scrolling screen keeps
+                      // its own bottom padding clear of it.
                       // Add lives above the dock on the trailing edge, so it mirrors
                       // in Arabic and no screen needs its own add button.
                       PositionedDirectional(

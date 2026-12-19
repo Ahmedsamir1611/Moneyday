@@ -444,7 +444,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.only(
-              bottom: Space.cardGap + bottomInset(context),
+              bottom: Space.dockClear + bottomInset(context),
             ),
             children: <Widget>[
               const SizedBox(height: 8),

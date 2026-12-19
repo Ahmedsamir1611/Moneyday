@@ -156,6 +156,13 @@ class Space {
   /// moves, so the clearance is for the state it is in when the list stops.
   static const double bottomClear = 162;
 
+  /// What a scrolling list adds at the bottom so its last row can be scrolled
+  /// clear of the floating dock: the dock's 60, the 16 it floats above the
+  /// gesture band, and one gap of air under the last row. The dock sits over
+  /// the content, so the padding has to let the content go under it and come
+  /// back out, not stop short of it.
+  static const double dockClear = 92;
+
   /// The band the dock and the add button own at the bottom of every screen:
   /// the dock's 90 plus the button's 56 plus one gap. A scrolling screen keeps
   /// its viewport above this, so no amount, link or row can end up under the

@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
 import '../design/components.dart';
+import '../design/chart_options.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 
@@ -321,7 +322,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.cardGap + bottomInset(context)),
+      padding: EdgeInsets.only(bottom: Space.dockClear + bottomInset(context)),
       children: <Widget>[
         TopBar(
           title: t.analysis,
@@ -372,14 +373,21 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     tracking: 0,
                   ),
                 )
-              : LineChart(
+              : _chartOption(
+                  Uri.base.queryParameters['chart'] ?? '',
                   points: points,
                   color: seriesColor,
-                  height: _range == 1 ? 92 : 148,
-                  scaleLabel: formatMoney(
-                    points.fold<double>(
-                      0,
-                      (double a, ChartPoint c) => c.b > a ? c.b : a,
+                  p: p,
+                  caption: _incomeMode ? t.income : t.spent,
+                  fallback: LineChart(
+                    points: points,
+                    color: seriesColor,
+                    height: _range == 1 ? 92 : 148,
+                    scaleLabel: formatMoney(
+                      points.fold<double>(
+                        0,
+                        (double a, ChartPoint c) => c.b > a ? c.b : a,
+                      ),
                     ),
                   ),
                 ),
@@ -832,4 +840,28 @@ class _TrendRow extends StatelessWidget {
       child: row,
     );
   }
+}
+
+/// Review only: `?chart=1..4` swaps the Analysis series for one of the four
+/// shapes so they can be captured on the same data, same screen, same width.
+/// No flag, no change: the line chart stays what the app draws.
+Widget _chartOption(
+  String asked, {
+  required List<ChartPoint> points,
+  required Color color,
+  required Palette p,
+  required String caption,
+  required Widget fallback,
+}) {
+  switch (asked) {
+    case '1':
+      return CalendarStripChart(points: points, color: color, p: p, caption: caption);
+    case '2':
+      return DailyColumnChart(points: points, color: color, p: p, caption: caption);
+    case '3':
+      return CumulativeAreaChart(points: points, color: color, p: p, caption: caption);
+    case '4':
+      return WeekBlockChart(points: points, color: color, p: p, caption: caption);
+  }
+  return fallback;
 }

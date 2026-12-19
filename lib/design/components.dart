@@ -1756,31 +1756,21 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
     final Palette p = MoneyScope.of(context).palette;
     final double safe = bottomInset(context);
     return Positioned(
-      // Edge to edge, and glued to the bottom: he asked for the bar to take the
-      // whole width, not a pill floating 20 points in from each side. The
-      // gesture band is part of the bar's own colour rather than black under it,
-      // so the bar reaches the bottom of the screen and its slots sit above it.
-      left: 0,
-      right: 0,
-      bottom: 0,
+      // A floating pill, which is what he settled on: "عايم" - it floats. The
+      // page content takes the width; the bar does not. It keeps clear of the
+      // gesture band and nothing is drawn behind it.
+      left: 20,
+      right: 20,
+      bottom: 16 + safe,
       child: Semantics(
         container: true,
         child: Container(
-          height: 60 + safe,
-          padding: EdgeInsets.only(left: 4, right: 4, bottom: safe),
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: p.dock,
-            // A rounded top is all the shape it needs once it meets the edges.
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            borderRadius: BorderRadius.circular(30),
             border: Border.all(color: p.ring),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: const Color(0xE6030822),
-                blurRadius: 40,
-                spreadRadius: -22,
-                offset: const Offset(0, 18),
-              ),
-            ],
           ),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
