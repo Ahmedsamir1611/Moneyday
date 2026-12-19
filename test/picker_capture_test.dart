@@ -1,6 +1,9 @@
 /// A capture of the senders picker, taken by driving the screen rather than by
 /// a query-string hook: the row is tapped, the sheet opens, and the frame is
 /// written out so it can be looked at.
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,9 +36,6 @@ Future<MoneyStore> _store({String lang = 'ar'}) async {
 bool _iconsLoaded = false;
 
 Future<void> _loadFonts() async {
-  // The test renderer has no fonts of its own, so Arabic comes out as boxes.
-  // The app's own faces are loaded here so a capture is readable: the Latin
-  // family and the Arabic one it falls back to.
   const Map<String, List<String>> faces = <String, List<String>>{
     'Plex': <String>[
       'assets/fonts/IBMPlexSans-Regular.ttf',
@@ -43,24 +43,28 @@ Future<void> _loadFonts() async {
       'assets/fonts/IBMPlexSans-SemiBold.ttf',
       'assets/fonts/IBMPlexSans-Bold.ttf',
     ],
-    'PlexArabic': <String>[
-      'assets/fonts/IBMPlexSansArabic-Bold.ttf',
-    ],
+    'PlexArabic': <String>['assets/fonts/IBMPlexSansArabic-Bold.ttf'],
   };
   for (final MapEntry<String, List<String>> e in faces.entries) {
     final FontLoader loader = FontLoader(e.key);
     for (final String file in e.value) {
-      try {
-        loader.addFont(rootBundle.load(file));
-      } catch (_) {
-        // A missing face is not worth failing the capture over.
-      }
+      loader.addFont(rootBundle.load(file));
     }
-    try {
-      await loader.load();
-    } catch (_) {
-      // Same.
-    }
+    await loader.load();
+  }
+  // The icon font lives in the Flutter SDK, not in the app's assets, and the
+  // test renderer has none of its own: without it every icon is a box.
+  const String icons =
+      '/home/sandbox/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  if (File(icons).existsSync()) {
+    final FontLoader loader = FontLoader('MaterialIcons')
+      ..addFont(
+        File(icons).readAsBytes().then(
+          (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
+        ),
+      );
+    await loader.load();
+    _iconsLoaded = true;
   }
 }
 
