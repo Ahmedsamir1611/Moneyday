@@ -825,7 +825,7 @@ class _BillSheetState extends State<_BillSheet> {
   // does not make 125 - which used to save as day 31 and schedule the wrong
   // reminder.
   late final TextEditingController _day = TextEditingController(
-    text: widget.bill == null ? '' : '${widget.bill!.day}',
+    text: widget.bill == null ? '' : formatCount(widget.bill!.day),
   );
   late bool _sub = widget.bill?.sub ?? false;
   late bool _paused = widget.bill?.paused ?? false;
@@ -1703,7 +1703,7 @@ class _PaySheetState extends State<_PaySheet> {
   /// The amount the field opens with, grouped the way the row above groups it,
   /// so one screen never prints 6000 above 6,000. Parsing strips the commas.
   static String _plain(double v) =>
-      v == v.roundToDouble() ? formatMoney(v) : v.toString();
+      localizeDigits(v == v.roundToDouble() ? formatMoney(v) : v.toString());
 
   /// Today, unless the month he is looking at is a different one, in which case
   /// the first of that month, so a payment never lands outside the month shown.
