@@ -499,25 +499,31 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                 ),
               ],
-              if (daily != null) ...<Widget>[
+              // The daily figure is said once. Over one month the line under
+              // the curve already carries it, with the days it is an average
+              // of, so the cell here would be the same number twice on one
+              // screen - and it sat in half a row, with an empty twin beside
+              // it, which reads as a value that failed to load. Over three,
+              // six or twelve months there is no curve caption, so the cell
+              // stands alone at the width it has: one figure, one row.
+              if (daily != null && _range != 1) ...<Widget>[
                 Container(
                   height: 1,
                   color: p.ring,
                   margin: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: _Stat(
-                        label: _incomeMode ? t.dailyIncome : t.dailySpend,
-                        value: _money(formatMoney(daily)),
-                        sub: t.overDays(coveredDays),
-                        color: _incomeMode ? p.pos : null,
-                      ),
-                    ),
-                    const Expanded(child: SizedBox()),
-                  ],
+                // Full width, and its text on the leading edge: the parent
+                // column centres what it is given, so a bare stat would sit
+                // in the middle of the page, off the grid the two rows above
+                // it are built on.
+                SizedBox(
+                  width: double.infinity,
+                  child: _Stat(
+                    label: _incomeMode ? t.dailyIncome : t.dailySpend,
+                    value: _money(formatMoney(daily)),
+                    sub: t.overDays(coveredDays),
+                    color: _incomeMode ? p.pos : null,
+                  ),
                 ),
               ],
             ],
