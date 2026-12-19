@@ -721,7 +721,11 @@ class _GroupHead extends StatelessWidget {
               ),
               if (limit > 0)
                 Directionality(
-                  textDirection: TextDirection.ltr,
+                  // The sentence's own direction, not the digits'. Forcing LTR
+                  // put the spent figure on the left and "من 5,000" on the
+                  // right, so Arabic read the budget before the spend and the
+                  // row said "of 5,000, 3,546.50".
+                  textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
