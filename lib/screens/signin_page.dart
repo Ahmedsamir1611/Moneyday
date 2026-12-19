@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/auth_supabase.dart';
 import '../data/store.dart';
+import '../data/supabase.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
@@ -131,7 +132,10 @@ class _SignInPageState extends State<SignInPage> {
         });
         return;
       }
-      final SignInResult created = supabaseAuthReady
+      // The client may still be starting when he taps: wait for it, or the
+      // tap would take the old path and fail against a server that is gone.
+      final bool onAccount = await supabaseReady();
+      final SignInResult created = onAccount
           ? await supabaseSignUp(email, password, username: username)
           : await _api.signUp(email, username, password);
       if (!mounted) return;
@@ -160,7 +164,8 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
 
-    final SignInResult r = supabaseAuthReady
+    final bool onAccount = await supabaseReady();
+    final SignInResult r = onAccount
         ? await supabaseSignIn(email, _password.text)
         : await _api.login(email, _password.text);
     if (!mounted) return;
@@ -200,7 +205,7 @@ class _SignInPageState extends State<SignInPage> {
     // yes to that one question afterwards.
     // On the account's own database the document is not read at all: the
     // session puts the store in database mode and the engine brings the rows.
-    final String? loadError = supabaseAuthReady
+    final String? loadError = await supabaseReady()
         ? await widget.store
               .enterDatabaseMode()
               .then((_) => widget.store.connectAccount())

@@ -285,6 +285,7 @@ class MoneyStrings {
   String get autoNotAllowed => ar
       ? 'القراءة لسه مقفولة. تقدر تفتحها من إعدادات الموبايل.'
       : 'Reading is still off. You can turn it on in the phone settings.';
+
   /// After a refusal, the only route left is the system settings: Android does
   /// not show the prompt a second time.
   String get autoOpenSettings =>
@@ -460,9 +461,8 @@ class MoneyStrings {
       ? 'لما فتحت التطبيق اتقروا: $count ($when)'
       : 'Caught up when you opened the app: $count ($when)';
 
-  String get smsReaderOn => ar
-      ? 'القراءة شغالة في الخلفية.'
-      : 'Reading runs in the background.';
+  String get smsReaderOn =>
+      ar ? 'القراءة شغالة في الخلفية.' : 'Reading runs in the background.';
 
   /// Armed, but the phone may kill it. Said plainly, with the reason, so a
   /// silent stop is never mistaken for a reader that is working.
@@ -475,9 +475,8 @@ class MoneyStrings {
       ? 'عشان نقرا رسايل البنك والتطبيق مقفول، لازم الموبايل ما يقفلش التطبيق. من غير كده القراءة بتقف من غير ما تعرف.'
       : 'To read bank messages while the app is closed, the phone has to stop closing it. Without that, reading stops and you are not told.';
 
-  String get smsBatteryAllow => ar
-      ? 'اسمح بالشغل في الخلفية'
-      : 'Allow background running';
+  String get smsBatteryAllow =>
+      ar ? 'اسمح بالشغل في الخلفية' : 'Allow background running';
 
   String get smsReadsWhenOpen => ar
       ? 'بيقرأ الرسايل الجديدة كل مرة ترجع للتطبيق. مفيش قراءة والتطبيق مقفول.'
@@ -505,9 +504,7 @@ class MoneyStrings {
     if (ar) {
       final String base =
           'بص على $walked رسالة: $withAmount فيها مبلغ، $noAmount من غير مبلغ، واتخطى $codes كود.';
-      return unreturned > 0
-          ? '$base و$unreturned ما وصلوش من التليفون.'
-          : base;
+      return unreturned > 0 ? '$base و$unreturned ما وصلوش من التليفون.' : base;
     }
     final String base =
         'Looked at $walked messages: $withAmount had an amount, $noAmount had none, $codes were codes.';
@@ -515,6 +512,7 @@ class MoneyStrings {
         ? '$base $unreturned never came back from the phone.'
         : base;
   }
+
   String smsSkipped(int codes, int noAmount) => ar
       ? 'اتخطى $codes كود، و$noAmount من غير مبلغ'
       : 'Skipped $codes codes, $noAmount with no amount';
@@ -885,6 +883,7 @@ class MoneyStrings {
       : 'Messages will wait: nothing is written until you pick an account below.';
   String get autoRemoveBank => ar ? 'شيل البنك ده' : 'Remove this bank';
   String get autoAddBank => ar ? 'ضيف بنك' : 'Add a bank';
+
   /// A sender the phone holds messages from, which no bank on the page claims.
   /// It is offered as a bank rather than dropped, because a bank he uses that
   /// is not in our catalog is still his bank.
@@ -903,15 +902,20 @@ class MoneyStrings {
       ? 'لسه ما فيش نسخة. اعملها قبل ما تبدأ من جديد.'
       : 'No copy yet. Make one before starting fresh.';
 
+  /// The state a phone that never ran the old build is in: nothing to copy,
+  /// and no button that would only fail.
+  String get legacyCopyNothing => ar
+      ? 'مفيش بيانات قديمة على الجهاز ده، فمفيش حاجة تتعمل نسخة. لو عندك بيانات في مكان تاني، هي زي ما هي.'
+      : 'There is no old data on this device, so there is nothing to copy. Anything you had elsewhere is untouched.';
+
   String get legacyCopyMake => ar ? 'اعمل نسخة' : 'Make a copy';
 
   String get legacyCopyShare => ar ? 'ابعت الملف' : 'Send the file';
 
   String get legacyCopyRestore => ar ? 'استرجع النسخة' : 'Restore the copy';
 
-  String legacyCopyRestored(int n) => ar
-      ? 'رجعت $n حركة من النسخة.'
-      : 'Brought back $n entries from the copy.';
+  String legacyCopyRestored(int n) =>
+      ar ? 'رجعت $n حركة من النسخة.' : 'Brought back $n entries from the copy.';
 
   String get legacyCopyRestoreFailed => ar
       ? 'الملف ده مش نسخة من التطبيق. مفيش حاجة اتغيرت.'
@@ -923,7 +927,8 @@ class MoneyStrings {
       ? 'النسخة ما اتعملتش. هنجرب تاني، وبياناتك زي ما هي.'
       : 'The copy could not be made. We will try again, and your data is untouched.';
 
-  String get autoSuggestedTitle => ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';
+  String get autoSuggestedTitle =>
+      ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';
 
   String get autoSuggestedAdd => ar ? 'ضيفه' : 'Add';
 
@@ -1575,8 +1580,7 @@ class MoneyStrings {
       ? 'فيه كمان $figures فواتير بعملة تانية، ومش محسوبين في الإجمالي.'
       : 'Another $figures of bills is in another currency, and is not counted in the total.';
 
-  String plusSpent(String figure) =>
-      ar ? 'وكمان $figure' : 'plus $figure';
+  String plusSpent(String figure) => ar ? 'وكمان $figure' : 'plus $figure';
 
   String currencyLocked(String currency) => ar
       ? 'الحساب ده فيه حركات، فعمولته ثابتة. حركاته كلها بـ $currency.'

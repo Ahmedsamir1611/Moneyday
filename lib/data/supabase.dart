@@ -14,11 +14,18 @@ import 'sync_engine.dart';
 const String kSupabaseUrl = 'https://kgzwyfjllqduttngwheh.supabase.co';
 const String kSupabaseKey = 'sb_publishable_CNYNgvKBWVD7KD1OBhY4Ug_f56l9tdm';
 
+/// The one start, kept so a screen that needs the client can wait for it.
+Future<void>? _starting;
+
 /// Start the client once, before anything asks for a session.
 ///
 /// It is deliberately tolerant: a device with no network still opens, and the
 /// cache is what the screens read until a sync succeeds.
-Future<void> startSupabase() async {
+Future<void> startSupabase() {
+  return _starting ??= _startSupabase();
+}
+
+Future<void> _startSupabase() async {
   try {
     await Supabase.initialize(url: kSupabaseUrl, anonKey: kSupabaseKey);
   } catch (_) {
@@ -52,5 +59,30 @@ SyncEngine? buildEngine(Ledger ledger) {
     );
   } catch (_) {
     return null;
+  }
+}
+
+/// Whether the account's client is up, waiting for the start when it is still
+/// running.
+///
+/// The start is fired at launch without being awaited so the app paints on the
+/// cache. A screen that is about to sign in must not read the flag while that
+/// start is still in flight: it would take the old path and fail against a
+/// server that no longer answers. Waiting here settles it, and a start that
+/// never finishes still ends on the device's own data rather than hanging.
+Future<bool> supabaseReady() async {
+  final Future<void>? start = _starting;
+  if (start != null) {
+    try {
+      await start.timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Slow or failed start: the answer below decides, not this wait.
+    }
+  }
+  try {
+    Supabase.instance.client;
+    return true;
+  } catch (_) {
+    return false;
   }
 }

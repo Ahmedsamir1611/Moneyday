@@ -824,7 +824,9 @@ class _SettingsPageState extends State<_SettingsPage>
               children: <Widget>[
                 Text(
                   widget.store.legacyExportPath.isEmpty
-                      ? t.legacyCopyNone
+                      ? (widget.store.legacyDocumentPresent
+                            ? t.legacyCopyNone
+                            : t.legacyCopyNothing)
                       : t.legacyCopyBody(
                           _copyWhen(widget.store.legacyExportAt, ar),
                         ),
@@ -836,63 +838,76 @@ class _SettingsPageState extends State<_SettingsPage>
                     tracking: 0,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    if (widget.store.legacyExportPath.isEmpty)
-                      Expanded(
-                        child: _dialogButton(p, t.legacyCopyMake, () async {
-                          final String path =
-                              await widget.store.exportLegacyDocument();
-                          if (!mounted) return;
-                          if (path.isEmpty) {
-                            widget.store.showToast(t.legacyCopyFailed);
+                // A phone that never ran the old build has nothing to copy, and
+                // no button is offered that could only fail.
+                if (widget.store.legacyDocumentPresent ||
+                    widget.store.legacyExportPath.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      if (widget.store.legacyExportPath.isEmpty)
+                        Expanded(
+                          child: _dialogButton(p, t.legacyCopyMake, () async {
+                            final String path = await widget.store
+                                .exportLegacyDocument();
+                            if (!mounted) return;
+                            if (path.isEmpty) {
+                              widget.store.showToast(t.legacyCopyFailed);
+                              setState(() {});
+                              return;
+                            }
                             setState(() {});
-                            return;
-                          }
-                          setState(() {});
-                          final String outcome = await shareCsv(path);
-                          if (outcome != 'shared' && mounted) {
-                            widget.store.showToast(t.legacyCopyMade);
-                          }
-                        }, solid: true),
-                      )
-                    else
-                      Expanded(
-                        child: _dialogButton(p, t.legacyCopyShare, () async {
-                          final String outcome =
-                              await shareCsv(widget.store.legacyExportPath);
-                          if (!mounted) return;
-                          if (outcome != 'shared') {
-                            widget.store.showToast(
-                              outcome == 'dismissed'
-                                  ? t.csvNotShared
-                                  : t.csvUnavailable,
+                            final String outcome = await shareCsv(path);
+                            if (outcome != 'shared' && mounted) {
+                              widget.store.showToast(t.legacyCopyMade);
+                            }
+                          }, solid: true),
+                        )
+                      else
+                        Expanded(
+                          child: _dialogButton(p, t.legacyCopyShare, () async {
+                            final String outcome = await shareCsv(
+                              widget.store.legacyExportPath,
                             );
-                          }
-                        }, solid: true),
-                      ),
-                      const SizedBox(width: 10),
+                            if (!mounted) return;
+                            if (outcome != 'shared') {
+                              widget.store.showToast(
+                                outcome == 'dismissed'
+                                    ? t.csvNotShared
+                                    : t.csvUnavailable,
+                              );
+                            }
+                          }, solid: true),
+                        ),
                       // The copy is only worth keeping if it can come back: this
-                      // reads the file the app itself wrote and puts it in.
-                      Expanded(
-                        child: _dialogButton(p, t.legacyCopyRestore, () async {
-                          final String text = await readBackup(
-                            widget.store.legacyExportPath,
-                          );
-                          final int n =
-                              await widget.store.importLegacyDocument(text);
-                          if (!mounted) return;
-                          widget.store.showToast(
-                            n < 0
-                                ? t.legacyCopyRestoreFailed
-                                : t.legacyCopyRestored(n),
-                          );
-                          setState(() {});
-                        }),
-                      ),
-                  ],
-                ),
+                      // reads the file the app itself wrote and puts it in, so
+                      // it appears with the copy rather than before one exists.
+                      if (widget.store.legacyExportPath.isNotEmpty) ...<Widget>[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _dialogButton(
+                            p,
+                            t.legacyCopyRestore,
+                            () async {
+                              final String text = await readBackup(
+                                widget.store.legacyExportPath,
+                              );
+                              final int n = await widget.store
+                                  .importLegacyDocument(text);
+                              if (!mounted) return;
+                              widget.store.showToast(
+                                n < 0
+                                    ? t.legacyCopyRestoreFailed
+                                    : t.legacyCopyRestored(n),
+                              );
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

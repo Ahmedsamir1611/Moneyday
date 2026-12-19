@@ -991,7 +991,6 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
-
   Future<void> setMonthStart(int day) async {
     settingsChanged.add('monthStart');
     final int clamped = day < 1 ? 1 : (day > 28 ? 28 : day);
@@ -1065,6 +1064,10 @@ class MoneyStore extends ChangeNotifier {
   /// copy above has been written AND read back, so the switch can never leave
   /// him with neither.
   bool documentRetired = false;
+
+  /// True when the old document's keys hold something on this device. It stays
+  /// true after the copy is made, because the keys are kept, not deleted.
+  bool legacyDocumentPresent = false;
   static const String kDocumentRetired = 'money-tracker.document-retired.v1';
 
   /// The seven keys the old build wrote, as one JSON document.
@@ -1113,7 +1116,13 @@ class MoneyStore extends ChangeNotifier {
       // Into the database, row by row, through the engine: the same path a
       // normal save takes, so nothing arrives by a door the sync does not know.
       final Map<String, List<Row>> rows = rowsOf(read);
-      for (final String table in <String>['accounts', 'categories', 'bills', 'entries', 'goals']) {
+      for (final String table in <String>[
+        'accounts',
+        'categories',
+        'bills',
+        'entries',
+        'goals',
+      ]) {
         for (final Row row in rows[table] ?? const <Row>[]) {
           if (engine!.ledger.byId(table, rowKey(table, row)) == null) {
             engine!.insert(table, row);
@@ -1121,8 +1130,11 @@ class MoneyStore extends ChangeNotifier {
         }
       }
       for (final MapEntry<String, double> b in read.budgets.entries) {
-        engine!.upsert('budgets', budgetRow(b.key, b.value),
-            onConflict: 'category_id');
+        engine!.upsert(
+          'budgets',
+          budgetRow(b.key, b.value),
+          onConflict: 'category_id',
+        );
       }
       for (final Row row in rows['bill_periods'] ?? const <Row>[]) {
         engine!.upsert('bill_periods', row, onConflict: 'bill_id,period');
@@ -1170,6 +1182,7 @@ class MoneyStore extends ChangeNotifier {
     if (path.isEmpty) return '';
     legacyExportPath = path;
     legacyExportAt = DateTime.now();
+    legacyDocumentPresent = true;
     documentRetired = true;
     await prefs.setString(kLegacyExport, path);
     await prefs.setString(kLegacyExportAt, legacyExportAt!.toIso8601String());
@@ -1192,6 +1205,10 @@ class MoneyStore extends ChangeNotifier {
     legacyExportPath = prefs.getString(kLegacyExport) ?? '';
     legacyExportAt = DateTime.tryParse(prefs.getString(kLegacyExportAt) ?? '');
     documentRetired = prefs.getBool(kDocumentRetired) ?? false;
+    // Whether this device holds anything of the old document at all. A phone
+    // that never ran the old build has nothing to copy, and a screen that
+    // offers a copy button there is offering a button that can only fail.
+    legacyDocumentPresent = raw.values.any((dynamic v) => v != null);
     // Once the document is retired the seven keys are not read: they stay on
     // the device untouched, as the copy of what he had, and the cache plus the
     // database are the truth from here.
@@ -1804,6 +1821,7 @@ class MoneyStore extends ChangeNotifier {
     await persist();
     notifyListeners();
   }
+
   String _profilePhone = '';
 
   /// Puts the device's own name and phone back into settings. Called after
@@ -1937,18 +1955,13 @@ class MoneyStore extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final Ledger ledger = ledgerCache ?? LocalCache.load(prefs);
     ledgerCache = ledger;
-    final SyncEngine? built =
-        (engineFactory ?? (Ledger l) => null)(ledger);
+    final SyncEngine? built = (engineFactory ?? (Ledger l) => null)(ledger);
     if (built == null) return false;
     attachEngine(built);
     final SyncReport report = await built.sync();
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
-    data = projectLedger(
-      ledger,
-      settings: data.settings,
-      month: data.month,
-    );
+    data = projectLedger(ledger, settings: data.settings, month: data.month);
     notifyListeners();
     if (report.error.isNotEmpty) lastSyncError = report.error;
     return true;
@@ -2327,11 +2340,7 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
-    final String? error = await removeFromAccount(
-      'entries',
-      null,
-      ids: going,
-    );
+    final String? error = await removeFromAccount('entries', null, ids: going);
     if (error != null) {
       data.entries.addAll(removed);
       notifyListeners();
@@ -2874,7 +2883,8 @@ class MoneyStore extends ChangeNotifier {
   /// would let it run. The page reads this instead of assuming.
   bool readerArmed = false;
   bool get readerWanted =>
-      SmsInbox.granted && auto.banks.any((AutoBank b) => b.sms && b.accountId.isNotEmpty);
+      SmsInbox.granted &&
+      auto.banks.any((AutoBank b) => b.sms && b.accountId.isNotEmpty);
 
   /// Called when the app comes to the front and when reading is turned on:
   /// drains what arrived while it was closed, then starts the service again so
@@ -3613,7 +3623,10 @@ class MoneyStore extends ChangeNotifier {
     // account to -400.
     final String want = data.currencyOfBill(bill);
     if (data.currencyOfAccount(accountId) != want) {
-      showToast(MoneyStrings(uiLang).payCurrencyMismatch(currencyLabel(want, uiLang == 'ar')));
+      showToast(
+        MoneyStrings(uiLang)
+            .payCurrencyMismatch(currencyLabel(want, uiLang == 'ar')),
+      );
       return null;
     }
     final String merchant = bill.name.trim();
