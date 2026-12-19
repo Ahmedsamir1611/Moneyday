@@ -283,8 +283,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     kindLabel: _kindLabel(t, a.kind),
                     icon: _kindIcon(a.kind),
                     balance: _balanceFor(a),
+                    // One fact on the line, not two. The kind is already
+                    // carried by the row's own mark and, on a card, by the due
+                    // date under the amount; repeating it in words cost the
+                    // line the room its figures needed and pushed it into an
+                    // ellipsis. Both figures stay: "المتاح" is meaningless
+                    // without the limit it is available against.
                     subtitle: a.kind == 'card'
-                        ? '${_kindLabel(t, a.kind)} · ${t.cardAvailable} ${t.cardAvailableOf(formatMoney(_d.cardAvailable(a)), formatMoney(a.limit))}'
+                        ? '${t.cardAvailable} ${t.cardAvailableOf(formatMoney(_d.cardAvailable(a)), formatMoney(a.limit))}'
                         : '',
                     dueLabel: a.kind == 'card'
                         ? (_d.cardNextDue(a) == null
@@ -695,7 +701,7 @@ class _AccountRow extends StatelessWidget {
                   Text(
                     subtitle.isNotEmpty
                         ? subtitle
-                        : '$kindLabel · ${t.openingBalance} ${formatMoney(account.opening)}',
+                        : '${t.openingBalance} ${formatMoney(account.opening)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
