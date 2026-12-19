@@ -711,7 +711,15 @@ class _AccountRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Directionality(
+            // A money column, not a number that happens to be on the left.
+            // Each figure used to size its own box, so every row began at the
+            // same left edge and ended wherever its digits ran out: 65,134.50,
+            // -4,105 and 390 started together and shared no decimal. A fixed
+            // width with the figures hung on its trailing edge lines the digits
+            // up down the whole column, in both languages.
+            SizedBox(
+              width: 96,
+              child: Directionality(
               textDirection: TextDirection.ltr,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -745,6 +753,7 @@ class _AccountRow extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ],

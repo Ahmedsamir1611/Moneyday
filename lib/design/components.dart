@@ -1246,7 +1246,13 @@ class MoneyRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Directionality(
+          // A money column with a width of its own, so the figures hang on one
+          // trailing edge and the decimals line up down the list. Each row used
+          // to size its own box, so every amount began at the same edge and
+          // ended wherever its digits ran out.
+          SizedBox(
+            width: 104,
+            child: Directionality(
             textDirection: TextDirection.ltr,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1278,6 +1284,7 @@ class MoneyRow extends StatelessWidget {
                   ),
                 ],
               ],
+            ),
             ),
           ),
         ],
