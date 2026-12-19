@@ -2366,6 +2366,7 @@ class LineChart extends StatelessWidget {
     required this.color,
     this.height = 148,
     this.scaleLabel = '',
+    this.surface,
   });
 
   final List<ChartPoint> points;
@@ -2375,6 +2376,10 @@ class LineChart extends StatelessWidget {
   /// The top of the scale, written at the head of the chart so a spike has a
   /// value attached to it.
   final String scaleLabel;
+
+  /// The colour the label sits on. Without it the label was drawn straight
+  /// onto the line at the chart's edge, where it read as part of the series.
+  final Color? surface;
 
   @override
   Widget build(BuildContext context) {
@@ -2396,6 +2401,7 @@ class LineChart extends StatelessWidget {
             progress: t,
             rtl: scope.rtl,
             scaleLabel: scaleLabel,
+            labelBg: surface ?? p.surface,
           ),
         ),
       ),
@@ -2412,6 +2418,7 @@ class _LinePainter extends CustomPainter {
     required this.progress,
     required this.rtl,
     required this.scaleLabel,
+    required this.labelBg,
   });
 
   final List<ChartPoint> points;
@@ -2424,6 +2431,7 @@ class _LinePainter extends CustomPainter {
   /// right, so the chart mirrors with the rest of the screen.
   final bool rtl;
   final String scaleLabel;
+  final Color labelBg;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2499,7 +2507,9 @@ class _LinePainter extends CustomPainter {
     // A dot per point, appearing as the line reaches it. Distance is measured
     // along the segments themselves, so the dots land with the line and not
     // ahead of it.
-    final double r = n > 16 ? 2.2 : 3.4;
+    // A dot per point is what makes a short series readable; on a year of days
+    // it would paint the line twice as thick, so only the last point keeps one.
+    final double r = n > 60 ? 0 : (n > 16 ? 2.2 : 3.4);
     final List<double> cum = <double>[0];
     double total = 0;
     for (int i = 1; i < pts.length; i++) {
@@ -2509,7 +2519,9 @@ class _LinePainter extends CustomPainter {
     for (int i = 0; i < pts.length; i++) {
       final double at = total == 0 ? 0 : cum[i] / total;
       if (progress <= 0 || at > progress + 0.001) continue;
-      canvas.drawCircle(pts[i], r, Paint()..color = color);
+      if (r > 0 || i == pts.length - 1) {
+        canvas.drawCircle(pts[i], r > 0 ? r : 2.6, Paint()..color = color);
+      }
       if (i == 0 || i == pts.length - 1) {
         canvas.drawCircle(
           pts[i],
@@ -2554,7 +2566,25 @@ class _LinePainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(rtl ? size.width - tp.width : 0, 0));
+      // Inside the plot, on its own ground, with one gap off the edge: on the
+      // edge it sat on the line and read as part of it, and over a point it
+      // disappeared into the dot.
+      const double padX = 4;
+      const double padY = 1.5;
+      final double lx = rtl
+          ? size.width - tp.width - padX - 4
+          : padX + 4;
+      final Rect bg = Rect.fromLTWH(
+        lx - padX,
+        2 - padY,
+        tp.width + padX * 2,
+        tp.height + padY * 2,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(bg, const Radius.circular(4)),
+        Paint()..color = labelBg.withValues(alpha: 0.92),
+      );
+      tp.paint(canvas, Offset(lx, 2));
     }
   }
 

@@ -225,23 +225,61 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // the same idea on one screen.
     final Color seriesColor = _incomeMode ? p.pos : kAccent;
 
-    final List<ChartPoint> points;
-    if (_range == 1) {
-      final String m = months.last;
-      final int days = periodLength(m, d.monthStart);
-      points = <ChartPoint>[
-        for (int i = 1; i <= days; i++)
-          ChartPoint(
-            a: 0,
-            b: _totalOn(d, m, i, _type),
-            tick: (i == 1 || i % 5 == 0) ? '$i' : '',
-          ),
-      ];
-    } else {
-      points = <ChartPoint>[
-        for (final String m in months)
-          ChartPoint(a: 0, b: _totalIn(d, m, _type), tick: _tick(m, ar)),
-      ];
+    // One point per day, cumulative, on every range. Three monthly totals
+    // drawn as a line is two straight segments with a triangle under them: it
+    // is not a curve, and a curve is what he asked for at every range. The
+    // same days walked once across the whole range always make one.
+    final Map<String, double> perDay = <String, double>{};
+    for (final Entry e in d.entries) {
+      if (e.type != _type || !_counts(d, e)) continue;
+      if (!months.any((String m) => d.inPeriod(m, e))) continue;
+      perDay[e.date] = (perDay[e.date] ?? 0) + e.amount;
+    }
+    final DateTime start = DateTime.parse(
+      dateAtPeriodDay(months.first, d.monthStart, 1),
+    );
+    final DateTime end = DateTime.parse(
+      dateAtPeriodDay(
+        months.last,
+        d.monthStart,
+        periodLength(months.last, d.monthStart),
+      ),
+    );
+    final DateTime today = DateTime.now();
+    final DateTime upto = today.isBefore(end)
+        ? DateTime(today.year, today.month, today.day)
+        : end;
+    // Twelve month names across 336 points do not fit: every other month is
+    // labelled on a year, every one of them on a quarter or less.
+    final int tickEvery = months.length > 6 ? 2 : 1;
+    final Map<String, String> monthTick = <String, String>{};
+    for (int i = 0; i < months.length; i++) {
+      if (i % tickEvery != 0) continue;
+      final String m = months[i];
+      final int mm = int.tryParse(m.split('-').last) ?? 1;
+      monthTick[dateAtPeriodDay(m, d.monthStart, 1)] = ar
+          ? kMonthNamesAr[(mm - 1).clamp(0, 11)]
+          : kMonthNames[(mm - 1).clamp(0, 11)];
+    }
+    final List<ChartPoint> points = <ChartPoint>[];
+    double running = 0;
+    for (
+      DateTime day = start;
+      !day.isAfter(upto);
+      day = day.add(const Duration(days: 1))
+    ) {
+      final String key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      running += perDay[key] ?? 0;
+      // A month is labelled by its name on its first day, so the axis says
+      // which month it is instead of a bare 12 that could be a value. Inside
+      // one month the days carry the axis, since a single month name over the
+      // whole width says nothing.
+      final String tick = _range == 1
+          ? (day.day == 1 || day.day % 5 == 0 ? '${day.day}' : '')
+          : (monthTick[key] ?? '');
+      points.add(ChartPoint(a: 0, b: running, tick: tick));
     }
 
     // Top five categories, the rest folded into one "other" row.
