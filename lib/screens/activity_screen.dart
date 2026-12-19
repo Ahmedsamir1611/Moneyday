@@ -344,11 +344,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           // row's own second line, under the amount. Putting it
                           // in the subtitle pushed the merchant and the time off
                           // the end of the line.
-                          note: <String>[
-                            _cardDue(d, byDay[day]![i], t),
-                            if (widget.store.entryPending(byDay[day]![i].id))
-                              t.pendingSend,
-                          ].where((String s) => s.isNotEmpty).join(' · '),
+                          note: <String>[_cardDue(d, byDay[day]![i], t)]
+                              .where((String s) => s.isNotEmpty)
+                              .join(' · '),
                           // The category's own mark in its own colour where there is
                           // a category. A transfer keeps the transfer arrows
                           // whatever category number the row carries: the row's

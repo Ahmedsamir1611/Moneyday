@@ -81,6 +81,10 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
       widget.store.showToast(error);
       return;
     }
+    // A pull that leaves a write still on its way stays quiet: "synced" over a
+    // row that has not reached the account is the contradiction he asked to
+    // stop, and a row going up says nothing at all.
+    if (widget.store.pendingWrites > 0) return;
     final DateTime? at = widget.store.lastSyncedAt;
     widget.store.showToast(t.syncedAt(at));
   }

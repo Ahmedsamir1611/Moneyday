@@ -573,8 +573,14 @@ class _EntryPageState extends State<EntryPage> {
       if (!mounted) return;
       setState(() => _sending = false);
       if (!accepted) {
-        setState(() => _error = widget.t.notSentYet);
-        widget.store.showToast(widget.t.notSentYet);
+        // The row is not on the account, so this screen does not close and does
+        // not pretend it was saved: the reason is the server's own, and the row
+        // goes up by itself once it can.
+        final String why = widget.store.lastSyncError.isEmpty
+            ? widget.t.notSentYet
+            : widget.store.lastSyncError;
+        setState(() => _error = why);
+        widget.store.showToast(why);
         return;
       }
     }

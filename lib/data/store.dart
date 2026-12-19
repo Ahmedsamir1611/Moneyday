@@ -1736,6 +1736,11 @@ class MoneyStore extends ChangeNotifier {
   }
 
   /// How many writes are waiting in all.
+  /// True when the last sync could not reach the account at all. It is what
+  /// tells "no network" apart from "the server refused something", so the line
+  /// on the screen is the true one.
+  bool offline = false;
+
   int get pendingWrites {
     final Ledger? l = ledgerCache;
     if (usingDemoData || l == null) return 0;
@@ -2490,16 +2495,22 @@ class MoneyStore extends ChangeNotifier {
     final SyncEngine? running = engine;
     if (running == null || !databaseMode) return;
     final SyncReport report = await running.sync();
-    if (report.error.isNotEmpty) lastSyncError = report.error;
-    // What the server said about a single row, shown rather than stored.
+    // The state is decided here and nowhere else: a write that landed clears
+    // it, a sync that could not reach the account sets it, and the screens only
+    // read it. Two places deciding is how he saw "not on the server" and
+    // "synced" within a minute of each other.
+    offline = report.offline;
+    lastSyncError = report.error.isEmpty ? '' : report.error;
+    // What the server said about a single row, said once: the same refusal
+    // arriving again on the next attempt is not news.
     final List<Notice> notices = running.takeNotices();
     if (notices.isNotEmpty) {
-      final List<String> refused = <String>[
+      final String refused = <String>{
         for (final Notice n in notices)
           if (n.kind == 'parked') n.detail,
-      ];
-      if (refused.isNotEmpty) {
-        syncNotice = refused.toSet().join(' · ');
+      }.join(' · ');
+      if (refused.isNotEmpty && refused != syncNotice) {
+        syncNotice = refused;
         showToast(syncNotice);
       }
     }

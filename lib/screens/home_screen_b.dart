@@ -267,31 +267,6 @@ class HomeScreenB extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        // Quiet, persistent, and gone the moment the queue empties: a write the
-        // server has not taken yet. No dismiss button - he should not have to
-        // clear a notice that only goes away when the work is done.
-        if (store.pendingWrites > 0)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, 10),
-            child: GestureDetector(
-              onTap: () => store.pushNow(),
-              behavior: HitTestBehavior.opaque,
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.cloud_upload_outlined, size: 15, color: p.ink2),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      store.pendingWrites == 1
-                          ? t.pendingSend
-                          : '${t.pendingSend} · ${formatCount(store.pendingWrites)}',
-                      style: MoneyText.base(p, size: 12.5, color: p.ink2),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         // A brand-new account has no accounts, so every number below is a zero
         // and there is nothing on this screen to do. This is the door: it makes
         // the first account here, and it is gone the moment one exists.
