@@ -58,3 +58,56 @@ OwnerVerdict ownerVerdict({
   // adopted.
   return hasDocument ? OwnerVerdict.other : OwnerVerdict.adopt;
 }
+
+/// When the copy under [key] was written, or null when the key does not carry
+/// a readable one. The key is `<prefix><address>.<stamp>`, and an address holds
+/// dots, so the stamp is whatever follows the last one.
+DateTime? stashStampOf(String key) {
+  if (!key.startsWith(kStashPrefix)) return null;
+  final int dot = key.lastIndexOf('.');
+  if (dot < 0 || dot == key.length - 1) return null;
+  final String stamp = key.substring(dot + 1);
+  final int t = stamp.indexOf('T');
+  if (t < 0) return null;
+  final String day = stamp.substring(0, t);
+  final String time = stamp.substring(t + 1).replaceAll('-', ':');
+  return DateTime.tryParse('${day}T$time');
+}
+
+/// The copies on this phone that are past their keep, oldest first.
+///
+/// A copy of another account's document is the one thing on the device that
+/// must not sit there forever: it is the whole ledger, in plain text, for an
+/// account nobody is signed in to. Seven days is long enough to notice a
+/// mistake and put it back, and short enough that a phone handed on does not
+/// carry it.
+List<String> stashesToDelete(
+  Iterable<String> keys, {
+  required DateTime now,
+  Duration keep = const Duration(days: 7),
+  int maxKeep = 2,
+}) {
+  final List<String> mine =
+      <String>[
+        for (final String k in keys)
+          if (k.startsWith(kStashPrefix)) k,
+      ]..sort((String a, String b) {
+        final DateTime? ta = stashStampOf(a);
+        final DateTime? tb = stashStampOf(b);
+        if (ta == null || tb == null) return a.compareTo(b);
+        return ta.compareTo(tb);
+      });
+  final List<String> out = <String>[];
+  final List<String> kept = <String>[];
+  for (int i = mine.length - 1; i >= 0; i--) {
+    final String key = mine[i];
+    final DateTime? stamp = stashStampOf(key);
+    final bool old = stamp == null || now.difference(stamp) > keep;
+    if (old || kept.length >= maxKeep) {
+      out.add(key);
+    } else {
+      kept.add(key);
+    }
+  }
+  return out;
+}

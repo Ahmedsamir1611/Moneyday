@@ -1058,6 +1058,15 @@ class MoneyStore extends ChangeNotifier {
         auto = AutoBook();
       }
     }
+    // Another account's copy does not live on this phone forever: the whole
+    // ledger in plain text, for an account nobody is signed in to, is the one
+    // thing here that has to expire. Seven days, and at most two kept.
+    for (final String stale in stashesToDelete(
+      prefs.getKeys(),
+      now: DateTime.now(),
+    )) {
+      await prefs.remove(stale);
+    }
     _loadSmsReader(prefs);
     // Ask the phone what it actually allows, without holding the launch on a
     // platform call: a channel that does not answer must never stop the app

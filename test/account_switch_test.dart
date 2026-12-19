@@ -145,6 +145,55 @@ void main() {
     },
   );
 
+  group('the copy of another account does not stay forever', () {
+    test('a copy past its keep is deleted, a fresh one is not', () {
+      final DateTime now = DateTime(2026, 12, 19, 22);
+      final List<String> keys = <String>[
+        'money-tracker.stash.v1.a@example.com.2026-12-01T10-00-00',
+        'money-tracker.stash.v1.a@example.com.2026-12-19T20-00-00',
+        'moneyday.v2.entries',
+      ];
+      expect(stashesToDelete(keys, now: now), <String>[
+        'money-tracker.stash.v1.a@example.com.2026-12-01T10-00-00',
+      ]);
+    });
+
+    test('no more than two are kept, newest first', () {
+      final DateTime now = DateTime(2026, 12, 19, 22);
+      final List<String> keys = <String>[
+        for (int d = 15; d <= 18; d++)
+          'money-tracker.stash.v1.b@example.com.2026-12-${d}T10-00-00',
+      ];
+      final List<String> gone = stashesToDelete(keys, now: now);
+      expect(gone, hasLength(2));
+      expect(
+        gone,
+        contains('money-tracker.stash.v1.b@example.com.2026-12-15T10-00-00'),
+      );
+      expect(
+        gone,
+        contains('money-tracker.stash.v1.b@example.com.2026-12-16T10-00-00'),
+      );
+    });
+
+    test('a launch deletes a stale copy from the phone', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        MoneyStore.kSession: '',
+        'money-tracker.stash.v1.a@example.com.2026-12-01T10-00-00': '{"x":1}',
+        'money-tracker.stash.v1.a@example.com.2026-12-19T20-00-00': '{"x":1}',
+      });
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final MoneyStore store = MoneyStore();
+      await store.load();
+      final List<String> left = prefs
+          .getKeys()
+          .where((String k) => k.startsWith(kStashPrefix))
+          .toList();
+      expect(left, hasLength(1));
+      expect(left.single, contains('2026-12-19'));
+    });
+  });
+
   test('the same account signing in again keeps its rows', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       MoneyStore.kSession: 'account',
