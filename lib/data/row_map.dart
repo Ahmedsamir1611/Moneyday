@@ -228,6 +228,7 @@ const Map<String, String> kProfileColumnOf = <String, String>{
   'theme': 'theme',
   'accent': 'accent',
   'monthStart': 'month_start',
+  'automation': 'automation_config',
 };
 
 /// Settings as the one `profiles` row holds them.

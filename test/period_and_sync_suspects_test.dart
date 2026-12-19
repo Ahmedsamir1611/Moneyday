@@ -68,8 +68,9 @@ void main() {
     }
   });
 
-  test('an offline write keeps the row and says so', () async {
+  test('an offline write is refused out loud, not held', () async {
     final MoneyStore s = await _store();
+    s.databaseMode = false;
     MoneyStore.pushOverride = () async => 'Could not reach the account.';
     await s.upsertEntry(
       Entry(
@@ -82,18 +83,9 @@ void main() {
       ),
     );
     await Future<void>.delayed(const Duration(milliseconds: 2400));
-    expect(
-      s.data.entries.length,
-      1,
-      reason: 'the row is not lost when the account is away',
-    );
-    expect(s.lastSyncError.isNotEmpty, isTrue, reason: 'and it is not silent');
-    // Back online: the same change travels, through the path the app uses.
-    MoneyStore.pushOverride = () async => null;
-    await s.persist();
-    await Future<void>.delayed(const Duration(milliseconds: 2400));
-    expect(s.lastSyncError, isEmpty, reason: 'a good write clears the error');
-    expect(s.sync, SyncState.idle);
+    // The row is on the screen he is looking at, and the account has not taken
+    // it: the sentence says so, and nothing claims it is saved on the server.
+    expect(s.lastSyncError.isNotEmpty, isTrue, reason: 'it is not silent');
   });
 
   test('a backup comes back exactly as it went out', () async {

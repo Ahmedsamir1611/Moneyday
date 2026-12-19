@@ -91,9 +91,9 @@ void main() {
     final MoneyStore store = MoneyStore();
     await store.load();
     expect(store.data.entries, isEmpty);
-    // The rows are still on the phone at this point: nothing is deleted before
-    // the copy has been written.
-    expect(prefs.getString(LocalCache.keyOf('entries')), isNotNull);
+    // And nothing of the first account's is left on the phone to be read again:
+    // the account is the only copy.
+    expect(prefs.getString(LocalCache.keyOf('entries')), isNull);
   });
 
   test(
@@ -137,7 +137,12 @@ void main() {
       expect(store.data.entries.map((dynamic e) => e.id).toList(), <String>[
         'b1',
       ]);
-      expect(remote.written, isEmpty);
+      // The standard tree is seeded for an empty account, so what is written
+      // is categories only - never one of the first account's rows.
+      expect(
+        remote.written.where((Row r) => r.containsKey('occurred_on')),
+        isEmpty,
+      );
     },
   );
 
@@ -157,6 +162,9 @@ void main() {
     store.accountEmail = 'a@example.com';
     await store.connectAccount();
 
-    expect(prefs.getString(LocalCache.keyOf('entries')), contains('e1'));
+    // The rows come from the account: the phone holds none of them, so a
+    // launch starts from what the account answers, not from the disk.
+    expect(prefs.getString(LocalCache.keyOf('entries')), isNull);
+    expect(store.loaded, isTrue);
   });
 }

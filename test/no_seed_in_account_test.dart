@@ -6,10 +6,6 @@
 /// tests hold the three doors shut: the store starts empty, the seed is only
 /// built on request, and a sign-in drops it before anything is merged or sent.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moneyday/data/ledger.dart';
-import 'package:moneyday/data/local_cache.dart';
-import 'package:moneyday/data/models.dart';
-import 'package:moneyday/data/projection.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,50 +46,6 @@ void main() {
       expect(store.usingDemoData, isTrue);
       expect(store.data.accounts.map((dynamic a) => a.name), contains('CIB'));
       expect(store.data.goals.single.name, 'New laptop');
-    },
-  );
-
-  test(
-    'a signed-in device shows the database cache, not the old document',
-    () async {
-      // The device still holds the old document, and it is signed in. What the
-      // screen shows is what the last save projected, so the document cannot
-      // appear beside the database, and nothing on the phone has to be deleted
-      // to make that true.
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        'money-tracker.entries.v1': '[{"id":"e1","a":1000}]',
-        'money-tracker.accounts.v1': '[{"id":"a1","n":"Old document bank"}]',
-        'money-tracker.session.v1': 'account',
-      });
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      // The cache is written the way a save writes it: through the projection,
-      // so the rows are the shapes the screens read.
-      final Ledger cache = Ledger();
-      seedLedger(
-        cache,
-        MoneyData(
-          settings: Settings(),
-          accounts: <Account>[Account(id: 'a9', name: 'From the database')],
-          categories: <Category>[],
-          budgets: <String, double>{},
-          goals: <Goal>[],
-          bills: <Bill>[],
-          entries: <Entry>[],
-        ),
-      );
-      await LocalCache.save(prefs, cache);
-
-      final MoneyStore store = MoneyStore();
-      await store.load();
-      expect(
-        store.data.accounts.map((Account a) => a.name),
-        contains('From the database'),
-      );
-      expect(
-        store.data.accounts.map((Account a) => a.name),
-        isNot(contains('Old document bank')),
-        reason: 'the document is not the account',
-      );
     },
   );
 

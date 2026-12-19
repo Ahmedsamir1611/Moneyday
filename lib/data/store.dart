@@ -796,6 +796,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> saveAuto() async {
+    settingsChanged.add('automation');
     notifyListeners();
     await persist();
   }
@@ -1024,6 +1025,48 @@ class MoneyStore extends ChangeNotifier {
     // has never saved since. That way the old document cannot sit on screen
     // beside the database, and nothing has to be deleted to make it so.
     session = prefs.getString(kSession) ?? '';
+    if (session == 'account') {
+      final SharedPreferences p = await SharedPreferences.getInstance();
+      for (final String key in <String>[
+        ...allKeys,
+        ...LocalCache.allKeys,
+        kProfile,
+      ]) {
+        await p.remove(key);
+      }
+      data = emptyData();
+      usingDemoData = false;
+      demoCleared = false;
+      // The SMS rules an earlier build kept on this phone move to the account:
+      // read once here, written up with the profile on the next save, and the
+      // keys deleted so nothing of his stays on the disk.
+      final String? autoRaw = p.getString(kAuto);
+      final String? smsRaw = p.getString(kSms);
+      try {
+        if (autoRaw != null) auto = AutoBook.fromJson(jsonDecode(autoRaw));
+        if (smsRaw != null && jsonDecode(smsRaw) is Map<String, dynamic>) {
+          sms = SmsLedger()..load(jsonDecode(smsRaw) as Map<String, dynamic>);
+        }
+      } catch (_) {
+        // A blob this build cannot read leaves the rules empty rather than
+        // guessing at them.
+      }
+      if (autoRaw != null || smsRaw != null) settingsChanged.add('automation');
+      await p.remove(kAuto);
+      await p.remove(kSms);
+      accountToken = p.getString(kToken) ?? '';
+      accountEmail = p.getString(kEmail) ?? '';
+      await _applyAttachmentScope();
+      addressBeforeSignIn = accountEmail.trim().toLowerCase();
+      accountVerified = p.getBool(kVerified) ?? false;
+      serverRev = p.getInt(kRev) ?? -1;
+      loaded = true;
+      // The account is the store, from the first frame of this launch.
+      databaseMode = true;
+      _loadSmsReader(p);
+      notifyListeners();
+      return;
+    }
     // Whose rows are on this phone. A session that is not the account the
     // device document came from reads nothing until it is set aside, so a
     // second account never sees the first one's ledger - not even for the
@@ -1127,6 +1170,9 @@ class MoneyStore extends ChangeNotifier {
       }
       usingDemoData = false;
     }
+    // An account launch reads the account, not the disk. Whatever an earlier
+    // build left on this phone is cleared here, once, and never written again:
+    // the rows, the cache and the profile copy all come from the account now.
     // His name and phone live in their own key on the device; settings carries
     // neither, so they are read here and put back into the data.
     final String? profileRaw = prefs.getString(kProfile);
@@ -1840,6 +1886,20 @@ class MoneyStore extends ChangeNotifier {
           ? mine.monthStart
           : after.monthStart,
     );
+    // The automation rules live on the row too, as one object.
+    final Object? automation = row['automation_config'];
+    if (automation is Map && automation.isNotEmpty) {
+      try {
+        final Object? a = automation['auto'];
+        final Object? m = automation['sms'];
+        if (a is Map) auto = AutoBook.fromJson(Map<String, dynamic>.from(a));
+        if (m is Map) {
+          sms = SmsLedger()..load(Map<String, dynamic>.from(m));
+        }
+      } catch (_) {
+        // A shape this build cannot read leaves the rules as they are.
+      }
+    }
     _profileName = after.name;
     _profileNameEn = after.nameEn;
     _profilePhone = after.phone;
@@ -2062,6 +2122,8 @@ class MoneyStore extends ChangeNotifier {
         return data.settings.accent;
       case 'monthStart':
         return data.settings.monthStart;
+      case 'automation':
+        return <String, dynamic>{'auto': auto.toJson(), 'sms': sms.toJson()};
       default:
         return null;
     }
@@ -2599,6 +2661,16 @@ class MoneyStore extends ChangeNotifier {
 
   Future<void> _persist() async {
     _mirrorPaidMarks();
+    // On the account, the account IS the store. Nothing he wrote is kept on
+    // this phone: no document, no row cache, no profile copy. A closed app
+    // leaves no user data behind at all, and the next launch reads the account.
+    // The session is the one thing that stays on the device, and it is written
+    // by persistIdentity rather than here.
+    if (databaseMode) {
+      _paidMarksReported = true;
+      syncState = 'on the account';
+      return;
+    }
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(kSettings, jsonEncode(data.settings.toJson()));
     await prefs.setString(

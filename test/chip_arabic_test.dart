@@ -18,7 +18,6 @@ void main() {
     'the unselected chip is a hollow circle in Arabic, never a plus',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{
-        MoneyStore.kSession: 'account',
         MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
           <String, dynamic>{
             'id': 'a1',

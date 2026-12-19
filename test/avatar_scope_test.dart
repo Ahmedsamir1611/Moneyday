@@ -68,47 +68,59 @@ void main() {
   group('a second account on the same phone', () {
     test('opens with no picture, and the first one\'s key is gone', () async {
       final MoneyStore s = await _phoneHoldingA();
-      expect(s.avatarKey, 'pABC123', reason: 'his own photo, as stored');
+      // The picture is the account's now: it arrives with the profile row, and
+      // nothing of it is kept on the phone between launches.
+      MoneyStore.readProfileOverride = () async => <String, dynamic>{
+        'id': 'u-a',
+        'display_name': 'Ahmed',
+        'avatar_path': 'user-a/avatar.jpg',
+      };
+      await s.pullProfile();
+      expect(s.data.settings.avatar, 'user-a/avatar.jpg');
       expect(attachmentScope, attachmentScopeFor(kA));
 
       s.accountEmail = kB;
       s.addressBeforeSignIn = kA;
       await s.scopeDocumentToAccount();
+      MoneyStore.readProfileOverride = () async => <String, dynamic>{
+        'id': 'u-b',
+        'display_name': null,
+        'avatar_path': null,
+      };
+      await s.pullProfile();
 
       expect(s.avatarKey, '', reason: 'the next account has no picture');
-      expect(s.data.settings.name, '');
+      expect(s.data.settings.avatar, '');
       expect(
         attachmentScope,
         attachmentScopeFor(kB),
         reason: 'and it reads a different folder',
       );
-    });
-
-    test('the save that follows does not write the first key back', () async {
-      final MoneyStore s = await _phoneHoldingA();
-      s.accountEmail = kB;
-      s.addressBeforeSignIn = kA;
-      await s.scopeDocumentToAccount();
-      await s.setProfile(name: 'Ahmed M');
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String stored = prefs.getString(MoneyStore.kProfile) ?? '';
-      expect(stored.contains('pABC123'), isFalse);
-      expect(stored.contains('Ahmed M'), isTrue);
+      MoneyStore.readProfileOverride = null;
     });
 
     test(
-      'signing out keeps his own photo, and the next account does not',
+      'nothing of the first account\'s profile is left on the phone',
       () async {
         final MoneyStore s = await _phoneHoldingA();
-        await s.signOut();
-        expect(s.avatarKey, 'pABC123');
-        expect(
-          attachmentScope,
-          attachmentScopeFor(kA),
-          reason: 'the phone is still his',
-        );
+        s.accountEmail = kB;
+        s.addressBeforeSignIn = kA;
+        await s.scopeDocumentToAccount();
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(MoneyStore.kProfile), isNull);
+        expect(s.avatarKey, '');
+        expect(s.data.settings.name, '');
       },
     );
+
+    test('signing out keeps the session out of the picture question', () async {
+      final MoneyStore s = await _phoneHoldingA();
+      await s.signOut();
+      // The phone is still his, so its folder stays his until another account
+      // opens on it; the picture itself is on the account.
+      expect(attachmentScope, attachmentScopeFor(kA));
+      expect(s.accountEmail, '');
+    });
   });
 
   group('what the store is asked for', () {

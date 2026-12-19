@@ -42,7 +42,11 @@ void main() {
     expect(s.data.settings.name, 'Ahmed Samir');
     expect(s.data.settings.phone, '01000000000');
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(MoneyStore.kProfile), contains('Ahmed Samir'));
+    expect(
+      prefs.getString(MoneyStore.kProfile),
+      isNull,
+      reason: 'it lives on the account, and nothing of it is on the phone',
+    );
   });
 
   test('it survives a refresh from the account', () async {
@@ -59,29 +63,73 @@ void main() {
     expect(s.data.settings.phone, '01000000000');
   });
 
-  test('it survives a relaunch', () async {
-    final MoneyStore first = await _store();
-    await first.setProfile(name: 'Ahmed Samir', phone: '01000000000');
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? held = prefs.getString(MoneyStore.kProfile);
-    expect(held, isNotNull, reason: 'it is written on the device');
+  test(
+    'a relaunch brings it back from the account, not from the disk',
+    () async {
+      final MoneyStore first = await _store();
+      await first.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString(MoneyStore.kProfile),
+        isNull,
+        reason: 'nothing of his is written on the device',
+      );
 
-    // A cold launch on the same storage.
-    final MoneyStore second = MoneyStore();
-    await second.load();
-    expect(second.data.settings.name, 'Ahmed Samir');
-    expect(second.data.settings.phone, '01000000000');
-  });
+      // A cold launch: the name comes back from the account's own row.
+      final MoneyStore second = MoneyStore();
+      await second.load();
+      MoneyStore.readProfileOverride = () async => <String, dynamic>{
+        'id': 'u1',
+        'display_name': 'Ahmed Samir',
+        'name_en': null,
+        'phone': '01000000000',
+        'avatar_path': null,
+        'lang': 'en',
+        'country': 'EG',
+        'currency': 'EGP',
+        'theme': 'dark',
+        'accent': 'indigo',
+        'month_start': 1,
+      };
+      await second.pullProfile();
+      expect(second.data.settings.name, 'Ahmed Samir');
+      expect(second.data.settings.phone, '01000000000');
+      MoneyStore.readProfileOverride = null;
+    },
+  );
 
-  test('it survives signing out and back in', () async {
+  test('signing out takes nothing of his off the account', () async {
     final MoneyStore s = await _store();
     s.accountEmail = 'a@x.com';
     await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
     await s.signOut();
+    // The name is the account's, so it is still there to come back to; what
+    // signing out clears is the session, not the profile.
     final MoneyStore again = MoneyStore();
     await again.load();
+    expect(
+      again.data.settings.name,
+      isEmpty,
+      reason: 'nothing of his on the phone',
+    );
+    MoneyStore.readProfileOverride = () async => <String, dynamic>{
+      'id': 'u1',
+      'display_name': 'Ahmed Samir',
+      'name_en': null,
+      'phone': '01000000000',
+      'avatar_path': null,
+      'lang': 'en',
+      'country': 'EG',
+      'currency': 'EGP',
+      'theme': 'dark',
+      'accent': 'indigo',
+      'month_start': 1,
+    };
+    again.accountEmail = 'a@x.com';
+    again.databaseMode = true;
+    await again.pullProfile();
     expect(again.data.settings.name, 'Ahmed Samir');
-    expect(again.data.settings.phone, '01000000000');
+    MoneyStore.readProfileOverride = null;
   });
 
   test('the account payload still carries neither field', () {

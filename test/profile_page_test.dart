@@ -7,6 +7,7 @@
 /// field alone. There is no page-wide form and no global Edit.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/ledger.dart' as ledger;
 import 'package:moneyday/data/store.dart';
 import 'package:moneyday/design/theme.dart';
 import 'package:moneyday/design/tokens.dart';
@@ -109,10 +110,27 @@ void main() {
     await _drain(tester);
   });
 
-  testWidgets('what a row saves is still there for a store built from disk', (
+  testWidgets('what a row saves goes to the account, and nothing to the disk', (
     WidgetTester tester,
   ) async {
     final MoneyStore s = await _store(name: 'Ahmed');
+    final List<ledger.Row> sent = <ledger.Row>[];
+    MoneyStore.readProfileOverride = () async => <String, dynamic>{
+      'id': 'u1',
+      'display_name': 'Ahmed',
+      'name_en': null,
+      'phone': null,
+      'avatar_path': null,
+      'lang': 'en',
+      'country': 'EG',
+      'currency': 'EGP',
+      'theme': 'dark',
+      'accent': 'indigo',
+      'month_start': 1,
+    };
+    MoneyStore.saveProfileOverride = (ledger.Row patch) async =>
+        sent.add(patch);
+    await s.pullProfile();
     await tester.pumpWidget(_host(s));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ahmed').last);
@@ -121,9 +139,16 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    final MoneyStore again = MoneyStore();
-    await again.load();
-    expect(again.data.settings.name, 'Ahmed Samir');
+    expect(sent, isNotEmpty, reason: 'the name went to the account');
+    expect(sent.last['display_name'], 'Ahmed Samir');
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString(MoneyStore.kProfile),
+      isNull,
+      reason: 'and nothing of his stays on the phone',
+    );
+    MoneyStore.readProfileOverride = null;
+    MoneyStore.saveProfileOverride = null;
     await _drain(tester);
   });
 

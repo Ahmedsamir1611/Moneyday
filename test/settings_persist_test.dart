@@ -197,9 +197,11 @@ void main() {
     expect(s.settingsChanged, contains('avatar'));
     expect(s.data.settings.avatar, 'user-1/avatar.jpg');
 
-    // And it is still there for a store built from the same device.
+    // And nothing of it is left on the device: the path is on the account, and
+    // the bytes are a cache that a launch fills again from there.
     final MoneyStore again = MoneyStore();
     await again.load();
-    expect(again.avatarKey, 'key-abc');
+    expect(again.avatarKey, isEmpty);
+    expect(again.data.settings.avatar, isEmpty);
   });
 }

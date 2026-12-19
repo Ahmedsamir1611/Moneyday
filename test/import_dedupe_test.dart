@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// describing the same purchase.
 Future<MoneyStore> _store() async {
   SharedPreferences.setMockInitialValues(<String, Object>{
-    MoneyStore.kSession: 'account',
     MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
       <String, dynamic>{
         'id': 'a1',

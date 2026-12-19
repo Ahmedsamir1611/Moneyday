@@ -16,6 +16,10 @@ Future<MoneyStore> _signedIn() async {
   });
   final MoneyStore s = MoneyStore();
   await s.load();
+  // This file covers the document path a guest uses. A signed-in phone reads
+  // and writes the account itself, and its writes are covered by
+  // picture_store_test and profile_sync_test.
+  s.databaseMode = false;
   s.data.accounts.clear();
   s.data.entries.clear();
   s.data.budgets.clear();

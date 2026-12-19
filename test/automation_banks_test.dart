@@ -50,7 +50,6 @@ void main() {
     'a bank is made for each account, with the account it writes into',
     () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
-        MoneyStore.kSession: 'account',
         MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
           <String, dynamic>{
             'id': 'a1',
@@ -75,7 +74,6 @@ void main() {
 
   test('the account he chose is never moved by a later seed', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      MoneyStore.kSession: 'account',
       MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
         <String, dynamic>{
           'id': 'a1',
@@ -146,7 +144,6 @@ void _existingAccountsTests() {
 void linkHeldTests() {
   test('linking a held message points the bank at the account and keeps it there', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      MoneyStore.kSession: 'account',
       MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
         <String, dynamic>{
           'id': 'acc-cib',

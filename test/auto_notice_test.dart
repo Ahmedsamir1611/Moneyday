@@ -14,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// read that sender - the state a phone is in once he has added the account.
 Future<MoneyStore> _storeWithCib() async {
   SharedPreferences.setMockInitialValues(<String, Object>{
-    MoneyStore.kSession: 'account',
     MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
       <String, dynamic>{
         'id': 'acc-cib',

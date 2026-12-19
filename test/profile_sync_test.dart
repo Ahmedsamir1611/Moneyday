@@ -6,8 +6,6 @@
 /// first account lost its name and its picture the moment it came back,
 /// because nothing had ever been written to the account. These tests pin the
 /// read on the way in and the write on the way out.
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -320,17 +318,21 @@ void main() {
     },
   );
 
-  test('the row is read as a row, not as the document', () async {
-    final MoneyStore s = await _phone();
-    s.databaseMode = true;
-    MoneyStore.readProfileOverride = () async =>
-        _row(name: 'Ahmed', phone: '0100', avatar: 'p1');
-    await s.pullProfile();
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final Map<String, dynamic> kept = jsonDecode(
-      prefs.getString(MoneyStore.kProfile) ?? '{}',
-    ) as Map<String, dynamic>;
-    expect(kept['name'], 'Ahmed');
-    expect(kept['avatar'], 'p1');
-  });
+  test(
+    'the profile lives on the account, and nothing of it on the phone',
+    () async {
+      final MoneyStore s = await _phone();
+      s.databaseMode = true;
+      MoneyStore.readProfileOverride = () async =>
+          _row(name: 'Ahmed', phone: '0100', avatar: 'p1');
+      await s.pullProfile();
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString(MoneyStore.kProfile),
+        isNull,
+        reason: 'no copy of his profile is written on the device',
+      );
+      expect(s.data.settings.name, 'Ahmed');
+    },
+  );
 }
