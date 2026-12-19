@@ -39,9 +39,11 @@ Future<void> _loadFonts() async {
   if (File(icons).existsSync()) {
     _iconsLoaded = true;
     final FontLoader loader = FontLoader('MaterialIcons')
-      ..addFont(File(icons).readAsBytes().then(
-            (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
-          ));
+      ..addFont(
+        File(icons)
+            .readAsBytes()
+            .then((List<int> b) => ByteData.view(Uint8List.fromList(b).buffer)),
+      );
     await loader.load();
   }
   for (final MapEntry<String, List<String>> e in faces.entries) {
@@ -62,11 +64,15 @@ Future<MoneyStore> _store() async {
   s.data = MoneyData(
     settings: Settings(lang: 'ar', currency: 'EGP', name: 'أحمد'),
     accounts: <Account>[
-      Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 90000, currency: 'EGP'),
+      Account(
+        id: 'a1',
+        name: 'Cash',
+        kind: 'cash',
+        opening: 90000,
+        currency: 'EGP',
+      ),
     ],
-    categories: <Category>[
-      Category(id: 'food', en: 'Food', ar: 'الأكل'),
-    ],
+    categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
     budgets: <String, double>{},
     goals: <Goal>[],
     bills: <Bill>[],

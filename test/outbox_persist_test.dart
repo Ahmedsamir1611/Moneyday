@@ -12,13 +12,15 @@ void main() {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
 
     final Ledger ledger = Ledger();
-    ledger.outbox.add(SyncOp(
-      id: 'op-1',
-      table: 'entries',
-      kind: TableOp.insert,
-      row: <String, dynamic>{'id': 'e1', 'amount': 4500, 'kind': 'out'},
-      match: <String, dynamic>{'id': 'e1'},
-    ));
+    ledger.outbox.add(
+      SyncOp(
+        id: 'op-1',
+        table: 'entries',
+        kind: TableOp.insert,
+        row: <String, dynamic>{'id': 'e1', 'amount': 4500, 'kind': 'out'},
+        match: <String, dynamic>{'id': 'e1'},
+      ),
+    );
     await LocalCache.save(prefs, ledger);
 
     // A fresh read is what a relaunched app does.
@@ -37,13 +39,15 @@ void main() {
     final MoneyStore store = MoneyStore();
     await store.load();
     final Ledger ledger = Ledger();
-    ledger.outbox.add(SyncOp(
-      id: 'op-2',
-      table: 'entries',
-      kind: TableOp.insert,
-      row: <String, dynamic>{'id': 'e2'},
-      match: <String, dynamic>{'id': 'e2'},
-    ));
+    ledger.outbox.add(
+      SyncOp(
+        id: 'op-2',
+        table: 'entries',
+        kind: TableOp.insert,
+        row: <String, dynamic>{'id': 'e2'},
+        match: <String, dynamic>{'id': 'e2'},
+      ),
+    );
     store.ledgerCache = ledger;
     expect(store.entryPending('e2'), isTrue);
     expect(store.pendingWrites, 1);

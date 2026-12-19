@@ -21,7 +21,13 @@ Future<MoneyStore> _store() async {
   s.data = MoneyData(
     settings: Settings(lang: 'en', currency: 'EGP', monthStart: 25),
     accounts: <Account>[
-      Account(id: 'cib', name: 'CIB', kind: 'bank', currency: 'EGP', opening: 0),
+      Account(
+        id: 'cib',
+        name: 'CIB',
+        kind: 'bank',
+        currency: 'EGP',
+        opening: 0,
+      ),
     ],
     categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
     budgets: <String, double>{},
@@ -42,7 +48,11 @@ void main() {
     SmsInbox.granted = false;
     final MoneyStore s = await _store();
     final AutoBank b = await s.addAutoBank(en: 'CIB');
-    expect(b.sms, isFalse, reason: 'nothing may claim to read without permission');
+    expect(
+      b.sms,
+      isFalse,
+      reason: 'nothing may claim to read without permission',
+    );
   });
 
   test('a bank added with the permission keeps its switch on', () async {

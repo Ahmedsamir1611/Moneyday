@@ -42,9 +42,9 @@ Future<void> _loadFonts() async {
     _iconsLoaded = true;
     final FontLoader loader = FontLoader('MaterialIcons')
       ..addFont(
-        File(icons).readAsBytes().then(
-          (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
-        ),
+        File(icons)
+            .readAsBytes()
+            .then((List<int> b) => ByteData.view(Uint8List.fromList(b).buffer)),
       );
     await loader.load();
   }
@@ -94,18 +94,21 @@ Future<MoneyStore> _queuedStore() async {
     ],
   );
   final Ledger l = Ledger();
-  l.outbox.add(SyncOp(
-    id: 'op-1',
-    table: 'entries',
-    kind: TableOp.insert,
-    row: <String, dynamic>{'id': 'e1'},
-    match: <String, dynamic>{'id': 'e1'},
-  ));
+  l.outbox.add(
+    SyncOp(
+      id: 'op-1',
+      table: 'entries',
+      kind: TableOp.insert,
+      row: <String, dynamic>{'id': 'e1'},
+      match: <String, dynamic>{'id': 'e1'},
+    ),
+  );
   s.ledgerCache = l;
   return s;
 }
 
-Widget _frame(MoneyStore store, Widget child, {bool material = false}) => MaterialApp(
+Widget _frame(MoneyStore store, Widget child, {bool material = false}) =>
+    MaterialApp(
       home: MoneyScope(
         palette: Palette.dark,
         strings: MoneyStrings('ar'),
@@ -131,10 +134,16 @@ void main() {
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(_frame(
-      store,
-      HomeScreenB(store: store, onOpenActivity: () {}, onSelectTab: (int _) {}),
-    ));
+    await tester.pumpWidget(
+      _frame(
+        store,
+        HomeScreenB(
+          store: store,
+          onOpenActivity: () {},
+          onSelectTab: (int _) {},
+        ),
+      ),
+    );
     for (int i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

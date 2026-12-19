@@ -16,7 +16,11 @@ void main() {
     final MoneyStore store = MoneyStore();
     await store.load();
     expect(store.session, 'account');
-    expect(store.atGate, isFalse, reason: 'a signed-in phone does not land on the gate');
+    expect(
+      store.atGate,
+      isFalse,
+      reason: 'a signed-in phone does not land on the gate',
+    );
     expect(store.signedIn, isTrue);
     expect(store.accountEmail, 'user@example.com');
     expect(store.accountVerified, isTrue);
@@ -38,13 +42,24 @@ void main() {
     // only proof.
     expect(store.signedIn, isTrue);
     expect(store.accountNeedsReauth, isFalse);
-    expect(store.accountEmail, 'user@example.com', reason: 'the person is still known');
+    expect(
+      store.accountEmail,
+      'user@example.com',
+      reason: 'the person is still known',
+    );
     expect(store.accountVerified, isTrue);
   });
 
   test('a payload with no verification field cannot clear a proven badge', () {
-    final Settings incoming = Settings.fromJson(<String, dynamic>{'lang': 'en', 'email': 'user@example.com'});
-    expect(incoming.emailVerified, isFalse, reason: 'the payload carried nothing to prove it');
+    final Settings incoming = Settings.fromJson(<String, dynamic>{
+      'lang': 'en',
+      'email': 'user@example.com',
+    });
+    expect(
+      incoming.emailVerified,
+      isFalse,
+      reason: 'the payload carried nothing to prove it',
+    );
     final Settings kept = incoming.copyWith(emailVerified: true);
     expect(kept.emailVerified, isTrue);
   });

@@ -20,7 +20,8 @@ Future<MaterialLocalizations> _app(String code) =>
 /// The column a date sits in, counted from the locale's own first day of the
 /// week. DateTime.weekday is Monday 1 to Sunday 7; firstDayOfWeekIndex is
 /// Sunday 0 to Saturday 6.
-int column(DateTime d, int firstDayIndex) => (d.weekday % 7 - firstDayIndex + 7) % 7;
+int column(DateTime d, int firstDayIndex) =>
+    (d.weekday % 7 - firstDayIndex + 7) % 7;
 
 void main() {
   test('15 December 2026 is a Tuesday', () {
@@ -47,37 +48,54 @@ void main() {
     // rotated to the locale's first day. The cell above the 15th has to be the
     // 15th's own letter: that is the whole point of a grid.
     expect(ar.narrowWeekdays[DateTime.tuesday % 7], 'ث');
-    final List<String> header = List<String>.generate(7, (int i) => ar.narrowWeekdays[(ar.firstDayOfWeekIndex + i) % 7]);
+    final List<String> header = List<String>.generate(
+      7,
+      (int i) => ar.narrowWeekdays[(ar.firstDayOfWeekIndex + i) % 7],
+    );
     expect(header[0], 'س', reason: 'the first column is Saturday');
     expect(header[col], 'ث', reason: 'the 15th sits under Tuesday');
     expect(ar.narrowWeekdays.length, 7);
   });
 
-  test('every date in the month advances exactly one column, wrapping', () async {
-    final MaterialLocalizations ar = await _loc('ar');
-    final int first = ar.firstDayOfWeekIndex;
-    // December 2026 starts on a Tuesday and has 31 days.
-    expect(DateTime(2026, 12, 1).weekday, DateTime.tuesday);
-    for (int i = 1; i < 31; i++) {
-      final DateTime a = DateTime(2026, 12, i);
-      final DateTime b = DateTime(2026, 12, i + 1);
-      expect(column(b, first), (column(a, first) + 1) % 7, reason: 'day $i to ${i + 1}');
-      // And the weekday itself moves with it, so the header cannot drift.
-      expect(b.weekday % 7, (a.weekday % 7 + 1) % 7);
-    }
-    expect(DateTime(2026, 12, 31).weekday, DateTime.thursday);
-    expect(column(DateTime(2026, 12, 31), first), 5);
-  });
+  test(
+    'every date in the month advances exactly one column, wrapping',
+    () async {
+      final MaterialLocalizations ar = await _loc('ar');
+      final int first = ar.firstDayOfWeekIndex;
+      // December 2026 starts on a Tuesday and has 31 days.
+      expect(DateTime(2026, 12, 1).weekday, DateTime.tuesday);
+      for (int i = 1; i < 31; i++) {
+        final DateTime a = DateTime(2026, 12, i);
+        final DateTime b = DateTime(2026, 12, i + 1);
+        expect(
+          column(b, first),
+          (column(a, first) + 1) % 7,
+          reason: 'day $i to ${i + 1}',
+        );
+        // And the weekday itself moves with it, so the header cannot drift.
+        expect(b.weekday % 7, (a.weekday % 7 + 1) % 7);
+      }
+      expect(DateTime(2026, 12, 31).weekday, DateTime.thursday);
+      expect(column(DateTime(2026, 12, 31), first), 5);
+    },
+  );
 
   test('every Arabic weekday initial is distinct and Sunday is ح', () async {
     final MaterialLocalizations ar = await _app('ar');
     final List<String> d = ar.narrowWeekdays;
     expect(d.length, 7);
-    expect(d.toSet().length, 7, reason: 'no two days may print the same letter');
+    expect(
+      d.toSet().length,
+      7,
+      reason: 'no two days may print the same letter',
+    );
     expect(d[DateTime.sunday % 7], 'ح');
     expect(d[DateTime.friday % 7], 'ج');
     // The header the picker draws, in the order it draws it.
-    final List<String> header = List<String>.generate(7, (int i) => d[(ar.firstDayOfWeekIndex + i) % 7]);
+    final List<String> header = List<String>.generate(
+      7,
+      (int i) => d[(ar.firstDayOfWeekIndex + i) % 7],
+    );
     expect(header, <String>['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']);
   });
 }

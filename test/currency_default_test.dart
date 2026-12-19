@@ -28,15 +28,18 @@ void main() {
     expect(s.data.defaultCurrency, 'EGP');
   });
 
-  test('an account payload that says USD does not override the country', () async {
-    final MoneyStore s = await _fresh();
-    // What a merge can bring: the account's own default settings.
-    s.data = MoneyStore.fromPayload(<String, dynamic>{
-      'settings': <String, dynamic>{'country': 'EG', 'cur': 'USD'},
-    });
-    await s.applyCurrencyDefault();
-    expect(s.data.defaultCurrency, 'EGP');
-  });
+  test(
+    'an account payload that says USD does not override the country',
+    () async {
+      final MoneyStore s = await _fresh();
+      // What a merge can bring: the account's own default settings.
+      s.data = MoneyStore.fromPayload(<String, dynamic>{
+        'settings': <String, dynamic>{'country': 'EG', 'cur': 'USD'},
+      });
+      await s.applyCurrencyDefault();
+      expect(s.data.defaultCurrency, 'EGP');
+    },
+  );
 
   test('a currency he chose is never overridden by the country', () async {
     final MoneyStore s = await _fresh();
@@ -51,7 +54,10 @@ void main() {
   test('every country the app maps derives its own currency', () async {
     for (final MapEntry<String, String> e in kCountryCurrency.entries) {
       final MoneyStore s = await _fresh();
-      s.data.settings = s.data.settings.copyWith(country: e.key, currency: 'USD');
+      s.data.settings = s.data.settings.copyWith(
+        country: e.key,
+        currency: 'USD',
+      );
       await s.applyCurrencyDefault();
       expect(s.data.defaultCurrency, e.value, reason: 'country ${e.key}');
     }
@@ -68,7 +74,8 @@ void main() {
     // carrying the account's own default of USD. Reading it must not leave an
     // Egyptian device in dollars.
     SharedPreferences.setMockInitialValues(<String, Object>{
-      MoneyStore.kSettings: '{"country":"EG","cur":"USD","lang":"en","monthStart":25}',
+      MoneyStore.kSettings:
+          '{"country":"EG","cur":"USD","lang":"en","monthStart":25}',
     });
     final MoneyStore s = MoneyStore();
     await s.load();

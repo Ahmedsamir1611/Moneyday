@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:characters/characters.dart';
 
@@ -10,22 +11,26 @@ import '../design/tokens.dart';
 import '../i18n/strings.dart';
 import '../review.dart';
 import 'account_scope.dart';
+import 'attachments.dart';
+import 'avatar_store.dart';
 import 'ids.dart';
 import 'api.dart';
 import 'balance_rule.dart';
+import 'coerce.dart' as coerce;
 import 'format.dart';
 import 'models.dart';
 import 'period.dart';
 import 'ledger.dart';
 import 'local_cache.dart';
 import 'projection.dart';
+import 'profile_remote.dart';
+import 'remote.dart';
 import 'row_map.dart';
 import 'sync_engine.dart';
 import 'auto_notice.dart';
 import 'reminders.dart';
 import 'sms_inbox.dart';
 import 'automation.dart';
-import 'backup.dart';
 import 'banks.dart';
 import 'sms_ledger.dart';
 import 'sync.dart';
@@ -307,10 +312,12 @@ class MoneyStore extends ChangeNotifier {
       // next account on this phone is compared against a real owner rather
       // than against the address the last sign-in happened to leave behind.
       if (owner.isEmpty) await prefs.setString(kDocOwner, account);
+      await _applyAttachmentScope();
       return null;
     }
     if (verdict == OwnerVerdict.adopt) {
       await prefs.setString(kDocOwner, account);
+      await _applyAttachmentScope();
       return null;
     }
     // Nothing is set aside while a write is still waiting to be sent. The
@@ -325,50 +332,51 @@ class MoneyStore extends ChangeNotifier {
     }
     // Another account's document. Keep it whole, in its own key, and read it
     // back before anything is removed: a copy that cannot be read is not a copy.
-    final Map<String, dynamic> held = <String, dynamic>{
-      for (final String key in keys)
-        if (prefs.get(key) != null) key: prefs.get(key),
-    };
-    final String from = (owner.isEmpty ? lastAddress : owner).toLowerCase();
-    final String stamp = DateTime.now()
-        .toIso8601String()
-        .replaceAll(':', '-')
-        .split('.')
-        .first;
-    final String stashKey = '$kStashPrefix$from.$stamp';
-    final String heldJson = jsonEncode(held);
-    if (held.isNotEmpty) {
-      await prefs.setString(stashKey, heldJson);
-      final String? back = prefs.getString(stashKey);
-      if (back == null || back != heldJson) {
-        return 'This phone holds another account\'s data and a copy of it could '
-            'not be written, so nothing was opened. Nothing was deleted.';
-      }
-      // A file as well, when this build can write one: the key survives a
-      // reinstall of the app's storage, the file survives the app.
-      await saveBackup('account-$from-$stamp.json', heldJson);
-      for (final String key in keys) {
-        await prefs.remove(key);
-      }
-      ledgerCache = null;
+    // Nothing of the other account's is kept on this phone. The account is the
+    // only copy of its own ledger, so a cache that is not its own is cleared
+    // rather than stored: there is nothing here to come back to, and everything
+    // it needs is read from the account on the way in.
+    for (final String key in keys) {
+      await prefs.remove(key);
     }
+    ledgerCache = null;
     data = emptyData();
     _profileName = '';
     _profileNameEn = '';
     _profilePhone = '';
+    // The picture's key is the one profile field the phone kept beside the
+    // session rather than in the account's rows, so clearing the name is not
+    // enough: a key left in memory here is how the next account opened on the
+    // first one's photo, and the save that follows would write it back.
+    _avatarKey = '';
     await prefs.remove(kProfile);
     // The store is empty but it is open: the caller reads the (now empty)
     // cache and syncs this account's rows. Leaving it unloaded held the app on
     // the gate with no error, because nothing ever set it back.
     loaded = true;
-    demoPendingClear = false;
     demoCleared = false;
     serverRev = -1;
     _lastRemote = <String, dynamic>{};
     settingsChanged.clear();
     await prefs.setString(kDocOwner, account);
+    await _applyAttachmentScope();
     notifyListeners();
     return null;
+  }
+
+  /// Puts the picture store on the account whose document this phone holds.
+  ///
+  /// The scope follows the document's owner, not the live session: a sign-out
+  /// leaves his own pictures visible because the phone is still his, and the
+  /// next account to open on it reads a different folder. Called wherever the
+  /// owner can change - a launch, a sign-in, a sign-out - so no screen ever
+  /// draws a picture out of the account that happens to be live.
+  Future<void> _applyAttachmentScope() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String owner = (prefs.getString(kDocOwner) ?? '').trim();
+    setAttachmentScope(
+      attachmentScopeFor(owner.isNotEmpty ? owner : accountEmail),
+    );
   }
 
   /// The account's copy as it was last read, in its own shapes. It is what
@@ -588,31 +596,6 @@ class MoneyStore extends ChangeNotifier {
   /// into a real account. The page says so once, so the change is not silent.
   bool demoCleared = false;
 
-  /// Where the rescue copy of the cleared blob was written, empty when there
-  /// was nothing to write it to. It is never deleted by the app.
-  String demoBackupPath = '';
-
-  /// True when the stored blob is the seed and no rescue copy could be written
-  /// or read back. Nothing is cleared until he says so on the screen.
-  bool demoPendingClear = false;
-
-  /// Clears the seeded rows on his word, with no rescue copy. The line and the
-  /// button are the safeguard in this path.
-  Future<void> clearSeededNow() async {
-    final Settings kept = data.settings;
-    final String keptMonth = data.month;
-    final List<Category> keptCats = data.categories;
-    data = emptyData();
-    data.settings = kept;
-    data.month = keptMonth;
-    if (keptCats.isNotEmpty) data.categories = keptCats;
-    usingDemoData = false;
-    demoPendingClear = false;
-    demoCleared = true;
-    notifyListeners();
-    await persist();
-  }
-
   /// Reads a rescue copy back into the app, the way any other payload is read.
   /// Returns null when it worked, or what was wrong with it.
   Future<String?> restoreBackupPayload(String text) async {
@@ -625,7 +608,6 @@ class MoneyStore extends ChangeNotifier {
       }
       data = fromPayload(m);
       usingDemoData = false;
-      demoPendingClear = false;
       accent = data.settings.accent;
       applyAccent(accentById(accent));
       // A restore brings accounts with it, and a bank the page can show is
@@ -940,16 +922,27 @@ class MoneyStore extends ChangeNotifier {
   /// His name and phone. Nothing is filled in for him: an empty string clears
   /// the field, and a value he types is what the app shows from then on.
   Future<void> setProfile({String? name, String? nameEn, String? phone}) async {
+    // One name, typed once. The other language's name follows the one he typed
+    // for as long as it is untouched - empty, or still what the other name
+    // used to be - and stops following the moment he writes something of his
+    // own in it. Clearing it puts it back to following.
+    final String before = data.settings.name.trim();
+    String? filledEn = nameEn;
+    if (name != null && nameEn == null) {
+      final String currentEn = data.settings.nameEn.trim();
+      final bool untouched = currentEn.isEmpty || currentEn == before;
+      filledEn = untouched ? name : data.settings.nameEn;
+    }
     data.settings = data.settings.copyWith(
       name: name,
-      nameEn: nameEn,
+      nameEn: filledEn,
       phone: phone,
     );
     // Kept on the device in its own key as well as in settings: the settings
     // payload is the account's, and it carries neither field, so without this
     // a refresh or a relaunch read back as empty and the save looked lost.
     _profileName = name ?? _profileName;
-    _profileNameEn = nameEn ?? _profileNameEn;
+    _profileNameEn = filledEn ?? _profileNameEn;
     _profilePhone = phone ?? _profilePhone;
     // A name he typed here is a change of his, so it travels to the account.
     settingsChanged.add('name');
@@ -1082,15 +1075,6 @@ class MoneyStore extends ChangeNotifier {
         auto = AutoBook();
       }
     }
-    // Another account's copy does not live on this phone forever: the whole
-    // ledger in plain text, for an account nobody is signed in to, is the one
-    // thing here that has to expire. Seven days, and at most two kept.
-    for (final String stale in stashesToDelete(
-      prefs.getKeys(),
-      now: DateTime.now(),
-    )) {
-      await prefs.remove(stale);
-    }
     _loadSmsReader(prefs);
     // Ask the phone what it actually allows, without holding the launch on a
     // platform call: a channel that does not answer must never stop the app
@@ -1130,27 +1114,15 @@ class MoneyStore extends ChangeNotifier {
         data = emptyData();
         data.settings = kept;
       } else if (prefs.getString(kDemo) == '1') {
-        // This blob is the seed we wrote, with anything on top of it. A mixed
-        // blob is treated as seeded: our rows are not sorted from his, the
-        // rescue copy is what protects him.
-        //
-        // The clear only happens once that copy has been written and read back.
-        // Without a copy that can be read, nothing is discarded behind his
-        // back: the sample rows stay on screen with one line and one button
-        // that clears them on his word.
-        demoBackupPath = await saveBackup(
-          'seeded-${DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first}.json',
-          const JsonEncoder.withIndent('  ').convert(raw),
-        );
-        if (demoBackupPath.isEmpty) {
-          demoPendingClear = true;
-        } else {
-          data = emptyData();
-          data.settings = kept;
-          data.month = keptMonth;
-          if (keptCats.isNotEmpty) data.categories = keptCats;
-          demoCleared = true;
-        }
+        // This blob is the seed we wrote, with anything on top of it. Nothing
+        // is kept on the phone to fall back to, and nothing needs to be: his
+        // rows are on his account, so a seeded blob is dropped here and the
+        // line on the home screen says it happened.
+        data = emptyData();
+        data.settings = kept;
+        data.month = keptMonth;
+        if (keptCats.isNotEmpty) data.categories = keptCats;
+        demoCleared = true;
       }
       usingDemoData = false;
     }
@@ -1175,6 +1147,9 @@ class MoneyStore extends ChangeNotifier {
     await applyCurrencyDefault();
     accountToken = prefs.getString(kToken) ?? '';
     accountEmail = prefs.getString(kEmail) ?? '';
+    // The picture store is on the owner's folder before any screen can read a
+    // key out of the profile it just loaded.
+    await _applyAttachmentScope();
     // A launch opens the account the phone was last signed in with, so that is
     // the address the guard compares against until a sign-in replaces it.
     addressBeforeSignIn = accountEmail.trim().toLowerCase();
@@ -1648,6 +1623,10 @@ class MoneyStore extends ChangeNotifier {
     accountEmail = '';
     accountVerified = false;
     accountNeedsReauth = false;
+    // The document on this phone is still his, so its pictures stay readable
+    // to him after a sign-out; the next account that signs in is what moves
+    // the store to another folder.
+    await _applyAttachmentScope();
     notifyListeners();
     return null;
   }
@@ -1792,6 +1771,231 @@ class MoneyStore extends ChangeNotifier {
   /// the screens take the one that matches the language, then the other.
   String _profileNameEn = '';
 
+  /// The columns the account's profile row has, as the last read found them.
+  ///
+  /// A column the project does not have yet is never written: a save that
+  /// fails on a missing column would show him an error about a database he
+  /// cannot fix from the app. Empty until the row has been read once.
+  Set<String> _profileColumns = <String>{};
+
+  /// The profile row as the account last handed it over, so a column whose
+  /// value did not change is not written back and a value this phone never saw
+  /// is never cleared by an empty one.
+  Row _profileLastRow = <String, dynamic>{};
+
+  /// Test seams for the account's own profile row: read it, and write the
+  /// columns that changed. A real build goes to the account.
+  static Future<Row?> Function()? readProfileOverride;
+  static Future<void> Function(Row patch)? saveProfileOverride;
+
+  /// Reads the account's own profile row and applies it: both names, the phone,
+  /// the picture's key, and the settings that are columns on the same row.
+  ///
+  /// The server is the truth for the account, so a value it holds wins over the
+  /// device's. A column it holds nothing for keeps what the phone has, and what
+  /// the phone has is then written up: an account that never received his name
+  /// does not lose it, and does not stay without it either.
+  Future<void> pullProfile() async {
+    if (!databaseMode) return;
+    final Future<Row?> Function()? stand = readProfileOverride;
+    final Row? row = stand != null ? await stand() : await readAccountProfile();
+    if (row == null || row.isEmpty) return;
+    _profileColumns = row.keys.toSet();
+    _profileLastRow = row;
+    final Settings mine = data.settings;
+    Settings after = settingsFromProfile(row, fallback: mine);
+    // A setting this phone changed from its default is his choice here and it
+    // stays. Pulling the account's older value over it is how his language
+    // flipped back to English on the first sign-in of a new build; a phone that
+    // never chose takes the account's value instead.
+    after = after.copyWith(
+      lang: mine.lang != _settingsDefault.lang ? mine.lang : after.lang,
+      country: mine.country != _settingsDefault.country
+          ? mine.country
+          : after.country,
+      currency: mine.currency != _settingsDefault.currency
+          ? mine.currency
+          : after.currency,
+      theme: mine.theme != _settingsDefault.theme ? mine.theme : after.theme,
+      accent: mine.accent != _settingsDefault.accent
+          ? mine.accent
+          : after.accent,
+      monthStart: mine.monthStart != _settingsDefault.monthStart
+          ? mine.monthStart
+          : after.monthStart,
+    );
+    _profileName = after.name;
+    _profileNameEn = after.nameEn;
+    _profilePhone = after.phone;
+    // A key the account holds that this phone has no bytes for draws his
+    // initials, which is honest. An empty column never throws away the picture
+    // this phone holds.
+    final String avatar = after.avatar.trim();
+    if (avatar.isNotEmpty) _avatarKey = avatar;
+    data.settings = after.copyWith(avatar: _avatarKey);
+    _applyProfile();
+    // What this phone holds and the account does not goes up, so the next
+    // sign-in - on this phone or another - has it.
+    for (final MapEntry<String, String> e in kProfileColumnOf.entries) {
+      if (!_profileColumns.contains(e.value)) continue;
+      final Object? mineValue = _profileColumnValue(e.key);
+      final String text = mineValue == null ? '' : '$mineValue'.trim();
+      if (text.isEmpty) continue;
+      if (coerce.text(row[e.value]).trim() == text) continue;
+      // A setting counts as the phone's only when he chose it here; a default
+      // is what a phone that never chose holds, and the account's value is
+      // better than a default.
+      if (_settingsColumns.contains(e.key) &&
+          text == _settingDefaultOf(e.key)) {
+        continue;
+      }
+      settingsChanged.add(e.key);
+    }
+    await persist();
+    notifyListeners();
+  }
+
+  /// The columns that are settings rather than his own details.
+  static const Set<String> _settingsColumns = <String>{
+    'lang',
+    'country',
+    'cur',
+    'theme',
+    'accent',
+    'monthStart',
+  };
+
+  static final Settings _settingsDefault = Settings();
+
+  /// What a phone that never chose holds for one setting column.
+  String _settingDefaultOf(String key) {
+    switch (key) {
+      case 'lang':
+        return _settingsDefault.lang;
+      case 'country':
+        return _settingsDefault.country;
+      case 'cur':
+        return _settingsDefault.currency;
+      case 'theme':
+        return _settingsDefault.theme;
+      case 'accent':
+        return _settingsDefault.accent;
+      case 'monthStart':
+        return '${_settingsDefault.monthStart}';
+      default:
+        return '';
+    }
+  }
+
+  /// The value this phone would write into one profile column.
+  Object? _profileColumnValue(String key) {
+    switch (key) {
+      case 'name':
+        return _profileName;
+      case 'nameEn':
+        return _profileNameEn;
+      case 'phone':
+        return _profilePhone;
+      case 'avatar':
+        // The account's column is the path in Storage; the phone's own copy is
+        // the key, and it never leaves the device.
+        return data.settings.avatar;
+      case 'lang':
+        return data.settings.lang;
+      case 'country':
+        return data.settings.country;
+      case 'cur':
+        return data.settings.currency;
+      case 'theme':
+        return data.settings.theme;
+      case 'accent':
+        return data.settings.accent;
+      case 'monthStart':
+        return data.settings.monthStart;
+      default:
+        return null;
+    }
+  }
+
+  /// The columns to write for the settings he changed here, and only those.
+  Row _profilePatch() {
+    final Row row = <String, dynamic>{};
+    // Until the row has been read once nothing is written: a column this app
+    // guessed at is a refusal it cannot explain, and an empty value written
+    // over one it never saw is a field he lost.
+    if (_profileColumns.isEmpty) return row;
+    for (final String key in settingsChanged) {
+      final String column = kProfileColumnOf[key] ?? '';
+      if (column.isEmpty) continue;
+      // A column the row does not carry is not written.
+      if (!_profileColumns.contains(column)) continue;
+      final Object? mine = _profileColumnValue(key);
+      if ('${mine ?? ''}'.trim() ==
+          coerce.text(_profileLastRow[column]).trim()) {
+        continue;
+      }
+      row[column] = mine;
+      // The flag says the currency is his choice rather than the country's
+      // default, so it travels with the currency it belongs to.
+      if (key == 'cur') row['currency_chosen'] = true;
+    }
+    return row;
+  }
+
+  /// Sends the profile columns now rather than after the typing pause. The app
+  /// never calls it; a test does, so it does not wait a second to see what went
+  /// out.
+  Future<void> pushProfileNow() => _pushProfile();
+
+  /// Sends the profile columns he changed to the account's own row.
+  ///
+  /// A refusal is shown in the database's words and is not retried; anything
+  /// else stays changed and goes out with the next save, so a phone with no
+  /// signal loses nothing.
+  Future<void> _pushProfile() async {
+    if (!databaseMode || settingsChanged.isEmpty) return;
+    // A picture he picked that never reached the account is sent now, from the
+    // copy this phone holds: the bytes are the one thing a later save cannot
+    // reconstruct.
+    if (settingsChanged.contains('avatar') &&
+        data.settings.avatar.isEmpty &&
+        _avatarKey.isNotEmpty) {
+      try {
+        final Uint8List? bytes = await readPicture(_avatarKey);
+        if (bytes != null && bytes.isNotEmpty) {
+          data.settings = data.settings.copyWith(
+            avatar: await uploadAvatar(bytes),
+          );
+        }
+      } catch (_) {
+        // Still not sent: it stays changed and the next save tries again.
+      }
+    }
+    final Row patch = _profilePatch();
+    if (patch.isEmpty) return;
+    final Set<String> sending = <String>{
+      for (final String key in settingsChanged)
+        if (kProfileColumnOf.containsKey(key) &&
+            patch.containsKey(kProfileColumnOf[key]))
+          key,
+    };
+    try {
+      final Future<void> Function(Row)? stand = saveProfileOverride;
+      if (stand != null) {
+        await stand(patch);
+      } else {
+        await saveAccountProfile(patch);
+      }
+      settingsChanged.removeAll(sending);
+    } on RemoteRejected catch (e) {
+      lastSyncError = e.message;
+      settingsChanged.removeAll(sending);
+      notifyListeners();
+    } catch (_) {
+      // Offline: the columns stay changed, and the next save asks again.
+    }
+  }
+
   /// The avatar's key in the attachment store. Empty when he has not set one,
   /// in which case every circle draws his initials instead.
   String _avatarKey = '';
@@ -1799,9 +2003,15 @@ class MoneyStore extends ChangeNotifier {
 
   /// Points the avatar at a stored picture, or clears it with an empty key.
   /// Only the key is written, so the ledger never carries an image.
-  Future<void> setAvatar(String key) async {
-    if (_avatarKey == key) return;
+  Future<void> setAvatar(String key, {String remote = ''}) async {
+    final bool pathChanged = remote != data.settings.avatar;
+    if (_avatarKey == key && !pathChanged) return;
     _avatarKey = key;
+    if (pathChanged) data.settings = data.settings.copyWith(avatar: remote);
+    // Always a change to send, even when only the phone's copy moved: a picture
+    // whose upload failed has no path yet, and this is what makes the next save
+    // send it instead of leaving it on the device for good.
+    settingsChanged.add('avatar');
     await persist();
     notifyListeners();
   }
@@ -1987,6 +2197,10 @@ class MoneyStore extends ChangeNotifier {
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
+    // His names, his phone and his picture's key are on the account's own row,
+    // so they come back on any phone. Read after the rows, because the profile
+    // row is one of them.
+    await pullProfile();
     notifyListeners();
     if (report.error.isNotEmpty) lastSyncError = report.error;
     return true;
@@ -2092,7 +2306,11 @@ class MoneyStore extends ChangeNotifier {
     // typing stops. It used to return here, which is why an entry could sit on
     // the phone looking saved while the server had never heard of it.
     if (databaseMode) {
-      if (engine == null || usingDemoData) return;
+      if (usingDemoData) return;
+      // The profile is a row on the account like any other, and it is what the
+      // next device reads. It goes out on the same save, before the engine.
+      unawaited(_pushProfile());
+      if (engine == null) return;
       _pushTimer?.cancel();
       _pushTimer = Timer(const Duration(seconds: 1), () async {
         await _syncEngine();

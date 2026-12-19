@@ -7,49 +7,55 @@ import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/report_excel.dart';
 
 MoneyData _ledger() => MoneyData(
-      settings: Settings(lang: 'ar'),
-      accounts: <Account>[
-        Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 5000, currency: 'EGP'),
-        Account(
-          id: 'a2',
-          name: 'CIB Card',
-          kind: 'card',
-          opening: 0,
-          currency: 'EGP',
-          limit: 20000,
-        ),
-      ],
-      categories: <Category>[
-        Category(id: 'food', en: 'Food', ar: 'الأكل'),
-        Category(id: 'groc', en: 'Groceries', ar: 'بقالة', group: 'food'),
-      ],
-      budgets: <String, double>{'food': 1000},
-      goals: <Goal>[],
-      bills: <Bill>[
-        Bill(id: 'b1', name: 'الإيجار', amount: 4500, day: 1, categoryId: 'food'),
-      ],
-      entries: <Entry>[
-        Entry(
-          id: 'e1',
-          date: '2026-12-10',
-          amount: 200,
-          type: 'out',
-          categoryId: 'groc',
-          accountId: 'a1',
-          merchant: 'سوبر ماركت',
-          month: '2026-12',
-        ),
-        Entry(
-          id: 'e2',
-          date: '2026-12-11',
-          amount: 18000,
-          type: 'in',
-          categoryId: 'food',
-          accountId: 'a1',
-          month: '2026-12',
-        ),
-      ],
-    )..month = '2026-12';
+  settings: Settings(lang: 'ar'),
+  accounts: <Account>[
+    Account(
+      id: 'a1',
+      name: 'Cash',
+      kind: 'cash',
+      opening: 5000,
+      currency: 'EGP',
+    ),
+    Account(
+      id: 'a2',
+      name: 'CIB Card',
+      kind: 'card',
+      opening: 0,
+      currency: 'EGP',
+      limit: 20000,
+    ),
+  ],
+  categories: <Category>[
+    Category(id: 'food', en: 'Food', ar: 'الأكل'),
+    Category(id: 'groc', en: 'Groceries', ar: 'بقالة', group: 'food'),
+  ],
+  budgets: <String, double>{'food': 1000},
+  goals: <Goal>[],
+  bills: <Bill>[
+    Bill(id: 'b1', name: 'الإيجار', amount: 4500, day: 1, categoryId: 'food'),
+  ],
+  entries: <Entry>[
+    Entry(
+      id: 'e1',
+      date: '2026-12-10',
+      amount: 200,
+      type: 'out',
+      categoryId: 'groc',
+      accountId: 'a1',
+      merchant: 'سوبر ماركت',
+      month: '2026-12',
+    ),
+    Entry(
+      id: 'e2',
+      date: '2026-12-11',
+      amount: 18000,
+      type: 'in',
+      categoryId: 'food',
+      accountId: 'a1',
+      month: '2026-12',
+    ),
+  ],
+)..month = '2026-12';
 
 void main() {
   test('the workbook is a zip with the six sheets he approved', () {
@@ -65,7 +71,9 @@ void main() {
     }
 
     final String workbook = utf8.decode(
-      a.files.firstWhere((ArchiveFile f) => f.name == 'xl/workbook.xml').content,
+      a.files
+          .firstWhere((ArchiveFile f) => f.name == 'xl/workbook.xml')
+          .content,
     );
     for (final String sheet in <String>[
       'الحركات',
@@ -107,8 +115,11 @@ void main() {
       final String text = utf8.decode(f.content);
       expect(text.startsWith('<?xml'), isTrue, reason: f.name);
       // A bare ampersand is the classic reason Excel refuses a file.
-      expect(RegExp(r'&(?!amp;|lt;|gt;|quot;|apos;|#)').hasMatch(text), isFalse,
-          reason: f.name);
+      expect(
+        RegExp(r'&(?!amp;|lt;|gt;|quot;|apos;|#)').hasMatch(text),
+        isFalse,
+        reason: f.name,
+      );
     }
   });
 

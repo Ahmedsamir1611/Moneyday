@@ -12,7 +12,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/period.dart';
 
-MoneyData _ledger({String displayCurrency = 'EGP', String accountCurrency = 'EGP'}) {
+MoneyData _ledger({
+  String displayCurrency = 'EGP',
+  String accountCurrency = 'EGP',
+}) {
   return MoneyData(
     settings: Settings(lang: 'en', currency: displayCurrency, monthStart: 25),
     accounts: <Account>[
@@ -31,7 +34,8 @@ MoneyData _ledger({String displayCurrency = 'EGP', String accountCurrency = 'EGP
     entries: <Entry>[
       Entry(
         id: '1',
-        date: '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-01',
+        date:
+            '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-01',
         type: 'out',
         amount: 500,
         categoryId: 'food',
@@ -47,16 +51,30 @@ MoneyData _ledger({String displayCurrency = 'EGP', String accountCurrency = 'EGP
 void main() {
   test('an EGP account still counts while the display is set to USD', () {
     final MoneyData d = _ledger(displayCurrency: 'USD', accountCurrency: 'EGP');
-    expect(d.totalBalance, 11500, reason: 'the opening less the 500 spent: the money did not disappear');
-    expect(d.moneyCurrency, 'EGP', reason: 'and the figure says which money it is');
+    expect(
+      d.totalBalance,
+      11500,
+      reason: 'the opening less the 500 spent: the money did not disappear',
+    );
+    expect(
+      d.moneyCurrency,
+      'EGP',
+      reason: 'and the figure says which money it is',
+    );
   });
 
-  test('the period keeps its income and spending in the money it is held in', () {
-    final MoneyData d = _ledger(displayCurrency: 'USD', accountCurrency: 'EGP');
-    expect(d.monthEntries.length, 1);
-    expect(d.spent, 500);
-    expect(d.income, 0);
-  });
+  test(
+    'the period keeps its income and spending in the money it is held in',
+    () {
+      final MoneyData d = _ledger(
+        displayCurrency: 'USD',
+        accountCurrency: 'EGP',
+      );
+      expect(d.monthEntries.length, 1);
+      expect(d.spent, 500);
+      expect(d.income, 0);
+    },
+  );
 
   test('the where-it-went block has a row under a foreign display currency', () {
     final MoneyData d = _ledger(displayCurrency: 'USD', accountCurrency: 'EGP');
@@ -70,8 +88,20 @@ void main() {
     final MoneyData d = MoneyData(
       settings: Settings(lang: 'en', currency: 'EGP', monthStart: 25),
       accounts: <Account>[
-        Account(id: 'cib', name: 'CIB', kind: 'bank', currency: 'EGP', opening: 12000),
-        Account(id: 'wise', name: 'Wise', kind: 'bank', currency: 'USD', opening: 300),
+        Account(
+          id: 'cib',
+          name: 'CIB',
+          kind: 'bank',
+          currency: 'EGP',
+          opening: 12000,
+        ),
+        Account(
+          id: 'wise',
+          name: 'Wise',
+          kind: 'bank',
+          currency: 'USD',
+          opening: 300,
+        ),
       ],
       categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
       budgets: <String, double>{},
@@ -92,12 +122,22 @@ void main() {
     expect(d.totalBalance, 11500, reason: 'the opening less the 500 spent');
   });
 
-  test('the Accounts headline is the money that exists, named in its currency', () {
-    final MoneyData d = _ledger(displayCurrency: 'USD', accountCurrency: 'EGP');
-    final MapEntry<String, double> head = d.accountsHeadline;
-    expect(head.key, 'EGP', reason: 'not the display currency');
-    expect(head.value, 11500, reason: 'never a zero headline while money exists');
-  });
+  test(
+    'the Accounts headline is the money that exists, named in its currency',
+    () {
+      final MoneyData d = _ledger(
+        displayCurrency: 'USD',
+        accountCurrency: 'EGP',
+      );
+      final MapEntry<String, double> head = d.accountsHeadline;
+      expect(head.key, 'EGP', reason: 'not the display currency');
+      expect(
+        head.value,
+        11500,
+        reason: 'never a zero headline while money exists',
+      );
+    },
+  );
 
   test('one EGP account under a USD display reads 11,850 EGP, never 0 USD', () {
     // His exact case: one CIB account holding 11,850 EGP, nothing in USD, the
@@ -106,7 +146,13 @@ void main() {
     final MoneyData d = MoneyData(
       settings: Settings(lang: 'en', currency: 'USD', monthStart: 25),
       accounts: <Account>[
-        Account(id: 'cib', name: 'CIB', kind: 'bank', currency: 'EGP', opening: 11850),
+        Account(
+          id: 'cib',
+          name: 'CIB',
+          kind: 'bank',
+          currency: 'EGP',
+          opening: 11850,
+        ),
       ],
       categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
       budgets: <String, double>{},
@@ -118,7 +164,11 @@ void main() {
     final MapEntry<String, double> head = d.accountsHeadline;
     expect(head.key, 'EGP');
     expect(head.value, 11850);
-    expect(d.balanceByCurrency['USD'], isNull, reason: 'nothing is held in dollars');
+    expect(
+      d.balanceByCurrency['USD'],
+      isNull,
+      reason: 'nothing is held in dollars',
+    );
     expect(d.otherMoneyCurrencies, isEmpty, reason: 'one currency, one line');
   });
 
@@ -139,7 +189,10 @@ void main() {
       entries: d.entries,
       month: '2027-02',
     );
-    expect(other.month == current, isFalse,
-        reason: 'browsing February is not the current cycle');
+    expect(
+      other.month == current,
+      isFalse,
+      reason: 'browsing February is not the current cycle',
+    );
   });
 }

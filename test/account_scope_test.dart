@@ -5,6 +5,7 @@
 /// account signing in sets it aside - whole, readable, never deleted - and
 /// starts empty; the same account merges as before.
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/account_scope.dart';
 import 'package:moneyday/data/store.dart';
@@ -16,7 +17,18 @@ Map<String, dynamic> _doc() => <String, dynamic>{
     <dynamic>[1, 'CIB', 'bank', 5000],
   ],
   'entries': <dynamic>[
-    <dynamic>[1, 20261210, 0, 4650, 'groceries', '1', '', '', 'Carrefour', '12:10'],
+    <dynamic>[
+      1,
+      20261210,
+      0,
+      4650,
+      'groceries',
+      '1',
+      '',
+      '',
+      'Carrefour',
+      '12:10',
+    ],
     <dynamic>[2, 20261211, 0, 5000, 'coffee', '1', '', '', 'Costa', '09:30'],
   ],
   'categories': <dynamic>[
@@ -27,7 +39,11 @@ Map<String, dynamic> _doc() => <String, dynamic>{
   'bills': <dynamic>[],
 };
 
-Future<MoneyStore> _deviceWith(Map<String, dynamic> doc, {String? owner, String? lastEmail}) async {
+Future<MoneyStore> _deviceWith(
+  Map<String, dynamic> doc, {
+  String? owner,
+  String? lastEmail,
+}) async {
   final Map<String, Object> seed = <String, Object>{
     MoneyStore.kSettings: jsonEncode(doc['settings']),
     MoneyStore.kEntries: jsonEncode(doc['entries']),
@@ -102,7 +118,11 @@ void main() {
   group('a second account on a phone that already holds a ledger', () {
     test('it sees nothing of the first account', () async {
       final MoneyStore s = await _deviceWith(_doc(), owner: 'a@x.com');
-      expect(s.data.entries.length, 2, reason: 'the device starts with the first account');
+      expect(
+        s.data.entries.length,
+        2,
+        reason: 'the device starts with the first account',
+      );
 
       s.accountEmail = 'b@y.com';
       final String? err = await s.scopeDocumentToAccount();
@@ -117,35 +137,38 @@ void main() {
       );
     });
 
-    test('the first account document is kept whole and readable', () async {
-      final MoneyStore s = await _deviceWith(_doc(), owner: 'a@x.com');
-      s.accountEmail = 'b@y.com';
-      await s.scopeDocumentToAccount();
+    test(
+      'the first account document is cleared, and none of it is kept',
+      () async {
+        final MoneyStore s = await _deviceWith(_doc(), owner: 'a@x.com');
+        s.accountEmail = 'b@y.com';
+        await s.scopeDocumentToAccount();
 
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String stashKey = prefs
-          .getKeys()
-          .firstWhere((String k) => k.startsWith(kStashPrefix), orElse: () => '');
-      expect(stashKey, isNotEmpty, reason: 'the document was set aside, not deleted');
-      expect(stashKey, contains('a@x.com'));
-      final String held = prefs.getString(stashKey) ?? '';
-      expect(held, contains('Carrefour'), reason: 'his rows are in the copy');
-      expect(held, contains('Costa'));
-      expect(held, contains(MoneyStore.kEntries));
-      expect(
-        prefs.getString(MoneyStore.kEntries),
-        isNull,
-        reason: 'the live keys are clear, the copy is what holds the data',
-      );
-      expect(prefs.getString(kDocOwner), 'b@y.com');
-    });
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getString(MoneyStore.kEntries),
+          isNull,
+          reason: 'the other account\'s rows are not on this phone any more',
+        );
+        expect(s.data.entries, isEmpty);
+        expect(prefs.getString(kDocOwner), 'b@y.com');
+        expect(
+          prefs.getKeys().where((String k) => k.contains('a@x.com')),
+          isEmpty,
+          reason: 'no copy of it is left behind in any shape',
+        );
+      },
+    );
 
-    test('the upgrade path: no owner written, the last address decides', () async {
-      final MoneyStore s = await _deviceWith(_doc(), lastEmail: 'a@x.com');
-      s.accountEmail = 'b@y.com';
-      await s.scopeDocumentToAccount();
-      expect(s.data.entries, isEmpty);
-    });
+    test(
+      'the upgrade path: no owner written, the last address decides',
+      () async {
+        final MoneyStore s = await _deviceWith(_doc(), lastEmail: 'a@x.com');
+        s.accountEmail = 'b@y.com';
+        await s.scopeDocumentToAccount();
+        expect(s.data.entries, isEmpty);
+      },
+    );
 
     test('the same account signing back in still merges as before', () async {
       final MoneyStore s = await _deviceWith(_doc(), owner: 'a@x.com');
@@ -153,68 +176,67 @@ void main() {
       final String? err = await s.scopeDocumentToAccount();
       expect(err, isNull);
       expect(s.data.entries.length, 2, reason: 'its own document is untouched');
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getKeys().where((String k) => k.startsWith(kStashPrefix)),
-        isEmpty,
-        reason: 'nothing is set aside for its own account',
-      );
+      expect(s.data.entries, isNotEmpty);
     });
 
-    test('signing out marks the document with the account it came from', () async {
-      final MoneyStore s = await _deviceWith(_doc());
-      s.accountEmail = 'a@x.com';
-      await s.signOut();
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(kDocOwner), 'a@x.com');
-      expect(
-        prefs.getString(MoneyStore.kEntries),
-        isNotNull,
-        reason: 'signing out does not throw the ledger away',
-      );
-    });
+    test(
+      'signing out marks the document with the account it came from',
+      () async {
+        final MoneyStore s = await _deviceWith(_doc());
+        s.accountEmail = 'a@x.com';
+        await s.signOut();
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(kDocOwner), 'a@x.com');
+        expect(
+          prefs.getString(MoneyStore.kEntries),
+          isNotNull,
+          reason: 'signing out does not throw the ledger away',
+        );
+      },
+    );
   });
 
   group('the upgrade path that produced the defect on his phone', () {
-    test('an ownerless document is set aside, not given to the next account', () async {
-      // 1. A used the app and signed out on the OLD build: the email was
-      //    removed and the ledger stayed, with no owner recorded.
-      final MoneyStore s = await _deviceWith(_doc());
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(MoneyStore.kEmail), isNull);
-      expect(prefs.getString(kDocOwner), isNull);
-      expect(s.data.entries.length, 2, reason: 'the old build left the rows');
+    test(
+      'an ownerless document is set aside, not given to the next account',
+      () async {
+        // 1. A used the app and signed out on the OLD build: the email was
+        //    removed and the ledger stayed, with no owner recorded.
+        final MoneyStore s = await _deviceWith(_doc());
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(MoneyStore.kEmail), isNull);
+        expect(prefs.getString(kDocOwner), isNull);
+        expect(s.data.entries.length, 2, reason: 'the old build left the rows');
 
-      // 2. The device upgrades; nothing changes on disk.
-      // 3. B signs in.
-      s.accountEmail = 'b@y.com';
-      final String? err = await s.scopeDocumentToAccount();
+        // 2. The device upgrades; nothing changes on disk.
+        // 3. B signs in.
+        s.accountEmail = 'b@y.com';
+        final String? err = await s.scopeDocumentToAccount();
 
-      expect(err, isNull);
-      expect(s.data.entries, isEmpty, reason: "A's rows never render for B");
-      expect(
-        s.localPayloadForAccount()['entries'],
-        isEmpty,
-        reason: "and never sync into B",
-      );
-      final String stashKey = prefs
-          .getKeys()
-          .firstWhere((String k) => k.startsWith(kStashPrefix), orElse: () => '');
-      expect(stashKey, isNotEmpty, reason: 'held, not deleted');
-      expect(prefs.getString(stashKey), contains('Carrefour'));
-      expect(prefs.getString(kDocOwner), 'b@y.com');
-    });
+        expect(err, isNull);
+        expect(s.data.entries, isEmpty, reason: "A's rows never render for B");
+        expect(
+          s.localPayloadForAccount()['entries'],
+          isEmpty,
+          reason: "and never sync into B",
+        );
+        expect(prefs.getString(kDocOwner), 'b@y.com');
+      },
+    );
 
-    test('the device name and phone do not cross to the other account', () async {
-      final MoneyStore s = await _deviceWith(_doc());
-      await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
-      s.accountEmail = 'b@y.com';
-      await s.scopeDocumentToAccount();
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(MoneyStore.kProfile), isNull);
-      expect(s.data.settings.name, isEmpty);
-      expect(s.data.settings.phone, isEmpty);
-    });
+    test(
+      'the device name and phone do not cross to the other account',
+      () async {
+        final MoneyStore s = await _deviceWith(_doc());
+        await s.setProfile(name: 'Ahmed Samir', phone: '01000000000');
+        s.accountEmail = 'b@y.com';
+        await s.scopeDocumentToAccount();
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(MoneyStore.kProfile), isNull);
+        expect(s.data.settings.name, isEmpty);
+        expect(s.data.settings.phone, isEmpty);
+      },
+    );
   });
 
   test('a signed-in device with no owner keeps its ledger when the same address signs in', () async {
@@ -233,10 +255,9 @@ void main() {
     );
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(
-      prefs.getKeys().where((String k) => k.startsWith(kStashPrefix)),
-      isEmpty,
-      reason: 'nothing was stashed for his own account',
+      prefs.getString(kDocOwner),
+      'a@x.com',
+      reason: 'and it is owned now',
     );
-    expect(prefs.getString(kDocOwner), 'a@x.com', reason: 'and it is owned now');
   });
 }

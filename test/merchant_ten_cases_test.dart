@@ -14,9 +14,8 @@ void main() {
   // 1 and 2: the account phrase must not swallow the shop, in either language.
   test('1. حسابك المنتهي does not beat لدى طلبات', () {
     expect(
-      parse(
-        'بنك مصر: تم خصم مبلغ 250.00 ج.م من حسابك المنتهي 4417 لدى طلبات',
-      ).merchant,
+      parse('بنك مصر: تم خصم مبلغ 250.00 ج.م من حسابك المنتهي 4417 لدى طلبات')
+          .merchant,
       'طلبات',
     );
   });

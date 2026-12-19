@@ -13,7 +13,8 @@ void main() {
   });
 
   test('Arabic dates come out in Latin digits, words untouched', () async {
-    final MaterialLocalizations ar = await const LatinDigitsLocalizationsDelegate().load(const Locale('ar'));
+    final MaterialLocalizations ar =
+        await const LatinDigitsLocalizationsDelegate().load(const Locale('ar'));
     final String full = ar.formatFullDate(DateTime(2026, 12, 15));
     final String month = ar.formatMonthYear(DateTime(2026, 12, 15));
 
@@ -28,8 +29,12 @@ void main() {
   });
 
   test('English is unchanged by the wrapper', () async {
-    final MaterialLocalizations en = await const LatinDigitsLocalizationsDelegate().load(const Locale('en'));
-    expect(en.formatFullDate(DateTime(2026, 12, 15)), contains('December 15, 2026'));
+    final MaterialLocalizations en =
+        await const LatinDigitsLocalizationsDelegate().load(const Locale('en'));
+    expect(
+      en.formatFullDate(DateTime(2026, 12, 15)),
+      contains('December 15, 2026'),
+    );
     expect(en.firstDayOfWeekIndex, 0);
     expect(en.okButtonLabel, 'OK');
   });

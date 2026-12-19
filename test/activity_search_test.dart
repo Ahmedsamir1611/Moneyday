@@ -11,33 +11,35 @@ import 'package:moneyday/data/entry_search.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/i18n/strings.dart';
 
-MoneyData data({List<Account>? accounts, List<Category>? categories}) =>
-    MoneyData(
-      settings: Settings(),
-      entries: <Entry>[],
-      accounts:
-          accounts ??
-          <Account>[
-            Account(id: 'a1', name: 'CIB', opening: 0),
-            Account(id: 'card1', name: 'Credit card', kind: 'card', limit: 5000),
-          ],
-      categories:
-          categories ??
-          <Category>[
-            Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
-            Category(id: 'food', en: 'Food', ar: 'الأكل'),
-            Category(
-              id: 'taxi',
-              en: 'Taxi and ride-hailing',
-              ar: 'تاكسي وأوبر',
-              group: 'transport',
-            ),
-            Category(id: 'transport', en: 'Transport', ar: 'المواصلات'),
-          ],
-      budgets: <String, double>{},
-      goals: <Goal>[],
-      bills: <Bill>[],
-    );
+MoneyData data({
+  List<Account>? accounts,
+  List<Category>? categories,
+}) => MoneyData(
+  settings: Settings(),
+  entries: <Entry>[],
+  accounts:
+      accounts ??
+      <Account>[
+        Account(id: 'a1', name: 'CIB', opening: 0),
+        Account(id: 'card1', name: 'Credit card', kind: 'card', limit: 5000),
+      ],
+  categories:
+      categories ??
+      <Category>[
+        Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
+        Category(id: 'food', en: 'Food', ar: 'الأكل'),
+        Category(
+          id: 'taxi',
+          en: 'Taxi and ride-hailing',
+          ar: 'تاكسي وأوبر',
+          group: 'transport',
+        ),
+        Category(id: 'transport', en: 'Transport', ar: 'المواصلات'),
+      ],
+  budgets: <String, double>{},
+  goals: <Goal>[],
+  bills: <Bill>[],
+);
 
 Entry entry({
   String type = 'out',
@@ -60,9 +62,11 @@ Entry entry({
 );
 
 bool finds(MoneyData d, Entry e, String query, {String account = ''}) =>
-    entrySearchText(d, e, accountName: account).contains(
-      query.trim().toLowerCase(),
-    );
+    entrySearchText(
+      d,
+      e,
+      accountName: account,
+    ).contains(query.trim().toLowerCase());
 
 void main() {
   test('a row titled Transfer is found by "transfer"', () {
@@ -83,7 +87,11 @@ void main() {
     final Entry e = entry(type: 'xfer', toAccountId: 'card1');
     final String title = entryRowTitle(d, e, const MoneyStrings('en'));
     expect(title.toLowerCase(), contains('repayment'));
-    expect(finds(d, e, title), isTrue, reason: 'the printed title is searchable');
+    expect(
+      finds(d, e, title),
+      isTrue,
+      reason: 'the printed title is searchable',
+    );
   });
 
   test('the printed category name is searchable in both languages', () {

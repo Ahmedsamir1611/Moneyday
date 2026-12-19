@@ -117,7 +117,11 @@ void main() {
       SemanticsAction.tap,
     );
     await tester.pump(const Duration(milliseconds: 400));
-    expect(store.uiLang, 'ar', reason: 'a screen reader can change the language');
+    expect(
+      store.uiLang,
+      'ar',
+      reason: 'a screen reader can change the language',
+    );
     handle.dispose();
   });
 }

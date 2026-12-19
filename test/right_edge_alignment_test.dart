@@ -72,7 +72,11 @@ Future<MoneyStore> _store(MoneyData data) async {
 
 /// A tall viewport so the whole page is laid out in one pass. Only the width
 /// matters here, and it is the one his phone reports.
-Future<void> _pumpAt(WidgetTester tester, MoneyStore store, double width) async {
+Future<void> _pumpAt(
+  WidgetTester tester,
+  MoneyStore store,
+  double width,
+) async {
   tester.view.physicalSize = Size(width, 2600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -119,9 +123,7 @@ void main() {
         closeTo(edge, _tolerance),
         reason: 'the where-it-went track stops short of the card edge',
       );
-      final Rect whereRow = tester.getRect(
-        find.byType(CategoryShareRow).first,
-      );
+      final Rect whereRow = tester.getRect(find.byType(CategoryShareRow).first);
       expect(
         whereTrack.right,
         closeTo(whereRow.right, _tolerance),

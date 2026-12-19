@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -36,9 +37,9 @@ Future<void> _loadFonts() async {
     _iconsLoaded = true;
     final FontLoader loader = FontLoader('MaterialIcons')
       ..addFont(
-        File(icons).readAsBytes().then(
-          (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
-        ),
+        File(icons)
+            .readAsBytes()
+            .then((List<int> b) => ByteData.view(Uint8List.fromList(b).buffer)),
       );
     await loader.load();
   }
@@ -62,7 +63,12 @@ Future<MoneyStore> _store() async {
     categories: <Category>[
       Category(id: 'food', en: 'Food', ar: 'الأكل'),
       Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
-      Category(id: 'restaurants', en: 'Restaurants', ar: 'مطاعم', group: 'food'),
+      Category(
+        id: 'restaurants',
+        en: 'Restaurants',
+        ar: 'مطاعم',
+        group: 'food',
+      ),
       Category(id: 'home', en: 'Home', ar: 'البيت'),
       Category(id: 'rent', en: 'Rent', ar: 'إيجار', group: 'home'),
     ],
@@ -78,53 +84,58 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
 
-  testWidgets('the picker shows the group as a card with its children under it', (
-    WidgetTester tester,
-  ) async {
-    final MoneyStore store = await _store();
-    tester.view.physicalSize = const Size(390, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MoneyScope(
-          palette: Palette.dark,
-          strings: MoneyStrings('ar'),
-          rtl: true,
-          store: store,
-          child: Builder(
-            builder: (BuildContext c) => TextButton(
-              onPressed: () => showEntryPage(c, store: store),
-              child: const Text('open'),
+  testWidgets(
+    'the picker shows the group as a card with its children under it',
+    (WidgetTester tester) async {
+      final MoneyStore store = await _store();
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MoneyScope(
+            palette: Palette.dark,
+            strings: MoneyStrings('ar'),
+            rtl: true,
+            store: store,
+            child: Builder(
+              builder: (BuildContext c) => TextButton(
+                onPressed: () => showEntryPage(c, store: store),
+                child: const Text('open'),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    for (int i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    // The category field, then the group inside the picker.
-    final Finder field = find.text('اختار تصنيف').first;
-    expect(field, findsOneWidget, reason: 'the category field is on the sheet');
-    await tester.tap(field);
-    for (int i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    final Finder group = find.text('البيت');
-    expect(group, findsWidgets, reason: 'the group is a row in the picker');
-    await tester.tap(group.last);
-    for (int i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    // The capture is only comparable where the SDK's icon font was found: on
-    // another machine the icons are boxes and the comparison would fail for a
-    // reason that has nothing to do with the screen.
-    if (!_iconsLoaded) return;
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/category_picker_ar.png'),
-    );
-  });
+      );
+      await tester.tap(find.text('open'));
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // The category field, then the group inside the picker.
+      final Finder field = find.text('اختار تصنيف').first;
+      expect(
+        field,
+        findsOneWidget,
+        reason: 'the category field is on the sheet',
+      );
+      await tester.tap(field);
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final Finder group = find.text('البيت');
+      expect(group, findsWidgets, reason: 'the group is a row in the picker');
+      await tester.tap(group.last);
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // The capture is only comparable where the SDK's icon font was found: on
+      // another machine the icons are boxes and the comparison would fail for a
+      // reason that has nothing to do with the screen.
+      if (!_iconsLoaded) return;
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/category_picker_ar.png'),
+      );
+    },
+  );
 }

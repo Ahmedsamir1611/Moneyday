@@ -30,6 +30,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
     private var pendingImage: MethodChannel.Result? = null
+    private var pendingImageScope = "local"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -98,14 +99,17 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, filesChannel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickText" -> pickText(result)
-                "pickImage" -> pickImage(result)
+                "pickImage" -> {
+                    pendingImageScope = safeScope(call.argument<String>("scope"))
+                    pickImage(result)
+                }
                 "readAttachment" -> {
                     val key = call.argument<String>("key") ?: ""
-                    result.success(readAttachment(key))
+                    result.success(readAttachment(key, safeScope(call.argument<String>("scope"))))
                 }
                 "deleteAttachment" -> {
                     val key = call.argument<String>("key") ?: ""
-                    result.success(deleteAttachment(key))
+                    result.success(deleteAttachment(key, safeScope(call.argument<String>("scope"))))
                 }
                 else -> result.notImplemented()
             }
@@ -179,13 +183,29 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    /// The picture store: one JPEG per key, in the app's own folder. The
-    /// document only ever holds the key, so a picture never lands in the
-    /// ledger.
-    private fun attachmentsDir(): java.io.File {
-        val dir = java.io.File(filesDir, "attachments")
+    /// The picture store: one JPEG per key, in the app's own folder, and inside
+    /// it one folder per account. The document only ever holds the key, so a
+    /// picture never lands in the ledger - and the key only reaches a screen
+    /// from the account that owns it, so the folder is what makes the picture
+    /// invisible to the next account on the phone.
+    private fun attachmentsRoot(): java.io.File = java.io.File(filesDir, "attachments")
+
+    private fun attachmentsDir(scope: String): java.io.File {
+        val dir = java.io.File(attachmentsRoot(), scope)
         if (!dir.exists()) dir.mkdirs()
         return dir
+    }
+
+    /// One account's folder name. Letters, digits, dashes and underscores only,
+    /// so a scope that arrives from Dart can never name a path outside the
+    /// store; anything else reads the phone's own folder, which is where a
+    /// guest and every picture taken before the store was split lives.
+    private fun safeScope(scope: String?): String {
+        if (scope == null || scope.isEmpty() || scope.length > 40) return "local"
+        for (c in scope) {
+            if (!(c.isLetterOrDigit() || c == '-' || c == '_')) return "local"
+        }
+        return scope
     }
 
     /// A key is generated here and is only ever made of hex digits, so a key
@@ -198,20 +218,45 @@ class MainActivity : FlutterFragmentActivity() {
         return key
     }
 
-    private fun readAttachment(key: String): Any? {
+    private fun readAttachment(key: String, scope: String): Any? {
         val k = safeKey(key) ?: return null
         return try {
-            val f = java.io.File(attachmentsDir(), "$k.jpg")
-            if (!f.exists()) null else f.readBytes()
+            val own = java.io.File(attachmentsDir(scope), "$k.jpg")
+            if (own.exists()) return own.readBytes()
+            // A picture taken before the store was split by account, or one
+            // added before this phone signed in. It is copied into this
+            // account's folder and read from there, so a picture he already
+            // has never disappears on him.
+            for (f in listOf(
+                java.io.File(attachmentsRoot(), "$k.jpg"),
+                java.io.File(attachmentsDir("local"), "$k.jpg"),
+            )) {
+                if (f.exists() && f.canonicalPath != own.canonicalPath) {
+                    val bytes = f.readBytes()
+                    own.writeBytes(bytes)
+                    return bytes
+                }
+            }
+            null
         } catch (e: Throwable) {
             null
         }
     }
 
-    private fun deleteAttachment(key: String): Boolean {
+    /// Removes the picture from this account's folder and from the older
+    /// folders it may have been copied out of, so a removal he asked for is
+    /// never undone by a stale copy.
+    private fun deleteAttachment(key: String, scope: String): Boolean {
         val k = safeKey(key) ?: return false
         return try {
-            java.io.File(attachmentsDir(), "$k.jpg").delete()
+            var gone = java.io.File(attachmentsDir(scope), "$k.jpg").delete()
+            for (f in listOf(
+                java.io.File(attachmentsRoot(), "$k.jpg"),
+                java.io.File(attachmentsDir("local"), "$k.jpg"),
+            )) {
+                if (f.exists()) gone = f.delete() || gone
+            }
+            gone
         } catch (e: Throwable) {
             false
         }
@@ -285,7 +330,7 @@ class MainActivity : FlutterFragmentActivity() {
                 bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, out)
                 val jpeg = out.toByteArray()
                 val key = "p" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
-                java.io.File(attachmentsDir(), "$key.jpg").writeBytes(jpeg)
+                java.io.File(attachmentsDir(pendingImageScope), "$key.jpg").writeBytes(jpeg)
                 pending.success(mapOf("key" to key, "w" to bmp.width, "h" to bmp.height, "bytes" to jpeg.size))
             } catch (e: Throwable) {
                 pending.success(mapOf("error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))

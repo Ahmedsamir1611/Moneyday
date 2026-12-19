@@ -101,7 +101,10 @@ void main() {
     final Bill internet = after.bills.firstWhere((Bill b) => b.id == 'b1');
     expect(internet.paidMonths, <String>['2026-11', '2026-12']);
     expect(internet.amount, 450);
-    expect(after.bills.firstWhere((Bill b) => b.id == 'b2').paidMonths, isEmpty);
+    expect(
+      after.bills.firstWhere((Bill b) => b.id == 'b2').paidMonths,
+      isEmpty,
+    );
   });
 
   test('the projection agrees with the document on the figures', () {
@@ -153,7 +156,10 @@ void main() {
       month: '2026-12',
     );
     expect(projected.entries.length, 3);
-    expect(projected.bills.firstWhere((Bill b) => b.id == 'b1').paidMonths.length, 2);
+    expect(
+      projected.bills.firstWhere((Bill b) => b.id == 'b1').paidMonths.length,
+      2,
+    );
   });
 
   test('a cache written under another schema is discarded', () async {

@@ -45,22 +45,22 @@ class Entry {
     String? merchant,
     String? pic,
   }) => Entry(
-        id: id,
-        date: date,
-        amount: amount,
-        type: type,
-        categoryId: categoryId ?? this.categoryId,
-        accountId: accountId ?? this.accountId,
-        toAccountId: toAccountId,
-        merchant: merchant ?? this.merchant,
-        description: description,
-        month: month,
-        time: time,
-        tags: tags,
-        billId: billId,
-        source: source,
-        pic: pic ?? this.pic,
-      );
+    id: id,
+    date: date,
+    amount: amount,
+    type: type,
+    categoryId: categoryId ?? this.categoryId,
+    accountId: accountId ?? this.accountId,
+    toAccountId: toAccountId,
+    merchant: merchant ?? this.merchant,
+    description: description,
+    month: month,
+    time: time,
+    tags: tags,
+    billId: billId,
+    source: source,
+    pic: pic ?? this.pic,
+  );
 
   /// The row's id. A uuid for a row this app made; a number as text for a row
   /// the web app made before ids were uuids. Both are strings so nothing has to

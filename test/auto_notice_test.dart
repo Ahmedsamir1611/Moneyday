@@ -16,7 +16,12 @@ Future<MoneyStore> _storeWithCib() async {
   SharedPreferences.setMockInitialValues(<String, Object>{
     MoneyStore.kSession: 'account',
     MoneyStore.kAccounts: jsonEncode(<Map<String, dynamic>>[
-      <String, dynamic>{'id': 'acc-cib', 'name': 'CIB', 'currency': 'EGP', 'kind': 'bank'},
+      <String, dynamic>{
+        'id': 'acc-cib',
+        'name': 'CIB',
+        'currency': 'EGP',
+        'kind': 'bank',
+      },
     ]),
   });
   final MoneyStore store = MoneyStore();
@@ -51,29 +56,57 @@ void main() {
   });
 
   test('one recording names the merchant, the money and the account', () {
-    AutoNotice.queue(const Wrote(merchant: 'CARREFOUR', amount: 486.5, currency: 'EGP', account: 'CIB'), ar: false);
+    AutoNotice.queue(
+      const Wrote(
+        merchant: 'CARREFOUR',
+        amount: 486.5,
+        currency: 'EGP',
+        account: 'CIB',
+      ),
+      ar: false,
+    );
     AutoNotice.flush();
     expect(said.single, 'Recorded: CARREFOUR|486.50 EGP into CIB');
   });
 
-  test('several recordings are one notice, and the count follows Arabic counting', () {
-    for (int i = 0; i < 3; i++) {
-      AutoNotice.queue(Wrote(merchant: 'SHOP $i', amount: 10 + i.toDouble(), currency: 'EGP', account: 'CIB'), ar: true);
-    }
-    expect(said, isEmpty, reason: 'nothing is said until the batch is whole');
-    AutoNotice.flush();
-    expect(said.single.split('|').first, 'اتسجلت 3 حركات');
-    expect(said.single.split('|').last, 'SHOP 0 10 · SHOP 1 11 · SHOP 2 12');
+  test(
+    'several recordings are one notice, and the count follows Arabic counting',
+    () {
+      for (int i = 0; i < 3; i++) {
+        AutoNotice.queue(
+          Wrote(
+            merchant: 'SHOP $i',
+            amount: 10 + i.toDouble(),
+            currency: 'EGP',
+            account: 'CIB',
+          ),
+          ar: true,
+        );
+      }
+      expect(said, isEmpty, reason: 'nothing is said until the batch is whole');
+      AutoNotice.flush();
+      expect(said.single.split('|').first, 'اتسجلت 3 حركات');
+      expect(said.single.split('|').last, 'SHOP 0 10 · SHOP 1 11 · SHOP 2 12');
 
-    AutoNotice.queue(const Wrote(merchant: 'A', amount: 1, currency: 'EGP', account: 'CIB'), ar: true);
-    AutoNotice.queue(const Wrote(merchant: 'B', amount: 2, currency: 'EGP', account: 'CIB'), ar: true);
-    AutoNotice.flush();
-    expect(said.last.split('|').first, 'اتسجلت حركتين');
-  });
+      AutoNotice.queue(
+        const Wrote(merchant: 'A', amount: 1, currency: 'EGP', account: 'CIB'),
+        ar: true,
+      );
+      AutoNotice.queue(
+        const Wrote(merchant: 'B', amount: 2, currency: 'EGP', account: 'CIB'),
+        ar: true,
+      );
+      AutoNotice.flush();
+      expect(said.last.split('|').first, 'اتسجلت حركتين');
+    },
+  );
 
   test('a long batch says the first three and counts the rest', () {
     for (int i = 0; i < 12; i++) {
-      AutoNotice.queue(Wrote(merchant: 'S$i', amount: 5, currency: 'EGP', account: 'CIB'), ar: false);
+      AutoNotice.queue(
+        Wrote(merchant: 'S$i', amount: 5, currency: 'EGP', account: 'CIB'),
+        ar: false,
+      );
     }
     AutoNotice.flush();
     expect(said.single, contains('12 movements recorded'));
@@ -106,7 +139,8 @@ void main() {
       for (int i = 0; i < 5; i++)
         SmsMessage(
           address: 'CIB',
-          body: 'CIB: Purchase of EGP ${100 + i}.00 at SHOP$i on card ending 4821. Available balance EGP 9,000.00',
+          body:
+              'CIB: Purchase of EGP ${100 + i}.00 at SHOP$i on card ending 4821. Available balance EGP 9,000.00',
           date: now.subtract(Duration(days: 2, minutes: i)),
           isOtpOnly: false,
         ),

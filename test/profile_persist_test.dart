@@ -101,6 +101,9 @@ void main() {
       },
       settingsChanged: <String>{'lang'},
     );
-    expect((merged['settings'] as Map<String, dynamic>).containsKey('name'), isFalse);
+    expect(
+      (merged['settings'] as Map<String, dynamic>).containsKey('name'),
+      isFalse,
+    );
   });
 }

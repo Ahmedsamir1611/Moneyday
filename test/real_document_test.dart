@@ -15,7 +15,8 @@ import 'package:moneyday/data/store.dart';
 import 'package:moneyday/data/sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String _defaultDoc = '/downloads/moneyday-account-document-20261217-1425-bc3a0e17.json';
+const String _defaultDoc =
+    '/downloads/moneyday-account-document-20261217-1425-bc3a0e17.json';
 
 Map<String, dynamic> loadRaw(String path) {
   final dynamic j = jsonDecode(File(path).readAsStringSync());
@@ -64,13 +65,21 @@ void main() {
       if (sent[key] != raw[key]) diffs.add(key);
     }
     final Map<String, dynamic> cats = decodePayload(raw);
-    final int catRows = (cats['categories'] as List<dynamic>? ?? <dynamic>[]).length;
-    final int entryRows = (cats['entries'] as List<dynamic>? ?? <dynamic>[]).length;
-    final int goalRows = (cats['goals'] as List<dynamic>? ?? <dynamic>[]).length;
+    final int catRows =
+        (cats['categories'] as List<dynamic>? ?? <dynamic>[]).length;
+    final int entryRows =
+        (cats['entries'] as List<dynamic>? ?? <dynamic>[]).length;
+    final int goalRows =
+        (cats['goals'] as List<dynamic>? ?? <dynamic>[]).length;
     print('DOC $path');
     print('ROWS categories=$catRows entries=$entryRows goals=$goalRows');
     print('DIFFS ${diffs.isEmpty ? 'none' : diffs.join(', ')}');
-    expect(diffs, isEmpty, reason: 'a save that changes nothing must not change anything: ${diffs.join(', ')}');
+    expect(
+      diffs,
+      isEmpty,
+      reason:
+          'a save that changes nothing must not change anything: ${diffs.join(', ')}',
+    );
   });
 
   test('changing one category cell moves exactly that cell', () async {
@@ -96,8 +105,10 @@ void main() {
       for (final String k in raw.keys)
         if (k != _serverKey('entries') && sent[k] != raw[k]) k,
     ];
-    final List<dynamic> before = jsonDecode(raw[_serverKey('entries')] as String) as List<dynamic>;
-    final List<dynamic> after = jsonDecode(sent[_serverKey('entries')] as String) as List<dynamic>;
+    final List<dynamic> before =
+        jsonDecode(raw[_serverKey('entries')] as String) as List<dynamic>;
+    final List<dynamic> after =
+        jsonDecode(sent[_serverKey('entries')] as String) as List<dynamic>;
     int differingRows = 0;
     int differingCells = 0;
     for (int i = 0; i < before.length; i++) {
@@ -116,14 +127,26 @@ void main() {
         differingCells++;
       }
     }
-    print('ENTRIES rows before=${before.length} after=${after.length} differingRows=$differingRows differingCells=$differingCells');
+    print(
+      'ENTRIES rows before=${before.length} after=${after.length} differingRows=$differingRows differingCells=$differingCells',
+    );
     String idOf(dynamic r) => '${r is List ? r[0] : (r as Map)['id']}';
-    final Set<String> beforeIds = <String>{for (final dynamic r in before) idOf(r)};
-    final Set<String> afterIds = <String>{for (final dynamic r in after) idOf(r)};
+    final Set<String> beforeIds = <String>{
+      for (final dynamic r in before) idOf(r),
+    };
+    final Set<String> afterIds = <String>{
+      for (final dynamic r in after) idOf(r),
+    };
     print('LOST IDS ${beforeIds.difference(afterIds).take(15).toList()}');
     print('ADDED IDS ${afterIds.difference(beforeIds).take(15).toList()}');
-    print('OTHER KEYS CHANGED ${otherKeys.isEmpty ? 'none' : otherKeys.join(', ')}');
-    expect(otherKeys, isEmpty, reason: 'a categorising save must not touch another key');
+    print(
+      'OTHER KEYS CHANGED ${otherKeys.isEmpty ? 'none' : otherKeys.join(', ')}',
+    );
+    expect(
+      otherKeys,
+      isEmpty,
+      reason: 'a categorising save must not touch another key',
+    );
     expect(differingRows, 1, reason: 'exactly the one row he changed');
     expect(differingCells, 1, reason: 'exactly the one cell: the category');
     expect(after.length, before.length, reason: 'no row added or lost');

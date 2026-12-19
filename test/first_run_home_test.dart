@@ -68,9 +68,7 @@ void main() {
   testWidgets('an account with no accounts is offered the first one', (
     WidgetTester tester,
   ) async {
-    final MoneyStore store = await _store(
-      _data(accounts: <Account>[]),
-    );
+    final MoneyStore store = await _store(_data(accounts: <Account>[]));
     await _pump(tester, store);
     expect(find.text('No accounts yet'), findsOneWidget);
     expect(
@@ -83,9 +81,7 @@ void main() {
   testWidgets('tapping the button opens the new-account form', (
     WidgetTester tester,
   ) async {
-    final MoneyStore store = await _store(
-      _data(accounts: <Account>[]),
-    );
+    final MoneyStore store = await _store(_data(accounts: <Account>[]));
     await _pump(tester, store);
     await tester.tap(find.text('Add account'));
     await tester.pump(const Duration(milliseconds: 500));
@@ -97,9 +93,7 @@ void main() {
   testWidgets('the card goes the moment an account exists', (
     WidgetTester tester,
   ) async {
-    final MoneyStore store = await _store(
-      _data(accounts: <Account>[]),
-    );
+    final MoneyStore store = await _store(_data(accounts: <Account>[]));
     await _pump(tester, store);
     expect(find.text('No accounts yet'), findsOneWidget);
 
@@ -117,16 +111,16 @@ void main() {
     WidgetTester tester,
   ) async {
     final MoneyStore store = await _store(
-      _data(accounts: <Account>[Account(id: 'a1', name: 'CIB', kind: 'bank')]),
+      _data(
+        accounts: <Account>[Account(id: 'a1', name: 'CIB', kind: 'bank')],
+      ),
     );
     await _pump(tester, store);
     expect(find.text('No accounts yet'), findsNothing);
   });
 
   testWidgets('the Arabic card is Arabic', (WidgetTester tester) async {
-    final MoneyStore store = await _store(
-      _data(accounts: <Account>[]),
-    );
+    final MoneyStore store = await _store(_data(accounts: <Account>[]));
     await _pump(tester, store, lang: 'ar');
     expect(find.text('لسه مفيش حسابات'), findsOneWidget);
     expect(find.text('أضف حساب'), findsOneWidget);
@@ -136,9 +130,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final SemanticsHandle handle = tester.ensureSemantics();
-    final MoneyStore store = await _store(
-      _data(accounts: <Account>[]),
-    );
+    final MoneyStore store = await _store(_data(accounts: <Account>[]));
     await _pump(tester, store);
 
     // The card is its own node, and the button is a button with a name.
@@ -160,9 +152,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final SemanticsHandle handle = tester.ensureSemantics();
-    final MoneyStore store = await _store(
-      _data(accounts: <Account>[]),
-    );
+    final MoneyStore store = await _store(_data(accounts: <Account>[]));
     await _pump(tester, store, lang: 'ar');
     expect(find.bySemanticsLabel('لسه مفيش حسابات'), findsOneWidget);
     expect(find.bySemanticsLabel('أضف حساب'), findsOneWidget);

@@ -26,7 +26,11 @@ Map<String, dynamic> entry(int id) => <String, dynamic>{
 Map<String, dynamic> hisAccount() => <String, dynamic>{
   'accounts': <dynamic>[for (int i = 1; i <= 7; i++) account(i)],
   'entries': <dynamic>[for (int i = 1; i <= 71; i++) entry(i)],
-  'settings': <String, dynamic>{'monthStart': 25, 'theme': 'dark', 'cur': 'EGP'},
+  'settings': <String, dynamic>{
+    'monthStart': 25,
+    'theme': 'dark',
+    'cur': 'EGP',
+  },
   'categories': <dynamic>[
     <String, dynamic>{'id': 'food', 'en': 'Food', 'ar': 'أكل'},
   ],
@@ -50,7 +54,11 @@ void main() {
     // The payload 0.1.27 actually sent: the device copy on its own, because the
     // read had come back empty. This is the write the guard has to stop.
     final String? refused = shrinkRefusal(thePhoneCopy(), remote);
-    expect(refused, isNotNull, reason: '0.1.27 wrote this payload and destroyed six accounts and sixty-one entries');
+    expect(
+      refused,
+      isNotNull,
+      reason: '0.1.27 wrote this payload and destroyed six accounts and sixty-one entries',
+    );
     expect(refused, contains('account'));
   });
 
@@ -63,49 +71,76 @@ void main() {
     expect(refused, contains('entr'));
   });
 
-
-
-  test('an account he deleted on this device is allowed to leave the account', () {
-    final Map<String, dynamic> remote = hisAccount();
-    // What his own delete sends: the account copy without a1, and the removal
-    // recorded here.
-    final Map<String, dynamic> afterDelete = <String, dynamic>{
-      'accounts': <dynamic>[for (int i = 2; i <= 7; i++) account(i)],
-      'entries': <dynamic>[for (int i = 1; i <= 71; i++) entry(i)],
-      'settings': <String, dynamic>{'monthStart': 25, 'theme': 'dark', 'cur': 'EGP'},
-      'categories': <dynamic>[],
-    };
-    expect(
-      shrinkRefusal(afterDelete, remote),
-      isNotNull,
-      reason: 'without the record of his action this is exactly the destructive shape',
-    );
-    final Map<String, Set<String>> his = <String, Set<String>>{
-      'accounts': <String>{'1'},
-    };
-    expect(shrinkRefusal(afterDelete, remote, removed: his), isNull);
-    final Map<String, dynamic> sent = applyRemovals(mergePayload(afterDelete, remote), his);
-    expect((sent['accounts'] as List<dynamic>).length, 6, reason: 'six remain, and a1 is gone as he asked');
-  });
+  test(
+    'an account he deleted on this device is allowed to leave the account',
+    () {
+      final Map<String, dynamic> remote = hisAccount();
+      // What his own delete sends: the account copy without a1, and the removal
+      // recorded here.
+      final Map<String, dynamic> afterDelete = <String, dynamic>{
+        'accounts': <dynamic>[for (int i = 2; i <= 7; i++) account(i)],
+        'entries': <dynamic>[for (int i = 1; i <= 71; i++) entry(i)],
+        'settings': <String, dynamic>{
+          'monthStart': 25,
+          'theme': 'dark',
+          'cur': 'EGP',
+        },
+        'categories': <dynamic>[],
+      };
+      expect(
+        shrinkRefusal(afterDelete, remote),
+        isNotNull,
+        reason: 'without the record of his action this is exactly the destructive shape',
+      );
+      final Map<String, Set<String>> his = <String, Set<String>>{
+        'accounts': <String>{'1'},
+      };
+      expect(shrinkRefusal(afterDelete, remote, removed: his), isNull);
+      final Map<String, dynamic> sent = applyRemovals(
+        mergePayload(afterDelete, remote),
+        his,
+      );
+      expect(
+        (sent['accounts'] as List<dynamic>).length,
+        6,
+        reason: 'six remain, and a1 is gone as he asked',
+      );
+    },
+  );
 
   test('entries he deleted from Activity go through, and only those', () {
     final Map<String, dynamic> remote = hisAccount();
     final Map<String, dynamic> afterDelete = <String, dynamic>{
       'accounts': <dynamic>[for (int i = 1; i <= 7; i++) account(i)],
-      'entries': <dynamic>[for (int i = 1; i <= 71; i++) if (i != 3) entry(i)],
-      'settings': <String, dynamic>{'monthStart': 25, 'theme': 'dark', 'cur': 'EGP'},
+      'entries': <dynamic>[
+        for (int i = 1; i <= 71; i++)
+          if (i != 3) entry(i),
+      ],
+      'settings': <String, dynamic>{
+        'monthStart': 25,
+        'theme': 'dark',
+        'cur': 'EGP',
+      },
       'categories': <dynamic>[],
     };
     final Map<String, Set<String>> his = <String, Set<String>>{
       'entries': <String>{'3'},
     };
     expect(shrinkRefusal(afterDelete, remote, removed: his), isNull);
-    final Map<String, dynamic> sent = applyRemovals(mergePayload(afterDelete, remote), his);
+    final Map<String, dynamic> sent = applyRemovals(
+      mergePayload(afterDelete, remote),
+      his,
+    );
     final Set<String> ids = <String>{
-      for (final dynamic row in (sent['entries'] as List<dynamic>)) '${(row as Map<String, dynamic>)['id']}',
+      for (final dynamic row in (sent['entries'] as List<dynamic>))
+        '${(row as Map<String, dynamic>)['id']}',
     };
     expect(ids.contains('3'), isFalse, reason: 'the one he deleted is gone');
-    expect(ids.contains('5'), isTrue, reason: 'the ones he did not delete are untouched');
+    expect(
+      ids.contains('5'),
+      isTrue,
+      reason: 'the ones he did not delete are untouched',
+    );
   });
 
   test('a save that only adds rows is allowed', () {
@@ -123,10 +158,16 @@ void main() {
   test('a setting the account holds is not rewritten by a phone that never changed it', () {
     final Map<String, dynamic> remote = hisAccount();
     final Map<String, dynamic> merged = mergePayload(thePhoneCopy(), remote);
-    expect((merged['settings'] as Map<String, dynamic>)['monthStart'], 25,
-        reason: 'the account holds 25, and this phone never changed it');
-    expect((merged['accounts'] as List<dynamic>).length, 7,
-        reason: 'the phone row is his row 1 in the other shape, so it is recognised, not duplicated');
+    expect(
+      (merged['settings'] as Map<String, dynamic>)['monthStart'],
+      25,
+      reason: 'the account holds 25, and this phone never changed it',
+    );
+    expect(
+      (merged['accounts'] as List<dynamic>).length,
+      7,
+      reason: 'the phone row is his row 1 in the other shape, so it is recognised, not duplicated',
+    );
   });
 
   test('a setting he changed on this device is sent, and the guard lets it through', () {
@@ -142,19 +183,19 @@ void main() {
       settingsChanged: <String>{'monthStart'},
     );
     expect((merged['settings'] as Map<String, dynamic>)['monthStart'], 1);
-    expect(shrinkRefusal(merged, remote, settingsChanged: <String>{'monthStart'}), isNull);
+    expect(
+      shrinkRefusal(merged, remote, settingsChanged: <String>{'monthStart'}),
+      isNull,
+    );
   });
 
   test('deleting a category he asked to delete is not blocked', () {
     final Map<String, dynamic> remote = hisAccount();
-    final Map<String, dynamic> before = mergePayload(
-      <String, dynamic>{
-        'categories': <dynamic>[
-          <String, dynamic>{'id': 'bills', 'en': 'Bills', 'ar': 'فواتير'},
-        ],
-      },
-      remote,
-    );
+    final Map<String, dynamic> before = mergePayload(<String, dynamic>{
+      'categories': <dynamic>[
+        <String, dynamic>{'id': 'bills', 'en': 'Bills', 'ar': 'فواتير'},
+      ],
+    }, remote);
     // The account's categories are the base now, so the delete travels as its
     // own list rather than as "whatever the device happens to hold".
     final Map<String, dynamic> merged = mergePayload(
@@ -167,8 +208,11 @@ void main() {
       removedCategories: <String>{'bills'},
     );
     final List<dynamic> cats = merged['categories'] as List<dynamic>;
-    expect(cats.length, (before['categories'] as List<dynamic>).length - 1,
-        reason: 'the one he deleted is gone, the rest are kept');
+    expect(
+      cats.length,
+      (before['categories'] as List<dynamic>).length - 1,
+      reason: 'the one he deleted is gone, the rest are kept',
+    );
     for (final dynamic c in cats) {
       expect('${(c as Map<String, dynamic>)['id']}', isNot('bills'));
     }
@@ -182,13 +226,10 @@ void main() {
       ],
       'entries': <dynamic>[for (int i = 1; i <= 3; i++) entry(i)],
     };
-    final Map<String, dynamic> merged = mergePayload(
-      <String, dynamic>{
-        'accounts': <dynamic>[account(1)],
-        'entries': <dynamic>[for (int i = 1; i <= 3; i++) entry(i)],
-      },
-      remote,
-    );
+    final Map<String, dynamic> merged = mergePayload(<String, dynamic>{
+      'accounts': <dynamic>[account(1)],
+      'entries': <dynamic>[for (int i = 1; i <= 3; i++) entry(i)],
+    }, remote);
     expect(shrinkRefusal(merged, remote), isNull);
   });
 }

@@ -21,9 +21,16 @@ void main() {
 
   test('the answer is remembered across launches', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    expect(await ReminderAsk.seen(), isFalse, reason: 'a fresh install has not been asked');
+    expect(
+      await ReminderAsk.seen(),
+      isFalse,
+      reason: 'a fresh install has not been asked',
+    );
     await ReminderAsk.markSeen();
     expect(await ReminderAsk.seen(), isTrue);
-    expect(ReminderAsk.shouldAsk(asked: await ReminderAsk.seen(), granted: false), isFalse);
+    expect(
+      ReminderAsk.shouldAsk(asked: await ReminderAsk.seen(), granted: false),
+      isFalse,
+    );
   });
 }

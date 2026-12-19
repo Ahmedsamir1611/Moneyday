@@ -50,25 +50,27 @@ void main() {
       settings: Settings(monthStart: 25),
       entries: <Entry>[
         Entry(
-            id: '1',
-            date: '2026-01-24',
-            amount: 100,
-            type: 'out',
-            categoryId: 'c',
-            accountId: 'a',
-            merchant: 'before',
-            month: '2026-01',
-            time: '10:00'),
+          id: '1',
+          date: '2026-01-24',
+          amount: 100,
+          type: 'out',
+          categoryId: 'c',
+          accountId: 'a',
+          merchant: 'before',
+          month: '2026-01',
+          time: '10:00',
+        ),
         Entry(
-            id: '2',
-            date: '2026-01-26',
-            amount: 250,
-            type: 'out',
-            categoryId: 'c',
-            accountId: 'a',
-            merchant: 'inside',
-            month: '2026-01',
-            time: '10:00'),
+          id: '2',
+          date: '2026-01-26',
+          amount: 250,
+          type: 'out',
+          categoryId: 'c',
+          accountId: 'a',
+          merchant: 'inside',
+          month: '2026-01',
+          time: '10:00',
+        ),
       ],
       accounts: <Account>[Account(id: 'a', name: 'Cash')],
       categories: <Category>[Category(id: 'c', en: 'Food', ar: 'أكل')],
@@ -82,34 +84,50 @@ void main() {
     expect(d.daysInPeriod, 31);
   });
 
-  test('saving an entry keeps the screen in the period that holds its date', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final MoneyStore store = MoneyStore();
-    await store.load();
-    store.data.settings = store.data.settings.copyWith(monthStart: 25);
-    store.data.month = '2026-11'; // 25 Nov - 24 Dec, the period holding 16 Dec
+  test(
+    'saving an entry keeps the screen in the period that holds its date',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final MoneyStore store = MoneyStore();
+      await store.load();
+      store.data.settings = store.data.settings.copyWith(monthStart: 25);
+      store.data.month =
+          '2026-11'; // 25 Nov - 24 Dec, the period holding 16 Dec
 
-    await store.upsertEntry(Entry(
-      id: store.nextEntryId(),
-      date: '2026-12-16',
-      amount: 120,
-      type: 'out',
-      merchant: 'Coffee',
-      month: '2026-12',
-    ));
-    expect(store.data.month, '2026-11', reason: 'the 16th belongs to the period named for November');
+      await store.upsertEntry(
+        Entry(
+          id: store.nextEntryId(),
+          date: '2026-12-16',
+          amount: 120,
+          type: 'out',
+          merchant: 'Coffee',
+          month: '2026-12',
+        ),
+      );
+      expect(
+        store.data.month,
+        '2026-11',
+        reason: 'the 16th belongs to the period named for November',
+      );
 
-    // Editing an entry does not move the screen at all, whatever its date.
-    await store.upsertEntry(Entry(
-      id: store.data.entries.single.id,
-      date: '2027-01-03',
-      amount: 120,
-      type: 'out',
-      merchant: 'Coffee',
-      month: '2027-01',
-    ));
-    expect(store.data.month, '2026-11', reason: 'an edit leaves the period where he was');
-  });
+      // Editing an entry does not move the screen at all, whatever its date.
+      await store.upsertEntry(
+        Entry(
+          id: store.data.entries.single.id,
+          date: '2027-01-03',
+          amount: 120,
+          type: 'out',
+          merchant: 'Coffee',
+          month: '2027-01',
+        ),
+      );
+      expect(
+        store.data.month,
+        '2026-11',
+        reason: 'an edit leaves the period where he was',
+      );
+    },
+  );
 
   test('the period he is reading survives a re-read of the account', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -120,7 +138,11 @@ void main() {
     store.noteAccountCopy(<String, dynamic>{});
     // What a read would do: rebuild from the payload and then put the period back.
     final MoneyData fresh = MoneyStore.fromPayload(<String, dynamic>{});
-    expect(fresh.month, isNot('2026-09'), reason: 'the payload alone would reset it to today');
+    expect(
+      fresh.month,
+      isNot('2026-09'),
+      reason: 'the payload alone would reset it to today',
+    );
     store.data = fresh;
     store.data.month = '2026-09';
     expect(store.data.month, '2026-09');

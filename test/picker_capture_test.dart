@@ -59,9 +59,9 @@ Future<void> _loadFonts() async {
   if (File(icons).existsSync()) {
     final FontLoader loader = FontLoader('MaterialIcons')
       ..addFont(
-        File(icons).readAsBytes().then(
-          (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
-        ),
+        File(icons)
+            .readAsBytes()
+            .then((List<int> b) => ByteData.view(Uint8List.fromList(b).buffer)),
       );
     await loader.load();
     _iconsLoaded = true;

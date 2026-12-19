@@ -9,7 +9,10 @@ SmsReading read(String body, {String sender = 'CIB'}) =>
 
 void main() {
   test('a transfer to a named party is money out', () {
-    final SmsReading r = read('National Bank of Egypt: you transferred EGP 1,200.00 to VODAFONE on 15/12/2026', sender: 'NBE');
+    final SmsReading r = read(
+      'National Bank of Egypt: you transferred EGP 1,200.00 to VODAFONE on 15/12/2026',
+      sender: 'NBE',
+    );
     expect(r.ok, isTrue);
     expect(r.outgoing, isTrue);
     expect(r.amount, 1200);
@@ -23,7 +26,9 @@ void main() {
   });
 
   test('a card purchase is money out', () {
-    final SmsReading r = read('CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821.');
+    final SmsReading r = read(
+      'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821.',
+    );
     expect(r.ok, isTrue);
     expect(r.outgoing, isTrue);
   });
@@ -35,19 +40,27 @@ void main() {
   });
 
   test('an Arabic transfer to a named party is money out', () {
-    final SmsReading r = read('تم تحويل مبلغ 240.00 ج.م إلى فودافون', sender: 'BDC');
+    final SmsReading r = read(
+      'تم تحويل مبلغ 240.00 ج.م إلى فودافون',
+      sender: 'BDC',
+    );
     expect(r.ok, isTrue);
     expect(r.outgoing, isTrue);
   });
 
   test('a sentence with an amount and no direction at all stays held', () {
-    final SmsReading r = read('BDC: transaction of EGP 240.00 ref 8891', sender: 'BDC');
+    final SmsReading r = read(
+      'BDC: transaction of EGP 240.00 ref 8891',
+      sender: 'BDC',
+    );
     expect(r.ok, isFalse);
     expect(r.reason, 'no direction');
   });
 
   test('a code is still dropped', () {
-    final SmsReading r = read('CIB: your verification code is 483920. Do not share it.');
+    final SmsReading r = read(
+      'CIB: your verification code is 483920. Do not share it.',
+    );
     expect(r.isOtp, isTrue);
     expect(r.ok, isFalse);
   });

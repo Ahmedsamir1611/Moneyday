@@ -20,60 +20,66 @@ Future<MoneyStore> _loaded() async {
 }
 
 MoneyData _ledger() => MoneyData(
-      settings: Settings(
-        lang: 'ar',
-        monthStart: 25,
-        currency: 'EGP',
-        name: 'أحمد',
-        nameEn: 'Ahmed Samir',
-      ),
-      accounts: <Account>[
-        Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 5000, currency: 'EGP'),
-        Account(
-          id: 'a2',
-          name: 'CIB Card',
-          kind: 'card',
-          opening: 0,
-          currency: 'EGP',
-          limit: 20000,
-          graceDays: 55,
-          keys: <String>['cib'],
-        ),
-        Account(id: 'a3', name: 'USD', kind: 'bank', opening: 100, currency: 'USD'),
-      ],
-      categories: <Category>[
-        Category(id: 'food', en: 'Food', ar: 'الأكل'),
-        Category(id: 'groc', en: 'Groceries', ar: 'بقالة', group: 'food'),
-      ],
-      budgets: <String, double>{'food': 2000, 'groc': 500},
-      goals: <Goal>[Goal(id: 'g1', name: 'لابتوب', target: 30000, saved: 2000)],
-      bills: <Bill>[
-        Bill(id: 'b1', name: 'الإيجار', amount: 4500, day: 1, categoryId: 'food'),
-      ],
-      entries: <Entry>[
-        Entry(
-          id: 'e1',
-          date: '2026-12-10',
-          amount: 4500,
-          type: 'out',
-          categoryId: 'food',
-          accountId: 'a1',
-          merchant: 'سوبر ماركت',
-          month: '2026-12',
-          time: '14:20',
-        ),
-        Entry(
-          id: 'e2',
-          date: '2026-12-11',
-          amount: 1000,
-          type: 'xfer',
-          categoryId: '',
-          accountId: 'a1',
-          toAccountId: 'a3',
-          month: '2026-12',
-        ),
-      ],
-    );
+  settings: Settings(
+    lang: 'ar',
+    monthStart: 25,
+    currency: 'EGP',
+    name: 'أحمد',
+    nameEn: 'Ahmed Samir',
+  ),
+  accounts: <Account>[
+    Account(
+      id: 'a1',
+      name: 'Cash',
+      kind: 'cash',
+      opening: 5000,
+      currency: 'EGP',
+    ),
+    Account(
+      id: 'a2',
+      name: 'CIB Card',
+      kind: 'card',
+      opening: 0,
+      currency: 'EGP',
+      limit: 20000,
+      graceDays: 55,
+      keys: <String>['cib'],
+    ),
+    Account(id: 'a3', name: 'USD', kind: 'bank', opening: 100, currency: 'USD'),
+  ],
+  categories: <Category>[
+    Category(id: 'food', en: 'Food', ar: 'الأكل'),
+    Category(id: 'groc', en: 'Groceries', ar: 'بقالة', group: 'food'),
+  ],
+  budgets: <String, double>{'food': 2000, 'groc': 500},
+  goals: <Goal>[Goal(id: 'g1', name: 'لابتوب', target: 30000, saved: 2000)],
+  bills: <Bill>[
+    Bill(id: 'b1', name: 'الإيجار', amount: 4500, day: 1, categoryId: 'food'),
+  ],
+  entries: <Entry>[
+    Entry(
+      id: 'e1',
+      date: '2026-12-10',
+      amount: 4500,
+      type: 'out',
+      categoryId: 'food',
+      accountId: 'a1',
+      merchant: 'سوبر ماركت',
+      month: '2026-12',
+      time: '14:20',
+    ),
+    Entry(
+      id: 'e2',
+      date: '2026-12-11',
+      amount: 1000,
+      type: 'xfer',
+      categoryId: '',
+      accountId: 'a1',
+      toAccountId: 'a3',
+      month: '2026-12',
+    ),
+  ],
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -121,17 +127,24 @@ void main() {
     expect(store.data.settings.nameEn, 'Ahmed Samir');
 
     // The card kept its limit and its grace days; the wallet kept its currency.
-    final Account card = store.data.accounts.firstWhere((Account a) => a.id == 'a2');
+    final Account card = store.data.accounts.firstWhere(
+      (Account a) => a.id == 'a2',
+    );
     expect(card.limit, 20000);
     expect(card.graceDays, 55);
     expect(card.keys, contains('cib'));
-    final Account usd = store.data.accounts.firstWhere((Account a) => a.id == 'a3');
+    final Account usd = store.data.accounts.firstWhere(
+      (Account a) => a.id == 'a3',
+    );
     expect(usd.currency, 'USD');
 
     // The balances read the same as before the wipe, card debt included.
     for (final Account a in store.data.accounts) {
-      expect(store.data.balanceOfAccount(a), balancesBefore[a.id],
-          reason: 'balance of ${a.name}');
+      expect(
+        store.data.balanceOfAccount(a),
+        balancesBefore[a.id],
+        reason: 'balance of ${a.name}',
+      );
     }
 
     // Nothing else was touched: the session is still the same session.
@@ -144,7 +157,13 @@ void main() {
     // A backup of a ledger that is already short - which a restore must accept,
     // because it is the ledger as it was, not a movement into it.
     final MoneyData short_ = _ledger()
-      ..accounts[0] = Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 0, currency: 'EGP');
+      ..accounts[0] = Account(
+        id: 'a1',
+        name: 'Cash',
+        kind: 'cash',
+        opening: 0,
+        currency: 'EGP',
+      );
     final String text = backupJson(short_);
     final BackupRead read = readBackupJson(text);
     expect(read.ok, isTrue);

@@ -8,9 +8,15 @@ import 'package:moneyday/shell.dart';
 void main() {
   testWidgets('shell builds with the demo store', (WidgetTester tester) async {
     final MoneyStore store = MoneyStore();
-    await tester.pumpWidget(MaterialApp(
-      home: Shell(store: store, palette: Palette.dark, strings: const MoneyStrings('en')),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Shell(
+          store: store,
+          palette: Palette.dark,
+          strings: const MoneyStrings('en'),
+        ),
+      ),
+    );
     await tester.pump();
     // A smoke test: the shell builds a frame without throwing. The old check
     // looked for the word "Moneyday" in the header, which the approved design

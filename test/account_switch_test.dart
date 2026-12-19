@@ -4,7 +4,6 @@
 /// The rule that stops it was written and tested, and never called from the
 /// sign-in path. These tests cover the two places that matter now: the launch
 /// that reads the cache, and the sign-in that opens the account.
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/account_scope.dart';
@@ -98,7 +97,7 @@ void main() {
   });
 
   test(
-    'opening the account sets the other account\'s rows aside, whole',
+    'opening the account clears the other account\'s rows, and keeps none',
     () async {
       final SharedPreferences prefs = await _phoneHoldingA(session: 'account');
       final MoneyStore store = MoneyStore();
@@ -110,17 +109,14 @@ void main() {
       expect(prefs.getString(LocalCache.keyOf('entries')), isNull);
       expect(prefs.getInt(LocalCache.kSchema), isNull);
       expect(prefs.getString(kDocOwner), 'b@example.com');
-
-      final List<String> stashes = prefs
+      // Nothing of the first account's is left on the phone, in any shape: the
+      // account itself is where it lives.
+      final List<String> left = prefs
           .getKeys()
-          .where((String k) => k.startsWith(kStashPrefix))
+          .where((String k) => k.contains('a@example.com'))
           .toList();
-      expect(stashes, hasLength(1));
-      final Map<String, dynamic> held =
-          jsonDecode(prefs.getString(stashes.single)!) as Map<String, dynamic>;
-      final String entries = held[LocalCache.keyOf('entries')] as String;
-      expect(entries, contains('e1'));
-      expect(entries, contains('e2'));
+      expect(left, isEmpty);
+      expect(store.data.entries, isEmpty);
     },
   );
 
@@ -145,55 +141,6 @@ void main() {
     },
   );
 
-  group('the copy of another account does not stay forever', () {
-    test('a copy past its keep is deleted, a fresh one is not', () {
-      final DateTime now = DateTime(2026, 12, 19, 22);
-      final List<String> keys = <String>[
-        'money-tracker.stash.v1.a@example.com.2026-12-01T10-00-00',
-        'money-tracker.stash.v1.a@example.com.2026-12-19T20-00-00',
-        'moneyday.v2.entries',
-      ];
-      expect(stashesToDelete(keys, now: now), <String>[
-        'money-tracker.stash.v1.a@example.com.2026-12-01T10-00-00',
-      ]);
-    });
-
-    test('no more than two are kept, newest first', () {
-      final DateTime now = DateTime(2026, 12, 19, 22);
-      final List<String> keys = <String>[
-        for (int d = 15; d <= 18; d++)
-          'money-tracker.stash.v1.b@example.com.2026-12-${d}T10-00-00',
-      ];
-      final List<String> gone = stashesToDelete(keys, now: now);
-      expect(gone, hasLength(2));
-      expect(
-        gone,
-        contains('money-tracker.stash.v1.b@example.com.2026-12-15T10-00-00'),
-      );
-      expect(
-        gone,
-        contains('money-tracker.stash.v1.b@example.com.2026-12-16T10-00-00'),
-      );
-    });
-
-    test('a launch deletes a stale copy from the phone', () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        MoneyStore.kSession: '',
-        'money-tracker.stash.v1.a@example.com.2026-12-01T10-00-00': '{"x":1}',
-        'money-tracker.stash.v1.a@example.com.2026-12-19T20-00-00': '{"x":1}',
-      });
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final MoneyStore store = MoneyStore();
-      await store.load();
-      final List<String> left = prefs
-          .getKeys()
-          .where((String k) => k.startsWith(kStashPrefix))
-          .toList();
-      expect(left, hasLength(1));
-      expect(left.single, contains('2026-12-19'));
-    });
-  });
-
   test('the same account signing in again keeps its rows', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       MoneyStore.kSession: 'account',
@@ -211,9 +158,5 @@ void main() {
     await store.connectAccount();
 
     expect(prefs.getString(LocalCache.keyOf('entries')), contains('e1'));
-    expect(
-      prefs.getKeys().where((String k) => k.startsWith(kStashPrefix)),
-      isEmpty,
-    );
   });
 }

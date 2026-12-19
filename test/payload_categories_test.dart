@@ -9,7 +9,11 @@ void main() {
       'entries': <dynamic>[],
       'accounts': <dynamic>[],
     });
-    expect(d.categories, isNotEmpty, reason: 'signing in must not empty the category sheet');
+    expect(
+      d.categories,
+      isNotEmpty,
+      reason: 'signing in must not empty the category sheet',
+    );
     expect(d.categories.any((Category c) => c.id == 'food'), isTrue);
     expect(d.categories.any((Category c) => c.id == 'rent'), isTrue);
   });

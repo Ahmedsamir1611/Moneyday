@@ -17,7 +17,11 @@ void main() {
     final MoneyStore store = MoneyStore();
     await store.load();
     await store.enterDatabaseMode();
-    expect(store.accountToken, isEmpty, reason: 'nothing is invented for the old server');
+    expect(
+      store.accountToken,
+      isEmpty,
+      reason: 'nothing is invented for the old server',
+    );
     expect(store.signedIn, isTrue, reason: 'the session is the account');
   });
 
@@ -29,32 +33,35 @@ void main() {
     expect(store.signedIn, isFalse);
   });
 
-  test('a balance is what the account holds plus what went through it', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final MoneyStore store = MoneyStore();
-    await store.load();
-    store.data = MoneyData(
-      settings: Settings(lang: 'en'),
-      month: '2026-12',
-      accounts: <Account>[Account(id: 'a1', name: 'Cash')],
-      categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
-      budgets: <String, double>{},
-      goals: <Goal>[],
-      bills: <Bill>[],
-      entries: <Entry>[
-        Entry(
-          id: 'e1',
-          date: '2026-12-19',
-          amount: 5,
-          type: 'out',
-          accountId: 'a1',
-          categoryId: 'food',
-        ),
-      ],
-    );
-    // Opening 0, five out: the balance is five down, not zero. A screen that
-    // reads 0 here would be counting the opening and ignoring the entry.
-    expect(store.data.totalBalance, -5);
-    expect(store.data.spent, 5);
-  });
+  test(
+    'a balance is what the account holds plus what went through it',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final MoneyStore store = MoneyStore();
+      await store.load();
+      store.data = MoneyData(
+        settings: Settings(lang: 'en'),
+        month: '2026-12',
+        accounts: <Account>[Account(id: 'a1', name: 'Cash')],
+        categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+        budgets: <String, double>{},
+        goals: <Goal>[],
+        bills: <Bill>[],
+        entries: <Entry>[
+          Entry(
+            id: 'e1',
+            date: '2026-12-19',
+            amount: 5,
+            type: 'out',
+            accountId: 'a1',
+            categoryId: 'food',
+          ),
+        ],
+      );
+      // Opening 0, five out: the balance is five down, not zero. A screen that
+      // reads 0 here would be counting the opening and ignoring the entry.
+      expect(store.data.totalBalance, -5);
+      expect(store.data.spent, 5);
+    },
+  );
 }

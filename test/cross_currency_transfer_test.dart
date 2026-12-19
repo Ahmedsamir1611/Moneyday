@@ -92,20 +92,32 @@ void main() {
         ),
       ],
     );
-    expect(d.balanceOfAccount(d.accounts.firstWhere((Account a) => a.id == 'cib')), 11600);
-    expect(d.balanceOfAccount(d.accounts.firstWhere((Account a) => a.id == 'cash')), 700);
-    expect(d.totalBalance, 12300, reason: 'money that moved inside one currency');
+    expect(
+      d.balanceOfAccount(d.accounts.firstWhere((Account a) => a.id == 'cib')),
+      11600,
+    );
+    expect(
+      d.balanceOfAccount(d.accounts.firstWhere((Account a) => a.id == 'cash')),
+      700,
+    );
+    expect(
+      d.totalBalance,
+      12300,
+      reason: 'money that moved inside one currency',
+    );
   });
 
   test('the destination list offers only accounts in the same currency', () {
     final MoneyData d = _data();
     final List<Account> targets = d.transferTargets('cib');
+    expect(targets.map((Account a) => a.name).toList(), <String>[
+      'Cash',
+    ], reason: 'the dollar account is not a destination from a pound account');
     expect(
-      targets.map((Account a) => a.name).toList(),
-      <String>['Cash'],
-      reason: 'the dollar account is not a destination from a pound account',
+      d.transferTargets('usd'),
+      isEmpty,
+      reason: 'and there is nothing in dollars',
     );
-    expect(d.transferTargets('usd'), isEmpty, reason: 'and there is nothing in dollars');
     expect(
       d.transferTargets('cib').any((Account a) => a.currency == 'USD'),
       isFalse,
@@ -156,12 +168,20 @@ void _oneTotalPerCurrency() {
     final List<Account> ring = d.balanceAccounts
         .where((Account a) => d.currencyOfAccount(a.id) == d.moneyCurrency)
         .toList();
-    final double ringTotal =
-        ring.fold<double>(0, (double a, Account x) => a + (d.balanceOfAccount(x) ?? 0));
+    final double ringTotal = ring.fold<double>(
+      0,
+      (double a, Account x) => a + (d.balanceOfAccount(x) ?? 0),
+    );
     expect(ringTotal, d.totalBalance);
-    expect(ringTotal, 12300, reason: 'CIB 11,800 plus Cash 500, and no dollars');
     expect(
-      d.otherMoneyCurrencies.map((MapEntry<String, double> e) => e.key).toList(),
+      ringTotal,
+      12300,
+      reason: 'CIB 11,800 plus Cash 500, and no dollars',
+    );
+    expect(
+      d.otherMoneyCurrencies
+          .map((MapEntry<String, double> e) => e.key)
+          .toList(),
       <String>['USD'],
       reason: 'the dollar balance is named on its own line, with its own code',
     );
@@ -208,8 +228,9 @@ void _signAgrees() {
         ),
       ],
     );
-    final double? perAccount =
-        d.balanceOfAccount(d.accounts.firstWhere((Account a) => a.id == 'usd'));
+    final double? perAccount = d.balanceOfAccount(
+      d.accounts.firstWhere((Account a) => a.id == 'usd'),
+    );
     final double perCurrency = d.balanceByCurrency['USD'] ?? 0;
     expect(
       perAccount,
@@ -219,7 +240,8 @@ void _signAgrees() {
     expect(
       perCurrency,
       -100,
-      reason: 'the arrival is not counted, so only the spend shows: an '
+      reason:
+          'the arrival is not counted, so only the spend shows: an '
           'explainable state, not a number that disagrees with itself',
     );
   });
@@ -253,7 +275,9 @@ void _currencyIsAFact() {
     expect(used.accountHasEntries('cib'), isTrue);
     // Either leg counts: money arriving is a number in this account's currency
     // just as much as money leaving.
-    final MoneyData receiving = _data(entries: <Entry>[_crossCurrencyTransfer()]);
+    final MoneyData receiving = _data(
+      entries: <Entry>[_crossCurrencyTransfer()],
+    );
     expect(receiving.accountHasEntries('usd'), isTrue);
     expect(receiving.accountHasEntries('cash'), isFalse);
   });
@@ -289,82 +313,98 @@ void _spendIsNeverHidden() {
     );
   });
 
-  test('a currency inside a sentence is a word in Arabic, a code as a label', () {
-    expect(currencyWord('USD', true), 'دولار');
-    expect(currencyWord('USD', false), 'USD');
-    expect(currencyLabel('USD', true), 'USD', reason: 'after a figure a code is right');
-    expect(currencyWord('EGP', true), 'جنيه');
-  });
+  test(
+    'a currency inside a sentence is a word in Arabic, a code as a label',
+    () {
+      expect(currencyWord('USD', true), 'دولار');
+      expect(currencyWord('USD', false), 'USD');
+      expect(
+        currencyLabel('USD', true),
+        'USD',
+        reason: 'after a figure a code is right',
+      );
+      expect(currencyWord('EGP', true), 'جنيه');
+    },
+  );
 }
 
 /// The bill that took a dollar account to -400: a 500 pound bill paid from a
 /// dollar account wrote -500 onto it. A bill's amount is a bare number, and the
 /// account it is filed against is what makes it pounds or dollars.
 void _billsStayInTheirCurrency() {
-  test('a bill is paid from an account in its own currency, or not at all', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final MoneyStore store = MoneyStore();
-    await store.load();
-    store.data = MoneyData(
-      settings: Settings(monthStart: 1, currency: 'EGP'),
-      month: '2026-12',
-      accounts: <Account>[
-        Account(id: 'cib', name: 'CIB', opening: 11800, currency: 'EGP'),
-        Account(id: 'usd', name: 'USD Wallet', opening: 100, currency: 'USD'),
-      ],
-      categories: <Category>[Category(id: 'bills', en: 'Bills', ar: 'فواتير')],
-      budgets: <String, double>{},
-      goals: <Goal>[],
-      bills: <Bill>[],
-      entries: <Entry>[],
-    );
-    final Bill power = Bill(
-      id: 'b1',
-      name: 'Electricity',
-      amount: 500,
-      day: 5,
-      accountId: 'cib',
-      categoryId: 'bills',
-    );
-    store.data.bills = <Bill>[power];
+  test(
+    'a bill is paid from an account in its own currency, or not at all',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final MoneyStore store = MoneyStore();
+      await store.load();
+      store.data = MoneyData(
+        settings: Settings(monthStart: 1, currency: 'EGP'),
+        month: '2026-12',
+        accounts: <Account>[
+          Account(id: 'cib', name: 'CIB', opening: 11800, currency: 'EGP'),
+          Account(id: 'usd', name: 'USD Wallet', opening: 100, currency: 'USD'),
+        ],
+        categories: <Category>[
+          Category(id: 'bills', en: 'Bills', ar: 'فواتير'),
+        ],
+        budgets: <String, double>{},
+        goals: <Goal>[],
+        bills: <Bill>[],
+        entries: <Entry>[],
+      );
+      final Bill power = Bill(
+        id: 'b1',
+        name: 'Electricity',
+        amount: 500,
+        day: 5,
+        accountId: 'cib',
+        categoryId: 'bills',
+      );
+      store.data.bills = <Bill>[power];
 
-    // The list offers the pound account only.
-    expect(
-      store.data.accountsForBill(power).map((Account a) => a.id).toList(),
-      <String>['cib'],
-    );
-    expect(store.data.currencyOfBill(power), 'EGP');
+      // The list offers the pound account only.
+      expect(
+        store.data.accountsForBill(power).map((Account a) => a.id).toList(),
+        <String>['cib'],
+      );
+      expect(store.data.currencyOfBill(power), 'EGP');
 
-    // And paying it from the dollar account is refused: nothing written, no
-    // balance moved.
-    final double before = store.data.balanceOfAccount(
-      store.data.accounts.firstWhere((Account a) => a.id == 'usd'),
-    )!;
-    final Entry? refused = await store.payBill(
-      power,
-      accountId: 'usd',
-      amount: 500,
-      date: '2026-12-05',
-    );
-    expect(refused, isNull, reason: 'a pound bill is not paid from a dollar account');
-    expect(store.data.entries, isEmpty);
-    expect(
-      store.data.balanceOfAccount(
+      // And paying it from the dollar account is refused: nothing written, no
+      // balance moved.
+      final double before = store.data.balanceOfAccount(
         store.data.accounts.firstWhere((Account a) => a.id == 'usd'),
-      ),
-      before,
-    );
+      )!;
+      final Entry? refused = await store.payBill(
+        power,
+        accountId: 'usd',
+        amount: 500,
+        date: '2026-12-05',
+      );
+      expect(
+        refused,
+        isNull,
+        reason: 'a pound bill is not paid from a dollar account',
+      );
+      expect(store.data.entries, isEmpty);
+      expect(
+        store.data.balanceOfAccount(
+          store.data.accounts.firstWhere((Account a) => a.id == 'usd'),
+        ),
+        before,
+      );
 
-    // The pound account pays it as it always did.
-    final Entry? paid = await store.payBill(
-      power,
-      accountId: 'cib',
-      amount: 500,
-      date: '2026-12-05',
-    );
-    expect(paid, isNotNull);
-    expect(store.data.entries.length, 1);
-  });
+      // The pound account pays it as it always did.
+      final Entry? paid = await store.payBill(
+        power,
+        accountId: 'cib',
+        amount: 500,
+        date: '2026-12-05',
+      );
+      expect(paid, isNotNull);
+      expect(store.data.entries.length, 1);
+    },
+  );
 }
 
 /// The last two wrong numbers from the audit, both latent until now: Home's
@@ -376,7 +416,13 @@ void _latentWrongNumbers() {
       settings: Settings(monthStart: 1, currency: 'EGP'),
       month: '2026-12',
       accounts: <Account>[
-        Account(id: 'card', name: 'Visa', kind: 'card', limit: 50000, currency: 'EGP'),
+        Account(
+          id: 'card',
+          name: 'Visa',
+          kind: 'card',
+          limit: 50000,
+          currency: 'EGP',
+        ),
         Account(id: 'usd', name: 'USD Wallet', opening: 1000, currency: 'USD'),
       ],
       categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],

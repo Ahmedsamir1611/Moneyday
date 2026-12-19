@@ -31,17 +31,19 @@ MoneyData _doc() => MoneyData(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('with no session the cutover does nothing and leaves the guest alone',
-      () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final MoneyStore store = MoneyStore();
-    await store.load();
-    store.data = _doc();
-    // No factory set: there is no account, so no engine.
-    expect(await store.connectAccount(), isFalse);
-    expect(store.engine, isNull);
-    expect(store.data.accounts.length, 1, reason: 'guest data is untouched');
-  });
+  test(
+    'with no session the cutover does nothing and leaves the guest alone',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final MoneyStore store = MoneyStore();
+      await store.load();
+      store.data = _doc();
+      // No factory set: there is no account, so no engine.
+      expect(await store.connectAccount(), isFalse);
+      expect(store.engine, isNull);
+      expect(store.data.accounts.length, 1, reason: 'guest data is untouched');
+    },
+  );
 
   test('a signed-in user reads the database, not the document', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -96,7 +98,8 @@ void main() {
 
     final MoneyStore store = MoneyStore();
     await store.load();
-    store.engineFactory = (Ledger l) => SyncEngine(ledger: l, remote: FakeRemote());
+    store.engineFactory = (Ledger l) =>
+        SyncEngine(ledger: l, remote: FakeRemote());
     await store.connectAccount();
     expect(store.ledgerCache, isNotNull);
     expect(store.data.accounts.length, 1);
@@ -157,7 +160,8 @@ void _enterDatabase() {
     expect(
       store.accountToken,
       isEmpty,
-      reason: 'no token is invented: the old server is not spoken to in this mode',
+      reason:
+          'no token is invented: the old server is not spoken to in this mode',
     );
     expect(await store.pushToAccount(), isNull);
   });

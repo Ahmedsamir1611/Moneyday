@@ -26,14 +26,25 @@ Future<MoneyStore> _store() async {
   s.data = MoneyData(
     settings: Settings(lang: 'en', currency: 'EGP', monthStart: 25),
     accounts: <Account>[
-      Account(id: 'cib', name: 'CIB', kind: 'bank', currency: 'EGP', opening: 1000),
+      Account(
+        id: 'cib',
+        name: 'CIB',
+        kind: 'bank',
+        currency: 'EGP',
+        opening: 1000,
+      ),
     ],
     // One parent with two children, and a second parent with none: the two
     // shapes a tap has to handle.
     categories: <Category>[
       Category(id: 'food', en: 'Food', ar: 'الأكل'),
       Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
-      Category(id: 'restaurants', en: 'Restaurants', ar: 'مطاعم', group: 'food'),
+      Category(
+        id: 'restaurants',
+        en: 'Restaurants',
+        ar: 'مطاعم',
+        group: 'food',
+      ),
       Category(id: 'home', en: 'Home', ar: 'البيت'),
     ],
     budgets: <String, double>{},
@@ -89,9 +100,17 @@ void main() {
     await _openPicker(tester);
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
-    expect(find.text('Groceries'), findsOneWidget, reason: 'the children are out');
+    expect(
+      find.text('Groceries'),
+      findsOneWidget,
+      reason: 'the children are out',
+    );
     expect(find.text('Restaurants'), findsOneWidget);
-    expect(find.text('Category'), findsOneWidget, reason: 'the sheet never closed');
+    expect(
+      find.text('Category'),
+      findsOneWidget,
+      reason: 'the sheet never closed',
+    );
     await tester.pump(const Duration(seconds: 3));
   });
 
@@ -106,7 +125,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('Category'), findsOneWidget, reason: 'still open after two parents');
+    expect(
+      find.text('Category'),
+      findsOneWidget,
+      reason: 'still open after two parents',
+    );
     // The form behind the sheet still says "Choose a category": that is the
     // point - a parent tap chose nothing.
     expect(find.text('Choose a category'), findsOneWidget);
@@ -125,7 +148,11 @@ void main() {
     await tester.tap(find.text('Groceries'));
     await tester.pumpAndSettle();
     expect(find.text('Category'), findsNothing, reason: 'the sheet closed');
-    expect(find.text('Groceries'), findsOneWidget, reason: 'the field shows the leaf');
+    expect(
+      find.text('Groceries'),
+      findsOneWidget,
+      reason: 'the field shows the leaf',
+    );
     expect(find.text('Choose a category'), findsNothing);
     await tester.pump(const Duration(seconds: 3));
   });
@@ -142,7 +169,11 @@ void main() {
     await tester.tap(chevron.first);
     await tester.pumpAndSettle();
     expect(find.text('Groceries'), findsOneWidget);
-    expect(find.text('Category'), findsOneWidget, reason: 'the sheet stayed open');
+    expect(
+      find.text('Category'),
+      findsOneWidget,
+      reason: 'the sheet stayed open',
+    );
     await tester.pump(const Duration(seconds: 3));
   });
 
@@ -158,7 +189,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard is up');
+    expect(
+      tester.testTextInput.isVisible,
+      isTrue,
+      reason: 'the keyboard is up',
+    );
 
     await tester.tap(find.text('Choose a category'));
     await tester.pumpAndSettle();

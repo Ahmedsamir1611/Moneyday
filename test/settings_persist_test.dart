@@ -84,14 +84,13 @@ void main() {
       expect(s.settingsChanged, contains('monthStart'));
     });
 
-    test('avatar is not one of them', () async {
-      // The picture lives in the attachment store and the device record keeps
-      // only its key, so nothing about it belongs in the settings payload that
-      // travels to the account.
+    test('a picture is a change of the account\'s row', () async {
+      // The bytes live in Storage and the row keeps their path, so a picture
+      // that only ever lived on the phone is one he loses with the app.
       final MoneyStore s = await _store();
-      await s.setAvatar('key-abc');
-      expect(s.settingsChanged, isEmpty);
-      expect(s.data.settings.toJson().containsKey('avatar'), isFalse);
+      await s.setAvatar('key-abc', remote: 'user-1/avatar.jpg');
+      expect(s.settingsChanged, contains('avatar'));
+      expect(s.data.settings.avatar, 'user-1/avatar.jpg');
     });
   });
 
@@ -133,7 +132,8 @@ void main() {
         }),
         settingsChanged: s.settingsChanged,
       );
-      final Map<String, dynamic> got = merged['settings'] as Map<String, dynamic>;
+      final Map<String, dynamic> got =
+          merged['settings'] as Map<String, dynamic>;
       expect(got['theme'], 'light');
       expect(got['cur'], 'SAR', reason: 'the country brought its currency');
       expect(got['accent'], 'teal');
@@ -142,20 +142,24 @@ void main() {
       expect(got['avatar'], '', reason: 'no picture in the payload');
     });
 
-    test('a setting this device did not touch still belongs to the account', () {
-      // The rule the marks exist for: a phone that started from defaults must
-      // not rewrite his period, his name or his currency.
-      final Map<String, dynamic> merged = mergePayload(
-        <String, dynamic>{
-          'settings': <String, dynamic>{'lang': 'en', 'monthStart': 1},
-        },
-        _remote(<String, dynamic>{'lang': 'ar', 'monthStart': 25}),
-        settingsChanged: const <String>{},
-      );
-      final Map<String, dynamic> got = merged['settings'] as Map<String, dynamic>;
-      expect(got['lang'], 'ar');
-      expect(got['monthStart'], 25);
-    });
+    test(
+      'a setting this device did not touch still belongs to the account',
+      () {
+        // The rule the marks exist for: a phone that started from defaults must
+        // not rewrite his period, his name or his currency.
+        final Map<String, dynamic> merged = mergePayload(
+          <String, dynamic>{
+            'settings': <String, dynamic>{'lang': 'en', 'monthStart': 1},
+          },
+          _remote(<String, dynamic>{'lang': 'ar', 'monthStart': 25}),
+          settingsChanged: const <String>{},
+        );
+        final Map<String, dynamic> got =
+            merged['settings'] as Map<String, dynamic>;
+        expect(got['lang'], 'ar');
+        expect(got['monthStart'], 25);
+      },
+    );
   });
 
   group('the save is not refused for a setting he changed', () {
@@ -183,16 +187,15 @@ void main() {
     });
   });
 
-  test('a picture he picked stays on the device, as a key and nothing more', () async {
-    // The defect this replaced: the picture was carried as base64 inside the
-    // ledger document and pushed to the account with the settings. It now goes
-    // to the attachment store, and only its key is written here.
+  test('a picture he picked is a key on the phone and a path on the account', () async {
+    // The bytes are never carried inside the ledger: the phone holds the key of
+    // its own copy, and the account's row holds the path in Storage.
     final MoneyStore s = await _store();
     expect(s.data.settings.toJson().containsKey('avatar'), isFalse);
-    await s.setAvatar('key-abc');
+    await s.setAvatar('key-abc', remote: 'user-1/avatar.jpg');
     expect(s.avatarKey, 'key-abc');
-    expect(s.settingsChanged, isEmpty);
-    expect(s.data.settings.toJson().containsKey('avatar'), isFalse);
+    expect(s.settingsChanged, contains('avatar'));
+    expect(s.data.settings.avatar, 'user-1/avatar.jpg');
 
     // And it is still there for a store built from the same device.
     final MoneyStore again = MoneyStore();

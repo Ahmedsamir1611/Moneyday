@@ -14,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// A stand-in for the account: one document, a revision, and the same rules.
 class FakeAccount {
-  FakeAccount({Map<String, dynamic>? data, this.rev = 1}) : data = data ?? <String, dynamic>{};
+  FakeAccount({Map<String, dynamic>? data, this.rev = 1})
+    : data = data ?? <String, dynamic>{};
   Map<String, dynamic> data;
   int rev;
   int writes = 0;
@@ -33,7 +34,8 @@ class FakeAccount {
       }
       if (req.method == 'PUT' && req.uri.path == '/api/data') {
         final String body = await utf8.decoder.bind(req).join();
-        final Map<String, dynamic> sent = jsonDecode(body) as Map<String, dynamic>;
+        final Map<String, dynamic> sent =
+            jsonDecode(body) as Map<String, dynamic>;
         final int base = (sent['base'] as num?)?.toInt() ?? -1;
         if (base != rev) {
           req.response
@@ -92,15 +94,29 @@ void main() {
     final Map<String, dynamic> merged = mergePayload(local, remote);
     final List<dynamic> rows = merged['entries'] as List<dynamic>;
     expect(rows.length, 2, reason: 'neither side is dropped');
-    expect(rows.map((dynamic r) => (r as Map<String, dynamic>)['id']), containsAll(<int>[1, 2]));
+    expect(
+      rows.map((dynamic r) => (r as Map<String, dynamic>)['id']),
+      containsAll(<int>[1, 2]),
+    );
   });
 
   test('a local row wins over the same id on the server', () {
     final Map<String, dynamic> merged = mergePayload(
-      <String, dynamic>{'entries': <dynamic>[<String, dynamic>{'id': 7, 'amount': 10.0, 'note': 'mine'}]},
-      <String, dynamic>{'entries': <dynamic>[<String, dynamic>{'id': 7, 'amount': 10.0, 'note': 'theirs'}]},
+      <String, dynamic>{
+        'entries': <dynamic>[
+          <String, dynamic>{'id': 7, 'amount': 10.0, 'note': 'mine'},
+        ],
+      },
+      <String, dynamic>{
+        'entries': <dynamic>[
+          <String, dynamic>{'id': 7, 'amount': 10.0, 'note': 'theirs'},
+        ],
+      },
     );
-    expect(((merged['entries'] as List<dynamic>).single as Map<String, dynamic>)['note'], 'mine');
+    expect(
+      ((merged['entries'] as List<dynamic>).single
+          as Map<String, dynamic>)['note'],
+      'mine',
+    );
   });
-
 }

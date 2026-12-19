@@ -14,13 +14,22 @@ import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/period.dart';
 import 'package:moneyday/screens/home_screen_b.dart';
 
-MoneyData _fresh({double income = 0, Map<String, double> budgets = const <String, double>{}}) {
+MoneyData _fresh({
+  double income = 0,
+  Map<String, double> budgets = const <String, double>{},
+}) {
   final DateTime now = DateTime.now();
   final String month = periodKeyOf(now, 25);
   return MoneyData(
     settings: Settings(lang: 'en', currency: 'EGP', monthStart: 25),
     accounts: <Account>[
-      Account(id: 'cib', name: 'CIB', kind: 'bank', currency: 'EGP', opening: 12000),
+      Account(
+        id: 'cib',
+        name: 'CIB',
+        kind: 'bank',
+        currency: 'EGP',
+        opening: 12000,
+      ),
     ],
     categories: <Category>[
       Category(id: 'food', en: 'Food', ar: 'الأكل'),
@@ -53,7 +62,8 @@ MoneyData _fresh({double income = 0, Map<String, double> budgets = const <String
 
 /// WCAG relative luminance and contrast, the numbers the tester quotes.
 double _lum(Color c) {
-  double f(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  double f(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
   return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
 }
 
@@ -63,7 +73,8 @@ double _ratio(Color a, Color b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-Color _wash(Color c, Color surface) => Color.alphaBlend(c.withValues(alpha: 0.10), surface);
+Color _wash(Color c, Color surface) =>
+    Color.alphaBlend(c.withValues(alpha: 0.10), surface);
 
 void main() {
   group('the over/under line', () {
@@ -72,8 +83,11 @@ void main() {
       expect(d.spent, 150);
       expect(d.income, 0);
       expect(d.budgetTotal, 0);
-      expect(d.overrunSpeaks, isFalse,
-          reason: 'nothing is over anything on his first day');
+      expect(
+        d.overrunSpeaks,
+        isFalse,
+        reason: 'nothing is over anything on his first day',
+      );
     });
 
     test('speaks once there is income to be over', () {
@@ -101,7 +115,11 @@ void main() {
     }.entries) {
       test('${e.key} reads at 4.5 to 1 or better on its own wash', () {
         final double r = _ratio(e.value, _wash(e.value, surface));
-        expect(r, greaterThanOrEqualTo(4.5), reason: 'measured ${r.toStringAsFixed(2)}:1');
+        expect(
+          r,
+          greaterThanOrEqualTo(4.5),
+          reason: 'measured ${r.toStringAsFixed(2)}:1',
+        );
       });
     }
   });

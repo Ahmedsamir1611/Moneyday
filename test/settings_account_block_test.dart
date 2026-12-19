@@ -40,9 +40,7 @@ Future<void> _pump(WidgetTester tester, MoneyStore store) async {
         store: store,
         child: Builder(
           builder: (BuildContext c) => Scaffold(
-            body: Center(
-              child: SettingsButton(store: store),
-            ),
+            body: Center(child: SettingsButton(store: store)),
           ),
         ),
       ),
@@ -62,8 +60,11 @@ void main() {
     final MoneyStore s = await _store();
     await _pump(tester, s);
     expect(find.text('Add your name'), findsWidgets);
-    expect(find.text('Change password'), findsNothing,
-        reason: 'it moved to the account page');
+    expect(
+      find.text('Change password'),
+      findsNothing,
+      reason: 'it moved to the account page',
+    );
     await tester.pump(const Duration(seconds: 3));
   });
 

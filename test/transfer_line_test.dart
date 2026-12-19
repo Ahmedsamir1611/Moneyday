@@ -21,8 +21,7 @@ MoneyData _data({String toCurrency = 'EGP'}) {
   final String month =
       '${DateTime.now().year.toString().padLeft(4, '0')}-'
       '${DateTime.now().month.toString().padLeft(2, '0')}';
-  final String day =
-      '$month-${DateTime.now().day.toString().padLeft(2, '0')}';
+  final String day = '$month-${DateTime.now().day.toString().padLeft(2, '0')}';
   return MoneyData(
     settings: Settings(monthStart: 1),
     month: month,
@@ -51,7 +50,11 @@ MoneyData _data({String toCurrency = 'EGP'}) {
   );
 }
 
-Future<void> _pump(WidgetTester tester, MoneyData data, {String lang = 'en'}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  MoneyData data, {
+  String lang = 'en',
+}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final MoneyStore store = MoneyStore();
   await store.load();
@@ -105,8 +108,11 @@ void main() {
         ),
       ],
     );
-    final String arLine =
-        entryAccountLine(arabic, arabic.entries.first, const MoneyStrings('ar'));
+    final String arLine = entryAccountLine(
+      arabic,
+      arabic.entries.first,
+      const MoneyStrings('ar'),
+    );
     expect(arLine, contains('البنك \u2190 المحفظة'));
   });
 
@@ -116,10 +122,7 @@ void main() {
     await _pump(tester, _data());
     expect(find.text('Transfer'), findsOneWidget);
     // One line, both ends: the row used to print only "CIB".
-    expect(
-      find.textContaining('CIB'),
-      findsWidgets,
-    );
+    expect(find.textContaining('CIB'), findsWidgets);
     expect(
       find.textContaining('Wallet'),
       findsOneWidget,
@@ -130,8 +133,16 @@ void main() {
         .map((Text t) => t.data ?? '')
         .firstWhere((String s) => s.contains('Wallet'));
     expect(line, contains('\u2192'), reason: 'an arrow between the two ends');
-    expect(line, contains('CIB \u2192 Wallet'), reason: 'named by account, not by kind');
-    expect(line, isNot(contains('Cash')), reason: 'the kind is not an account name');
+    expect(
+      line,
+      contains('CIB \u2192 Wallet'),
+      reason: 'named by account, not by kind',
+    );
+    expect(
+      line,
+      isNot(contains('Cash')),
+      reason: 'the kind is not an account name',
+    );
   });
 
   testWidgets('a transfer across two currencies says which one it is', (

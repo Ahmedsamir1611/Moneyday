@@ -8,16 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('the manifest asks for the microphone', () {
-    final String manifest = File(
-      'android/app/src/main/AndroidManifest.xml',
-    ).readAsStringSync();
+    final String manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
     expect(manifest.contains('android.permission.RECORD_AUDIO'), isTrue);
   });
 
   test('the manifest names the recognition service for Android 11+', () {
-    final String manifest = File(
-      'android/app/src/main/AndroidManifest.xml',
-    ).readAsStringSync();
+    final String manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
     expect(manifest.contains('android.speech.RecognitionService'), isTrue);
   });
 }

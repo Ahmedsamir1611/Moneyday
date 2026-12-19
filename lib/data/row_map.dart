@@ -213,6 +213,23 @@ Row budgetRow(String categoryId, double amount) => <String, dynamic>{
 
 // ----------------------------------------------------------------- profiles --
 
+/// Which column of the account's profile row each setting lives in.
+///
+/// One table of the mapping, so a change made on a screen writes the column it
+/// belongs to and never a column he did not touch.
+const Map<String, String> kProfileColumnOf = <String, String>{
+  'name': 'display_name',
+  'nameEn': 'name_en',
+  'phone': 'phone',
+  'avatar': 'avatar_path',
+  'lang': 'lang',
+  'country': 'country',
+  'cur': 'currency',
+  'theme': 'theme',
+  'accent': 'accent',
+  'monthStart': 'month_start',
+};
+
 /// Settings as the one `profiles` row holds them.
 ///
 /// The name, phone and avatar come from the device's own record, which is where
@@ -233,6 +250,7 @@ Row profileRow(
   'accent': s.accent,
   'month_start': s.monthStart,
   'display_name': name,
+  'name_en': _orNull(s.nameEn),
   'phone': phone,
   'avatar_path': _orNull(avatar),
 };
@@ -260,6 +278,7 @@ Settings settingsFromProfile(Row r, {Settings? fallback}) {
     theme: pick('theme', f.theme),
     accent: pick('accent', f.accent),
     name: pick('display_name', f.name),
+    nameEn: pick('name_en', f.nameEn),
     phone: pick('phone', f.phone),
     email: pick('email', f.email),
     emailVerified: r.containsKey('email_verified')

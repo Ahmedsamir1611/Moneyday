@@ -168,9 +168,7 @@ void _transferGuard() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('a transfer across two currencies is refused, not written', () async {
-    final MoneyStore store = await _store(
-      _data(entries: <Entry>[]),
-    );
+    final MoneyStore store = await _store(_data(entries: <Entry>[]));
     final bool written = await store.upsertEntry(
       Entry(
         id: 'x-1',

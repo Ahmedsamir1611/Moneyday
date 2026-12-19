@@ -2,15 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/models.dart';
 
 MoneyData _data(List<Account> accounts) => MoneyData(
-      settings: Settings(),
-      entries: <Entry>[],
-      accounts: accounts,
-      categories: <Category>[],
-      budgets: <String, double>{},
-      goals: <Goal>[],
-      bills: <Bill>[],
-      month: '2026-12',
-    );
+  settings: Settings(),
+  entries: <Entry>[],
+  accounts: accounts,
+  categories: <Category>[],
+  budgets: <String, double>{},
+  goals: <Goal>[],
+  bills: <Bill>[],
+  month: '2026-12',
+);
 
 void main() {
   test('a digit key matches as a whole run, never inside a longer number', () {
@@ -34,7 +34,10 @@ void main() {
       Account(id: 'short', name: 'HSBC', keys: <String>['HSBC']),
       Account(id: 'long', name: 'HSBC Credit', keys: <String>['HSBC Credit']),
     ]);
-    expect(d.matchAccount('HSBC Credit: purchase of EGP 300').account?.id, 'long');
+    expect(
+      d.matchAccount('HSBC Credit: purchase of EGP 300').account?.id,
+      'long',
+    );
   });
 
   test('digits beat a word of the same message', () {
@@ -42,7 +45,10 @@ void main() {
       Account(id: 'byName', name: 'HSBC', keys: <String>['HSBC']),
       Account(id: 'byDigits', name: 'Card', keys: <String>['4821']),
     ]);
-    expect(d.matchAccount('HSBC: purchase on card 4821').account?.id, 'byDigits');
+    expect(
+      d.matchAccount('HSBC: purchase on card 4821').account?.id,
+      'byDigits',
+    );
   });
 
   test('two accounts naming it equally well is held, not guessed', () {
@@ -55,11 +61,21 @@ void main() {
     expect(m.account, isNull);
   });
 
-  test('an account can carry several keys, and any of them lands the message', () {
-    final MoneyData d = _data(<Account>[
-      Account(id: 'a', name: 'Wallet', keys: <String>['Vodafone Cash', '01012345678']),
-    ]);
-    expect(d.matchAccount('Vodafone Cash: you paid EGP 50').account?.id, 'a');
-    expect(d.matchAccount('transfer from 01012345678 of EGP 50').account?.id, 'a');
-  });
+  test(
+    'an account can carry several keys, and any of them lands the message',
+    () {
+      final MoneyData d = _data(<Account>[
+        Account(
+          id: 'a',
+          name: 'Wallet',
+          keys: <String>['Vodafone Cash', '01012345678'],
+        ),
+      ]);
+      expect(d.matchAccount('Vodafone Cash: you paid EGP 50').account?.id, 'a');
+      expect(
+        d.matchAccount('transfer from 01012345678 of EGP 50').account?.id,
+        'a',
+      );
+    },
+  );
 }

@@ -31,7 +31,13 @@ Future<MoneyStore> _store() async {
     budgets: <String, double>{},
     goals: <Goal>[],
     bills: <Bill>[
-      Bill(id: 'b1', name: 'QNB Loan', amount: 1280.03, day: 1, categoryId: 'food'),
+      Bill(
+        id: 'b1',
+        name: 'QNB Loan',
+        amount: 1280.03,
+        day: 1,
+        categoryId: 'food',
+      ),
     ],
     entries: <Entry>[],
     month: '2026-12',
@@ -77,6 +83,10 @@ void main() {
       amount: 1280.03,
       date: '2026-12-01',
     );
-    expect(s.data.bills.first.day, 1, reason: 'the due day is the bill\'s, not the payment\'s');
+    expect(
+      s.data.bills.first.day,
+      1,
+      reason: 'the due day is the bill\'s, not the payment\'s',
+    );
   });
 }

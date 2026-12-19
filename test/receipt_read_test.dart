@@ -12,12 +12,12 @@ Uri get _endpoint => Uri.parse('https://example.test/api/receipt');
 // the same reason the real one does: a body built as a String would be encoded
 // with the response's default charset and lose the merchant name.
 http.Client _answers(int status, String body) => MockClient(
-      (http.Request r) async => http.Response.bytes(
-        utf8.encode(body),
-        status,
-        headers: <String, String>{'content-type': 'application/json'},
-      ),
-    );
+  (http.Request r) async => http.Response.bytes(
+    utf8.encode(body),
+    status,
+    headers: <String, String>{'content-type': 'application/json'},
+  ),
+);
 
 void main() {
   final Uint8List picture = Uint8List.fromList(<int>[1, 2, 3, 4]);

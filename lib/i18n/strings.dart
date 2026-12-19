@@ -1293,6 +1293,12 @@ class MoneyStrings {
   String get profileNameEnLabel => ar ? 'الاسم بالإنجليزي' : 'Name in English';
   String get profileAddNameEn =>
       ar ? 'ضيف الاسم بالإنجليزي' : 'Add the name in English';
+
+  /// The quiet line under the one name field: the second language's name is
+  /// only there if he wants a different one, not because the form asks twice.
+  String get profileNameOther => ar
+      ? 'اسم مختلف في اللغة التانية'
+      : 'A different name in the other language';
   String get profilePhoneLabel => ar ? 'رقم الموبايل' : 'Phone';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
   String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';
@@ -2173,13 +2179,9 @@ class MoneyStrings {
 
   /// Said once, on the launch that removes the sample rows an earlier build
   /// had written into a real account.
-  /// The seeded rows that could not be rescued stay on screen until he clears
-  /// them himself. This is the line and the button that do it.
-  String get sampleNote => ar
-      ? 'الأرقام اللي على الشاشة دي بيانات تجريبية مننا، مش بتاعتك.'
-      : 'The numbers on this screen are sample data of ours, not yours.';
-  String get sampleClear =>
-      ar ? 'امسح البيانات التجريبية' : 'Clear the sample data';
+  String get demoClearedNote => ar
+      ? 'شلت الأرقام التجريبية اللي كانت اتسجلت في حسابك. الحساب بقى فاضي زي ما هو المفروض.'
+      : 'The sample numbers an earlier build had written into your account are gone. The account is empty, as it should be.';
 
   /// Restoring a rescue copy the app wrote before it cleared anything.
   String get restoreLabel => ar ? 'استرجع نسخة' : 'Restore a backup';
@@ -2191,8 +2193,4 @@ class MoneyStrings {
   String get restoreNone =>
       ar ? 'مفيش نسخ على التليفون ده.' : 'No backups on this phone.';
   String get restoreDone => ar ? 'النسخة اترجعت.' : 'The backup is back.';
-
-  String get demoClearedNote => ar
-      ? 'شلت الأرقام التجريبية اللي كانت اتسجلت في حسابك. الحساب بقى فاضي زي ما هو المفروض.'
-      : 'The sample numbers an earlier build had written into your account are gone. The account is empty, as it should be.';
 }

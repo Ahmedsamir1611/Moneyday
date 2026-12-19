@@ -6,7 +6,6 @@ import '../design/motion.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/backup_doc.dart';
 import '../data/report_excel.dart';
@@ -16,7 +15,6 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/file_pick.dart';
-import '../data/stash_restore.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/components.dart';
@@ -93,7 +91,6 @@ class _SettingsPageState extends State<_SettingsPage>
   @override
   void initState() {
     super.initState();
-    unawaited(_loadStashes());
     if (reviewIdentity) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -265,147 +262,6 @@ class _SettingsPageState extends State<_SettingsPage>
     store.showToast(t.backupRestored);
   }
 
-  /// One card per copy this account owns, with what is in it and one button.
-  Widget _stashBlock(Palette p, MoneyStrings t, BuildContext context) {
-    // One card, for the newest copy: the list is already one per account, and
-    // the explanation belongs on the card once, not under every copy.
-    final StashCopy copy = _stashes.first;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            color: p.surface2,
-            borderRadius: BorderRadius.circular(Radii.control),
-            border: Border.all(color: p.ring),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                t.stashTitle,
-                style: MoneyText.base(
-                  p,
-                  size: 13,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                t.stashBody,
-                style: MoneyText.base(
-                  p,
-                  size: 11.5,
-                  color: p.ink3,
-                  height: 1.45,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t.stashContents(
-                  copy.at,
-                  copy.accounts,
-                  copy.entries,
-                  copy.pendingWrites,
-                ),
-                style: MoneyText.base(
-                  p,
-                  size: 12.5,
-                  w: FontWeight.w700,
-                  height: 1.3,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _action(
-                p,
-                t.stashRestoreGo,
-                () => _confirmStash(p, t, copy),
-                solid: true,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The copy is put back only after he has read what is in it.
-  Future<void> _confirmStash(Palette p, MoneyStrings t, StashCopy copy) async {
-    bool go = false;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext ctx) => SafeArea(
-        child: Container(
-          margin: const EdgeInsets.all(12),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(Radii.panel),
-            border: Border.all(color: p.ring),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                t.stashTitle,
-                style: MoneyText.base(
-                  p,
-                  size: 15,
-                  w: FontWeight.w700,
-                  height: 1.25,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t.stashContents(
-                  copy.at,
-                  copy.accounts,
-                  copy.entries,
-                  copy.pendingWrites,
-                ),
-                style: MoneyText.base(
-                  p,
-                  size: 12.5,
-                  color: p.ink2,
-                  height: 1.45,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _action(p, t.cancel, () {
-                      Navigator.of(ctx).pop();
-                    }),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _action(p, t.stashRestoreGo, () {
-                      go = true;
-                      Navigator.of(ctx).pop();
-                    }, solid: true),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!go || !mounted) return;
-    await _restoreStash(p, t, copy);
-  }
-
   Future<void> _exportBackup() async {
     final String json = backupJson(store.data);
     final DateTime now = DateTime.now();
@@ -569,39 +425,6 @@ class _SettingsPageState extends State<_SettingsPage>
         ),
       ),
     );
-  }
-
-  /// The copies on this phone that belong to the account signed in now. Empty
-  /// for anyone else's, and never built for them: the list is filtered in the
-  /// data layer, not hidden in the screen.
-  List<StashCopy> _stashes = <StashCopy>[];
-
-  Future<void> _loadStashes() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<StashCopy> found = stashCopiesFor(prefs, store.accountEmail);
-    if (!mounted) return;
-    setState(() => _stashes = found);
-  }
-
-  Future<void> _restoreStash(Palette p, MoneyStrings t, StashCopy copy) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? failed = await restoreStash(
-      prefs,
-      key: copy.key,
-      address: store.accountEmail,
-    );
-    if (!mounted) return;
-    if (failed != null) {
-      store.showToast(t.stashRestoreFailed);
-      return;
-    }
-    // The rows are on the phone again; the engine is what sends the ones that
-    // were waiting. Reloading the cache and syncing is that one step.
-    store.ledgerCache = null;
-    await store.connectAccount();
-    await _loadStashes();
-    if (!mounted) return;
-    store.showToast(t.stashRestored);
   }
 
   @override
@@ -1084,10 +907,6 @@ class _SettingsPageState extends State<_SettingsPage>
                     ),
                   ],
                 ),
-                if (_stashes.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 14),
-                  _stashBlock(p, t, context),
-                ],
                 const SizedBox(height: 12),
                 Text(
                   t.storageNote,

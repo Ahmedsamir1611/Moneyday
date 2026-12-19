@@ -42,30 +42,37 @@ void main() {
     expect(back.tags, e.tags);
     expect(back.billId, e.billId);
     expect(back.source, e.source);
-    expect(back.month, '2026-12', reason: 'the month is computed, never stored');
+    expect(
+      back.month,
+      '2026-12',
+      reason: 'the month is computed, never stored',
+    );
   });
 
-  test('an entry with nothing optional round-trips as absent, not as empty text', () {
-    final Entry e = Entry(
-      id: 'e-2',
-      date: '2026-12-01',
-      amount: 10,
-      type: 'out',
-      month: '2026-12',
-    );
-    final Map<String, dynamic> row = entryRow(e);
-    expect(row['to_account_id'], isNull, reason: 'no transfer target');
-    expect(row['category_id'], isNull);
-    expect(row['account_id'], isNull);
-    expect(row['bill_id'], isNull);
-    expect(row['source'], isNull);
-    expect(row['occurred_at'], isNull, reason: 'no time, not 00:00');
-    final Entry back = entryFromRow(row);
-    expect(back.toAccountId, '');
-    expect(back.billId, '');
-    expect(back.time, '');
-    expect(back.tags, isEmpty);
-  });
+  test(
+    'an entry with nothing optional round-trips as absent, not as empty text',
+    () {
+      final Entry e = Entry(
+        id: 'e-2',
+        date: '2026-12-01',
+        amount: 10,
+        type: 'out',
+        month: '2026-12',
+      );
+      final Map<String, dynamic> row = entryRow(e);
+      expect(row['to_account_id'], isNull, reason: 'no transfer target');
+      expect(row['category_id'], isNull);
+      expect(row['account_id'], isNull);
+      expect(row['bill_id'], isNull);
+      expect(row['source'], isNull);
+      expect(row['occurred_at'], isNull, reason: 'no time, not 00:00');
+      final Entry back = entryFromRow(row);
+      expect(back.toAccountId, '');
+      expect(back.billId, '');
+      expect(back.time, '');
+      expect(back.tags, isEmpty);
+    },
+  );
 
   test('a transfer is the only kind that carries a second account', () {
     final Entry out = Entry(
@@ -119,7 +126,9 @@ void main() {
       emoji: '🛒',
       pic: 'pic-groceries',
     );
-    final Category back = categoryFromRow(categoryRow(c, sortOrder: 7, legacyId: 'groceries'));
+    final Category back = categoryFromRow(
+      categoryRow(c, sortOrder: 7, legacyId: 'groceries'),
+    );
     expect(back.id, c.id);
     expect(back.en, c.en);
     expect(back.ar, c.ar);
@@ -127,7 +136,10 @@ void main() {
     expect(back.icon, c.icon);
     expect(back.emoji, c.emoji);
     expect(back.pic, c.pic);
-    expect(categoryRow(c, sortOrder: 7, legacyId: 'groceries')['legacy_id'], 'groceries');
+    expect(
+      categoryRow(c, sortOrder: 7, legacyId: 'groceries')['legacy_id'],
+      'groceries',
+    );
     expect(
       categoryRow(c)['legacy_id'],
       isNull,
@@ -171,26 +183,49 @@ void main() {
   });
 
   test('a bill month is a pair, and only a paid one counts as paid', () {
-    final Map<String, dynamic> row = periodRow('bill-1', '2026-12', entryId: 'e-1');
+    final Map<String, dynamic> row = periodRow(
+      'bill-1',
+      '2026-12',
+      entryId: 'e-1',
+    );
     expect(row['bill_id'], 'bill-1');
     expect(row['period'], '2026-12');
     expect(row['entry_id'], 'e-1');
     expect(row.containsKey('id'), isFalse, reason: 'the pair is the identity');
     expect(periodMonthOf(row), '2026-12');
     expect(periodIsPaid(row), isTrue);
-    expect(periodIsPaid(periodRow('bill-1', '2026-12', status: 'skipped')), isFalse);
+    expect(
+      periodIsPaid(periodRow('bill-1', '2026-12', status: 'skipped')),
+      isFalse,
+    );
     expect(periodRow('bill-1', '2026-12')['entry_id'], isNull);
   });
 
   test('a goal and a budget keep their numbers', () {
     final Goal g = Goal(id: 'goal-1', name: 'Trip', saved: 3000, target: 9000);
     final Goal gb = goalFromRow(goalRow(g));
-    expect(<String, dynamic>{'id': gb.id, 'name': gb.name, 'saved': gb.saved, 'target': gb.target},
-        <String, dynamic>{'id': g.id, 'name': g.name, 'saved': g.saved, 'target': g.target});
+    expect(
+      <String, dynamic>{
+        'id': gb.id,
+        'name': gb.name,
+        'saved': gb.saved,
+        'target': gb.target,
+      },
+      <String, dynamic>{
+        'id': g.id,
+        'name': g.name,
+        'saved': g.saved,
+        'target': g.target,
+      },
+    );
     final Map<String, dynamic> b = budgetRow('cat-1', 2500);
     expect(b['category_id'], 'cat-1');
     expect(b['amount'], 2500);
-    expect(b.containsKey('id'), isFalse, reason: 'the category is the identity');
+    expect(
+      b.containsKey('id'),
+      isFalse,
+      reason: 'the category is the identity',
+    );
   });
 
   test('settings round-trip, and a column that is absent keeps what the device has', () {
@@ -230,25 +265,40 @@ void main() {
     // account, not a setting the app writes. A save never sends them, and a
     // read keeps whatever the device already had.
     expect(row.containsKey('email'), isFalse);
-    expect(back.email, '', reason: 'the app does not write the account address');
+    expect(
+      back.email,
+      '',
+      reason: 'the app does not write the account address',
+    );
     expect(
       settingsFromProfile(row, fallback: s).email,
       s.email,
       reason: 'a read keeps the address the device already holds',
     );
-    expect(row.containsKey('email_verified'), isFalse, reason: 'the server states it');
+    expect(
+      row.containsKey('email_verified'),
+      isFalse,
+      reason: 'the server states it',
+    );
     expect(back.emailVerified, isFalse);
-    expect(settingsFromProfile(row, fallback: s).emailVerified, s.emailVerified);
+    expect(
+      settingsFromProfile(row, fallback: s).emailVerified,
+      s.emailVerified,
+    );
     expect(back.monthStart, s.monthStart);
     expect(back.avatar, s.avatar);
     expect(currencyChosenOf(row), isTrue);
 
     // A row written before a column existed: the device's value stands.
-    final Settings kept = settingsFromProfile(
-      <String, dynamic>{'lang': 'ar', 'theme': 'light'},
-      fallback: s,
+    final Settings kept = settingsFromProfile(<String, dynamic>{
+      'lang': 'ar',
+      'theme': 'light',
+    }, fallback: s);
+    expect(
+      kept.currency,
+      s.currency,
+      reason: 'an absent column is not an empty setting',
     );
-    expect(kept.currency, s.currency, reason: 'an absent column is not an empty setting');
     expect(kept.monthStart, s.monthStart);
     expect(kept.name, s.name);
   });
@@ -267,6 +317,10 @@ void main() {
       'kind': 'out',
     });
     expect(a.amount, 250.75);
-    expect(b.amount, 250.75, reason: 'PostgREST may hand a numeric back as text');
+    expect(
+      b.amount,
+      250.75,
+      reason: 'PostgREST may hand a numeric back as text',
+    );
   });
 }

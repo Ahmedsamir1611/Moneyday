@@ -26,7 +26,8 @@ class FakeRemote implements Remote {
     return _now.toIso8601String();
   }
 
-  Map<String, Row> _table(String name) => store.putIfAbsent(name, () => <String, Row>{});
+  Map<String, Row> _table(String name) =>
+      store.putIfAbsent(name, () => <String, Row>{});
 
   /// A row written by another device, or by hand, so tests can set up a
   /// disagreement without going through the engine.
@@ -76,7 +77,11 @@ class FakeRemote implements Remote {
   }
 
   @override
-  Future<List<Row>> selectSince(String table, String sinceIso, {int limit = 500}) async {
+  Future<List<Row>> selectSince(
+    String table,
+    String sinceIso, {
+    int limit = 500,
+  }) async {
     _maybeOffline();
     // A table without updated_at answers 42703 on the real database, and the
     // adapter turns an unknown code into RemoteUnavailable. Reproduced here so
@@ -87,11 +92,16 @@ class FakeRemote implements Remote {
       throw RemoteRejected('42703', 'column "updated_at" does not exist');
     }
     final DateTime since = DateTime.parse(sinceIso);
-    final List<Row> rows = _table(table)
-        .values
-        .where((Row r) => DateTime.parse('${r['updated_at']}').isAfter(since))
-        .toList()
-      ..sort((Row a, Row b) => '${a['updated_at']}'.compareTo('${b['updated_at']}'));
+    final List<Row> rows =
+        _table(table).values
+            .where(
+              (Row r) => DateTime.parse('${r['updated_at']}').isAfter(since),
+            )
+            .toList()
+          ..sort(
+            (Row a, Row b) =>
+                '${a['updated_at']}'.compareTo('${b['updated_at']}'),
+          );
     return rows.take(limit).map((Row r) => Row.from(r)).toList();
   }
 
@@ -111,7 +121,12 @@ class FakeRemote implements Remote {
   }
 
   @override
-  Future<Row?> update(String table, Row match, Row patch, int expectedRev) async {
+  Future<Row?> update(
+    String table,
+    Row match,
+    Row patch,
+    int expectedRev,
+  ) async {
     _maybeOffline();
     final Row? current = _find(table, match);
     if (current == null) return null;
@@ -123,7 +138,10 @@ class FakeRemote implements Remote {
   @override
   Future<Row?> upsert(String table, Row row, String onConflict) async {
     _maybeOffline();
-    final List<String> keys = onConflict.split(',').map((String s) => s.trim()).toList();
+    final List<String> keys = onConflict
+        .split(',')
+        .map((String s) => s.trim())
+        .toList();
     for (final Row existing in _table(table).values) {
       if (keys.every((String k) => '${existing[k]}' == '${row[k]}')) {
         final Row next = <String, dynamic>{...existing, ...row};

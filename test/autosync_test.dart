@@ -20,10 +20,10 @@ Future<MoneyStore> _signedIn() async {
   s.data.entries.clear();
   s.data.budgets.clear();
   // Enough in the account that the new no-negative-balance rule lets these
-    // writes through: this file is about syncing, not about balances.
-    s.data.accounts.add(
-      Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 1000000),
-    );
+  // writes through: this file is about syncing, not about balances.
+  s.data.accounts.add(
+    Account(id: 'a1', name: 'Cash', kind: 'cash', opening: 1000000),
+  );
   return s;
 }
 

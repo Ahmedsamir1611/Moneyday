@@ -18,7 +18,12 @@ MoneyData _ledger({String cardName = 'CIB Credit Card'}) => MoneyData(
     // opened at 66,634.50.
     Account(id: 'cib', name: 'CIB', opening: 66634.50, currency: 'EGP'),
     Account(id: 'cash', name: 'Cash', opening: -4105.00, currency: 'EGP'),
-    Account(id: 'vod', name: 'Vodafone Cash', opening: 17150.00, currency: 'EGP'),
+    Account(
+      id: 'vod',
+      name: 'Vodafone Cash',
+      opening: 17150.00,
+      currency: 'EGP',
+    ),
     Account(
       id: 'card',
       name: cardName,
@@ -61,7 +66,8 @@ void main() {
     expect(
       d.totalBalance,
       78179.50,
-      reason: 'the figure Accounts printed: CIB 65,134.50 after the repayment, '
+      reason:
+          'the figure Accounts printed: CIB 65,134.50 after the repayment, '
           'Cash -4,105, Vodafone Cash 17,150',
     );
     expect(_accountsTotal(d), d.totalBalance);
@@ -109,61 +115,67 @@ void main() {
     expect(moved.totalBalance, closeTo(_accountsTotal(moved), 0.0001));
   });
 
-  test('a cash advance from the card lands in the account that received it', () {
-    final MoneyData base = _ledger();
-    final MoneyData advance = MoneyData(
-      settings: base.settings,
-      month: base.month,
-      accounts: base.accounts,
-      categories: base.categories,
-      budgets: base.budgets,
-      goals: base.goals,
-      bills: base.bills,
-      entries: <Entry>[
-        ...base.entries,
-        Entry(
-          id: 't-3',
-          date: '2026-12-15',
-          amount: 1000,
-          type: 'xfer',
-          accountId: 'card',
-          toAccountId: 'cib',
-          month: '2026-12',
-        ),
-      ],
-    );
-    expect(
-      advance.totalBalance,
-      base.totalBalance + 1000,
-      reason: 'the cash really arrived, so the balance really rises',
-    );
-    expect(advance.totalBalance, closeTo(_accountsTotal(advance), 0.0001));
-  });
+  test(
+    'a cash advance from the card lands in the account that received it',
+    () {
+      final MoneyData base = _ledger();
+      final MoneyData advance = MoneyData(
+        settings: base.settings,
+        month: base.month,
+        accounts: base.accounts,
+        categories: base.categories,
+        budgets: base.budgets,
+        goals: base.goals,
+        bills: base.bills,
+        entries: <Entry>[
+          ...base.entries,
+          Entry(
+            id: 't-3',
+            date: '2026-12-15',
+            amount: 1000,
+            type: 'xfer',
+            accountId: 'card',
+            toAccountId: 'cib',
+            month: '2026-12',
+          ),
+        ],
+      );
+      expect(
+        advance.totalBalance,
+        base.totalBalance + 1000,
+        reason: 'the cash really arrived, so the balance really rises',
+      );
+      expect(advance.totalBalance, closeTo(_accountsTotal(advance), 0.0001));
+    },
+  );
 
-  test('a card purchase is a debt, not a balance, and moves neither screen', () {
-    final MoneyData base = _ledger();
-    final MoneyData spent = MoneyData(
-      settings: base.settings,
-      month: base.month,
-      accounts: base.accounts,
-      categories: base.categories,
-      budgets: base.budgets,
-      goals: base.goals,
-      bills: base.bills,
-      entries: <Entry>[
-        ...base.entries,
-        Entry(
-          id: 'e-1',
-          date: '2026-12-16',
-          amount: 390,
-          type: 'out',
-          categoryId: 'food',
-          accountId: 'card',
-          month: '2026-12',
-        ),
-      ],
-    );
-    expect(spent.totalBalance, base.totalBalance);
-    expect(spent.totalBalance, closeTo(_accountsTotal(spent), 0.0001));
-  });
+  test(
+    'a card purchase is a debt, not a balance, and moves neither screen',
+    () {
+      final MoneyData base = _ledger();
+      final MoneyData spent = MoneyData(
+        settings: base.settings,
+        month: base.month,
+        accounts: base.accounts,
+        categories: base.categories,
+        budgets: base.budgets,
+        goals: base.goals,
+        bills: base.bills,
+        entries: <Entry>[
+          ...base.entries,
+          Entry(
+            id: 'e-1',
+            date: '2026-12-16',
+            amount: 390,
+            type: 'out',
+            categoryId: 'food',
+            accountId: 'card',
+            month: '2026-12',
+          ),
+        ],
+      );
+      expect(spent.totalBalance, base.totalBalance);
+      expect(spent.totalBalance, closeTo(_accountsTotal(spent), 0.0001));
+    },
+  );
 }

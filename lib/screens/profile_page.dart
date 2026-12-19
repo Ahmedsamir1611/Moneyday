@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../data/attachments.dart';
+import '../data/avatar_store.dart';
 
 import '../data/store.dart';
 import '../design/motion.dart';
@@ -407,16 +408,35 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
     final String old = widget.store.avatarKey;
-    await widget.store.setAvatar(got.key);
+    // The bytes go to the account first: a picture that only ever lived on this
+    // phone is a picture he loses with the app. A refusal is said out loud and
+    // the phone keeps its own copy, so the next save sends it again.
+    String remote = '';
+    String refused = '';
+    final Uint8List? bytes = await readPicture(got.key);
+    if (bytes != null && bytes.isNotEmpty) {
+      try {
+        remote = await uploadAvatar(bytes);
+      } catch (e) {
+        refused = avatarRefusal(e);
+      }
+    }
+    await widget.store.setAvatar(got.key, remote: remote);
     if (old.isNotEmpty && old != got.key) await deletePicture(old);
     if (!mounted) return;
-    widget.store.showToast(t.profilePhotoSaved);
+    widget.store.showToast(
+      remote.isEmpty
+          ? (refused.isEmpty ? t.profilePhotoSaved : refused)
+          : t.profilePhotoSaved,
+    );
   }
 
   Future<void> _removePhoto() async {
     final String old = widget.store.avatarKey;
+    final String remote = widget.store.data.settings.avatar;
     await widget.store.setAvatar('');
     if (old.isNotEmpty) await deletePicture(old);
+    if (remote.isNotEmpty) await deleteAvatar(remote);
     if (!mounted) return;
     widget.store.showToast(_t.profilePhotoRemoved);
   }
@@ -548,16 +568,28 @@ class _ProfilePageState extends State<ProfilePage> {
                         inviting: name.isEmpty,
                         onTap: () => _editField(phone: false),
                       ),
-                      _row(
-                        p,
-                        t,
-                        icon: Icons.translate_rounded,
-                        label: t.profileNameEnLabel,
-                        value: nameEn.isEmpty ? t.profileAddNameEn : nameEn,
-                        inviting: nameEn.isEmpty,
-                        ltr: true,
-                        onTap: () => _editField(english: true),
-                      ),
+                      // The second name is offered, not asked: it appears as
+                      // a field only when he has a different one, and
+                      // otherwise as one quiet line he can open.
+                      if (nameEn.isNotEmpty && nameEn != name)
+                        _row(
+                          p,
+                          t,
+                          icon: Icons.translate_rounded,
+                          label: t.profileNameEnLabel,
+                          value: nameEn,
+                          ltr: true,
+                          onTap: () => _editField(english: true),
+                        )
+                      else
+                        _row(
+                          p,
+                          t,
+                          icon: Icons.translate_rounded,
+                          label: t.profileNameOther,
+                          value: '',
+                          onTap: () => _editField(english: true),
+                        ),
                       _row(
                         p,
                         t,

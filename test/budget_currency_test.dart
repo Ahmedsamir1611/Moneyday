@@ -103,8 +103,7 @@ void main() {
 
   test('spending in another currency is named, not dropped', () {
     final MoneyData d = _ledger();
-    final List<MapEntry<String, double>> other =
-        d.budgetSpendInOtherCurrencies;
+    final List<MapEntry<String, double>> other = d.budgetSpendInOtherCurrencies;
     expect(other.length, 1);
     expect(other.first.key, 'USD');
     expect(other.first.value, 60);

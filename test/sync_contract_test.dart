@@ -17,19 +17,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The account as the web app holds it: array rows, the shape his document has
 /// had since the first day.
 Map<String, dynamic> webAccount() => <String, dynamic>{
-  'settings': <String, dynamic>{'monthStart': 25, 'theme': 'dark', 'cur': 'EGP'},
+  'settings': <String, dynamic>{
+    'monthStart': 25,
+    'theme': 'dark',
+    'cur': 'EGP',
+  },
   'accounts': <dynamic>[
     <dynamic>[1, 'Cash', 'cash', 130000],
     <dynamic>[2, 'HSBC', 'bank', 124],
   ],
   'entries': <dynamic>[
-    <dynamic>[1, 20261210, 0, 4650, 'groceries', '1', '', '', 'Carrefour', '12:10'],
+    <dynamic>[
+      1,
+      20261210,
+      0,
+      4650,
+      'groceries',
+      '1',
+      '',
+      '',
+      'Carrefour',
+      '12:10',
+    ],
     <dynamic>[2, 20261211, 0, 5000, 'coffee', '2', '', '', 'Costa', '09:30'],
   ],
   'categories': <dynamic>[
     <String, dynamic>{'id': 'life', 'en': 'Life', 'ar': 'معيشة'},
-    <String, dynamic>{'id': 'groceries', 'en': 'Groceries', 'ar': 'بقالة', 'g': 'life'},
-    <String, dynamic>{'id': 'coffee', 'en': 'Coffee', 'ar': 'قهوة', 'g': 'life'},
+    <String, dynamic>{
+      'id': 'groceries',
+      'en': 'Groceries',
+      'ar': 'بقالة',
+      'g': 'life',
+    },
+    <String, dynamic>{
+      'id': 'coffee',
+      'en': 'Coffee',
+      'ar': 'قهوة',
+      'g': 'life',
+    },
   ],
 };
 
@@ -70,12 +95,23 @@ void main() {
       decodePayload(webAccount()),
       settingsChanged: phone.settingsChanged,
     );
-    expect(shrinkRefusal(sent, decodePayload(webAccount()), settingsChanged: phone.settingsChanged), isNull);
+    expect(
+      shrinkRefusal(
+        sent,
+        decodePayload(webAccount()),
+        settingsChanged: phone.settingsChanged,
+      ),
+      isNull,
+    );
 
     // Sign out, sign in: a store that starts from nothing and reads the account.
     final MoneyStore after = await phoneWith();
-    after.data = MoneyStore.fromPayload(mergePayload(<String, dynamic>{}, sent));
-    final Entry? back = after.data.entries.where((Entry e) => e.id == '900').firstOrNull;
+    after.data = MoneyStore.fromPayload(
+      mergePayload(<String, dynamic>{}, sent),
+    );
+    final Entry? back = after.data.entries
+        .where((Entry e) => e.id == '900')
+        .firstOrNull;
     expect(back, isNotNull, reason: 'the row he added is on the account');
     expect(back!.amount, 88.5);
     expect(after.data.entries.length, 3);
@@ -83,7 +119,11 @@ void main() {
 
   test('2. a fresh install with nothing stored shows the account, not defaults and not an empty ledger', () async {
     final MoneyStore fresh = await phoneWith();
-    expect(fresh.data.accounts, isEmpty, reason: 'the store starts with nothing on a new phone');
+    expect(
+      fresh.data.accounts,
+      isEmpty,
+      reason: 'the store starts with nothing on a new phone',
+    );
 
     // What the app does on a fresh install: read the account, merge, draw it.
     final Map<String, dynamic> merged = mergePayload(
@@ -92,9 +132,17 @@ void main() {
       settingsChanged: fresh.settingsChanged,
     );
     final MoneyData shown = MoneyStore.fromPayload(merged);
-    expect(shown.accounts.length, 2, reason: 'his accounts, not an empty screen');
+    expect(
+      shown.accounts.length,
+      2,
+      reason: 'his accounts, not an empty screen',
+    );
     expect(shown.entries.length, 2, reason: 'his entries');
-    expect(shown.settings.monthStart, 25, reason: 'his period, not the calendar-month default');
+    expect(
+      shown.settings.monthStart,
+      25,
+      reason: 'his period, not the calendar-month default',
+    );
     expect(shown.settings.currency, 'EGP');
   });
 
@@ -108,7 +156,18 @@ void main() {
         <dynamic>[1, 'Cash', 'cash', 13000],
       ],
       'entries': <dynamic>[
-        <dynamic>[1, 20261210, 0, 4650, 'groceries', '1', '', '', 'Carrefour', '12:10'],
+        <dynamic>[
+          1,
+          20261210,
+          0,
+          4650,
+          'groceries',
+          '1',
+          '',
+          '',
+          'Carrefour',
+          '12:10',
+        ],
       ],
       'categories': <dynamic>[],
     };
@@ -129,8 +188,12 @@ void main() {
 
     // And the merge itself never drops a row the account has.
     final Map<String, dynamic> merged = mergePayload(older, account);
-    expect((merged['accounts'] as List<dynamic>).length, 2,
-        reason: 'his two accounts, whichever shape they arrive in: ${merged['accounts']}');
+    expect(
+      (merged['accounts'] as List<dynamic>).length,
+      2,
+      reason:
+          'his two accounts, whichever shape they arrive in: ${merged['accounts']}',
+    );
     expect((merged['entries'] as List<dynamic>).length, 2);
     expect((merged['settings'] as Map<String, dynamic>)['monthStart'], 25);
   });
@@ -157,18 +220,38 @@ void main() {
       decodePayload(webAccount()),
     );
     final MoneyData asWebWouldRead = MoneyStore.fromPayload(payload);
-    expect(asWebWouldRead.entries.any((Entry e) => e.merchant == 'From the phone'), isTrue);
+    expect(
+      asWebWouldRead.entries.any((Entry e) => e.merchant == 'From the phone'),
+      isTrue,
+    );
 
     // A row the web adds, read by the app: an array row the app has never seen.
     final Map<String, dynamic> withWebRow = decodePayload(webAccount());
-    (withWebRow['entries'] as List<dynamic>).add(
-      <dynamic>[902, 20261219, 0, 700, 'coffee', '1', '', '', 'From the web', '11:00'],
+    (withWebRow['entries'] as List<dynamic>).add(<dynamic>[
+      902,
+      20261219,
+      0,
+      700,
+      'coffee',
+      '1',
+      '',
+      '',
+      'From the web',
+      '11:00',
+    ]);
+    final MoneyData asAppReads = MoneyStore.fromPayload(
+      mergePayload(<String, dynamic>{}, withWebRow),
     );
-    final MoneyData asAppReads = MoneyStore.fromPayload(mergePayload(<String, dynamic>{}, withWebRow));
-    final Entry? fromWeb = asAppReads.entries.where((Entry e) => e.id == '902').firstOrNull;
+    final Entry? fromWeb = asAppReads.entries
+        .where((Entry e) => e.id == '902')
+        .firstOrNull;
     expect(fromWeb, isNotNull, reason: 'a web row is an entry here too');
     expect(fromWeb!.merchant, 'From the web');
-    expect(fromWeb.amount, 7.0, reason: 'the web stores piastres, so 700 is 7.00');
+    expect(
+      fromWeb.amount,
+      7.0,
+      reason: 'the web stores piastres, so 700 is 7.00',
+    );
     expect(fromWeb.accountId, '1');
   });
 }

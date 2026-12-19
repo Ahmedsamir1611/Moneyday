@@ -46,15 +46,11 @@ void main() {
     await store.enterDatabaseMode();
     final bool ok = await store.connectAccount();
     expect(ok, isTrue);
-    // The other account's rows are set aside, and the app is open.
+    // The rows that were not this account's are gone from the phone, and the
+    // app is open.
     expect(store.loaded, isTrue);
     expect(store.data.entries, isEmpty);
-    expect(
-      prefs.getKeys().where(
-        (String k) => k.startsWith('money-tracker.stash.v1.'),
-      ),
-      isNotEmpty,
-    );
+    expect(prefs.getString(LocalCache.keyOf('entries')), isNull);
   });
 
   test('a phone whose cache holds nothing adopts the account', () async {

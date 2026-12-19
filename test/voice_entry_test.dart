@@ -22,7 +22,11 @@ void main() {
 
   test('a sentence with no figure fills no amount', () {
     final VoiceFill f = readSpokenEntry('قهوة مع أحمد');
-    expect(f.amount, isNull, reason: 'a wrong amount is worse than an empty field');
+    expect(
+      f.amount,
+      isNull,
+      reason: 'a wrong amount is worse than an empty field',
+    );
     expect(f.merchant, isNotEmpty);
   });
 
@@ -32,11 +36,7 @@ void main() {
 
   test('speaking fills empty fields and leaves typed ones alone', () {
     final VoiceFill f = readSpokenEntry('spent 250 at Spinneys');
-    final VoiceEdit empty = voiceEditFor(
-      f,
-      amountText: '',
-      merchantText: '',
-    );
+    final VoiceEdit empty = voiceEditFor(f, amountText: '', merchantText: '');
     expect(empty.amount, '250');
     expect(empty.merchant!.toLowerCase(), contains('spinneys'));
 

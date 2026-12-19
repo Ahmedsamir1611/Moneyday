@@ -44,6 +44,37 @@ class PickedPicture {
 
 const MethodChannel _files = MethodChannel('moneyday/files');
 
+/// Which account's folder the pictures live in.
+///
+/// Every key in the store is a random name, and a key reaches a screen only
+/// from the account's own rows - except the profile's, which the phone keeps
+/// beside the session. So the folder is named for the account too: one
+/// account's pictures are not in the folder another one reads.
+String attachmentScope = 'local';
+
+/// Points the store at the folder for the account whose document this phone
+/// holds. Empty means the phone's own folder, where a guest and every picture
+/// from before the store was split already live.
+void setAttachmentScope(String scope) {
+  attachmentScope = scope.isEmpty ? 'local' : scope;
+}
+
+/// The folder name for an account address: a hash of the address, so the
+/// phone's own folder names do not spell out his email and a guest's pictures
+/// stay in `local`.
+String attachmentScopeFor(String address) {
+  final String a = address.trim().toLowerCase();
+  if (a.isEmpty) return 'local';
+  int h1 = 0x811c9dc5;
+  int h2 = 0x01000193;
+  for (final int b in a.codeUnits) {
+    h1 = ((h1 ^ b) * 0x01000193) & 0xFFFFFFFF;
+    h2 = ((h2 + b) * 0x85ebca6b) & 0xFFFFFFFF;
+  }
+  return 'a${h1.toRadixString(16).padLeft(8, '0')}'
+      '${h2.toRadixString(16).padLeft(8, '0')}';
+}
+
 /// Whether this build can open a picture chooser. A browser has no chooser that
 /// hands the app a file's bytes, so the web build says so instead of offering a
 /// control that cannot work.
@@ -66,7 +97,9 @@ Future<PickedPicture> pickPicture() async {
   }
   try {
     final Map<Object?, Object?>? answer = await _files
-        .invokeMapMethod<Object?, Object?>('pickImage');
+        .invokeMapMethod<Object?, Object?>('pickImage', <String, Object?>{
+          'scope': attachmentScope,
+        });
     if (answer == null)
       return const PickedPicture(error: 'The chooser gave no answer.');
     final Object? err = answer['error'];
@@ -101,7 +134,7 @@ Future<Uint8List?> readPicture(String key) async {
   try {
     final Uint8List? bytes = await _files.invokeMethod<Uint8List>(
       'readAttachment',
-      <String, Object?>{'key': key},
+      <String, Object?>{'key': key, 'scope': attachmentScope},
     );
     return bytes == null || bytes.isEmpty ? null : bytes;
   } catch (_) {
@@ -116,7 +149,7 @@ Future<bool> deletePicture(String key) async {
   try {
     final bool? gone = await _files.invokeMethod<bool>(
       'deleteAttachment',
-      <String, Object?>{'key': key},
+      <String, Object?>{'key': key, 'scope': attachmentScope},
     );
     return gone ?? false;
   } catch (_) {

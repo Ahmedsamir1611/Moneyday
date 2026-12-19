@@ -95,7 +95,11 @@ void main() {
 
     final Bill b = _bill(start: '2026-03', end: endFrom('2026-03', 18));
     expect(b.endMonth, '2027-08');
-    expect(b.activeIn('2027-08'), isTrue, reason: 'the eighteenth month counts');
+    expect(
+      b.activeIn('2027-08'),
+      isTrue,
+      reason: 'the eighteenth month counts',
+    );
     expect(b.activeIn('2027-09'), isFalse);
     // And the ends of the range still work: ten months, thirty months.
     expect(endFrom('2026-01', 10), '2026-10');
