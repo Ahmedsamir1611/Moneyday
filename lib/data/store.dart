@@ -327,104 +327,6 @@ class MoneyStore extends ChangeNotifier {
     return null;
   }
 
-  /// Reads the account's data and makes it this device's data. Read-only: it
-  /// never writes to the account, so a load cannot change what is on the
-  /// server. Returns null when the account answered, or what went wrong.
-  Future<String?> loadFromAccount() async {
-    // On the database the document is not read at all: the engine and the cache
-    // are the truth, and reading a second copy would put two ledgers on one
-    // screen.
-    if (databaseMode) return 'The account now lives on the database.';
-    // The guest path never touches the account. With no token there is nothing
-    // to send, so this returns before a request is built; the only way a token
-    // exists is a sign-in he just completed.
-    if (accountToken.isEmpty) return 'Not signed in.';
-    // A device that has never held his data must not contribute a row to the
-    // merge below. The sample seed is ours, and a sign-in is the one moment it
-    // could travel up into his account, so it is dropped here, before anything
-    // is read. A read that then fails leaves an empty screen rather than
-    // numbers that are not his.
-    if (usingDemoData) {
-      data = emptyData();
-      usingDemoData = false;
-    }
-    final DataResult r = await const MoneyApiClient().fetchData(accountToken);
-    if (!r.ok) {
-      if (r.deadToken) {
-        // The token died, the account did not. The email and the badge stay on
-        // the device and Settings asks for one sign-in instead of pretending
-        // he never signed in.
-        accountToken = '';
-        accountNeedsReauth = true;
-        final SharedPreferences prefs = await SharedPreferences.getInstance();
-        await prefs.remove(kToken);
-      }
-      notifyListeners();
-      if (r.unreachable) return 'Could not reach the account.';
-      return r.message ?? 'Could not read the account.';
-    }
-    // Whose document is this device holding? A phone that already carries one
-    // account's ledger must not hand it to a different account that signs in
-    // here: the old document is set aside, never deleted, and this account
-    // starts empty.
-    final String? scopeError = await scopeDocumentToAccount();
-    if (scopeError != null) {
-      notifyListeners();
-      return scopeError;
-    }
-    final dynamic raw = r.payload!['data'];
-    // The server keys are the prefixed ones ("money-tracker.accounts.v1") and
-    // everything here works in the short names. This used to decode them under
-    // their server keys, which quietly broke the guard below: it looks rows up
-    // by the short key, found nothing, and treated every one of his rows as a
-    // row of ours - so the merge wrote an object twin of each and pushed it.
-    final Map<String, dynamic> decoded = raw is Map<String, dynamic>
-        ? decodePayload(raw)
-        : <String, dynamic>{};
-    noteAccountCopy(decoded);
-    // The account's copy is merged with this device's, never laid over it.
-    // What he typed here and the account does not have yet is kept, and then
-    // pushed below, so a sign-in can no longer lose a row he can see.
-    final Map<String, dynamic> merged = mergePayload(
-      localPayloadForAccount(),
-      decoded,
-      settingsChanged: settingsChanged,
-      removedBudgets: budgetsRemoved,
-      removedCategories: removedCategories,
-    );
-    // The period he is looking at belongs to the screen, not to the payload. A
-    // re-read that reset it to today's period would throw him out of the month
-    // he was reading every time the app synced.
-    final String keptPeriod = data.month;
-    final bool wasLoaded = loaded;
-    data = fromPayload(merged);
-    // The account's payload has no name and no phone in it; the device's own
-    // record is what fills them, so a refresh cannot empty them.
-    _applyProfile();
-    if (wasLoaded && keptPeriod.isNotEmpty) data.month = keptPeriod;
-    serverRev = r.rev;
-    // The badge is the account's own record, never the ledger's settings: a
-    // payload cannot grant it and cannot take it away. What the server last
-    // said is mirrored here so the profile draws one field.
-    data.settings = data.settings.copyWith(emailVerified: accountVerified);
-    if (accountEmail.isEmpty && data.settings.email.isNotEmpty) {
-      accountEmail = data.settings.email;
-    }
-    usingDemoData = false;
-    accent = data.settings.accent;
-    applyAccent(accentById(accent));
-    seedAutoBanks();
-    loaded = true;
-    accountNeedsReauth = false;
-    notifyListeners();
-    await persist();
-    await persistIdentity();
-    // Anything the device had that the account did not now goes up.
-    final String? pushError = await pushToAccount(decoded);
-    // Guest entries are never added to the account's numbers. They stay on the
-    // phone, and the marker counts them so they are not silently forgotten.
-    return pushError;
-  }
 
   /// The account's copy as it was last read, in its own shapes. It is what
   /// says whether a row belongs to the web app and must be left exactly as it
@@ -1044,153 +946,6 @@ class MoneyStore extends ChangeNotifier {
 
   final MoneyApi api = MoneyApi();
 
-  // ------------------------------------------------- the old document, kept --
-
-  /// Where the copy of the old document went on this device, empty until it has
-  /// been written. It is never deleted by the app.
-  String legacyExportPath = '';
-
-  /// When the copy was made, so the row in Settings can say it rather than
-  /// leaving him to guess from a file name.
-  DateTime? legacyExportAt;
-  static const String kLegacyExportAt = 'money-tracker.legacy-export-at.v1';
-
-  /// Where a copy is written. A function so a test can prove the copy without a
-  /// platform channel; on a phone it is the verified writer that reads back.
-  Future<String> Function(String name, String content) backupSaver = saveBackup;
-  static const String kLegacyExport = 'money-tracker.legacy-export.v1';
-
-  /// True once the app has stopped reading the old document. Set only after the
-  /// copy above has been written AND read back, so the switch can never leave
-  /// him with neither.
-  bool documentRetired = false;
-
-  /// True when the old document's keys hold something on this device. It stays
-  /// true after the copy is made, because the keys are kept, not deleted.
-  bool legacyDocumentPresent = false;
-  static const String kDocumentRetired = 'money-tracker.document-retired.v1';
-
-  /// The seven keys the old build wrote, as one JSON document.
-  static const List<String> kLegacyKeys = <String>[
-    kSettings,
-    kEntries,
-    kAccounts,
-    kCategories,
-    kBudgets,
-    kGoals,
-    kBills,
-  ];
-
-  /// Read a copy of the old document back in.
-  ///
-  /// The copy exists so "start empty" is not "lose everything": he can bring
-  /// his old ledger back from the file, either into the database through the
-  /// engine or into a guest device. Returns the number of entries read, or -1
-  /// when the text is not a document this app wrote.
-  Future<int> importLegacyDocument(String json) async {
-    Map<String, dynamic> doc;
-    try {
-      final dynamic decoded = jsonDecode(json);
-      if (decoded is! Map) return -1;
-      doc = <String, dynamic>{
-        for (final MapEntry<dynamic, dynamic> e in decoded.entries)
-          if ('${e.key}'.startsWith('money-tracker.') && e.value is String)
-            '${e.key}': e.value,
-      };
-    } catch (_) {
-      return -1;
-    }
-    if (doc.isEmpty) return -1;
-    final MoneyData read = fromPayload(<String, dynamic>{
-      'settings': _decode(doc[kSettings] as String?),
-      'entries': _decode(doc[kEntries] as String?),
-      'accounts': _decode(doc[kAccounts] as String?),
-      'categories': _decode(doc[kCategories] as String?),
-      'budgets': _decode(doc[kBudgets] as String?),
-      'goals': _decode(doc[kGoals] as String?),
-      'bills': _decode(doc[kBills] as String?),
-    });
-    if (read.entries.isEmpty && read.accounts.isEmpty) return -1;
-
-    if (databaseMode && engine != null) {
-      // Into the database, row by row, through the engine: the same path a
-      // normal save takes, so nothing arrives by a door the sync does not know.
-      final Map<String, List<Row>> rows = rowsOf(read);
-      for (final String table in <String>[
-        'accounts',
-        'categories',
-        'bills',
-        'entries',
-        'goals',
-      ]) {
-        for (final Row row in rows[table] ?? const <Row>[]) {
-          if (engine!.ledger.byId(table, rowKey(table, row)) == null) {
-            engine!.insert(table, row);
-          }
-        }
-      }
-      for (final MapEntry<String, double> b in read.budgets.entries) {
-        engine!.upsert(
-          'budgets',
-          budgetRow(b.key, b.value),
-          onConflict: 'category_id',
-        );
-      }
-      for (final Row row in rows['bill_periods'] ?? const <Row>[]) {
-        engine!.upsert('bill_periods', row, onConflict: 'bill_id,period');
-      }
-      await engine!.sync();
-      data = projectLedger(
-        engine!.ledger,
-        settings: read.settings,
-        month: data.month,
-      );
-    } else {
-      data = read;
-      data.month = data.month.isEmpty ? data.month : data.month;
-    }
-    await persist();
-    notifyListeners();
-    return read.entries.length;
-  }
-
-  /// Copy the old document to a file he can keep, and stop reading it.
-  ///
-  /// Starting empty on the new database is his decision, but losing the old
-  /// data is not part of it. So the copy is written first, read back to prove it
-  /// is the same bytes, and only then is the document retired - and retired
-  /// means ignored, not deleted: the keys stay on the device exactly as they
-  /// were, so nothing is destroyed by this switch.
-  Future<String> exportLegacyDocument() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final Map<String, dynamic> doc = <String, dynamic>{};
-    for (final String key in kLegacyKeys) {
-      final String? value = prefs.getString(key);
-      if (value != null && value.isNotEmpty) doc[key] = value;
-    }
-    if (doc.isEmpty) return '';
-    final DateTime now = DateTime.now();
-    final String stamp =
-        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}'
-        '-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
-    final String path = await backupSaver(
-      'moneyday-before-supabase-$stamp.json',
-      const JsonEncoder.withIndent('  ').convert(doc),
-    );
-    // An empty path means the copy was not written or did not read back the
-    // same: nothing is retired on the strength of a copy nobody has read.
-    if (path.isEmpty) return '';
-    legacyExportPath = path;
-    legacyExportAt = DateTime.now();
-    legacyDocumentPresent = true;
-    documentRetired = true;
-    await prefs.setString(kLegacyExport, path);
-    await prefs.setString(kLegacyExportAt, legacyExportAt!.toIso8601String());
-    await prefs.setBool(kDocumentRetired, true);
-    notifyListeners();
-    return path;
-  }
-
   Future<void> load() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final Map<String, dynamic> raw = <String, dynamic>{
@@ -1202,18 +957,20 @@ class MoneyStore extends ChangeNotifier {
       'goals': _decode(prefs.getString(kGoals)),
       'bills': _decode(prefs.getString(kBills)),
     };
-    legacyExportPath = prefs.getString(kLegacyExport) ?? '';
-    legacyExportAt = DateTime.tryParse(prefs.getString(kLegacyExportAt) ?? '');
-    documentRetired = prefs.getBool(kDocumentRetired) ?? false;
-    // Whether this device holds anything of the old document at all. A phone
-    // that never ran the old build has nothing to copy, and a screen that
-    // offers a copy button there is offering a button that can only fail.
-    legacyDocumentPresent = raw.values.any((dynamic v) => v != null);
-    // Once the document is retired the seven keys are not read: they stay on
-    // the device untouched, as the copy of what he had, and the cache plus the
-    // database are the truth from here.
+    // The session comes first, because it decides what this device reads. A
+    // guest's ledger is the document. A phone signed in to an account reads the
+    // rows the last save projected, and only falls back to the document when
+    // there are none - which is the phone that was upgraded with data on it and
+    // has never saved since. That way the old document cannot sit on screen
+    // beside the database, and nothing has to be deleted to make it so.
+    session = prefs.getString(kSession) ?? '';
+    final Ledger cached = LocalCache.load(prefs);
+    final bool hasCache =
+        cached.visible('entries').isNotEmpty ||
+        cached.visible('accounts').isNotEmpty;
     final bool any =
-        !documentRetired && raw.values.any((dynamic v) => v != null);
+        raw.values.any((dynamic v) => v != null) &&
+        (session != 'account' || !hasCache);
     if (any) {
       data = fromPayload(raw);
       if (migrateToTree(data)) await _persistCategories();
@@ -1228,7 +985,6 @@ class MoneyStore extends ChangeNotifier {
       // last save put there. This is the offline launch: the rows are read
       // through the same projection the sync uses, so a device that came up
       // from the cache shows the same numbers as one that pulled.
-      final Ledger cached = LocalCache.load(prefs);
       if (cached.visible('entries').isNotEmpty ||
           cached.visible('accounts').isNotEmpty) {
         data = projectLedger(
@@ -1271,7 +1027,6 @@ class MoneyStore extends ChangeNotifier {
     pendingAutoCleanup =
         (prefs.getString(kAutoCleanupSeen) ?? '').isEmpty &&
         sms.written.isNotEmpty;
-    session = prefs.getString(kSession) ?? '';
     // A real account never holds the demo seed. What an earlier build put
     // there is dropped here, on the first launch of this one, so he does not
     // have to delete our sample numbers by hand. Settings stay his.
@@ -1279,8 +1034,10 @@ class MoneyStore extends ChangeNotifier {
       final Settings kept = data.settings;
       final String keptMonth = data.month;
       final List<Category> keptCats = data.categories;
-      if (!any) {
-        // Nothing was ever stored on this phone: an account starts empty.
+      if (!any && !hasCache) {
+        // Nothing was ever stored on this phone and the cache holds nothing
+        // either: an account starts empty. With a cache, the rows above are
+        // already what the last save projected, and they stay.
         data = emptyData();
         data.settings = kept;
       } else if (prefs.getString(kDemo) == '1') {
@@ -2084,7 +1841,7 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     final String? error = refreshOverride != null
         ? await refreshOverride!()
-        : await loadFromAccount();
+        : await _refreshFromDatabase();
     if (error == null) {
       lastSyncError = '';
       lastSyncedAt = DateTime.now();
@@ -2095,6 +1852,22 @@ class MoneyStore extends ChangeNotifier {
     }
     notifyListeners();
     return error;
+  }
+
+  /// Pull-to-refresh on the account's database: sync, then draw what came
+  /// back. The document is not consulted here; it is the guest's ledger.
+  Future<String?> _refreshFromDatabase() async {
+    if (!databaseMode) return null;
+    final SyncEngine? running = engine;
+    if (running == null) return null;
+    final SyncReport report = await running.sync();
+    data = projectLedger(
+      running.ledger,
+      settings: data.settings,
+      month: data.month,
+    );
+    notifyListeners();
+    return report.error.isEmpty ? null : report.error;
   }
 
   Future<void> _persist() async {

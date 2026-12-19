@@ -18,7 +18,6 @@ import 'data/auto_notice.dart';
 import 'data/reminders.dart';
 import 'data/sms_inbox.dart';
 import 'data/store.dart';
-import 'data/csv_export.dart';
 import 'data/supabase.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
@@ -84,7 +83,6 @@ Future<void> main() async {
   reviewCats = int.tryParse(q['cats'] ?? '') ?? 0;
   reviewSignIn = q['signin'] == '1';
   reviewSettings = q['settings'] == '1';
-  reviewLegacyCopy = q['legacycopy'] ?? '';
   // Review hooks for the account card: a real name and a verified badge, and
   // the editor itself, so a capture can show the screen he is judging.
   reviewProfileName = q['name'] ?? '';
@@ -255,14 +253,6 @@ class _MoneydayAppState extends State<MoneydayApp>
         // A restored session is the account, from this launch on: no token, no
         // document, and the engine is what reads and writes.
         await _store.enterDatabaseMode();
-        // Starting empty is his decision; keeping a copy of what he had is not
-        // negotiable. The old document is copied, read back, and only then
-        // stops being read - and the share sheet opens once so the copy can
-        // leave the phone, not just sit in a folder he cannot reach.
-        if (!_store.documentRetired) {
-          final String path = await _store.exportLegacyDocument();
-          if (path.isNotEmpty) await shareCsv(path);
-        }
         _store.engineFactory = buildEngine;
         unawaited(_store.connectAccount());
       }
@@ -281,10 +271,6 @@ class _MoneydayAppState extends State<MoneydayApp>
             t: MoneyStrings(_store.uiLang),
           );
         });
-      }
-      if (reviewLegacyCopy == 'made') {
-        _store.legacyExportPath = '/files/backups/moneyday-before-supabase-20261219-0412.json';
-        _store.legacyExportAt = DateTime(2026, 12, 19, 4, 12);
       }
       if (rq['gate'] == '1') _store.session = '';
       // Design review of the screens behind the gate, on the seed. The seed is
@@ -346,14 +332,6 @@ class _MoneydayAppState extends State<MoneydayApp>
         appLock
             .setPasscode('123456', withBio: rq['bio'] == '1')
             .then((_) => appLock.lockNow());
-      }
-      // A device that is already signed in reads the account before anything is
-      // shown, so a second launch opens on his numbers rather than on what the
-      // last launch cached.
-      if (_store.session == 'account' &&
-          _store.accountToken.isNotEmpty &&
-          _store.accountToken != 'review') {
-        _store.loadFromAccount();
       }
       // The badge comes from the account's own record, so a launch asks it
       // once, whether or not the ledger could be read.

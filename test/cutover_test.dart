@@ -118,9 +118,9 @@ void _onePathOnly() {
     store.data = _doc();
     store.databaseMode = true;
 
-    // A load from the old account refuses rather than putting a second copy on
-    // the screen.
-    expect(await store.loadFromAccount(), isNotNull);
+    // Pull-to-refresh on the database asks the engine, never the document, so
+    // a second copy cannot reach the screen.
+    expect(await store.refreshFromAccount(), isNotNull);
     // And a save does not write the blob, even with a token present.
     store.accountToken = 'a-token-that-should-not-be-used';
     expect(await store.pushToAccount(), isNull);
@@ -134,7 +134,8 @@ void _onePathOnly() {
     expect(store.databaseMode, isFalse);
     // No token: the guest path, which returns immediately and touches nothing.
     expect(await store.pushToAccount(), isNull);
-    expect(await store.loadFromAccount(), isNotNull);
+    // And with no database behind it, a refresh has nothing to read.
+    expect(await store.refreshFromAccount(), isNotNull);
   });
 }
 

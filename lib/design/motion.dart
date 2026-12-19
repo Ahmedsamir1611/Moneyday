@@ -24,7 +24,12 @@ const AnimationStyle kSheetStyle = AnimationStyle(
 /// long slide reads as slow even when the timing is short.
 Route<T> appPageRoute<T>(Widget child) {
   return PageRouteBuilder<T>(
-    opaque: false,
+    // Opaque, and that is the fix for two screens drawn over each other: a
+    // non-opaque route keeps the route below it painted for good, so a page
+    // whose own background is transparent (the sign-in gate is) composites the
+    // screen underneath into itself. The fade still plays over the page below
+    // while the transition runs; once it ends, the page below is gone.
+    opaque: true,
     transitionDuration: kPageIn,
     reverseTransitionDuration: kPageOut,
     pageBuilder: (BuildContext context, Animation<double> a, Animation<double> b) => child,

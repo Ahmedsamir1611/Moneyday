@@ -4,7 +4,6 @@ import '../data/api.dart';
 import '../data/auth_supabase.dart';
 import '../data/google_auth.dart';
 import '../data/store.dart';
-import '../data/supabase.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
@@ -51,8 +50,6 @@ class SignInPage extends StatefulWidget {
 }
 
 class _SignInPageState extends State<SignInPage> {
-  static const MoneyApiClient _api = MoneyApiClient();
-
   final TextEditingController _identity = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final TextEditingController _username = TextEditingController();
@@ -133,12 +130,14 @@ class _SignInPageState extends State<SignInPage> {
         });
         return;
       }
-      // The client may still be starting when he taps: wait for it, or the
-      // tap would take the old path and fail against a server that is gone.
-      final bool onAccount = await supabaseReady();
-      final SignInResult created = onAccount
-          ? await supabaseSignUp(email, password, username: username)
-          : await _api.signUp(email, username, password);
+      // One path, and it is the account's own database. The client may still
+      // be starting when he taps, so the call waits for it; with no client at
+      // all the result is the network message, which is the truth.
+      final SignInResult created = await supabaseSignUp(
+        email,
+        password,
+        username: username,
+      );
       if (!mounted) return;
       if (!created.ok) {
         setState(() {
@@ -165,10 +164,7 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
 
-    final bool onAccount = await supabaseReady();
-    final SignInResult r = onAccount
-        ? await supabaseSignIn(email, _password.text)
-        : await _api.login(email, _password.text);
+    final SignInResult r = await supabaseSignIn(email, _password.text);
     if (!mounted) return;
     if (!r.ok) {
       final String m = (r.message ?? '').toLowerCase();
@@ -206,12 +202,10 @@ class _SignInPageState extends State<SignInPage> {
     // yes to that one question afterwards.
     // On the account's own database the document is not read at all: the
     // session puts the store in database mode and the engine brings the rows.
-    final String? loadError = await supabaseReady()
-        ? await widget.store
-              .enterDatabaseMode()
-              .then((_) => widget.store.connectAccount())
-              .then((bool ok) => ok ? null : t.accountLoadFailed)
-        : await widget.store.loadFromAccount();
+    final String? loadError = await widget.store
+        .enterDatabaseMode()
+        .then((_) => widget.store.connectAccount())
+        .then((bool ok) => ok ? null : t.accountLoadFailed);
     if (!mounted) return;
     if (loadError != null) {
       setState(() {
@@ -283,16 +277,16 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ),
               const SizedBox(height: 24),
-              _field(p, t.emailLabel, _identity, false),
+              _field(p, t.emailLabel, _identity, false, enabled: !_busy),
               if (_mode == 'up') ...<Widget>[
                 const SizedBox(height: 12),
-                _field(p, t.authUserLabel, _username, false),
+                _field(p, t.authUserLabel, _username, false, enabled: !_busy),
               ],
               const SizedBox(height: 12),
-              _field(p, t.passwordLabel, _password, true),
+              _field(p, t.passwordLabel, _password, true, enabled: !_busy),
               if (_mode == 'up') ...<Widget>[
                 const SizedBox(height: 12),
-                _field(p, t.authConfirm, _confirm, true),
+                _field(p, t.authConfirm, _confirm, true, enabled: !_busy),
               ],
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
@@ -357,41 +351,87 @@ class _SignInPageState extends State<SignInPage> {
                     color: kAccent,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(
-                    _busy ? t.authWait : primary,
-                    style: MoneyText.base(
-                      p,
-                      size: 14,
-                      w: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.2,
-                      tracking: 0,
-                    ),
-                  ),
+                  child: _busy
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              t.authWait,
+                              style: MoneyText.base(
+                                p,
+                                size: 14,
+                                w: FontWeight.w700,
+                                color: Colors.white,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          primary,
+                          style: MoneyText.base(
+                            p,
+                            size: 14,
+                            w: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
                 ),
               ),
               // Google, when this build has a client for it. It is not shown
               // otherwise: a button that cannot work is worse than no button.
               if (googleReady) ...<Widget>[
                 const SizedBox(height: 10),
-                GestureDetector(
-                  onTap: _busy ? null : _google,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Text(
-                      t.googleContinue,
-                      style: MoneyText.base(
-                        p,
-                        size: 14,
-                        w: FontWeight.w600,
-                        height: 1.2,
-                        tracking: 0,
+                Opacity(
+                  opacity: _busy ? 0.45 : 1,
+                  child: GestureDetector(
+                    onTap: _busy ? null : _google,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: p.ring),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          // Google's own mark, bundled as its own asset rather
+                          // than drawn: the four colours and the shape are the
+                          // brand, and an approximation of it is not it.
+                          Image.asset(
+                            'assets/brand/g-logo.png',
+                            width: 18,
+                            height: 18,
+                            filterQuality: FilterQuality.high,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            t.googleContinue,
+                            style: MoneyText.base(
+                              p,
+                              size: 14,
+                              w: FontWeight.w600,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -402,7 +442,9 @@ class _SignInPageState extends State<SignInPage> {
               // documented and did not have: the app works on the phone, and
               // the account is what makes it travel.
               if (widget.gate) ...<Widget>[
-                _link(t.continueGuest, _enterGuest, p),
+                _link(t.continueGuest, () {
+                  if (!_busy) _enterGuest();
+                }, p),
                 const SizedBox(height: 6),
               ],
               if (_mode == 'in') ...<Widget>[
@@ -421,8 +463,11 @@ class _SignInPageState extends State<SignInPage> {
                   spacing: 16,
                   runSpacing: 6,
                   children: <Widget>[
-                    _link(t.authNewHere, () => _switch('up'), p),
+                    _link(t.authNewHere, () {
+                      if (!_busy) _switch('up');
+                    }, p),
                     _link(t.authForgot, () async {
+                      if (_busy) return;
                       final MoneyScope scope = MoneyScope.of(context);
                       await showPasswordReset(
                         context,
@@ -434,7 +479,9 @@ class _SignInPageState extends State<SignInPage> {
                   ],
                 ),
               ] else
-                _link(t.authHave, () => _switch('in'), p),
+                _link(t.authHave, () {
+                  if (!_busy) _switch('in');
+                }, p),
             ],
           ),
         ),
@@ -489,7 +536,13 @@ class _SignInPageState extends State<SignInPage> {
     );
   }
 
-  Widget _field(Palette p, String label, TextEditingController c, bool secret) {
+  Widget _field(
+    Palette p,
+    String label,
+    TextEditingController c,
+    bool secret, {
+    bool enabled = true,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -508,6 +561,7 @@ class _SignInPageState extends State<SignInPage> {
               Expanded(
                 child: TextField(
                   controller: c,
+                  enabled: enabled,
                   obscureText: secret,
                   keyboardType: secret
                       ? TextInputType.text

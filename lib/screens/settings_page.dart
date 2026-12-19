@@ -675,16 +675,7 @@ class _SettingsPageState extends State<_SettingsPage>
   /// way every other date in this app is written. A numeric date inside an
   /// Arabic sentence reorders itself into "04:12 19/12/2026" and reads as
   /// neither the time nor the date.
-  String _copyWhen(DateTime? at, bool ar) {
-    if (at == null) return '';
-    final String hh = at.hour.toString().padLeft(2, '0');
-    final String mm = at.minute.toString().padLeft(2, '0');
-    final String day = shortDate(
-      '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
-      ar: ar,
-    );
-    return ar ? '$day، الساعة $hh:$mm' : '$day at $hh:$mm';
-  }
+
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
     final bool ar = t.ar;
@@ -809,109 +800,6 @@ class _SettingsPageState extends State<_SettingsPage>
               ),
             ),
           ],
-          const SizedBox(height: 22),
-          Text(t.legacyCopyTitle.toUpperCase(), style: MoneyText.label(p)),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: p.surface2,
-              borderRadius: BorderRadius.circular(Radii.control),
-              border: Border.all(color: p.ring),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  widget.store.legacyExportPath.isEmpty
-                      ? (widget.store.legacyDocumentPresent
-                            ? t.legacyCopyNone
-                            : t.legacyCopyNothing)
-                      : t.legacyCopyBody(
-                          _copyWhen(widget.store.legacyExportAt, ar),
-                        ),
-                  style: MoneyText.base(
-                    p,
-                    size: 12,
-                    color: p.ink2,
-                    height: 1.4,
-                    tracking: 0,
-                  ),
-                ),
-                // A phone that never ran the old build has nothing to copy, and
-                // no button is offered that could only fail.
-                if (widget.store.legacyDocumentPresent ||
-                    widget.store.legacyExportPath.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      if (widget.store.legacyExportPath.isEmpty)
-                        Expanded(
-                          child: _dialogButton(p, t.legacyCopyMake, () async {
-                            final String path = await widget.store
-                                .exportLegacyDocument();
-                            if (!mounted) return;
-                            if (path.isEmpty) {
-                              widget.store.showToast(t.legacyCopyFailed);
-                              setState(() {});
-                              return;
-                            }
-                            setState(() {});
-                            final String outcome = await shareCsv(path);
-                            if (outcome != 'shared' && mounted) {
-                              widget.store.showToast(t.legacyCopyMade);
-                            }
-                          }, solid: true),
-                        )
-                      else
-                        Expanded(
-                          child: _dialogButton(p, t.legacyCopyShare, () async {
-                            final String outcome = await shareCsv(
-                              widget.store.legacyExportPath,
-                            );
-                            if (!mounted) return;
-                            if (outcome != 'shared') {
-                              widget.store.showToast(
-                                outcome == 'dismissed'
-                                    ? t.csvNotShared
-                                    : t.csvUnavailable,
-                              );
-                            }
-                          }, solid: true),
-                        ),
-                      // The copy is only worth keeping if it can come back: this
-                      // reads the file the app itself wrote and puts it in, so
-                      // it appears with the copy rather than before one exists.
-                      if (widget.store.legacyExportPath.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _dialogButton(
-                            p,
-                            t.legacyCopyRestore,
-                            () async {
-                              final String text = await readBackup(
-                                widget.store.legacyExportPath,
-                              );
-                              final int n = await widget.store
-                                  .importLegacyDocument(text);
-                              if (!mounted) return;
-                              widget.store.showToast(
-                                n < 0
-                                    ? t.legacyCopyRestoreFailed
-                                    : t.legacyCopyRestored(n),
-                              );
-                              setState(() {});
-                            },
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
           Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
           Container(

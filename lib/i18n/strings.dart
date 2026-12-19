@@ -891,7 +891,6 @@ class MoneyStrings {
       ? '$sender · $count رسالة · مش مربوط ببنك'
       : '$sender · $count messages · not linked to a bank';
 
-  /// The copy of the old document, in Settings, with the way to send it again.
   /// Google sign-in, shown only in a build that has a client for it.
   String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
 
@@ -902,41 +901,6 @@ class MoneyStrings {
   String get googleCancelled => ar
       ? 'الدخول بجوجل اتقفل قبل ما يكمل.'
       : 'Google sign-in was closed before it finished.';
-
-  String get legacyCopyTitle => ar ? 'نسخة بياناتك القديمة' : 'Your old data';
-
-  String legacyCopyBody(String when) => ar
-      ? 'ملف فيه كل اللي كان في التطبيق قبل قاعدة البيانات الجديدة، اتعمل $when. التطبيق مش بيقراه، بس هو محفوظ على الموبايل وينفع تبعته لنفسك.'
-      : 'A file with everything the app held before the new database, made $when. The app no longer reads it, but it is kept on the phone and you can send it to yourself.';
-
-  String get legacyCopyNone => ar
-      ? 'لسه ما فيش نسخة. اعملها قبل ما تبدأ من جديد.'
-      : 'No copy yet. Make one before starting fresh.';
-
-  /// The state a phone that never ran the old build is in: nothing to copy,
-  /// and no button that would only fail.
-  String get legacyCopyNothing => ar
-      ? 'مفيش بيانات قديمة على الجهاز ده، فمفيش حاجة تتعمل نسخة. لو عندك بيانات في مكان تاني، هي زي ما هي.'
-      : 'There is no old data on this device, so there is nothing to copy. Anything you had elsewhere is untouched.';
-
-  String get legacyCopyMake => ar ? 'اعمل نسخة' : 'Make a copy';
-
-  String get legacyCopyShare => ar ? 'ابعت الملف' : 'Send the file';
-
-  String get legacyCopyRestore => ar ? 'استرجع النسخة' : 'Restore the copy';
-
-  String legacyCopyRestored(int n) =>
-      ar ? 'رجعت $n حركة من النسخة.' : 'Brought back $n entries from the copy.';
-
-  String get legacyCopyRestoreFailed => ar
-      ? 'الملف ده مش نسخة من التطبيق. مفيش حاجة اتغيرت.'
-      : 'That file is not a copy from this app. Nothing changed.';
-
-  String get legacyCopyMade => ar ? 'النسخة اتعملت.' : 'The copy is made.';
-
-  String get legacyCopyFailed => ar
-      ? 'النسخة ما اتعملتش. هنجرب تاني، وبياناتك زي ما هي.'
-      : 'The copy could not be made. We will try again, and your data is untouched.';
 
   String get autoSuggestedTitle =>
       ar ? 'بنوك لقيتها في رسايلك' : 'Banks found in your messages';

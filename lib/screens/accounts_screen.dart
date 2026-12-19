@@ -331,15 +331,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
               Expanded(
                 child: Text(t.goal.toUpperCase(), style: MoneyText.label(p)),
               ),
-              // The floating add button sits on this trailing edge at the
-              // bottom of the list; the link keeps its width clear so it is
-              // never half under the circle.
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 78),
-                child: GestureDetector(
-                  onTap: () => _openGoal(null),
-                  child: Text(t.addGoal, style: MoneyText.link(p)),
-                ),
+              // The same right edge as "Add account" above it: two section
+              // actions on one screen line up down the page, and an inset that
+              // dodges the floating button only for one of them reads as a
+              // mistake. The button floats over the bottom of the list, so the
+              // header passing under it while scrolling is not this row's
+              // problem to solve.
+              GestureDetector(
+                onTap: () => _openGoal(null),
+                child: Text(t.addGoal, style: MoneyText.link(p)),
               ),
             ],
           ),
