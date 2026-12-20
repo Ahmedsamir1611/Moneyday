@@ -2442,23 +2442,44 @@ class MoneyStore extends ChangeNotifier {
   /// Puts the standard category tree into a ledger that has none, as real
   /// rows with fresh ids, and returns whether it did.
   ///
-  /// The ids have to be made here rather than taken from the tree: the tree's
-  /// ids are names ('food'), and the column is a uuid. Each parent's id is what
-  /// its children point at, and the parents go in first so the self foreign key
-  /// never sees a child without its parent.
+  /// The standard tree, without ever making a second copy of it.
   ///
-  /// The uuid comes from the seed's own name through [uuidOf], not from a fresh
-  /// random one: a row that came from the web document still names `food`, and
-  /// it has to land on the same category that this tree just made - otherwise
-  /// the entry points at a category that is not there and the foreign key
-  /// refuses it.
+  /// The ids have to be made here rather than taken from the tree: the tree's
+  /// ids are names ('food'), and the column is a uuid. A category that already
+  /// exists is matched by its name and its parent and its own id is used, so a
+  /// tree planted by an earlier build - with ids this build would not choose -
+  /// is never duplicated beside itself. Only a name that is not there is added.
+  ///
+  /// The id a new row gets comes from the seed's own name through [uuidOf], so
+  /// a row that came from the web document still finds `food`.
   bool _seedCategoriesIfEmpty(Ledger ledger) {
     final SyncEngine? e = engine;
     if (e == null || usingDemoData) return false;
-    if (ledger.visible('categories').isNotEmpty) return false;
+    final List<Row> existing = ledger.visible('categories');
+    // A tree that is already there is his: an account that came from the web,
+    // or one an earlier build planted with ids this build would not choose. The
+    // seed never runs beside it, so it can never sit down as a second copy.
+    if (existing.isNotEmpty) return false;
+    // What the account already calls each of these, by name and by parent.
+    final Map<String, String> byName = <String, String>{};
+    for (final Row r in existing) {
+      final String parent = '${r['parent_id'] ?? ''}';
+      for (final String key in <String>['name_en', 'name_ar']) {
+        final String name = '${r[key] ?? ''}'.trim().toLowerCase();
+        if (name.isEmpty) continue;
+        byName.putIfAbsent('$parent|$name', () => '${r['id']}');
+      }
+    }
     final Map<String, String> idOf = <String, String>{};
     for (final CatSeed seed in kCategoryTree) {
-      idOf[seed.id] = uuidOf(seed.id);
+      final String parentId = seed.parent.isEmpty
+          ? ''
+          : (idOf[seed.parent] ?? '');
+      final String found =
+          byName['$parentId|${seed.en.trim().toLowerCase()}'] ??
+          byName['$parentId|${seed.ar.trim().toLowerCase()}'] ??
+          '';
+      idOf[seed.id] = found.isNotEmpty ? found : uuidOf(seed.id);
     }
     final List<CatSeed> ordered = <CatSeed>[
       for (final CatSeed seed in kCategoryTree)
@@ -2466,18 +2487,23 @@ class MoneyStore extends ChangeNotifier {
       for (final CatSeed seed in kCategoryTree)
         if (seed.parent.isNotEmpty) seed,
     ];
-    int order = 0;
+    int order = existing.length;
+    bool added = false;
     for (final CatSeed seed in ordered) {
+      final String id = idOf[seed.id] ?? uuidOf(seed.id);
+      final bool there = existing.any((Row r) => '${r['id']}' == id);
+      if (there) continue;
       final Category c = Category(
-        id: idOf[seed.id] ?? uuidOf(seed.id),
+        id: id,
         en: seed.en,
         ar: seed.ar,
         group: seed.parent.isEmpty ? '' : (idOf[seed.parent] ?? ''),
         icon: seed.icon,
       );
       e.insert('categories', categoryRow(c, sortOrder: order++));
+      added = true;
     }
-    return true;
+    return added;
   }
 
   /// The row a screen-level change becomes, or null for a table this seam does

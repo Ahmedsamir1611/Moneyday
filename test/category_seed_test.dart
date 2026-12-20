@@ -82,4 +82,39 @@ void main() {
     expect(store.data.categories, hasLength(1));
     expect(store.data.categories.single.en, 'Mine');
   });
+
+  test(
+    'a tree planted by an older build is not copied beside itself',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        MoneyStore.kSession: 'account',
+        MoneyStore.kEmail: 'ahmed@example.com',
+      });
+      final MoneyStore store = MoneyStore();
+      await store.load();
+      store.accountEmail = 'ahmed@example.com';
+      final _Quiet remote = _Quiet();
+      store.engineFactory = (Ledger l) => SyncEngine(ledger: l, remote: remote);
+      await store.enterDatabaseMode();
+      // The standard tree as 0.2.2 planted it: right names, random ids.
+      final Ledger warm = Ledger();
+      for (final CatSeed seed in kCategoryTree) {
+        warm.put('categories', <String, dynamic>{
+          'id': newId(),
+          'name_en': seed.en,
+          'name_ar': seed.ar,
+          'parent_id': null,
+        });
+      }
+      store.ledgerCache = warm;
+      await store.connectAccount();
+
+      expect(
+        remote.inserted.where((Row r) => r['name_en'] == 'Food').length,
+        0,
+        reason: 'the account already has a Food category',
+      );
+      expect(store.data.categories.length, kCategoryTree.length);
+    },
+  );
 }
