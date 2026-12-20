@@ -39,7 +39,14 @@ MoneyData _data({
   );
 }
 
-Entry _row(int daysAgo, double amount, {String type = 'out', String cat = 'food', String merchant = 'SHOP'}) {
+Entry _row(
+  int daysAgo,
+  double amount, {
+  String type = 'out',
+  String cat = 'food',
+  String merchant = 'SHOP',
+  String to = '',
+}) {
   final DateTime d = DateTime.now().subtract(Duration(days: daysAgo));
   return Entry(
     id: 'e$daysAgo-$amount-$type',
@@ -48,6 +55,7 @@ Entry _row(int daysAgo, double amount, {String type = 'out', String cat = 'food'
     type: type,
     categoryId: cat,
     accountId: 'a1',
+    toAccountId: to,
     merchant: merchant,
     month: periodKeyOf(d, 1),
   );
@@ -89,6 +97,25 @@ void main() {
     final Runway r = d.runway!;
     expect(r.daysMeasured, 3, reason: 'only the three real days count');
     expect(r.dailyRate, closeTo(50, 0.001));
+  });
+
+  test('a move between his own accounts is not spending', () {
+    final MoneyData d = _data(
+      budget: 500,
+      entries: <Entry>[
+        _row(1, 50),
+        _row(2, 50),
+        _row(3, 50),
+        // The same 400 in two of his pockets.
+        _row(4, 400, type: 'xfer', cat: 'xfer', to: 'a1'),
+      ],
+    );
+    expect(d.runway!.dailyRate, closeTo(50, 0.001));
+    expect(
+      d.biggestExpenses().any((Entry e) => e.amount == 400),
+      isFalse,
+      reason: 'a transfer is not one of his biggest payments',
+    );
   });
 
   test('money that reaches the end says what is safe a day', () {

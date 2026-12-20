@@ -1049,7 +1049,7 @@ class MoneyData {
     final Set<String> days = <String>{};
     double spend = 0;
     for (final Entry e in _periodEntries(moneyCurrency)) {
-      if (e.isIncome || e.isTransfer) continue;
+      if (e.isIncome || isInternalTransfer(e)) continue;
       if (_isBankFee(e)) continue;
       days.add(e.date);
       spend += e.amount;
@@ -1103,6 +1103,20 @@ class MoneyData {
     );
   }
 
+  /// A move between two of his own accounts.
+  ///
+  /// This - and only this - is set aside from the spending rate, the forecast
+  /// and the biggest expenses, and from the category totals: it is not money
+  /// spent, and counting it would make "Transfer" the largest category for a
+  /// man who simply moved his own money. Money that arrived from someone else,
+  /// or left to someone else, is income or spending even when its category is
+  /// called Transfer, and it is counted.
+  bool isInternalTransfer(Entry e) {
+    if (!e.isTransfer) return false;
+    if (e.toAccountId.isEmpty) return false;
+    return accounts.any((Account a) => a.id == e.toAccountId);
+  }
+
   /// A row the bank charged him, not money he spent at a shop.
   bool _isBankFee(Entry e) {
     if (e.merchant.trim().toLowerCase() == 'instapay fee') return true;
@@ -1113,8 +1127,13 @@ class MoneyData {
   }
 
   List<Entry> biggestExpenses([int count = 3]) {
-    final List<Entry> out =
-        monthEntries.where((Entry e) => !e.isIncome).toList()
+    // A transfer is money moved, not money spent, and a fee is charged by the
+    // bank: neither belongs in a list of what he bought.
+    final List<Entry> out = monthEntries
+        .where(
+          (Entry e) => !e.isIncome && !isInternalTransfer(e) && !_isBankFee(e),
+        )
+        .toList()
           ..sort((Entry a, Entry b) => b.amount.compareTo(a.amount));
     return out.take(count).toList();
   }

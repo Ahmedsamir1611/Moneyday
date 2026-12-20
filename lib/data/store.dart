@@ -4076,8 +4076,14 @@ class MoneyStore extends ChangeNotifier {
         // from: the merchant is the parsed name, the description is the bank's
         // own words.
         description: m.body.trim(),
-        month:
-            '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
+        // The PERIOD the row falls in, not the calendar month: with a cycle
+        // that starts on the 25th, a purchase on 20 December belongs to the
+        // period named November, and writing "2026-12" put it in a period the
+        // Analysis sections never looked at.
+        month: periodKeyOfDate(
+          '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}',
+          data.settings.monthStart,
+        ),
         time:
             '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
         categoryId: rowCategory,
@@ -4127,8 +4133,10 @@ class MoneyStore extends ChangeNotifier {
             accountId: accountId,
             merchant: 'InstaPay fee',
             description: m.body.trim(),
-            month:
-                '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
+            month: periodKeyOfDate(
+              '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}',
+              data.settings.monthStart,
+            ),
             time:
                 '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
             categoryId: categoryForName('fees'),
@@ -4245,8 +4253,10 @@ class MoneyStore extends ChangeNotifier {
         accountId: accountId,
         merchant: h.merchant.isNotEmpty ? h.merchant : h.sender,
         description: '',
-        month:
-            '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+        month: periodKeyOfDate(
+          '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+          data.settings.monthStart,
+        ),
         time:
             '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
       );
@@ -4286,8 +4296,10 @@ class MoneyStore extends ChangeNotifier {
       accountId: accountId,
       merchant: merchant.trim().isNotEmpty ? merchant.trim() : h.sender,
       description: '',
-      month:
-          '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}',
+      month: periodKeyOfDate(
+        '${at.year.toString().padLeft(4, '0')}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}',
+        data.settings.monthStart,
+      ),
       time:
           '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
     );

@@ -73,6 +73,32 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   bool _counts(MoneyData d, Entry e) =>
       d.currencyOfAccount(e.accountId) == d.moneyCurrency;
 
+  /// Whether this row belongs to the range the screen is showing.
+  ///
+  /// The row's own DATE decides, in the same period arithmetic the totals at
+  /// the top use. It used to compare the stored `month` string, and a row the
+  /// automation wrote carried the calendar month instead of the period key - so
+  /// the header counted a 70 income the sections below could not see, and the
+  /// screen said "No entries in this range yet" over it.
+  ///
+  /// A transfer is a row like any other here: it is a real category and real
+  /// money. Only the runway and the biggest-expenses list set it aside.
+  bool _inRange(MoneyData d, Entry e, List<String> months) {
+    // A move between his own accounts is not income and not spending, and it
+    // is left out of every total here so "Transfer" cannot become the biggest
+    // category of a month in which he only moved his own money. Everything
+    // else is a real row, whatever its category is called.
+    if (d.isInternalTransfer(e)) return false;
+    final bool side = e.isTransfer
+        ? _type == 'out' // a transfer out of his accounts left one of them
+        : e.type == _type;
+    if (!side) return false;
+    for (final String m in months) {
+      if (d.inPeriod(m, e)) return true;
+    }
+    return false;
+  }
+
   /// Everything of one type in one month.
   double _totalIn(MoneyData d, String month, String type) {
     double v = 0;
@@ -178,19 +204,35 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   ) {
     // Grouped under the main category, the same tree the picker shows, so a
     // screen of five flat rows becomes the shape he actually thinks in.
+    // What decides the side is the ROW's type, never the tree its category
+    // hangs from. A row whose category belongs to the other tree - income filed
+    // under an expense category, which is what the automation writes when the
+    // message only names a transfer - is grouped under its own category rather
+    // than dropped. The tester's screen showed 70 of income above "No entries
+    // in this range yet", and this was why.
     final Map<String, double> byCat = <String, double>{};
+    final Map<String, double> byCatOpen = <String, double>{};
     for (final Entry e in d.entries) {
-      if (e.type != _type || !months.contains(e.month) || !_counts(d, e))
-        continue;
-      final Category? main = d.mainOf(d.categoryOf(e.categoryId));
-      if (_openMain.isNotEmpty) {
-        // Inside one main category: its own sub-categories are the rows.
-        if (main?.id != _openMain) continue;
-        byCat[e.categoryId] = (byCat[e.categoryId] ?? 0) + e.amount;
-      } else {
-        final String key = main?.id ?? e.categoryId;
-        byCat[key] = (byCat[key] ?? 0) + e.amount;
+      if (!_inRange(d, e, months) || !_counts(d, e)) continue;
+      final Category? cat = d.categoryOf(e.categoryId);
+      Category? main = d.mainOf(cat);
+      if (main != null && isIncomeTree(main) != (_type == 'in')) main = null;
+      final String key = main?.id ?? e.categoryId;
+      byCat[key] = (byCat[key] ?? 0) + e.amount;
+      if (main?.id == _openMain || e.categoryId == _openMain) {
+        byCatOpen[e.categoryId] = (byCatOpen[e.categoryId] ?? 0) + e.amount;
       }
+    }
+    // Drilled into one category: its own rows. If that category no longer holds
+    // anything, the whole list is shown instead of an empty screen under a
+    // heading that says otherwise.
+    if (_openMain.isNotEmpty && byCatOpen.isNotEmpty) {
+      final List<MapEntry<String, double>> inside = byCatOpen.entries.toList()
+        ..sort(
+          (MapEntry<String, double> a, MapEntry<String, double> b) =>
+              b.value.compareTo(a.value),
+        );
+      return inside;
     }
     final List<MapEntry<String, double>> sorted = byCat.entries.toList()
       ..sort(
@@ -292,6 +334,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       catRows.add(MapEntry<String, double>(t.otherLabel, tail));
       catIds.add('');
     }
+    // A row with no category, or one whose category the document no longer
+    // carries, still exists: it is counted as Uncategorised rather than
+    // dropped. The tester's screen showed 70 of income above two sections that
+    // said "No entries in this range yet", and the row was the whole 70.
+    // The last net, for a row the document left with no category at all. It is
+    // not the fix - the grouping above is - but a row is never dropped.
+    if (catRows.isEmpty && modeTotal > 0) {
+      catRows.add(MapEntry<String, double>(t.uncategorised, modeTotal));
+      catIds.add('');
+    }
     final double catTotal = catRows.fold<double>(
       0,
       (double a, MapEntry<String, double> e) => a + e.value,
@@ -300,8 +352,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // By account, in the same mode: what left each account, or what landed in it.
     final Map<String, double> byAccount = <String, double>{};
     for (final Entry e in d.entries) {
-      if (e.type != _type || !months.contains(e.month) || !_counts(d, e))
-        continue;
+      if (!_inRange(d, e, months) || !_counts(d, e)) continue;
       byAccount[e.accountId] = (byAccount[e.accountId] ?? 0) + e.amount;
     }
     final List<MapEntry<String, double>> accountRows =
@@ -318,7 +369,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // The five biggest single entries of this mode.
     final List<Entry> biggest =
         d.entries
-            .where((Entry e) => e.type == _type && months.contains(e.month))
+            .where((Entry e) => _inRange(d, e, months))
             .toList()
           ..sort((Entry a, Entry b) => b.amount.compareTo(a.amount));
     final List<Entry> biggestTop = biggest.take(5).toList();
@@ -453,20 +504,25 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       color: net < 0 ? p.neg : p.pos,
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 46,
-                    color: p.ring,
-                    margin: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                  Expanded(
-                    child: _Stat(
-                      label: t.anSavings,
-                      value: rate == null ? '-' : '${formatCount(rate)}%',
-                      sub: t.anOfIncome,
-                      color: (rate ?? 0) < 0 ? p.neg : null,
+                  // A savings rate below zero is a percentage of income he did
+                  // not keep, and it read as a mystery number: -44% beside a
+                  // NET that already says the same thing in money. When he
+                  // spent more than he earned the cell is not drawn at all.
+                  if (rate != null && rate >= 0) ...<Widget>[
+                    Container(
+                      width: 1,
+                      height: 46,
+                      color: p.ring,
+                      margin: const EdgeInsets.symmetric(horizontal: 14),
                     ),
-                  ),
+                    Expanded(
+                      child: _Stat(
+                        label: t.anSavings,
+                        value: '${formatCount(rate)}%',
+                        sub: t.anOfIncome,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               // Spending in another currency is named here rather than folded
@@ -533,7 +589,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   t: t,
                   kind: SkeletonKind.analysis,
                 )
-              : catRows.isEmpty
+              : catRows.isEmpty && empty
               ? Text(
                   t.anEmpty,
                   style: MoneyText.base(
@@ -626,7 +682,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           onTrailing: _openMain.isEmpty
               ? null
               : () => setState(() => _openMain = ''),
-          child: catRows.isEmpty
+          child: catRows.isEmpty && empty
               ? Text(
                   t.anEmpty,
                   style: MoneyText.base(

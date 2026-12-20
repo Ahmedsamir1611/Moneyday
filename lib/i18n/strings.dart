@@ -827,6 +827,10 @@ class MoneyStrings {
       ? '$rate في اليوم · من ${formatCount(days)} أيام فيها مصاريف'
       : '$rate a day · from $days days of spending';
 
+  /// The bucket a row lands in when the document gives it no category. A row
+  /// is never dropped for being unnamed.
+  String get uncategorised => ar ? 'من غير تصنيف' : 'Uncategorised';
+
   String get insightNoComparison => ar
       ? 'مفيش صرف الشهر اللي فات للمقارنة'
       : 'Nothing last month to compare with';
