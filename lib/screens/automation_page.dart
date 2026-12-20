@@ -10,6 +10,7 @@ import '../data/sms_inbox.dart';
 import '../data/sms_ledger.dart';
 import '../data/sms_parse.dart';
 import '../data/store.dart';
+import '../design/refusal.dart';
 import '../data/format.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
@@ -63,7 +64,21 @@ class _AutomationPageState extends State<_AutomationPage> {
     // has to end with the banks his accounts imply. Seeding is idempotent, so
     // running it here costs nothing and covers any path that forgot.
     widget.store.seedAutoBanks();
-    widget.store.saveAuto();
+    // The rules live on the profile's row. A refusal there is the answer to
+    // opening this page, so it arrives as a popup with the database's words,
+    // not as a toast cut off at the edge of the screen.
+    widget.store.saveAuto().then((_) {
+      if (!mounted) return;
+      final String why = widget.store.profileError;
+      if (why.isEmpty) return;
+      final MoneyStrings t = MoneyStrings(widget.store.uiLang);
+      showRefusal(
+        context,
+        p: widget.store.lightTheme ? Palette.light : Palette.dark,
+        t: t,
+        reason: why,
+      );
+    });
     // The senders the phone holds messages from, so a bank our catalog has
     // never heard of is offered here instead of being read and dropped. It is
     // a list of who wrote, not a read of what they said: nothing is written.

@@ -10,6 +10,8 @@
 /// a network.
 library;
 
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'coerce.dart' as coerce;
@@ -65,10 +67,13 @@ Future<void> saveAccountProfile(Row patch) async {
     // not keep - overwritten by a trigger, cast away, silently dropped - is
     // reported here rather than discovered on the next launch, when the value
     // is simply gone.
+    // Compared as values, not as text: `automation_config` is a jsonb object,
+    // and a Map printed as text is never the same string twice, so a text
+    // comparison called every automation save "not kept" when the database had
+    // in fact kept it.
     final List<String> dropped = <String>[
       for (final MapEntry<String, dynamic> e in patch.entries)
-        if (coerce.text(kept[e.key]).trim() != coerce.text(e.value).trim())
-          e.key,
+        if (!_sameValue(e.value, kept[e.key])) e.key,
     ];
     // An update that matched no row comes back empty, with no error at all -
     // which is what a row-level policy that does not cover UPDATE looks like.
@@ -118,4 +123,34 @@ Future<void> saveAccountProfile(Row patch) async {
         throw RemoteUnavailable(e.message);
     }
   }
+}
+
+/// Whether what came back is what was sent. Public so a test can hold the rule
+/// without a network.
+bool sameProfileValue(Object? sent, Object? kept) => _sameValue(sent, kept);
+
+/// Whether what came back is what was sent.
+///
+/// A scalar is compared as text (a numeric may arrive as a number or as a
+/// string). An object or an array - the automation's rules - is compared as a
+/// value with its keys in one order, because a Map's `toString` is not a
+/// stable way to ask a question.
+bool _sameValue(Object? sent, Object? kept) {
+  if (sent is Map || sent is List || kept is Map || kept is List) {
+    return jsonEncode(_ordered(sent)) == jsonEncode(_ordered(kept));
+  }
+  return coerce.text(sent).trim() == coerce.text(kept).trim();
+}
+
+Object? _ordered(Object? v) {
+  if (v is Map) {
+    final List<String> keys = <String>[for (final Object? k in v.keys) '$k']
+      ..sort();
+    return <String, Object?>{
+      for (final String k in keys)
+        k: _ordered(v[k] ?? v[k.replaceAll(' ', '')]),
+    };
+  }
+  if (v is List) return <Object?>[for (final Object? e in v) _ordered(e)];
+  return v;
 }

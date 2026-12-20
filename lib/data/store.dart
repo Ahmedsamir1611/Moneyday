@@ -2209,9 +2209,9 @@ class MoneyStore extends ChangeNotifier {
       // change leaves the queue and the sentence is kept for the screen that
       // asked.
       profileError = e.message;
-      syncNotice = e.message;
+      // No toast: a toast is cut off mid-sentence and sits behind the sheet
+      // that asked. The screen that saved shows this in the refusal popup.
       settingsChanged.removeAll(sending);
-      showToast(e.message);
       notifyListeners();
       return false;
     } on RemoteUnavailable catch (e) {
