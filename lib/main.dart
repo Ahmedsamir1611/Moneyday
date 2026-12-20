@@ -34,9 +34,13 @@ import 'screens/verify_page.dart';
 import 'shell.dart';
 
 Future<void> main() async {
-  startupMark('main');
+  // One clock, started on the first line: every row below is measured from
+  // here, and the phone's own rows - the process, the activity, the engine -
+  // are read once and put in front of them.
+  startupStart();
   WidgetsFlutterBinding.ensureInitialized();
   startupMark('engine ready');
+  await startupReadPhoneMarks();
   // Every error the framework catches is printed with its Dart stack, so a
   // release build in a browser can still say what went wrong instead of only
   // that something did.
@@ -233,9 +237,26 @@ class _MoneydayAppState extends State<MoneydayApp>
     }
   }
 
+  /// The first frame that carries the real content rather than a shape.
+  ///
+  /// The table used to stop at the framework's first frame, which is blind to
+  /// the gap he actually sees: the frame paints, and a shimmer sits on it until
+  /// the account answers. This marks the frame after rows are on the screen, so
+  /// a skeleton that is still there has a number of its own.
+  bool _contentMarked = false;
+
+  void _watchContent() {
+    if (_contentMarked || !_store.hasLocalData) return;
+    _contentMarked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      startupMark('content ready');
+    });
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _store.removeListener(_watchContent);
     _store.removeListener(_watchAccent);
     _accentFade.dispose();
     super.dispose();
@@ -262,8 +283,11 @@ class _MoneydayAppState extends State<MoneydayApp>
     super.initState();
     _inset = double.tryParse(Uri.base.queryParameters['inset'] ?? '') ?? 0;
     WidgetsBinding.instance.addObserver(this);
-    appLock.load().then((_) => startupMark('lock read'));
-    // The first frame the phone actually paints, which is the number he feels.
+    // The lock was already read in `main()`, before the first frame. It is not
+    // read a second time here: a second mark of the same name is what made
+    // `runApp` read as negative.
+    // The first frame the framework paints. What the screen holds at that
+    // frame is marked separately, as 'content ready'.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupMark('first frame');
     });
@@ -272,6 +296,8 @@ class _MoneydayAppState extends State<MoneydayApp>
     _store.accent = widget.accentId;
     _lastAccent = _store.accent;
     _store.addListener(_watchAccent);
+    _store.addListener(_watchContent);
+    _watchContent();
     // A saved choice is what he sees, unless this URL asked for a mode.
     final Map<String, String> q = Uri.base.queryParameters;
     final bool askedLang = q.containsKey('lang');

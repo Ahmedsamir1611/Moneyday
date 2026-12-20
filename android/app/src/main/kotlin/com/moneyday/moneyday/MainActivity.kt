@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -22,6 +23,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
 
     private val channelName = "moneyday/sms"
+    private val bootChannel = "moneyday/boot"
     private val notifyChannel = "moneyday/notify"
     private val filesChannel = "moneyday/files"
     private val requestCode = 7301
@@ -32,8 +34,24 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingImage: MethodChannel.Result? = null
     private var pendingImageScope = "local"
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        // The earliest moment this app owns: the window, the splash and its
+        // theme are already on their way by the time Dart exists.
+        Boot.activityCreateMs = SystemClock.uptimeMillis()
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        Boot.engineAttachedMs = SystemClock.uptimeMillis()
         super.configureFlutterEngine(flutterEngine)
+        // The startup table's phone half: process, activity, engine, first
+        // frame. Read once at the top of `main()` and again after the frame.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, bootChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "marks" -> result.success(Boot.marks())
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "permission" -> result.success(hasPermission())
