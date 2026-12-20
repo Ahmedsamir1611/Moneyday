@@ -2527,7 +2527,7 @@ class _LinePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: <Color>[
-              color.withValues(alpha: 0.18),
+              color.withValues(alpha: 0.35),
               color.withValues(alpha: 0),
             ],
           ).createShader(Rect.fromLTWH(0, 0, size.width, chartH)),
@@ -2537,7 +2537,7 @@ class _LinePainter extends CustomPainter {
         Paint()
           ..color = color
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
+          ..strokeWidth = 2.5
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );

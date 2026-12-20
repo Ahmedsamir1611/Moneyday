@@ -18,6 +18,11 @@ import '../design/tokens.dart';
 /// each keeps its own chart, categories, accounts, biggest entries, month by
 /// month and trends.
 class AnalysisScreen extends StatefulWidget {
+  /// Review only: draw the running total instead of the day's own spending, so
+  /// both shapes can be put in front of him in one capture. Never set by the
+  /// app itself.
+  static bool cumulativeChart = false;
+
   const AnalysisScreen({super.key, required this.store});
   final MoneyStore store;
 
@@ -238,11 +243,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       for (int i = 1; i <= days && i <= reached; i++) {
         if (_totalOn(d, m, i, _type) > 0) last = i;
       }
+      double running = 0;
       points = <ChartPoint>[
         for (int i = 1; i <= last; i++)
           ChartPoint(
             a: 0,
-            b: _totalOn(d, m, i, _type),
+            // The line is the day's own spending: it rises and falls with the
+            // days. A running total only ever climbs and then lies flat, which
+            // is what he read as the chart being stuck. `cumulativeChart` is
+            // here only so a capture can show him both shapes side by side.
+            b: AnalysisScreen.cumulativeChart
+                ? (running += _totalOn(d, m, i, _type))
+                : _totalOn(d, m, i, _type),
             tick: (i == 1 || i % 5 == 0) ? '$i' : '',
           ),
       ];
