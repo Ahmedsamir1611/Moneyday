@@ -109,6 +109,10 @@ void main() {
     final Rect hero = tester.getRect(find.byKey(const Key('home-hero')));
     final Rect actions = tester.getRect(find.byKey(const Key('home-actions')));
 
+    // The shape is what a phone with nothing local shows. With rows already
+    // here, a read in the air draws the rows, not a skeleton over them.
+    s.data.accounts.clear();
+    s.data.entries.clear();
     s.accountLoading = true;
     await tester.pumpWidget(_host(s));
     await tester.pump();
@@ -138,12 +142,20 @@ void main() {
     addTearDown(tester.view.reset);
 
     final MoneyStore s = await _store();
+    // The shape is what a phone with nothing local shows. With rows already
+    // here, a read in the air draws the rows, not a skeleton over them.
+    final List<Account> keptAccounts = List<Account>.of(s.data.accounts);
+    final List<Entry> keptEntries = List<Entry>.of(s.data.entries);
+    s.data.accounts.clear();
+    s.data.entries.clear();
     s.accountLoading = true;
     await tester.pumpWidget(_host(s));
     await tester.pump();
     final Rect before = tester.getRect(find.byKey(const Key('skel-hero')));
 
     // The account answered. The card arrives in the slot the shape held.
+    s.data.accounts.addAll(keptAccounts);
+    s.data.entries.addAll(keptEntries);
     s.accountLoading = false;
     await tester.pumpWidget(_host(s));
     await tester.pump();

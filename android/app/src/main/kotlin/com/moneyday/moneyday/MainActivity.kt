@@ -74,25 +74,10 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "takeQueue" -> result.success(SmsQueue.take(this))
                 "queueSize" -> result.success(SmsQueue.size(this))
-                "startService" -> {
-                    SmsService.start(this)
-                    result.success(true)
-                }
-                "stopService" -> {
-                    SmsService.stop(this)
-                    result.success(true)
-                }
-                "serviceFinished" -> {
-                    // The queue is written. The engine goes, the service stays:
-                    // it is what keeps the process warm for the next message.
-                    result.success(true)
-                }
-                "setArmed" -> {
-                    val armed = call.argument<Boolean>("armed") ?: false
-                    if (armed) SmsService.setArmed(this, true) else SmsService.stop(this)
-                    result.success(true)
-                }
-                "serviceRunning" -> result.success(SmsService.running)
+                // No service and no notification: the receiver writes the
+                // message with the broadcast's own window, and the app writes
+                // anything left over when it opens.
+                "serviceFinished" -> result.success(true)
                 "batteryState" -> result.success(batteryState())
                 "requestBatteryExemption" -> {
                     // Which screen opened, so the page can say where it took
@@ -411,9 +396,6 @@ class MainActivity : FlutterFragmentActivity() {
             "manufacturer" to Build.MANUFACTURER.lowercase(java.util.Locale.ROOT),
             "model" to Build.MODEL,
             "notifications" to notif,
-            "serviceError" to SmsService.lastError(this),
-            "serviceRunning" to SmsService.running,
-            "armed" to SmsService.isArmed(this),
             "vendor" to (vendorIntent() != null),
         )
     }

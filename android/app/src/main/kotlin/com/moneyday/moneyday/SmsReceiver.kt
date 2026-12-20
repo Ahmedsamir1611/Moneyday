@@ -33,10 +33,24 @@ class SmsReceiver : BroadcastReceiver() {
             at = part.timestampMillis
         }
         if (byKey.isEmpty()) return
+        // On disk before anything else: if the process dies mid-way the message
+        // is still there, and the app writes it when it next opens.
         for ((key, body) in byKey) {
             val address = key.substringBefore('|')
             SmsQueue.append(context, address, body.toString(), at)
         }
-        SmsService.start(context)
+        // The broadcast's own window, used properly: the write happens on a
+        // background thread and the receiver reports back when it is done. No
+        // service, no notification, nothing left running afterwards.
+        val pending = goAsync()
+        Thread {
+            try {
+                SmsDrainer.drain(context.applicationContext)
+            } catch (e: Throwable) {
+                // The queue keeps it; the next open writes it.
+            } finally {
+                pending.finish()
+            }
+        }.start()
     }
 }

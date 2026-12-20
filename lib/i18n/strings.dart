@@ -573,12 +573,6 @@ class MoneyStrings {
   String get smsLabel => ar ? 'قراءة الرسايل' : 'Message reading';
   String get smsGranted => ar ? 'الإذن متاح' : 'Permission granted';
 
-  /// Whether the reader is up right now. The page prints the phone's answer,
-  /// not what it asked for.
-  String smsServiceState(bool running) => running
-      ? (ar ? 'شغال في الخلفية' : 'Watching in the background')
-      : (ar ? 'القارئ في الخلفية واقف' : 'The background reader is stopped');
-
   /// The title when the permission is there but the phone may still stop the
   /// reader. It never says granted on its own while the second half is untrue.
   String get smsGrantedNotExempt => ar

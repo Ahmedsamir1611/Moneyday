@@ -17,8 +17,14 @@ import 'theme.dart';
 import 'tokens.dart';
 
 /// True while a screen must not draw its empty state.
+///
+/// A read that is still in the air is not a reason to draw a shape over rows
+/// that are already on the phone: the ledger was read before the first frame,
+/// so the numbers are here. The skeleton is for a device with nothing local at
+/// all, and for a read that failed with nothing to fall back on.
 bool accountPending(MoneyStore store) =>
-    store.accountLoading || store.accountLoadError.isNotEmpty;
+    (store.accountLoading || store.accountLoadError.isNotEmpty) &&
+    !store.hasLocalData;
 
 /// Which shape of content a screen is waiting for.
 enum SkeletonKind {

@@ -17,6 +17,7 @@ import 'data/models.dart';
 import 'data/auto_notice.dart';
 import 'data/reminders.dart';
 import 'data/sms_inbox.dart';
+import 'data/startup_trace.dart';
 import 'data/store.dart';
 import 'data/sync_engine.dart';
 import 'data/supabase.dart';
@@ -33,7 +34,9 @@ import 'screens/verify_page.dart';
 import 'shell.dart';
 
 Future<void> main() async {
+  startupMark('main');
   WidgetsFlutterBinding.ensureInitialized();
+  startupMark('engine ready');
   // Every error the framework catches is printed with its Dart stack, so a
   // release build in a browser can still say what went wrong instead of only
   // that something did.
@@ -123,6 +126,7 @@ Future<void> main() async {
   // here at the last launch are on the screen at the first one, and the account
   // is asked afterwards. Reading it after runApp is what put a shape on a page
   // whose numbers were already in the device.
+  startupMark('settings read');
   final MoneyStore opened = MoneyStore();
   try {
     await opened.load();
@@ -132,7 +136,16 @@ Future<void> main() async {
   }
   // The account's client, started once. It tolerates having no network: the
   // app opens on the cache either way.
+  startupMark('ledger loaded');
+  // The lock is read here, before the first frame, so a locked app draws the
+  // passcode screen first instead of showing the home screen for a moment and
+  // then covering it. It is a local read: a few milliseconds.
+  try {
+    await appLock.load();
+    startupMark('lock read');
+  } catch (_) {}
   unawaited(startSupabase());
+  startupMark('runApp');
   runApp(
     MoneydayApp(
       store: opened,
@@ -249,7 +262,11 @@ class _MoneydayAppState extends State<MoneydayApp>
     super.initState();
     _inset = double.tryParse(Uri.base.queryParameters['inset'] ?? '') ?? 0;
     WidgetsBinding.instance.addObserver(this);
-    appLock.load();
+    appLock.load().then((_) => startupMark('lock read'));
+    // The first frame the phone actually paints, which is the number he feels.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      startupMark('first frame');
+    });
     _store.uiLang = widget.lang;
     _store.lightTheme = widget.palette.bright;
     _store.accent = widget.accentId;

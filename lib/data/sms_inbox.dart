@@ -260,10 +260,6 @@ class SmsInbox {
   /// The page says where it took him instead of assuming it worked.
   static String lastBatteryRoute = '';
 
-  /// Why the phone refused to start the background reader, in its own words.
-  /// Empty when it started. This is what turns "Read 0 messages" into a cause
-  /// he can read back to us.
-  static String serviceError = '';
 
   static Future<void> refreshBatteryState() async {
     if (kIsWeb) return;
@@ -275,8 +271,6 @@ class SmsInbox {
         batteryManufacturer = '${raw['manufacturer'] ?? ''}';
         vendorSettingsAvailable = raw['vendor'] == true;
         notificationsAllowed = raw['notifications'] != false;
-        serviceError = '${raw['serviceError'] ?? ''}';
-        serviceRunning = raw['serviceRunning'] == true;
         // The same answer the phone gives for READ_SMS, so the page's idea of
         // the permission is never older than the moment it drew itself.
         if (raw['permission'] is bool) granted = raw['permission'] as bool;
@@ -308,42 +302,6 @@ class SmsInbox {
     } catch (_) {
       return false;
     }
-  }
-
-  static Future<void> startService() async {
-    if (kIsWeb) return;
-    try {
-      await _channel.invokeMethod<bool>('startService');
-    } catch (_) {}
-  }
-
-  /// Whether the phone's reader is up right now.
-  static bool serviceRunning = false;
-
-  /// Tell the phone whether automation is on. The boot receiver reads it, so a
-  /// restart brings the reader back only when he had it on.
-  static Future<void> setArmed(bool armed) async {
-    if (kIsWeb) return;
-    try {
-      await _channel.invokeMethod<bool>('setArmed', <String, dynamic>{
-        'armed': armed,
-      });
-    } catch (_) {}
-  }
-
-  static Future<void> stopService() async {
-    if (kIsWeb) return;
-    try {
-      await _channel.invokeMethod<bool>('stopService');
-    } catch (_) {}
-  }
-
-  /// The background engine has finished its write and the service can go.
-  static Future<void> serviceFinished() async {
-    if (kIsWeb) return;
-    try {
-      await _channel.invokeMethod<bool>('serviceFinished');
-    } catch (_) {}
   }
 
   static Future<List<SmsSenderCount>> scanSenders({

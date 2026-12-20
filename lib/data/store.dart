@@ -3709,6 +3709,11 @@ class MoneyStore extends ChangeNotifier {
   /// Whether the reader is armed on the phone right now, and whether the phone
   /// would let it run. The page reads this instead of assuming.
   bool readerArmed = false;
+
+  /// Whether this phone already holds rows. A screen with data on it does not
+  /// need a shape: the shape is what a device with nothing shows.
+  bool get hasLocalData =>
+      data.accounts.isNotEmpty || data.entries.isNotEmpty;
   bool get readerWanted =>
       SmsInbox.granted &&
       auto.banks.any((AutoBank b) => b.sms && b.accountId.isNotEmpty);
@@ -3722,16 +3727,10 @@ class MoneyStore extends ChangeNotifier {
     // permission that was granted, until something happened to ask again.
     unawaited(SmsInbox.refreshPermission());
     if (!readerWanted) {
-      // Automation is off, so the reader goes with it: no notification, no
-      // service, nothing left running that he did not ask for.
-      if (readerArmed) await SmsInbox.stopService();
       readerArmed = false;
-      notifyListeners();
       return 0;
     }
     final int written = await drainSmsQueue();
-    await SmsInbox.setArmed(true);
-    await SmsInbox.startService();
     await SmsInbox.refreshBatteryState();
     readerArmed = true;
     notifyListeners();

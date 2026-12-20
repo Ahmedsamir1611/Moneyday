@@ -13,7 +13,6 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-import 'data/sms_inbox.dart';
 import 'data/store.dart';
 
 /// Runs in a headless engine started by [SmsService] (Kotlin).
@@ -23,5 +22,4 @@ Future<void> smsBackgroundMain() async {
   final MoneyStore store = MoneyStore();
   await store.load();
   await store.drainSmsQueue(background: true);
-  await SmsInbox.serviceFinished();
 }

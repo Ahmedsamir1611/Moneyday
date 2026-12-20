@@ -15,6 +15,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/file_pick.dart';
+import '../data/startup_trace.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/account_state.dart';
@@ -972,6 +973,84 @@ class _SettingsPageState extends State<_SettingsPage>
               ],
             ),
           ),
+          // A debug build shows where the cold start went, on this phone and
+          // without a cable: five seconds is not one number, it is a list of
+          // steps, and the slow one has to be named before it can be fixed.
+          if (startupTracing && startupMarks.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 22),
+            Text('STARTUP', style: MoneyText.label(p)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(Radii.panel),
+                border: Border.all(color: p.ring),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          'Total to the last step',
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            color: p.ink2,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${startupTotal}ms',
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w700,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ],
+                  ),
+                  for (final MapEntry<String, int> step in startupSteps)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              step.key,
+                              style: MoneyText.base(
+                                p,
+                                size: 11.5,
+                                color: p.ink3,
+                                height: 1.2,
+                                tracking: 0,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${step.value}ms',
+                            style: MoneyText.base(
+                              p,
+                              size: 11.5,
+                              w: FontWeight.w600,
+                              color: p.ink2,
+                              height: 1.2,
+                              tracking: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           Text(t.aboutLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
