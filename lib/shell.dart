@@ -305,7 +305,9 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                           Icons.receipt_long_rounded,
                           Icons.insights_rounded,
                           Icons.calendar_month_rounded,
-                          Icons.savings_rounded,
+                          // Budget: a circle with a quarter missing - a limit
+                          // being spent, not a piggy bank.
+                          Icons.data_usage_rounded,
                           Icons.account_balance_wallet_rounded,
                         ],
                         index: _tab,

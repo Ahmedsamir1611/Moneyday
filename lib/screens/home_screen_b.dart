@@ -462,7 +462,7 @@ class HomeScreenB extends StatelessWidget {
             Icons.north_east_rounded,
             Icons.south_west_rounded,
             Icons.swap_horiz_rounded,
-            Icons.pie_chart_rounded,
+            Icons.data_usage_rounded,
           ],
           // The four actions carry their words in their own colour on a 10%
           // wash of it. In the light theme the mint and the sky-blue read at
