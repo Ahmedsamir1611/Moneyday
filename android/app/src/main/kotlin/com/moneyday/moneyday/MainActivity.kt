@@ -38,6 +38,9 @@ class MainActivity : FlutterFragmentActivity() {
         // The earliest moment this app owns: the window, the splash and its
         // theme are already on their way by the time Dart exists.
         Boot.activityCreateMs = SystemClock.uptimeMillis()
+        // Started before anything else the activity does, so the read runs
+        // under the engine's own start-up instead of after it.
+        Boot.startPrefsRead(applicationContext)
         super.onCreate(savedInstanceState)
     }
 

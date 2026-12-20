@@ -40,7 +40,10 @@ Future<void> main() async {
   startupStart();
   WidgetsFlutterBinding.ensureInitialized();
   startupMark('engine ready');
-  await startupReadPhoneMarks();
+  // The phone's own half of the start, and the values it read for us while the
+  // engine was coming up: with these, a signed-in launch never waits on the
+  // preferences file before the first frame.
+  final Map<String, Object?>? phone = await startupReadPhoneMarks();
   // Every error the framework catches is printed with its Dart stack, so a
   // release build in a browser can still say what went wrong instead of only
   // that something did.
@@ -133,7 +136,7 @@ Future<void> main() async {
   startupMark('settings read');
   final MoneyStore opened = MoneyStore();
   try {
-    await opened.load();
+    await opened.load(phone: phone);
   } catch (_) {
     // A store that cannot read itself still opens: the screens read the account
     // and say so.
@@ -141,6 +144,21 @@ Future<void> main() async {
   // The account's client, started once. It tolerates having no network: the
   // app opens on the cache either way.
   startupMark('ledger loaded');
+  // A signed-in phone keeps no settings blob of its own: the account's row is
+  // the only copy, and what is on the screen before it answers is the account's
+  // last copy. Taking the mode, the language and the accent from it is what
+  // keeps the first frame in the theme he chose instead of flashing the
+  // default and swapping a moment later.
+  if (!q.containsKey('theme') && opened.data.settings.theme.isNotEmpty) {
+    savedTheme = opened.data.settings.theme;
+  }
+  if (!q.containsKey('lang') && opened.data.settings.lang.isNotEmpty) {
+    savedLang = opened.data.settings.lang;
+  }
+  if (!q.containsKey('accent') && opened.data.settings.accent.isNotEmpty) {
+    savedAccent = opened.data.settings.accent;
+    applyAccent(accentById(savedAccent));
+  }
   // The lock is read here, before the first frame, so a locked app draws the
   // passcode screen first instead of showing the home screen for a moment and
   // then covering it. It is a local read: a few milliseconds.

@@ -19,9 +19,11 @@ import 'ids.dart';
 import 'api.dart';
 import 'balance_rule.dart';
 import 'coerce.dart' as coerce;
+import 'display_cache.dart';
 import 'format.dart';
 import 'models.dart';
 import 'period.dart';
+import 'prefs_view.dart';
 import 'ledger.dart';
 import 'local_cache.dart';
 import 'projection.dart';
@@ -342,6 +344,8 @@ class MoneyStore extends ChangeNotifier {
     for (final String key in keys) {
       await prefs.remove(key);
     }
+    // And the first-frame copy: another account never draws this one's rows.
+    await DisplayCache.clear(prefs);
     ledgerCache = null;
     data = emptyData();
     _profileName = '';
@@ -1014,16 +1018,25 @@ class MoneyStore extends ChangeNotifier {
 
   final MoneyApi api = MoneyApi();
 
-  Future<void> load() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
+  Future<void> load({Map<String, Object?>? phone}) async {
+    // `phone` is what the phone read before the engine was up. A signed-in
+    // launch uses it and never touches the plugin on this path, which is where
+    // the 69-77ms was going: `getInstance()` reads the whole preferences file,
+    // the ledger included, and it was being awaited before the first frame.
+    // Every other caller - a guest, a test, the sign-in path - passes nothing
+    // and reads the phone exactly as before.
+    final MapPrefs? early = phone == null ? null : MapPrefs(phone);
+    final SharedPreferences? live =
+        early == null ? await SharedPreferences.getInstance() : null;
+    final PrefsView view = early ?? LivePrefs(live!);
     final Map<String, dynamic> raw = <String, dynamic>{
-      'settings': _decode(prefs.getString(kSettings)),
-      'entries': _decode(prefs.getString(kEntries)),
-      'accounts': _decode(prefs.getString(kAccounts)),
-      'categories': _decode(prefs.getString(kCategories)),
-      'budgets': _decode(prefs.getString(kBudgets)),
-      'goals': _decode(prefs.getString(kGoals)),
-      'bills': _decode(prefs.getString(kBills)),
+      'settings': _decode(view.getString(kSettings)),
+      'entries': _decode(view.getString(kEntries)),
+      'accounts': _decode(view.getString(kAccounts)),
+      'categories': _decode(view.getString(kCategories)),
+      'budgets': _decode(view.getString(kBudgets)),
+      'goals': _decode(view.getString(kGoals)),
+      'bills': _decode(view.getString(kBills)),
     };
     // The session comes first, because it decides what this device reads. A
     // guest's ledger is the document. A phone signed in to an account reads the
@@ -1031,15 +1044,22 @@ class MoneyStore extends ChangeNotifier {
     // there are none - which is the phone that was upgraded with data on it and
     // has never saved since. That way the old document cannot sit on screen
     // beside the database, and nothing has to be deleted to make it so.
-    session = prefs.getString(kSession) ?? '';
+    session = view.getString(kSession) ?? '';
     if (session == 'account') {
-      final SharedPreferences p = await SharedPreferences.getInstance();
-      for (final String key in <String>[
-        ...allKeys,
-        ...LocalCache.allKeys,
-        kProfile,
-      ]) {
-        await p.remove(key);
+      final PrefsView p = view;
+      if (live != null) {
+        for (final String key in <String>[
+          ...allKeys,
+          ...LocalCache.allKeys,
+          kProfile,
+        ]) {
+          await live.remove(key);
+        }
+      } else {
+        // The same cleanup, on the phone's own copy of the file and after the
+        // first frame: on a phone that has been signed in since an earlier
+        // build it has already run, and it is not worth a frame.
+        unawaited(_clearLegacyDocument());
       }
       data = emptyData();
       usingDemoData = false;
@@ -1058,15 +1078,32 @@ class MoneyStore extends ChangeNotifier {
         // A blob this build cannot read leaves the rules empty rather than
         // guessing at them.
       }
-      if (autoRaw != null || smsRaw != null) settingsChanged.add('automation');
-      await p.remove(kAuto);
-      await p.remove(kSms);
+      if (autoRaw != null || smsRaw != null) {
+        settingsChanged.add('automation');
+        // The rules are on the account now, so the copy on the phone goes. On
+        // the launch path that write happens after the first frame: it is
+        // cleanup, and the screen is already drawn from the account's copy.
+        if (live != null) {
+          await live.remove(kAuto);
+          await live.remove(kSms);
+        } else {
+          unawaited(_clearLegacyAutomation());
+        }
+      }
       accountToken = p.getString(kToken) ?? '';
       accountEmail = p.getString(kEmail) ?? '';
       await _applyAttachmentScope();
       addressBeforeSignIn = accountEmail.trim().toLowerCase();
       accountVerified = p.getBool(kVerified) ?? false;
       serverRev = p.getInt(kRev) ?? -1;
+      // What the account last sent, on the screen at the first frame instead
+      // of a shape. Display only: the ledger the engine pushes starts empty
+      // below, so nothing in this copy has a path to the server.
+      final Map<String, dynamic>? shown = DisplayCache.read(
+        p,
+        owner: p.getString(kEmail) ?? '',
+      );
+      if (shown != null) data = fromPayload(shown);
       // The first frame is already on the cycle that holds today, whatever
       // month the last write left in the document.
       openOnCurrentPeriod();
@@ -1077,6 +1114,9 @@ class MoneyStore extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // The guest path reads and writes the document itself, so from here on the
+    // plugin is the only reader there is.
+    final SharedPreferences prefs = live ?? await SharedPreferences.getInstance();
     // Whose rows are on this phone. A session that is not the account the
     // device document came from reads nothing until it is set aside, so a
     // second account never sees the first one's ledger - not even for the
@@ -1132,7 +1172,7 @@ class MoneyStore extends ChangeNotifier {
         auto = AutoBook();
       }
     }
-    _loadSmsReader(prefs);
+    _loadSmsReader(LivePrefs(prefs));
     // Ask the phone what it actually allows, without holding the launch on a
     // platform call: a channel that does not answer must never stop the app
     // opening, and the page asks again itself before it draws the permission.
@@ -1676,6 +1716,9 @@ class MoneyStore extends ChangeNotifier {
     await prefs.remove(kSession);
     await prefs.remove(kEmail);
     await prefs.remove(kVerified);
+    // The first-frame copy goes with the session: the next person on this
+    // phone sees nothing of his, not even for one frame.
+    await DisplayCache.clear(prefs);
     // Signing out of the database clears the mode with the session: the next
     // launch is a guest until someone signs in again.
     databaseMode = false;
@@ -2602,6 +2645,15 @@ class MoneyStore extends ChangeNotifier {
     if (report.error.isNotEmpty) {
       lastSyncError = report.error;
       accountLoadError = report.error;
+      // A pull that failed is not an answer: the copy from the last good one
+      // stays as it is rather than being replaced with less.
+      return true;
+    }
+    // What the account just sent is kept for the next launch's first frame.
+    // Written after the answer, never before, and never from the demo rows: the
+    // copy is always something the server said about his own account.
+    if (!usingDemoData) {
+      unawaited(DisplayCache.save(prefs, owner: accountEmail, data: data));
     }
     return true;
   }
@@ -3708,7 +3760,39 @@ class MoneyStore extends ChangeNotifier {
     }
   }
 
-  void _loadSmsReader(SharedPreferences prefs) {
+  /// Removes the automation rules an earlier build kept on the phone once the
+  /// account holds them.
+  Future<void> _clearLegacyAutomation() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(kAuto);
+      await prefs.remove(kSms);
+    } catch (_) {
+      // Left for the next launch.
+    }
+  }
+
+  /// Takes what an earlier build kept as a document off a phone that is signed
+  /// in. It runs after the first frame, on the phone's own file: the rows on
+  /// the screen came from the account's copy, and none of this is needed to
+  /// draw them.
+  Future<void> _clearLegacyDocument() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      for (final String key in <String>[
+        ...allKeys,
+        ...LocalCache.allKeys,
+        kProfile,
+      ]) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      // A phone that cannot be read is opened as it is, and the next launch
+      // tries again.
+    }
+  }
+
+  void _loadSmsReader(PrefsView prefs) {
     final String? raw = prefs.getString(kSmsReader);
     if (raw == null || raw.isEmpty) return;
     try {

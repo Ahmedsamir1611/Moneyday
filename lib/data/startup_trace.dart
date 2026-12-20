@@ -77,12 +77,12 @@ void startupMark(String what) {
 /// The call itself is the ruler: the reply lands `_clock.elapsedMilliseconds`
 /// into `main()`, so the phone's clock at the first line of `main()` is `now`
 /// minus that.
-Future<void> startupReadPhoneMarks() async {
-  if (!startupTracing) return;
+Future<Map<String, Object?>?> startupReadPhoneMarks() async {
+  if (!startupTracing) return null;
   try {
     final Map<Object?, Object?>? m = await _boot
         .invokeMapMethod<Object?, Object?>('marks');
-    if (m == null) return;
+    if (m == null) return null;
     final int start = (m['processStart'] as num?)?.toInt() ?? 0;
     final int created = (m['activityCreate'] as num?)?.toInt() ?? 0;
     final int engine = (m['engineAttached'] as num?)?.toInt() ?? 0;
@@ -90,7 +90,7 @@ Future<void> startupReadPhoneMarks() async {
     final int replyAt = _clock.elapsedMilliseconds;
     final int mainAt = now - replyAt;
     if (start <= 0 || created < start || engine < created || mainAt < engine) {
-      return;
+      return _prefsOf(m);
     }
     _offset = mainAt - start;
     _phone
@@ -99,9 +99,25 @@ Future<void> startupReadPhoneMarks() async {
       ..add(MapEntry<String, int>('phone: activity to engine', engine - created))
       ..add(MapEntry<String, int>('phone: engine to main', mainAt - engine));
     _havePhone = true;
+    return _prefsOf(m);
   } catch (_) {
     // No marks reads the same as no phone half: the app's rows still stand.
+    return null;
   }
+}
+
+/// The saved values the phone read while the engine was coming up, in the shape
+/// `MapPrefs` takes. Null when the phone did not send any, and then the launch
+/// reads them the way it always did.
+Map<String, Object?>? _prefsOf(Map<Object?, Object?> m) {
+  final Object? raw = m['prefs'];
+  if (raw is! Map) return null;
+  final Map<String, Object?> out = <String, Object?>{};
+  for (final MapEntry<Object?, Object?> e in raw.entries) {
+    final Object? k = e.key;
+    if (k is String) out[k] = e.value;
+  }
+  return out.isEmpty ? null : out;
 }
 
 /// Every row, as a running total from the process being created.

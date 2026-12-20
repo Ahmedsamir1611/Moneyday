@@ -1,8 +1,11 @@
 package com.moneyday.moneyday
 
+import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The phone's half of a cold start.
@@ -35,11 +38,55 @@ object Boot {
     @Volatile
     var engineAttachedMs: Long = 0L
 
+    /**
+     * The app's saved values, read off the phone's own file on a background
+     * thread while the engine is still coming up.
+     *
+     * `SharedPreferences.getInstance()` in Dart reads this same file, and on
+     * this app the file also holds the ledger - so the first call cost 69-77ms
+     * on the launch path. Here it costs nothing that the user waits for: the
+     * read starts in `onCreate` and the engine takes longer than the read does.
+     */
+    @Volatile
+    private var prefsSnapshot: Map<String, Any?>? = null
+    private val prefsReady = CountDownLatch(1)
+
+    fun startPrefsRead(context: Context) {
+        val worker = Thread {
+            try {
+                val all = context
+                    .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                    .all
+                val copy = HashMap<String, Any?>(all.size)
+                for ((key, value) in all) copy[key] = value
+                prefsSnapshot = copy
+            } catch (_: Throwable) {
+                // A file that cannot be read is the same as no file: Dart then
+                // reads it itself, the way it always did.
+            } finally {
+                prefsReady.countDown()
+            }
+        }
+        worker.name = "moneyday-boot-prefs"
+        worker.isDaemon = true
+        worker.start()
+    }
+
+    /** The values, waiting at most [timeoutMs] for the read to finish. */
+    fun prefs(timeoutMs: Long): Map<String, Any?>? {
+        try {
+            prefsReady.await(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: Throwable) {
+        }
+        return prefsSnapshot
+    }
+
     /** Everything above, plus what the clock reads right now. */
     fun marks(): Map<String, Any?> = mapOf(
         "processStart" to (if (processStartMs > 0L) processStartMs else activityCreateMs),
         "activityCreate" to activityCreateMs,
         "engineAttached" to engineAttachedMs,
         "now" to SystemClock.uptimeMillis(),
+        "prefs" to (prefs(1500L) ?: emptyMap<String, Any?>()),
     )
 }
