@@ -34,15 +34,31 @@ class SmsService : Service() {
         private const val NOTIFICATION_ID = 4711
         const val ENTRYPOINT = "smsBackgroundMain"
 
+        private const val ERROR_KEY = "moneyday.sms.serviceError"
+
         fun start(context: Context) {
             val intent = Intent(context, SmsService::class.java)
             try {
                 ContextCompat.startForegroundService(context, intent)
+                note(context, "")
             } catch (e: Throwable) {
                 // Android 12+ refuses a foreground start from the background in
                 // some states. The message is still in the queue, and the app
-                // drains it the next time it opens, so this is not lost work.
+                // drains it the next time it opens, so this is not lost work -
+                // but he is told the phone refused, in the phone's own words,
+                // instead of the page showing a silent zero.
+                note(context, e.javaClass.simpleName + ": " + (e.message ?: ""))
             }
+        }
+
+        /** Why the last start failed, or empty when it did not. */
+        fun lastError(context: Context): String =
+            context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .getString(ERROR_KEY, "") ?: ""
+
+        private fun note(context: Context, why: String) {
+            context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .edit().putString(ERROR_KEY, why).apply()
         }
 
         fun stop(context: Context) {
@@ -73,7 +89,8 @@ class SmsService : Service() {
             engine = created
         } catch (e: Throwable) {
             // Without the engine the queue still waits, and the app drains it on
-            // the next open. Saying so is the page's job, not this catch's.
+            // the next open. The reason is recorded so the page can show it.
+            note(this, e.javaClass.simpleName + ": " + (e.message ?: ""))
             stopSelf()
         }
         return START_NOT_STICKY

@@ -88,9 +88,11 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 "batteryState" -> result.success(batteryState())
                 "requestBatteryExemption" -> {
-                    requestBatteryExemption()
-                    result.success(true)
+                    // Which screen opened, so the page can say where it took
+                    // him instead of guessing that it worked.
+                    result.success(requestBatteryExemption())
                 }
+                "openVendorSettings" -> result.success(openVendorSettings())
                 else -> result.notImplemented()
             }
         }
@@ -388,7 +390,55 @@ class MainActivity : FlutterFragmentActivity() {
         val manager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
         val exempt = manager.isIgnoringBatteryOptimizations(packageName)
         val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-        return mapOf("exempt" to exempt, "canAsk" to canAsk)
+        // The notification that keeps the reader alive is hidden without this
+        // on Android 13+, and a hidden one is still a running one - but he
+        // should be told the reader is running without a visible sign.
+        val notif = if (Build.VERSION.SDK_INT >= 33) {
+            ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") ==
+                PackageManager.PERMISSION_GRANTED
+        } else true
+        return mapOf(
+            "exempt" to exempt,
+            "canAsk" to canAsk,
+            "permission" to hasPermission(),
+            "manufacturer" to Build.MANUFACTURER.lowercase(java.util.Locale.ROOT),
+            "model" to Build.MODEL,
+            "notifications" to notif,
+            "serviceError" to SmsService.lastError(this),
+            "vendor" to (vendorIntent() != null),
+        )
+    }
+
+    /**
+     * The screen this maker puts its own battery and autostart switches on.
+     *
+     * The stock Android list is not where a Xiaomi, an Oppo or a Vivo keeps
+     * them: the app is missing from that list, so allowing it there is
+     * impossible and the warning comes back every time he tries. These are the
+     * activities those builds actually ship.
+     */
+    private fun vendorIntent(): android.content.Intent? {
+        val maker = Build.MANUFACTURER.lowercase(java.util.Locale.ROOT)
+        val target: Pair<String, String>? = when {
+            maker.contains("xiaomi") || maker.contains("redmi") || maker.contains("poco") ->
+                "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"
+            maker.contains("huawei") || maker.contains("honor") ->
+                "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+            maker.contains("oppo") || maker.contains("realme") || maker.contains("oneplus") ->
+                "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity"
+            maker.contains("vivo") || maker.contains("iqoo") ->
+                "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+            maker.contains("samsung") ->
+                "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity"
+            else -> null
+        }
+        if (target == null) return null
+        val intent = android.content.Intent()
+            .setComponent(android.content.ComponentName(target.first, target.second))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        // A build that ships the package but not that activity answers false,
+        // and the page keeps its own fallback.
+        return if (intent.resolveActivity(packageManager) != null) intent else null
     }
 
     /**
@@ -396,22 +446,59 @@ class MainActivity : FlutterFragmentActivity() {
      * naming the app; the screen explains why before this is called, because a
      * dialog with no reason reads as the app asking for a favour.
      */
-    private fun requestBatteryExemption() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    private fun requestBatteryExemption(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "none"
         val manager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        if (manager.isIgnoringBatteryOptimizations(packageName)) return
+        if (manager.isIgnoringBatteryOptimizations(packageName)) return "already"
+        // 1. The app's own dialog: the one place a single tap answers it.
         try {
-            val intent = android.content.Intent(
-                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-            ).setData(Uri.fromParts("package", packageName, null))
-            startActivity(intent)
-        } catch (e: Throwable) {
-            // Some builds refuse that intent. The list of optimised apps is the
-            // fallback, and the page keeps saying reading is limited.
+            startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                ).setData(Uri.fromParts("package", packageName, null))
+            )
+            return "dialog"
+        } catch (ignored: Throwable) {
+        }
+        // 2. The system's list of unrestricted apps.
+        try {
+            startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                )
+            )
+            return "list"
+        } catch (ignored: Throwable) {
+        }
+        // 3. The maker's own screen, which is where these phones keep it.
+        val vendor = vendorIntent()
+        if (vendor != null) {
             try {
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                startActivity(vendor)
+                return "vendor"
             } catch (ignored: Throwable) {
             }
+        }
+        // 4. The app's page, the last place with a route to any of the above.
+        try {
+            startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", packageName, null))
+            )
+            return "app"
+        } catch (ignored: Throwable) {
+        }
+        return "none"
+    }
+
+    /** The maker's own autostart screen, for the second line on the page. */
+    private fun openVendorSettings(): Boolean {
+        val intent = vendorIntent() ?: return false
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: Throwable) {
+            false
         }
     }
 

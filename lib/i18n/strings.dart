@@ -572,6 +572,19 @@ class MoneyStrings {
   // ---- Phone side of automation ----
   String get smsLabel => ar ? 'قراءة الرسايل' : 'Message reading';
   String get smsGranted => ar ? 'الإذن متاح' : 'Permission granted';
+
+  /// The title when the permission is there but the phone may still stop the
+  /// reader. It never says granted on its own while the second half is untrue.
+  String get smsGrantedNotExempt => ar
+      ? 'الإذن متاح · الخلفية مش مضمونة'
+      : 'Permission granted · background not guaranteed';
+  /// The phone's own reason for not starting the reader, printed rather than
+  /// smoothed over: it is the one sentence that can be acted on.
+  String smsServiceRefused(String why) =>
+      ar ? 'النظام رفض تشغيل القارئ: $why' : 'The phone refused to start the reader: $why';
+  String get smsVendorSettings => ar
+      ? 'افتح إعدادات الشركة (بدء تلقائي)'
+      : 'Open the maker\'s autostart screen';
   String get smsDenied =>
       ar ? 'مفيش إذن لقراءة الرسايل' : 'No permission to read messages';
   String get smsDeniedBody => ar

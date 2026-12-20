@@ -43,7 +43,8 @@ class _AutomationPage extends StatefulWidget {
   State<_AutomationPage> createState() => _AutomationPageState();
 }
 
-class _AutomationPageState extends State<_AutomationPage> {
+class _AutomationPageState extends State<_AutomationPage>
+    with WidgetsBindingObserver {
   /// Running is the state the page opens on: automation is on unless he stops
   /// it. It is a switch here, not a stored preference, until the device side
   /// owns it.
@@ -54,13 +55,33 @@ class _AutomationPageState extends State<_AutomationPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _bankName.dispose();
     super.dispose();
+  }
+
+  /// He grants the exemption in the system's own dialog and comes back. The
+  /// state is asked again on every return to the front, and the card redraws
+  /// with that answer: a warning that outlives the grant is the reason he was
+  /// asked for the same permission three times.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    SmsInbox.refreshBatteryState().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // The state is the phone's, and it changes while the app is away: he
+    // allows the exemption in the system dialog, comes back, and the card must
+    // already know. Asked here and on every return to the front.
+    SmsInbox.refreshBatteryState().then((_) {
+      if (mounted) setState(() {});
+    });
     // Every way data can arrive - a restore, a payload, an older build's blob -
     // has to end with the banks his accounts imply. Seeding is idempotent, so
     // running it here costs nothing and covers any path that forgot.
@@ -1547,7 +1568,13 @@ class _AutomationPageState extends State<_AutomationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  t.smsGranted,
+                  // Three facts, three titles. The page used to print
+                  // "Permission granted" over a card that was telling him the
+                  // reader was not safe, and he read the contradiction before
+                  // he read anything else.
+                  SmsInbox.batteryExempt
+                      ? t.smsGranted
+                      : t.smsGrantedNotExempt,
                   style: MoneyText.base(
                     p,
                     size: 12.5,
@@ -1612,6 +1639,21 @@ class _AutomationPageState extends State<_AutomationPage> {
                       tracking: 0,
                     ),
                   ),
+                  if (SmsInbox.serviceError.isNotEmpty &&
+                      widget.store.backgroundReadCount == 0) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      t.smsServiceRefused(SmsInbox.serviceError),
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        w: FontWeight.w500,
+                        color: p.neg,
+                        height: 1.3,
+                        tracking: 0,
+                      ),
+                    ),
+                  ],
                   if (widget.store.lastCatchUpAt != null) ...<Widget>[
                     const SizedBox(height: 2),
                     Text(
@@ -1666,6 +1708,29 @@ class _AutomationPageState extends State<_AutomationPage> {
                       ),
                     ),
                   ),
+                  // A phone whose maker keeps this switch on a screen of its
+                  // own: the system list does not contain the app at all, so
+                  // allowing it there is impossible and the warning comes back.
+                  if (SmsInbox.vendorSettingsAvailable) ...<Widget>[
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: () async {
+                        await SmsInbox.openVendorSettings();
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Text(
+                        t.smsVendorSettings,
+                        style: MoneyText.base(
+                          p,
+                          size: 11,
+                          w: FontWeight.w600,
+                          color: p.ink2,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
                 if (last != null) ...<Widget>[
                   const SizedBox(height: 2),

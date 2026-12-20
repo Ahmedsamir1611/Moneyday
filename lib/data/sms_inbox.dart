@@ -246,6 +246,25 @@ class SmsInbox {
   static bool batteryExempt = false;
   static bool batteryCanAsk = false;
 
+  /// The phone's maker, lower-cased, and whether it ships a battery screen of
+  /// its own. Both come from the phone on every check, never from a table in
+  /// the app: a table is a guess about a device we have not seen.
+  static String batteryManufacturer = '';
+  static bool vendorSettingsAvailable = false;
+
+  /// Whether the reader's own notification can be shown (Android 13+). Without
+  /// it the reader still runs; he simply cannot see it running.
+  static bool notificationsAllowed = true;
+
+  /// Which screen the last request opened: dialog, list, vendor, app or none.
+  /// The page says where it took him instead of assuming it worked.
+  static String lastBatteryRoute = '';
+
+  /// Why the phone refused to start the background reader, in its own words.
+  /// Empty when it started. This is what turns "Read 0 messages" into a cause
+  /// he can read back to us.
+  static String serviceError = '';
+
   static Future<void> refreshBatteryState() async {
     if (kIsWeb) return;
     try {
@@ -253,6 +272,13 @@ class SmsInbox {
       if (raw is Map) {
         batteryExempt = raw['exempt'] == true;
         batteryCanAsk = raw['canAsk'] == true;
+        batteryManufacturer = '${raw['manufacturer'] ?? ''}';
+        vendorSettingsAvailable = raw['vendor'] == true;
+        notificationsAllowed = raw['notifications'] != false;
+        serviceError = '${raw['serviceError'] ?? ''}';
+        // The same answer the phone gives for READ_SMS, so the page's idea of
+        // the permission is never older than the moment it drew itself.
+        if (raw['permission'] is bool) granted = raw['permission'] as bool;
       }
     } catch (_) {
       batteryExempt = false;
@@ -263,9 +289,23 @@ class SmsInbox {
   static Future<void> requestBatteryExemption() async {
     if (kIsWeb) return;
     try {
-      await _channel.invokeMethod<bool>('requestBatteryExemption');
+      final dynamic route =
+          await _channel.invokeMethod<dynamic>('requestBatteryExemption');
+      lastBatteryRoute = '${route ?? ''}';
     } catch (_) {
+      lastBatteryRoute = '';
       // The page keeps saying reading is limited, which is the truth either way.
+    }
+  }
+
+  /// The maker's own autostart screen, when the system's list does not hold
+  /// this app at all.
+  static Future<bool> openVendorSettings() async {
+    if (kIsWeb) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('openVendorSettings')) == true;
+    } catch (_) {
+      return false;
     }
   }
 
