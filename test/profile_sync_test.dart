@@ -194,26 +194,25 @@ void main() {
     expect(sent.last['theme'], 'light');
   });
 
-  test(
-    'a refusal is shown in the database\'s words and not retried forever',
-    () async {
-      final MoneyStore s = await _phone();
-      s.databaseMode = true;
-      MoneyStore.readProfileOverride = () async => _row();
-      await s.pullProfile();
-      MoneyStore.saveProfileOverride = (Row patch) async =>
-          throw RemoteRejected(
-            '42501',
-            'That change is not allowed on this account.',
-          );
+  test('a refusal is shown in the database\'s words and not retried forever', () async {
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    MoneyStore.readProfileOverride = () async => _row();
+    await s.pullProfile();
+    MoneyStore.saveProfileOverride = (Row patch) async => throw RemoteRejected(
+      '42501',
+      'new row violates row-level security policy for table "profiles" [42501]',
+    );
 
-      await s.setProfile(name: 'Ahmed');
-      await s.pushProfileNow();
+    await s.setProfile(name: 'Ahmed');
+    await s.pushProfileNow();
 
-      expect(s.lastSyncError, 'That change is not allowed on this account.');
-      expect(s.settingsChanged.contains('name'), isFalse);
-    },
-  );
+    expect(
+      s.profileError,
+      'new row violates row-level security policy for table "profiles" [42501]',
+    );
+    expect(s.settingsChanged.contains('name'), isFalse);
+  });
 
   test('no session means no write and nothing lost', () async {
     final MoneyStore s = await _phone();
@@ -456,7 +455,7 @@ void _neverNull() {
     // what the screen gets back.
     await s.setProfile(name: 'Ahmed');
 
-    expect(s.lastSyncError, contains('name'));
+    expect(s.profileError, contains('name'));
     expect(
       s.settingsChanged,
       isNot(contains('name')),
@@ -475,7 +474,7 @@ void _neverNull() {
     final bool ok = await s.pushProfileNow();
 
     expect(ok, isFalse);
-    expect(s.lastSyncError, isNotEmpty, reason: 'it says so');
+    expect(s.profileError, isNotEmpty, reason: 'it says so');
     MoneyStore.readProfileOverride = null;
     MoneyStore.saveProfileOverride = null;
   });

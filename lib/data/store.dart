@@ -1703,6 +1703,11 @@ class MoneyStore extends ChangeNotifier {
   Timer? _pushTimer;
   String lastSyncError = '';
 
+  /// Why the profile's own columns were refused. Kept apart from the rows on
+  /// purpose: a refused profile write used to make an account save report
+  /// failure, which sent the search after the wrong table.
+  String profileError = '';
+
   /// Why the store refused the last row it was handed, in words a screen can
   /// print.
   ///
@@ -2158,7 +2163,7 @@ class MoneyStore extends ChangeNotifier {
       // not known yet is a field he typed and lost without a word.
       await pullProfile();
       if (_profileColumns.isEmpty) {
-        lastSyncError =
+        profileError =
             'The account profile could not be read, so nothing was written.';
         notifyListeners();
         return false;
@@ -2197,13 +2202,13 @@ class MoneyStore extends ChangeNotifier {
         await saveAccountProfile(patch);
       }
       settingsChanged.removeAll(sending);
-      lastSyncError = '';
+      profileError = '';
       return true;
     } on RemoteRejected catch (e) {
       // The account answered and did not keep it. A retry will not help, so the
       // change leaves the queue and the sentence is kept for the screen that
       // asked.
-      lastSyncError = e.message;
+      profileError = e.message;
       syncNotice = e.message;
       settingsChanged.removeAll(sending);
       showToast(e.message);
@@ -2213,10 +2218,10 @@ class MoneyStore extends ChangeNotifier {
       // No answer at all: the columns stay changed, and the next save asks
       // again. Nothing is said here - the screen that is waiting gets the
       // reason from its own call.
-      lastSyncError = e.message;
+      profileError = e.message;
       return false;
     } catch (_) {
-      lastSyncError = 'The profile did not reach the account.';
+      profileError = 'The profile did not reach the account.';
       return false;
     }
   }

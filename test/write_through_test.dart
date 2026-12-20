@@ -341,4 +341,35 @@ void main() {
       reason: 'and nothing is invented about a save this launch never made',
     );
   });
+
+  test('a refused profile write does not make an account look unsaved', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    // The profile's own row refuses the update - the state his account is in.
+    // The account insert is a different table and must be judged on its own.
+    MoneyStore.saveProfileOverride = (Row patch) async => throw RemoteRejected(
+      '42501',
+      'new row violates row-level security policy for table "profiles" [42501]',
+    );
+    // A real profile change, so the profile write actually runs and is refused.
+    s.data.settings = s.data.settings.copyWith(theme: 'light');
+    s.settingsChanged.add('theme');
+
+    final bool landed = await s.saveAccount(
+      Account(id: 'a1', name: 'Cash', opening: 130),
+    );
+
+    expect(landed, isTrue, reason: 'the account itself was taken');
+    expect(
+      (server.tables['accounts'] ?? <String, Row>{}).isNotEmpty,
+      isTrue,
+      reason: 'and it is on the server',
+    );
+    expect(
+      s.profileError,
+      isNot(contains('accounts')),
+      reason: 'a profile refusal never names the ledger tables',
+    );
+    expect(s.lastSyncError, isEmpty, reason: 'the rows are not at fault');
+  });
 }
