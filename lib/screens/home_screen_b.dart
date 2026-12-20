@@ -61,6 +61,10 @@ class HomeScreenB extends StatelessWidget {
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
     final MoneyData d = store.data;
+    // Nothing on this screen claims to be his data until the account has
+    // answered: the sections keep their labels out of the way too, so the page
+    // is a shape, not a page with holes in it.
+    final bool pending = accountPending(store);
     final bool ar = t.ar;
 
     final DateTime now = DateTime.now();
@@ -473,7 +477,7 @@ class HomeScreenB extends StatelessWidget {
             p.bright ? kActionBudgetLight : const Color(0xFF3FA9C9),
           ],
         ),
-        if (d.accounts.isNotEmpty)
+        if (d.accounts.isNotEmpty && !pending)
           CanvasSection(
             label: t.whereItWent,
             trailing: t.activity,
@@ -533,10 +537,11 @@ class HomeScreenB extends StatelessWidget {
         // prior period to compare against, and a savings rate needs income; a
         // bare dash in either place reads as a broken screen, so the cell is
         // dropped and, when neither has anything to say, so is the section.
-        if (vsDelta != null ||
-            savingsRate != null ||
-            d.budgetTotal > 0 ||
-            d.biggestExpenses().isNotEmpty)
+        if (!pending &&
+            (vsDelta != null ||
+                savingsRate != null ||
+                d.budgetTotal > 0 ||
+                d.biggestExpenses().isNotEmpty))
           CanvasSection(
             label: t.insights,
             child: Column(
@@ -662,7 +667,7 @@ class HomeScreenB extends StatelessWidget {
               ],
             ),
           ),
-        if (onCurrentCycle)
+        if (onCurrentCycle && !pending)
           CanvasSection(
             label: t.comingUp,
             trailing: t.bills,
@@ -709,72 +714,73 @@ class HomeScreenB extends StatelessWidget {
               ],
             ),
           ),
-        CanvasSection(
-          label: t.budgetTitle,
-          child: Column(
-            children: <Widget>[
-              for (int i = 0; i < budgetRows.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              budgetRows[i].key.name(ar),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: MoneyText.base(
-                                p,
-                                size: 12.5,
-                                w: FontWeight.w500,
-                                color: p.ink2,
-                                height: 1.2,
-                                tracking: 0,
+        if (!pending)
+          CanvasSection(
+            label: t.budgetTitle,
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < budgetRows.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                budgetRows[i].key.name(ar),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: MoneyText.base(
+                                  p,
+                                  size: 12.5,
+                                  w: FontWeight.w500,
+                                  color: p.ink2,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          // The share closes the row on the same right edge as
-                          // the track under it.
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              key: ValueKey<String>('budget-share-$i'),
-                              '${formatCount((budgetRows[i].value * 100).round())}%',
-                              textAlign: TextAlign.end,
-                              style: MoneyText.base(
-                                p,
-                                size: 11.5,
-                                w: FontWeight.w600,
-                                color: p.ink3,
-                                height: 1.2,
-                                tracking: 0,
+                            const SizedBox(width: 10),
+                            // The share closes the row on the same right edge as
+                            // the track under it.
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                key: ValueKey<String>('budget-share-$i'),
+                                '${formatCount((budgetRows[i].value * 100).round())}%',
+                                textAlign: TextAlign.end,
+                                style: MoneyText.base(
+                                  p,
+                                  size: 11.5,
+                                  w: FontWeight.w600,
+                                  color: p.ink3,
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      // Full width of the row: the track used to stop at the
-                      // share column, 44 points short of every other edge.
-                      Bar(
-                        key: ValueKey<String>('budget-track-$i'),
-                        value: budgetRows[i].value,
-                        height: 4,
-                      ),
-                    ],
+                          ],
+                        ),
+                        const SizedBox(height: 7),
+                        // Full width of the row: the track used to stop at the
+                        // share column, 44 points short of every other edge.
+                        Bar(
+                          key: ValueKey<String>('budget-track-$i'),
+                          value: budgetRows[i].value,
+                          height: 4,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         // Account balances in the slot the Activity list used to hold, drawn
         // as a reading rather than a list of numbers: the total leads, one bar
         // splits it by account, and each account carries its share under it.
-        if (d.balanceAccounts.isNotEmpty)
+        if (d.balanceAccounts.isNotEmpty && !pending)
           CanvasSection(
             label: t.balancesTitle,
             trailing: t.accounts,
@@ -791,7 +797,7 @@ class HomeScreenB extends StatelessWidget {
           ),
         // Goals last: it is the least time-sensitive block on the screen and
         // it was taking the slot right under the hero.
-        if (d.goals.isNotEmpty)
+        if (d.goals.isNotEmpty && !pending)
           CanvasSection(
             label: t.goal,
             child: _GoalBlock(
