@@ -341,6 +341,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
                               '${formatMoney(byDay[day]![i].amount)} ${currencyLabel(d.currencyOfAccount(byDay[day]![i].accountId), t.ar)}',
                           isIncome: byDay[day]![i].isIncome,
                           neutral: byDay[day]![i].isTransfer,
+                          // On the phone, not yet on the account: a small mark
+                          // beside the amount, gone the moment the server
+                          // confirms it. The row is usable the whole time.
+                          uploading: widget.store.rowUploading(
+                            'entries',
+                            byDay[day]![i].id,
+                          ),
                           // A charge on a credit card says when it falls due, the
                           // same line the card's own row on Accounts shows.
                           // A write the server has not taken says so on the

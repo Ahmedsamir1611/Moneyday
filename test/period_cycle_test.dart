@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/period.dart';
 import 'package:moneyday/data/store.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 MoneyData _data({required String month, int start = 25}) => MoneyData(
   settings: Settings(lang: 'en', currency: 'EGP', monthStart: start),

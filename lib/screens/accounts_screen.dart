@@ -289,6 +289,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   _AccountRow(
                     account: a,
                     fromMessages: widget.store.sms.writesInto(a.id),
+                    uploading: widget.store.rowUploading('accounts', a.id),
                     kindLabel: _kindLabel(t, a.kind),
                     icon: _kindIcon(a.kind),
                     balance: _balanceFor(a),
@@ -574,7 +575,12 @@ class _AccountRow extends StatelessWidget {
     this.fromMessages = false,
     this.subtitle = '',
     this.dueLabel = '',
+    this.uploading = false,
   });
+
+  /// On the phone, not yet on the account: a small mark beside the name that
+  /// is gone the moment the server confirms the row.
+  final bool uploading;
 
   final Account account;
 
@@ -676,6 +682,17 @@ class _AccountRow extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (uploading) ...<Widget>[
+                        const SizedBox(width: 6),
+                        SizedBox(
+                          width: 11,
+                          height: 11,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.4,
+                            color: p.ink3,
+                          ),
+                        ),
+                      ],
                       if (fromMessages) ...<Widget>[
                         const SizedBox(width: 6),
                         Container(

@@ -1692,7 +1692,7 @@ class MoneyStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> persist({bool wait = true}) async {
+  Future<void> persist({bool wait = false}) async {
     try {
       await _persist();
       saveFailed = false;
@@ -1704,13 +1704,15 @@ class MoneyStore extends ChangeNotifier {
       // A save on the account is a write to the account: the profile's
       // columns, then a picture whose row has an id at last, then the rows.
       //
-      // `wait: false` is the path a movement takes. The row is on the phone
-      // and on the screen before this returns, and the account gets it in the
-      // background: eight tables and a profile row pulled and pushed on the
-      // frame he tapped save was a second of nothing happening, and he read it
-      // as the app being slow to record a coffee.
+      // The default is the background write: the row is on the phone and on
+      // the screen before this returns, and the account gets it behind the
+      // screen. Eight tables and a profile row pulled and pushed on the frame
+      // he tapped save was a second of nothing happening, and he read it as the
+      // app being slow to record a coffee. `wait: true` is for the two callers
+      // that have nothing on screen to update until the answer arrives.
       if (!wait) {
-        unawaited(_pushAfterSave());
+        _afterSave = _pushAfterSave();
+        unawaited(_afterSave!);
         return;
       }
       await _pushProfile();
@@ -1720,6 +1722,12 @@ class MoneyStore extends ChangeNotifier {
     }
     _schedulePush();
   }
+
+  /// The write that follows a save, after the screen has already moved on.
+  /// Held so a test (and a second save) can wait for the answer instead of
+  /// guessing how long it takes.
+  Future<void>? _afterSave;
+  Future<void>? get afterSave => _afterSave;
 
   /// The write that follows a movement, after the screen has already moved on.
   ///
@@ -1734,20 +1742,35 @@ class MoneyStore extends ChangeNotifier {
     await _syncEngine(pull: false);
     final SyncEngine? e = engine;
     if (e == null || offline) return;
-    final List<String> parked = <String>[
+    final List<SyncOp> parked = <SyncOp>[
       for (final SyncOp op in e.ledger.outbox)
-        if (op.parked && op.table == 'entries') op.rowId,
+        if (op.parked && (op.table == 'entries' || op.table == 'accounts'))
+          op,
     ];
     if (parked.isEmpty) return;
-    for (final String key in parked) {
-      final int i = data.entries.indexWhere((Entry en) => uuidOf(en.id) == key);
-      if (i >= 0) {
-        final String id = data.entries[i].id;
-        data.entries.removeAt(i);
-        newRows['entries']?.remove(id);
-        editedRows['entries']?.remove(id);
+    for (final SyncOp op in parked) {
+      if (op.table == 'entries') {
+        final int i = data.entries.indexWhere(
+          (Entry en) => uuidOf(en.id) == op.rowId,
+        );
+        if (i >= 0) {
+          final String id = data.entries[i].id;
+          data.entries.removeAt(i);
+          newRows['entries']?.remove(id);
+          editedRows['entries']?.remove(id);
+        }
+      } else {
+        final int i = data.accounts.indexWhere(
+          (Account a) => uuidOf(a.id) == op.rowId,
+        );
+        if (i >= 0) {
+          final String id = data.accounts[i].id;
+          data.accounts.removeAt(i);
+          newRows['accounts']?.remove(id);
+          editedRows['accounts']?.remove(id);
+        }
       }
-      e.forget('entries', key);
+      e.forget(op.table, op.rowId);
     }
     notifyListeners();
     await _persist();
@@ -1857,6 +1880,34 @@ class MoneyStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
+  }
+
+  /// True when this phone already holds rows to draw.
+  ///
+  /// What decides whether the app opens on a shape: a phone with his accounts
+  /// and movements on it opens on them, and a device with nothing to show is
+  /// the only one that waits.
+  bool get hasLocalRows =>
+      data.accounts.isNotEmpty ||
+      data.entries.isNotEmpty ||
+      data.categories.isNotEmpty ||
+      data.bills.isNotEmpty ||
+      data.goals.isNotEmpty;
+
+  /// True while a row is on the phone and not yet on the account.
+  ///
+  /// The row is drawn at once and carries this: the list says "going up" in the
+  /// row itself, without a sheet, an overlay or a spinner over the screen. A
+  /// refused row is not uploading any more - it is gone from the list and the
+  /// toast carries the reason.
+  bool rowUploading(String table, String id) {
+    final Ledger? l = ledgerCache;
+    if (!databaseMode || l == null || usingDemoData) return false;
+    final String key = uuidOf(id);
+    for (final SyncOp op in l.outbox) {
+      if (op.table == table && op.rowId == key && !op.parked) return true;
+    }
+    return false;
   }
 
   /// How many writes are waiting in all.
@@ -2715,7 +2766,11 @@ class MoneyStore extends ChangeNotifier {
         if (!d.startsWith('categories:')) d,
     ];
     final String refused = (his.isEmpty ? parked : his).join(' · ');
-    final String said = report.error.isNotEmpty ? report.error : refused;
+    // His own row speaks before the app's housekeeping: a refused category
+    // tree must not hide the sentence about the account he just saved.
+    final String said = his.isNotEmpty
+        ? his.join(' · ')
+        : (report.error.isNotEmpty ? report.error : refused);
     lastSyncError = said;
     // Said once, and only when it just happened: a refusal made in this run is
     // news, a row still parked from the last launch is not. Announcing it on
@@ -3280,11 +3335,12 @@ class MoneyStore extends ChangeNotifier {
       noteNewRow('accounts', account.id);
     }
     notifyListeners();
-    await persist();
-    // The sheet that saved it waits for this: a refusal keeps the sheet open
-    // with what he typed still in it, instead of closing on a row the account
-    // never took.
-    return pushNow();
+    // Same rule as a movement: the row is his the moment it is on the phone,
+    // and the account hears about it behind the screen. A sheet that waits for
+    // a profile write, a picture, and eight tables to come back is a sheet that
+    // looks hung.
+    await persist(wait: false);
+    return true;
   }
 
   Future<void> saveGoal(Goal goal) async {

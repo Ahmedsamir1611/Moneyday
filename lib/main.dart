@@ -119,11 +119,23 @@ Future<void> main() async {
   reviewSelectFirst = q['select'] == '1';
   reviewCatWalk = q['catwalk'] ?? '';
   reviewMultiCurrency = q['multicur'] == '1';
+  // The ledger on this phone, read before the first frame: the rows that were
+  // here at the last launch are on the screen at the first one, and the account
+  // is asked afterwards. Reading it after runApp is what put a shape on a page
+  // whose numbers were already in the device.
+  final MoneyStore opened = MoneyStore();
+  try {
+    await opened.load();
+  } catch (_) {
+    // A store that cannot read itself still opens: the screens read the account
+    // and say so.
+  }
   // The account's client, started once. It tolerates having no network: the
   // app opens on the cache either way.
   unawaited(startSupabase());
   runApp(
     MoneydayApp(
+      store: opened,
       palette: (q['theme'] ?? savedTheme) == 'light'
           ? Palette.light
           : Palette.dark,
@@ -149,11 +161,19 @@ class MoneydayApp extends StatefulWidget {
     required this.accentId,
     required this.lang,
     this.initialTab = 0,
+    this.store,
   });
   final Palette palette;
   final String accentId;
   final String lang;
   final int initialTab;
+
+  /// The ledger, read from this phone before the first frame.
+  ///
+  /// The rows are already here: opening the app on a shape while the phone
+  /// holds every row it needs is a second of "loading" for nothing, and he read
+  /// it as the app being slow on a fast connection.
+  final MoneyStore? store;
 
   @override
   State<MoneydayApp> createState() => _MoneydayAppState();
@@ -161,7 +181,7 @@ class MoneydayApp extends StatefulWidget {
 
 class _MoneydayAppState extends State<MoneydayApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  final MoneyStore _store = MoneyStore();
+  late final MoneyStore _store = widget.store ?? MoneyStore();
 
   /// Every refused write, written to the log with the row it tried to send. A
   /// refusal the user reports is then a payload and a code to read, not a
@@ -259,8 +279,13 @@ class _MoneydayAppState extends State<MoneydayApp>
     // is drawn before it has been read. The flag is set here, before that
     // frame, so no screen can say "you have nothing" while the answer is still
     // on its way.
-    if (hasSupabaseSession) _store.accountLoading = true;
-    _store.load().then((_) async {
+    // A shape only when there is nothing to draw: the first launch, an empty
+    // device, or a phone whose cache holds no rows. A phone with his rows on it
+    // opens on them.
+    if (hasSupabaseSession && !_store.hasLocalRows) {
+      _store.accountLoading = true;
+    }
+    Future<void>.value().then((_) async {
       // The account's database, when there is a session. The cache is already
       // what the screens are reading by now, so this is a background refresh
       // rather than a wait: nothing on a screen blocks on the network.

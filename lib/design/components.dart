@@ -69,67 +69,91 @@ class TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
+    // Rows on the phone that the account has not answered for yet. A thin line
+    // under the header says so for as long as it lasts and takes no room from
+    // anything: it is 2 points of reserved height whether it shows or not, so
+    // the page never moves when it comes and goes.
+    final bool goingUp = MoneyScope.of(context).store.pendingWrites > 0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         Space.page,
         MediaQuery.of(context).padding.top + 14,
         Space.page,
-        8,
+        // The line below takes 2 of these 8, so the header is exactly as tall
+        // as it was and nothing under it moves.
+        6,
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // The header mark is a mark, not a button: tapping the logo did
-          // nothing anyone could see except open a page they had not asked
-          // for. The profile control sits in the actions row instead.
-          leading ?? const BrandMark(),
-          const SizedBox(width: 10),
-          // The title block takes the room that is left rather than the room it
-          // wants. A long subtitle used to widen the row past the screen and
-          // push the three actions off the right edge, which is what made Bills
-          // and Budget look different from the pages with short subtitles.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MoneyText.base(
-                    p,
-                    size: 16,
-                    w: FontWeight.w600,
-                    tracking: -0.02,
-                    height: 1.15,
-                  ),
-                ),
-                if (subtitle != null) ...<Widget>[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(
-                      p,
-                      size: 11.5,
-                      color: p.ink3,
-                      height: 1.1,
+          Row(
+            children: <Widget>[
+              // The header mark is a mark, not a button: tapping the logo did
+              // nothing anyone could see except open a page they had not asked
+              // for. The profile control sits in the actions row instead.
+              leading ?? const BrandMark(),
+              const SizedBox(width: 10),
+              // The title block takes the room that is left rather than the room it
+              // wants. A long subtitle used to widen the row past the screen and
+              // push the three actions off the right edge, which is what made Bills
+              // and Budget look different from the pages with short subtitles.
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(
+                        p,
+                        size: 16,
+                        w: FontWeight.w600,
+                        tracking: -0.02,
+                        height: 1.15,
+                      ),
                     ),
-                  ),
-                ],
-              ],
-            ),
+                    if (subtitle != null) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          color: p.ink3,
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // One actions row on every screen, in the same order: automation,
+              // settings, profile. Screens used to pass their own set, so Home had
+              // the automation button and every other header did not.
+              AutomationButton(
+                store: MoneyStore.active ?? MoneyScope.of(context).store,
+              ),
+              const SizedBox(width: 8),
+              const ProfileButton(),
+            ],
           ),
-          const SizedBox(width: 8),
-          // One actions row on every screen, in the same order: automation,
-          // settings, profile. Screens used to pass their own set, so Home had
-          // the automation button and every other header did not.
-          AutomationButton(
-            store: MoneyStore.active ?? MoneyScope.of(context).store,
+          // The line itself: reserved height either way, so nothing moves.
+          SizedBox(
+            height: 2,
+            child: goingUp
+                ? LinearProgressIndicator(
+                    minHeight: 2,
+                    backgroundColor: Colors.transparent,
+                    color: p.accentText.withValues(alpha: 0.55),
+                  )
+                : null,
           ),
-          const SizedBox(width: 8),
-          const ProfileButton(),
         ],
       ),
     );
@@ -1151,6 +1175,7 @@ class MoneyRow extends StatelessWidget {
     this.selected = false,
     this.note = '',
     this.neutral = false,
+    this.uploading = false,
   });
   final String title;
   final String sub;
@@ -1177,6 +1202,11 @@ class MoneyRow extends StatelessWidget {
   /// A second, smaller line under the amount. A charge on a credit card puts
   /// its due date here, in the same place and words the Accounts row uses.
   final String note;
+
+  /// The row is on the phone and not yet on the account. Drawn as a small mark
+  /// beside the amount - the row is already usable, and nothing covers the
+  /// screen while the write goes up.
+  final bool uploading;
 
   @override
   Widget build(BuildContext context) {
@@ -1246,6 +1276,14 @@ class MoneyRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
+          if (uploading) ...<Widget>[
+            SizedBox(
+              width: 11,
+              height: 11,
+              child: CircularProgressIndicator(strokeWidth: 1.4, color: p.ink3),
+            ),
+            const SizedBox(width: 6),
+          ],
           Directionality(
             textDirection: TextDirection.ltr,
             child: Column(

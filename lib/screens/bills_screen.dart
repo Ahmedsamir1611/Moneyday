@@ -1161,7 +1161,14 @@ class _BillSheetState extends State<_BillSheet> {
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 96,
-                    child: _field(p, t.dueDay, _day, TextInputType.number, '1'),
+                    child: _field(
+                      p,
+                      t.dueDay,
+                      _day,
+                      TextInputType.number,
+                      '1',
+                      digits: 2,
+                    ),
                   ),
                 ],
               ),
@@ -1582,8 +1589,11 @@ class _BillSheetState extends State<_BillSheet> {
     String label,
     TextEditingController c,
     TextInputType type,
-    String hint,
-  ) {
+    String hint, {
+    // A day of the month is two digits; an amount is not. One limiter of 3 on
+    // every numeric field was why a bill could not be entered above 999.
+    int digits = 9,
+  }) {
     final bool numeric =
         type == TextInputType.number ||
         type == const TextInputType.numberWithOptions(decimal: true);
@@ -1605,7 +1615,7 @@ class _BillSheetState extends State<_BillSheet> {
                   type == TextInputType.number
               ? <TextInputFormatter>[
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  LengthLimitingTextInputFormatter(3),
+                  LengthLimitingTextInputFormatter(digits + 2),
                 ]
               : null,
           style: MoneyText.base(

@@ -454,6 +454,9 @@ void _neverNull() {
     // The save the screen makes is the one that is refused, and its reason is
     // what the screen gets back.
     await s.setProfile(name: 'Ahmed');
+    // The write goes up behind the screen now: the answer arrives a moment
+    // later, and it is still the account's own sentence.
+    await pumpEventQueue();
 
     expect(s.profileError, contains('name'));
     expect(
@@ -510,6 +513,7 @@ void _neverNull() {
         throw RemoteRejected('not-kept', 'The account did not keep your name.');
 
     await s.setProfile(name: 'Ahmed');
+    await pumpEventQueue();
 
     expect(s.profileError, contains('did not keep'));
     expect(

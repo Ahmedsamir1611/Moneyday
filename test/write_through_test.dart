@@ -116,15 +116,21 @@ void main() {
     MoneyStore.readProfileOverride = null;
   });
 
-  test('an account is on the server before the call returns', () async {
+  test('an account is on the phone at once and on the server behind it', () async {
     final _Server server = _Server();
     final MoneyStore s = await _signedIn(server);
     await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
 
     expect(
+      s.data.accounts.map((Account a) => a.name),
+      contains('Cash'),
+      reason: 'the account is on the screen the moment he saves it',
+    );
+    await s.afterSave;
+    expect(
       server.written.where((Row r) => r['name'] == 'Cash'),
       isNotEmpty,
-      reason: 'the account reached the server in the same call',
+      reason: 'and the account reached the server right behind it',
     );
   });
 
@@ -175,6 +181,7 @@ void main() {
           accountId: 'a1',
         ),
       );
+      await s.afterSave;
 
       // What a closed and reopened app does: a new store, nothing on the phone,
       // everything from the account.
@@ -241,14 +248,20 @@ void main() {
       final bool landed = await s.saveAccount(
         Account(id: 'a9', name: 'Cash', opening: 130),
       );
+      await s.afterSave;
 
-      expect(landed, isFalse, reason: 'the sheet must not close');
+      expect(landed, isTrue, reason: 'the phone took the row');
       expect(
         s.lastSyncError,
         contains('accounts'),
         reason: 'the table is named',
       );
       expect(s.lastSyncError, contains('A required field is missing.'));
+      expect(
+        s.data.accounts.map((Account a) => a.id),
+        isNot(contains('a9')),
+        reason: 'a row the account refused is not on the screen as saved',
+      );
       expect(
         server.tables['accounts'] ?? <String, Row>{},
         isEmpty,
@@ -282,8 +295,9 @@ void main() {
     final bool landed = await s.saveAccount(
       Account(id: 'a9', name: 'Cash', opening: 130),
     );
+    await s.afterSave;
 
-    expect(landed, isFalse);
+    expect(landed, isTrue, reason: 'the phone took the row');
     expect(s.lastSyncError, isNotEmpty);
     expect(s.lastSyncError, contains('accounts'));
   });
@@ -294,6 +308,7 @@ void main() {
       final _Server server = _Server();
       final MoneyStore s = await _signedIn(server);
       await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+      await s.afterSave;
 
       final Row sent = server.written.firstWhere(
         (Row r) => r['name'] == 'Cash',
@@ -350,6 +365,7 @@ void main() {
     server.refuseWith = 'new row violates row-level security policy for table "accounts" [42501]';
     server.refuseTable = 'accounts';
     await first.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+    await first.afterSave;
     expect(first.syncNotice, isNotEmpty, reason: 'said when it happened');
 
     // The next launch: the same refused row is still there, and Home must not
@@ -385,6 +401,7 @@ void main() {
     final bool landed = await s.saveAccount(
       Account(id: 'a1', name: 'Cash', opening: 130),
     );
+    await s.afterSave;
 
     expect(landed, isTrue, reason: 'the account itself was taken');
     expect(
