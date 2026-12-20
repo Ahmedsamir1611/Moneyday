@@ -764,11 +764,16 @@ class _RunwayCard extends StatelessWidget {
     final String head = short
         ? t.insightRunOut(_day(runway.runOut))
         : t.insightLastsUntil(_day(runway.runOut));
+    // The card says one thing: when the money runs out. The daily figure is the
+    // hero's now - "what you can spend a day" - and a second one here, taken
+    // from a different arithmetic (a burn rate against an even spread), put two
+    // different "a day" numbers on one screen. A card that says only how long
+    // it lasts cannot contradict the number above it.
     final String sub = short
         ? (runway.daysShort > 3
               ? t.insightDaysShort(runway.daysShort)
               : t.insightDaysBeforeEnd(runway.daysShort))
-        : t.insightCanSpend(formatMoney(runway.safePerDay));
+        : '';
 
     final int total = runway.daysToEnd < 1 ? 1 : runway.daysToEnd;
     final int covered = short
@@ -790,18 +795,20 @@ class _RunwayCard extends StatelessWidget {
             tracking: -0.02,
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          sub,
-          style: MoneyText.base(
-            p,
-            size: 13,
-            w: FontWeight.w600,
-            color: tone,
-            height: 1.2,
-            tracking: 0,
+        if (sub.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            sub,
+            style: MoneyText.base(
+              p,
+              size: 13,
+              w: FontWeight.w600,
+              color: tone,
+              height: 1.2,
+              tracking: 0,
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 16),
         // The line from today to the end of the cycle. It runs right to left on
         // an Arabic screen like every other bar in the app.
@@ -893,25 +900,7 @@ class _RunwayCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Divider(height: 1, color: p.rim),
-        const SizedBox(height: 10),
-        // What the forecast was measured on: the rate and the days behind it,
-        // so the number can be taken apart instead of believed.
-        Text(
-          t.insightRateLine(
-            formatMoney(runway.dailyRate),
-            runway.daysMeasured,
-          ),
-          style: MoneyText.base(
-            p,
-            size: 11.5,
-            w: FontWeight.w600,
-            color: p.ink2,
-            height: 1.25,
-            tracking: 0,
-          ),
-        ),
+
       ],
     );
   }
