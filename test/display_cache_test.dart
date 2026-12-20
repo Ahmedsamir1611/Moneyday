@@ -16,6 +16,8 @@ import 'package:moneyday/data/store.dart';
 import 'package:moneyday/data/sync_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_remote.dart';
+
 /// The account's database, holding what the test says and recording every write
 /// it is handed.
 class _FakeRemote implements Remote {
@@ -179,6 +181,8 @@ void main() {
     expect(store.loaded, isTrue);
   });
 
+  e2e();
+
   test('a row he adds before the account is read still goes up', () async {
     final SharedPreferences prefs = await _signedIn('a@example.com');
     await DisplayCache.save(prefs, owner: 'a@example.com', data: _data());
@@ -220,5 +224,79 @@ void main() {
       store.data.entries.map((Entry e) => e.merchant),
       contains('Uber'),
     );
+  });
+}
+
+/// The path a real phone walks, end to end: a launch with nothing, the account
+/// answering, the copy written, the app closed, and the next launch drawing it
+/// before the first frame.
+///
+/// The unit tests above cover the pieces. This one covers the joins between
+/// them, which is where it was broken on his phone: the copy was only written
+/// when the sync reported no error at all, so one table the database refused
+/// meant no copy was ever written and every launch opened on a shape.
+void e2e() {
+  test('pull, write, restart, draw: the whole path in one run', () async {
+    // 1. A phone with a session and nothing else.
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      MoneyStore.kSession: 'account',
+      MoneyStore.kEmail: 'a@example.com',
+      MoneyStore.kToken: 'token',
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final MoneyStore first = MoneyStore();
+    await first.load();
+    expect(first.hasLocalData, isFalse, reason: 'a fresh phone has nothing');
+    expect(first.cacheNote, 'miss');
+
+    // 2. The account answers - and one table it refuses, which used to stop the
+    // copy being written at all.
+    final FakeRemote remote = FakeRemote();
+    remote.put('accounts', <String, dynamic>{
+      'id': 'a1',
+      'name': 'CIB',
+      'kind': 'bank',
+      'opening_balance': 1000,
+    });
+    remote.put('entries', <String, dynamic>{
+      'id': 'e1',
+      'occurred_on': '2026-12-10',
+      'kind': 'out',
+      'amount': 465,
+      'account_id': 'a1',
+      'merchant': 'Carrefour',
+    });
+    // One table the database will not answer for. This is the case that used to
+    // stop the copy being written on every single launch.
+    remote.tablesWithoutUpdatedAt = <String>{'budgets'};
+
+    first.engineFactory = (Ledger l) => SyncEngine(ledger: l, remote: remote);
+    first.accountEmail = 'a@example.com';
+    await first.connectAccount();
+    expect(first.data.entries, isNotEmpty, reason: 'the rows are on the screen');
+    expect(first.lastSyncError, contains('budgets'));
+
+    // 3. The copy is on the phone, under this account.
+    expect(prefs.getString(DisplayCache.kMeta), isNotNull);
+    expect(
+      prefs.getString(DisplayCache.keyOf('entries')),
+      contains('Carrefour'),
+    );
+
+    // 4. The app is closed and opened again, with the phone's own read of its
+    // file handed to `load` the way the launch does it.
+    final Map<String, Object?> phone = <String, Object?>{};
+    for (final String key in prefs.getKeys()) {
+      phone['flutter.$key'] = prefs.get(key);
+    }
+    final MoneyStore second = MoneyStore();
+    await second.load(phone: phone);
+
+    // 5. The first frame has the rows.
+    expect(second.hasLocalData, isTrue, reason: 'no shape on the second open');
+    expect(second.data.entries.map((Entry e) => e.merchant), <String>[
+      'Carrefour',
+    ]);
+    expect(second.cacheNote, startsWith('hit'));
   });
 }

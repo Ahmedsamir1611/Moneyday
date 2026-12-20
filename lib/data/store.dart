@@ -1103,7 +1103,12 @@ class MoneyStore extends ChangeNotifier {
         p,
         owner: p.getString(kEmail) ?? '',
       );
-      if (shown != null) data = fromPayload(shown);
+      if (shown != null) {
+        data = fromPayload(shown);
+        cacheNote = 'hit ${data.entries.length}';
+      } else {
+        cacheNote = 'miss';
+      }
       // The first frame is already on the cycle that holds today, whatever
       // month the last write left in the document.
       openOnCurrentPeriod();
@@ -2626,6 +2631,7 @@ class MoneyStore extends ChangeNotifier {
     // being replaced by the rows that come back.
     _flushHeld();
     final SyncReport report = await built.sync();
+    lastPullRows = report.pulled;
     // An account that holds nothing starts on the standard tree, and the rows
     // are written as rows so the categories exist on the server too: an entry
     // points at a category by id, and a category that is only drawn on the
@@ -2649,15 +2655,28 @@ class MoneyStore extends ChangeNotifier {
     if (report.error.isNotEmpty) {
       lastSyncError = report.error;
       accountLoadError = report.error;
-      // A pull that failed is not an answer: the copy from the last good one
-      // stays as it is rather than being replaced with less.
-      return true;
     }
     // What the account just sent is kept for the next launch's first frame.
-    // Written after the answer, never before, and never from the demo rows: the
-    // copy is always something the server said about his own account.
-    if (!usingDemoData) {
-      unawaited(DisplayCache.save(prefs, owner: accountEmail, data: data));
+    //
+    // Written whenever there is something to keep - **not** only when the sync
+    // was perfect. A single table the database refuses (a column that is not
+    // there, a table that was never created) sets an error on the report, and
+    // gating the copy on "no errors at all" meant a phone with one bad table
+    // wrote no copy on any launch and opened on a shape for ever. What is kept
+    // is the projection of the rows that did arrive, which is what the account
+    // holds for everything it answered for.
+    if (usingDemoData) {
+      cacheNote = 'demo, not kept';
+    } else if (data.accounts.isEmpty && data.entries.isEmpty) {
+      // Nothing to keep, and an empty copy must not replace a good one.
+      cacheNote = 'nothing to keep';
+    } else {
+      try {
+        await DisplayCache.save(prefs, owner: accountEmail, data: data);
+        cacheNote = 'written ${data.entries.length}';
+      } catch (e) {
+        cacheNote = 'error: $e';
+      }
     }
     return true;
   }
@@ -3849,6 +3868,17 @@ class MoneyStore extends ChangeNotifier {
   /// Whether the reader is armed on the phone right now, and whether the phone
   /// would let it run. The page reads this instead of assuming.
   bool readerArmed = false;
+
+  /// How many rows the last pull brought back, and whether it finished. Read by
+  /// the startup table so a launch that shows a shape can say why.
+  int lastPullRows = 0;
+
+  /// What happened to the first-frame copy on this launch: `hit 412` when the
+  /// launch drew it, `miss` when there was none for this account, and on the
+  /// write side `written 412`, `nothing to keep`, `demo, not kept` or the
+  /// error. One line, so a launch that shows a shape says why instead of being
+  /// guessed at.
+  String cacheNote = '';
 
   /// Whether this phone already holds rows. A screen with data on it does not
   /// need a shape: the shape is what a device with nothing shows.

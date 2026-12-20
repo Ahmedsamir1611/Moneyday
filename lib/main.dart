@@ -159,6 +159,10 @@ Future<void> main() async {
     savedAccent = opened.data.settings.accent;
     applyAccent(accentById(savedAccent));
   }
+  // Whether the first frame was drawn from the account's own copy, and what
+  // came back on the wire. Two rows, so a launch that opens on a shape says
+  // why instead of being guessed at.
+  startupMark('cache: ${opened.cacheNote}');
   // The lock is read here, before the first frame, so a locked app draws the
   // passcode screen first instead of showing the home screen for a moment and
   // then covering it. It is a local read: a few milliseconds.
@@ -355,7 +359,18 @@ class _MoneydayAppState extends State<MoneydayApp>
         // document, and the engine is what reads and writes.
         await _store.enterDatabaseMode();
         _store.engineFactory = buildEngine;
-        unawaited(_store.connectAccount());
+        // Not waited for: everything below this line is the launch's own work,
+        // and holding it behind the network is what made a slow answer look
+        // like a slow app. The one thing taken from the answer is the row the
+        // startup table needs to explain a launch that opened on a shape.
+        unawaited(
+          _store.connectAccount().then((bool _) {
+            startupMark(
+              'sync: ${_store.lastSyncError.isEmpty ? 'ok' : 'err'} · '
+              '${_store.lastPullRows} rows · cache: ${_store.cacheNote}',
+            );
+          }),
+        );
       }
       if (!askedLang) _store.uiLang = _store.data.settings.lang;
       if (!askedTheme)

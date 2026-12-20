@@ -442,15 +442,33 @@ class SyncEngine {
   }
 
   Future<void> _pull(SyncReport report) async {
-    for (final String table in kSyncedTables) {
-      try {
-        await _pullTable(table, report);
-      } on RemoteRejected catch (e) {
-        // One table the database will not answer for - a column that is not
-        // there, a table that was never created - must not blind the rest of
-        // the sync. It is reported as an error, not as bad signal.
-        if (report.error.isEmpty) report.error = '$table: ${e.message}';
-      }
+    // Eight tables, one round trip each, and they used to be taken one after
+    // another: on a phone network that is eight waits end to end, and it is
+    // what a first launch after an install spent two and a half seconds on.
+    // They are independent reads - the merge is single-threaded Dart, so there
+    // is nothing to race - so they go together.
+    await Future.wait(<Future<void>>[
+      for (final String table in kSyncedTables) _pullOne(table, report),
+    ]);
+  }
+
+  /// One table's pull, with its own failure contained.
+  ///
+  /// A table the database will not answer for - a column that is not there, a
+  /// table that was never created - must not blind the other seven. Its
+  /// sentence is kept for the sync row and the rest of the rows still land.
+  Future<void> _pullOne(String table, SyncReport report) async {
+    try {
+      await _pullTable(table, report);
+    } on RemoteUnavailable catch (e) {
+      // No signal is the whole phone's answer, not this table's: it is said
+      // once, the way the sequential loop said it.
+      report.offline = true;
+      if (report.error.isEmpty) report.error = e.message;
+    } on RemoteRejected catch (e) {
+      if (report.error.isEmpty) report.error = '$table: ${e.message}';
+    } catch (e) {
+      if (report.error.isEmpty) report.error = '$table: $e';
     }
   }
 
