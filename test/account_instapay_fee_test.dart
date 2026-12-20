@@ -15,7 +15,6 @@ import 'package:moneyday/design/tokens.dart';
 import 'package:moneyday/i18n/strings.dart';
 import 'package:moneyday/screens/accounts_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 
 bool _iconsLoaded = false;
 

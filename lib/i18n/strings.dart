@@ -791,6 +791,42 @@ class MoneyStrings {
   }
 
   String get insightBiggest => ar ? 'أكبر مصاريف' : 'Biggest payments';
+  /// The runway card: the one line that answers "will this last".
+  String insightRunOut(String day) =>
+      ar ? 'هتخلص $day' : 'Runs out $day';
+  String insightLastsUntil(String day) =>
+      ar ? 'هتكفي لحد $day' : 'Lasts until $day';
+
+  /// "5 days short" - the number that says how much of the cycle is uncovered.
+  String insightDaysShort(int n) {
+    if (!ar) return n == 1 ? '1 day short' : '$n days short';
+    if (n == 1) return 'يوم واحد ناقص';
+    if (n == 2) return 'يومين ناقصين';
+    if (n <= 10) return '$n أيام ناقصة';
+    return '$n يوم ناقص';
+  }
+
+  /// The gentler line for a day or two before the end.
+  String insightDaysBeforeEnd(int n) {
+    if (!ar) {
+      return n == 1
+          ? '1 day before the cycle ends'
+          : '$n days before the cycle ends';
+    }
+    if (n == 1) return 'يوم قبل آخر الدورة';
+    if (n == 2) return 'يومين قبل آخر الدورة';
+    if (n <= 10) return '$n أيام قبل آخر الدورة';
+    return '$n يوم قبل آخر الدورة';
+  }
+
+  String insightCanSpend(String amount) =>
+      ar ? 'تقدر تصرف $amount في اليوم' : 'You can spend $amount a day';
+
+  /// What the forecast was measured on, so the number can be taken apart.
+  String insightRateLine(String rate, int days) => ar
+      ? '$rate في اليوم · من ${formatCount(days)} أيام فيها مصاريف'
+      : '$rate a day · from $days days of spending';
+
   String get insightNoComparison => ar
       ? 'مفيش صرف الشهر اللي فات للمقارنة'
       : 'Nothing last month to compare with';

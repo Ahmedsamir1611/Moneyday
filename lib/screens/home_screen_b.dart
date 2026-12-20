@@ -68,10 +68,6 @@ class HomeScreenB extends StatelessWidget {
     final bool ar = t.ar;
 
     final DateTime now = DateTime.now();
-    // The day counts inside the period he is looking at, not inside the
-    // calendar month: a period that starts on the 25th is on its 20th day on
-    // the 13th, and a finished one has had all of its days.
-    final int day = math.max(d.daysElapsed, 1);
     // What is left to spend a day for the rest of the period. The bare spent-
     // per-day average is gone from this card: it was a number with no question
     // behind it, and he read it as advice.
@@ -199,28 +195,6 @@ class HomeScreenB extends StatelessWidget {
         MapEntry<Category, double>(c, spent / (limit <= 0 ? 1 : limit)),
       );
     });
-
-    // Insights: what changed against the same stretch of last month, and how
-    // much of this month's income stayed. Both are facts this screen does not
-    // already print: the biggest category is the first row of Where it went,
-    // and the daily average is in the hero.
-    final String prevMonth = shiftPeriodKey(d.month, -1);
-    double lastSame = 0;
-    for (final Entry e in d.entries) {
-      if (e.type != 'out' || e.month != prevMonth) continue;
-      // One currency only: the figure it is compared against is in the money's
-      // currency, and adding a dollar month to a pound one would be a
-      // percentage of nothing.
-      if (d.currencyOfAccount(e.accountId) != d.moneyCurrency) continue;
-      if (periodDayOf(e.date, prevMonth, d.monthStart) > day) continue;
-      lastSame += e.amount;
-    }
-    final int? vsDelta = lastSame > 0
-        ? ((d.spent - lastSame) / lastSame * 100).round()
-        : null;
-    final int? savingsRate = d.income > 0
-        ? ((d.income - d.spent) / d.income * 100).round()
-        : null;
 
     // The cycle he is actually in, and whether the screen is showing it. A
     // balance card and a next-fourteen-days strip belong to today, not to a
@@ -588,143 +562,19 @@ class HomeScreenB extends StatelessWidget {
               // prior period to compare against, and a savings rate needs income; a
               // bare dash in either place reads as a broken screen, so the cell is
               // dropped and, when neither has anything to say, so is the section.
-              if (!pending &&
-                  (vsDelta != null ||
-                      savingsRate != null ||
-                      d.budgetTotal > 0 ||
-                      d.biggestExpenses().isNotEmpty))
+              // The forecast, and nothing else. A savings rate with no income,
+              // a comparison with no last month and a list that mixed a
+              // transfer with a taxi fare were three ways of saying nothing;
+              // this card answers one question - will the money last to the
+              // end of the cycle - and disappears when it cannot answer it.
+              if (!pending && onCurrentCycle && d.runway != null)
                 CanvasSection(
                   label: t.insights,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          // What is left to spend this cycle, and how long is left to
-                          // spend it: the one figure on this screen that answers
-                          // "can I still do this".
-                          if (d.budgetTotal > 0) ...<Widget>[
-                            Expanded(
-                              child: _Insight(
-                                label: t.insightBudgetLeft,
-                                value: formatMoney(
-                                  (d.budgetTotal - d.budgetSpent).abs(),
-                                ),
-                                color: d.budgetSpent > d.budgetTotal
-                                    ? p.neg
-                                    : null,
-                                sub:
-                                    '${currencyLabel(d.moneyCurrency, ar)} · ${t.insightDaysLeft(d.daysLeft)}',
-                              ),
-                            ),
-                            Container(
-                              width: 1,
-                              height: 46,
-                              color: p.ring,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                            ),
-                          ],
-                          if (vsDelta != null) ...<Widget>[
-                            Expanded(
-                              child: _Insight(
-                                label: t.vsLast,
-                                value:
-                                    '${vsDelta > 0 ? '+' : ''}${formatCount(vsDelta)}%',
-                                color: vsDelta > 0 ? p.neg : p.pos,
-                                sub:
-                                    '${t.lastMonthNote} ${formatMoney(lastSame)}',
-                              ),
-                            ),
-                            if (savingsRate != null)
-                              Container(
-                                width: 1,
-                                height: 46,
-                                color: p.ring,
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                              ),
-                          ],
-                          if (savingsRate != null)
-                            Expanded(
-                              child: _Insight(
-                                label: t.anSavings,
-                                value: '${formatCount(savingsRate)}%',
-                                sub: t.anOfIncome,
-                              ),
-                            ),
-                        ],
-                      ),
-                      // A cell that was dropped for lack of data says so, rather than
-                      // leaving the section looking half-built.
-                      if (vsDelta == null) ...<Widget>[
-                        const SizedBox(height: 10),
-                        Text(
-                          t.insightNoComparison,
-                          style: MoneyText.base(
-                            p,
-                            size: 11.5,
-                            color: p.ink3,
-                            height: 1.3,
-                            tracking: 0,
-                          ),
-                        ),
-                      ],
-                      // The three biggest single payments of the cycle: the only
-                      // place the amounts are named one by one.
-                      if (d.biggestExpenses().isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 12),
-                        Text(
-                          t.insightBiggest.toUpperCase(),
-                          style: MoneyText.label(p),
-                        ),
-                        const SizedBox(height: 6),
-                        for (final Entry e in d.biggestExpenses())
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Text(
-                                    <String>[
-                                      e.merchant.isNotEmpty
-                                          ? e.merchant
-                                          : (d
-                                                    .categoryOf(e.categoryId)
-                                                    ?.name(ar) ??
-                                                t.otherLabel),
-                                      shortDate(e.date, ar: ar),
-                                    ].join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: MoneyText.base(
-                                      p,
-                                      size: 12.5,
-                                      w: FontWeight.w500,
-                                      height: 1.25,
-                                      tracking: 0,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  formatMoney(e.amount),
-                                  style: MoneyText.base(
-                                    p,
-                                    size: 12.5,
-                                    w: FontWeight.w600,
-                                    height: 1.25,
-                                    tracking: 0,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ],
+                  child: _RunwayCard(
+                    runway: d.runway!,
+                    p: p,
+                    t: t,
+                    ar: ar,
                   ),
                 ),
               if (onCurrentCycle && !pending)
@@ -879,66 +729,189 @@ class HomeScreenB extends StatelessWidget {
 String _ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// One insight figure: small caps label, a big value, an optional figure under
-/// it. Same rhythm as the figures on Analysis.
-class _Insight extends StatelessWidget {
-  const _Insight({
-    required this.label,
-    required this.value,
-    this.color,
-    this.sub,
+/// The forecast: the day the money runs out, the rate it was measured at, and
+/// a line from today to the end of the cycle with the run-out day marked.
+///
+/// One question, one answer. It says nothing the balance card says, and when it
+/// has nothing honest to say the card is not drawn at all.
+class _RunwayCard extends StatelessWidget {
+  const _RunwayCard({
+    required this.runway,
+    required this.p,
+    required this.t,
+    required this.ar,
   });
-  final String label;
-  final String value;
-  final Color? color;
-  final String? sub;
+
+  final Runway runway;
+  final Palette p;
+  final MoneyStrings t;
+  final bool ar;
+
+  String _day(DateTime d) => shortDate(
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+    ar: ar,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final Palette p = MoneyScope.of(context).palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(label.toUpperCase(), maxLines: 2, style: MoneyText.label(p)),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                value,
-                style: MoneyText.base(
-                  p,
-                  size: 19,
-                  w: FontWeight.w700,
-                  color: color ?? p.ink,
-                  height: 1.15,
-                  tracking: -0.02,
-                ),
-              ),
-            ),
+    final bool short = !runway.reachesEnd;
+    // A day or two is a warning; more than three is a different sentence in a
+    // stronger colour, because a week short is not a nudge.
+    final Color tone = short
+        ? (runway.daysShort > 3 ? p.neg : p.warn)
+        : p.accentText;
+    final String head = short
+        ? t.insightRunOut(_day(runway.runOut))
+        : t.insightLastsUntil(_day(runway.runOut));
+    final String sub = short
+        ? (runway.daysShort > 3
+              ? t.insightDaysShort(runway.daysShort)
+              : t.insightDaysBeforeEnd(runway.daysShort))
+        : t.insightCanSpend(formatMoney(runway.safePerDay));
+
+    final int total = runway.daysToEnd < 1 ? 1 : runway.daysToEnd;
+    final int covered = short
+        ? (total - runway.daysShort).clamp(0, total)
+        : total;
+    final double fraction = covered / total;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          head,
+          style: MoneyText.base(
+            p,
+            size: 27,
+            w: FontWeight.w700,
+            color: p.ink,
+            height: 1.1,
+            tracking: -0.02,
           ),
-          if (sub != null) ...<Widget>[
-            const SizedBox(height: 3),
-            Directionality(
-              textDirection: TextDirection.ltr,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          sub,
+          style: MoneyText.base(
+            p,
+            size: 13,
+            w: FontWeight.w600,
+            color: tone,
+            height: 1.2,
+            tracking: 0,
+          ),
+        ),
+        const SizedBox(height: 16),
+        // The line from today to the end of the cycle. It runs right to left on
+        // an Arabic screen like every other bar in the app.
+        LayoutBuilder(
+          builder: (BuildContext ctx, BoxConstraints c) {
+            return SizedBox(
+              height: 18,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: p.track,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      widthFactor: fraction,
+                      child: Container(
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: tone,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional(fraction * 2 - 1, 0),
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: p.canvas,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: tone, width: 2.5),
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: tone,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
               child: Text(
-                sub!,
+                _day(DateTime.now()),
                 style: MoneyText.base(
                   p,
-                  size: 11.5,
+                  size: 10.5,
+                  w: FontWeight.w500,
                   color: p.ink3,
-                  height: 1.2,
+                  height: 1.1,
                   tracking: 0,
                 ),
               ),
             ),
+            Text(
+              _day(
+                DateTime.now().add(Duration(days: total - 1)),
+              ),
+              style: MoneyText.base(
+                p,
+                size: 10.5,
+                w: FontWeight.w500,
+                color: p.ink3,
+                height: 1.1,
+                tracking: 0,
+              ),
+            ),
           ],
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        Divider(height: 1, color: p.rim),
+        const SizedBox(height: 10),
+        // What the forecast was measured on: the rate and the days behind it,
+        // so the number can be taken apart instead of believed.
+        Text(
+          t.insightRateLine(
+            formatMoney(runway.dailyRate),
+            runway.daysMeasured,
+          ),
+          style: MoneyText.base(
+            p,
+            size: 11.5,
+            w: FontWeight.w600,
+            color: p.ink2,
+            height: 1.25,
+            tracking: 0,
+          ),
+        ),
+      ],
     );
   }
 }

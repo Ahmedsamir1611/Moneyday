@@ -1029,6 +1029,89 @@ class MoneyData {
 
   /// The largest single payments of the cycle, biggest first. Transfers are not
   /// spending and are not here.
+  /// The forecast: the day the money in this cycle runs out, at the rate he is
+  /// actually spending it.
+  ///
+  /// Null when there is nothing honest to say - a cycle with no budget to
+  /// forecast against, no spending at all, or fewer than three days that carry
+  /// a real expense. A guessed date is worse than a card that is not there.
+  ///
+  /// Transfers and bank fees are not spending here, the same rule the biggest
+  /// expenses use: a transfer moves money between his own pockets and a fee is
+  /// charged by the bank, and counting either would say he spends more than he
+  /// does.
+  Runway? get runway {
+    if (budgetTotal <= 0) return null;
+    final DateTime now = DateTime.now();
+    if (month != periodKeyOf(now, monthStart)) return null;
+    final DateTime today = DateTime(now.year, now.month, now.day);
+
+    final Set<String> days = <String>{};
+    double spend = 0;
+    for (final Entry e in _periodEntries(moneyCurrency)) {
+      if (e.isIncome || e.isTransfer) continue;
+      if (_isBankFee(e)) continue;
+      days.add(e.date);
+      spend += e.amount;
+    }
+    if (days.length < 3 || spend <= 0) return null;
+    final double rate = spend / days.length;
+    if (rate <= 0) return null;
+
+    // What is left of the plan, less what is already promised to a bill before
+    // the cycle ends: the money that is actually his to spend.
+    final double left = budgetTotal - budgetSpent;
+    final DateTime end = periodEnd;
+    double promised = 0;
+    for (final Bill b in bills) {
+      if (b.paused || b.skippedMonth == month) continue;
+      if (!b.activeIn(month)) continue;
+      if (b.isPaidFor(month)) continue;
+      if (b.accountId.isNotEmpty &&
+          currencyOfAccount(b.accountId) != moneyCurrency)
+        continue;
+      final DateTime due = DateTime(end.year, end.month, b.day.clamp(1, 28));
+      if (due.isBefore(today) || due.isAfter(end)) continue;
+      promised += b.amount;
+    }
+    final double spendable = left - promised;
+    if (spendable <= 0) {
+      // Nothing left to pace: the money is already spoken for.
+      return Runway(
+        runOut: today,
+        reachesEnd: false,
+        daysShort: end.difference(today).inDays,
+        dailyRate: rate,
+        daysMeasured: days.length,
+        safePerDay: 0,
+        daysToEnd: end.difference(today).inDays + 1,
+      );
+    }
+    final int daysOfMoney = (spendable / rate).floor();
+    final DateTime runOut = today.add(Duration(days: daysOfMoney));
+    final bool reaches = !runOut.isBefore(end);
+    return Runway(
+      runOut: reaches ? end : runOut,
+      reachesEnd: reaches,
+      daysShort: reaches ? 0 : end.difference(runOut).inDays,
+      dailyRate: rate,
+      daysMeasured: days.length,
+      safePerDay: reaches
+          ? spendable / (end.difference(today).inDays + 1)
+          : 0,
+      daysToEnd: end.difference(today).inDays + 1,
+    );
+  }
+
+  /// A row the bank charged him, not money he spent at a shop.
+  bool _isBankFee(Entry e) {
+    if (e.merchant.trim().toLowerCase() == 'instapay fee') return true;
+    final Category? c = categoryOf(e.categoryId);
+    if (c == null) return false;
+    final String n = '${c.en} ${c.ar}'.toLowerCase();
+    return n.contains('bank fee') || n.contains('رسوم') || n.contains('مصاريف بنك');
+  }
+
   List<Entry> biggestExpenses([int count = 3]) {
     final List<Entry> out =
         monthEntries.where((Entry e) => !e.isIncome).toList()
@@ -1627,4 +1710,40 @@ class MoneyData {
     );
     return rows;
   }
+}
+
+/// A forecast, not a fact: where the cycle's money runs out at the rate he is
+/// spending it. Every figure here is derived from rows he can open.
+class Runway {
+  const Runway({
+    required this.runOut,
+    required this.reachesEnd,
+    required this.daysShort,
+    required this.dailyRate,
+    required this.daysMeasured,
+    required this.safePerDay,
+    required this.daysToEnd,
+  });
+
+  /// The day the money stops, or the last day of the cycle when it lasts.
+  final DateTime runOut;
+
+  /// Whether the money reaches the end of the cycle.
+  final bool reachesEnd;
+
+  /// How many days before the end it runs out. Zero when it lasts.
+  final int daysShort;
+
+  /// What he is spending a day, measured on his own rows.
+  final double dailyRate;
+
+  /// How many days carried an expense. Never fewer than three: below that the
+  /// rate is not a rate.
+  final int daysMeasured;
+
+  /// What he can spend a day and still reach the end. Zero when it does not.
+  final double safePerDay;
+
+  /// Days from today to the last day of the cycle, today counted.
+  final int daysToEnd;
 }
