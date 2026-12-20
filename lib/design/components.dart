@@ -2474,6 +2474,9 @@ class _LinePainter extends CustomPainter {
     const double top = 8;
     const double side = 6;
     final double chartH = size.height - tickBand;
+    // A band of air above the highest point: the curve never touches the top of
+    // the chart, so a peak reads as a peak and not as a cut-off.
+    final double band = (chartH - top) * 0.12;
     double maxV = 0;
     for (final ChartPoint pt in points) {
       if (pt.b > maxV) maxV = pt.b;
@@ -2497,16 +2500,18 @@ class _LinePainter extends CustomPainter {
           n == 1
               ? size.width / 2
               : (rtl ? size.width - (side + step * i) : side + step * i),
-          chartH - (points[i].b / maxV) * (chartH - top),
+          chartH - (points[i].b / maxV) * (chartH - top - band),
         ),
     ];
 
     // The whole path, then only the drawn part of it, so the line arrives
     // rather than appearing.
-    final Path full = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (int i = 1; i < pts.length; i++) {
-      full.lineTo(pts[i].dx, pts[i].dy);
-    }
+    // A smooth curve through every point, not a run of straight segments with
+    // a corner at each day. Monotone: between two points the curve never rises
+    // above the higher one or dips below the lower one, so one spend after a
+    // month of zeros is a climb, never a spike and never a bounce under the
+    // axis.
+    final Path full = _smoothPath(pts);
     final Path drawn = _partial(full, progress);
 
     if (progress > 0) {
@@ -2541,24 +2546,12 @@ class _LinePainter extends CustomPainter {
     // A dot per point, appearing as the line reaches it. Distance is measured
     // along the segments themselves, so the dots land with the line and not
     // ahead of it.
-    final double r = n > 16 ? 2.2 : 3.4;
-    final List<double> cum = <double>[0];
-    double total = 0;
-    for (int i = 1; i < pts.length; i++) {
-      total += (pts[i] - pts[i - 1]).distance;
-      cum.add(total);
-    }
-    for (int i = 0; i < pts.length; i++) {
-      final double at = total == 0 ? 0 : cum[i] / total;
-      if (progress <= 0 || at > progress + 0.001) continue;
-      canvas.drawCircle(pts[i], r, Paint()..color = color);
-      if (i == 0 || i == pts.length - 1) {
-        canvas.drawCircle(
-          pts[i],
-          r + 2.6,
-          Paint()..color = color.withValues(alpha: 0.22),
-        );
-      }
+    // One dot, on the last day. A dot on every day turned a month of small
+    // spending into a string of beads and hid the shape of the line.
+    if (progress >= 0.999) {
+      final Offset last = pts.last;
+      canvas.drawCircle(last, 6, Paint()..color = color.withValues(alpha: 0.22));
+      canvas.drawCircle(last, 3.2, Paint()..color = color);
     }
 
     for (int i = 0; i < pts.length; i++) {
@@ -2598,6 +2591,58 @@ class _LinePainter extends CustomPainter {
       )..layout();
       tp.paint(canvas, Offset(rtl ? size.width - tp.width : 0, 0));
     }
+  }
+
+  /// A monotone cubic through [pts].
+  ///
+  /// Tangents come from the neighbouring points, then are clamped so each span
+  /// stays between its own two values: the curve is smooth at every join and
+  /// still never overshoots, which is what keeps one value from drawing a spike
+  /// or a dip below the baseline.
+  Path _smoothPath(List<Offset> pts) {
+    final Path path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    if (pts.length < 3) {
+      for (int i = 1; i < pts.length; i++) {
+        path.lineTo(pts[i].dx, pts[i].dy);
+      }
+      return path;
+    }
+    final int n = pts.length;
+    final List<double> slope = <double>[
+      for (int i = 0; i < n - 1; i++)
+        (pts[i + 1].dy - pts[i].dy) / (pts[i + 1].dx - pts[i].dx),
+    ];
+    final List<double> tangent = <double>[
+      slope.first,
+      for (int i = 1; i < n - 1; i++) (slope[i - 1] + slope[i]) / 2,
+      slope.last,
+    ];
+    for (int i = 0; i < n - 1; i++) {
+      if (slope[i] == 0) {
+        tangent[i] = 0;
+        tangent[i + 1] = 0;
+      } else {
+        final double a = tangent[i] / slope[i];
+        final double b = tangent[i + 1] / slope[i];
+        final double h = math.sqrt(a * a + b * b);
+        if (h > 3) {
+          tangent[i] = 3 * a / h * slope[i];
+          tangent[i + 1] = 3 * b / h * slope[i];
+        }
+      }
+    }
+    for (int i = 0; i < n - 1; i++) {
+      final double dx = (pts[i + 1].dx - pts[i].dx) / 3;
+      path.cubicTo(
+        pts[i].dx + dx,
+        pts[i].dy + tangent[i] * dx,
+        pts[i + 1].dx - dx,
+        pts[i + 1].dy - tangent[i + 1] * dx,
+        pts[i + 1].dx,
+        pts[i + 1].dy,
+      );
+    }
+    return path;
   }
 
   Path _partial(Path full, double t) {
