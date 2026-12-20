@@ -580,6 +580,12 @@ class MoneyStrings {
       : 'Permission granted · background not guaranteed';
   /// The phone's own reason for not starting the reader, printed rather than
   /// smoothed over: it is the one sentence that can be acted on.
+  String get accountInstapayFee =>
+      ar ? 'ضيف فيز إنستا باي' : 'Add the InstaPay fee';
+  String get accountInstapayFeeHint => ar
+      ? 'شغّله لو البنك مش بيكتب الفيز في الرسالة. لو بيكتبه (زي HSBC) سيبه مقفول.'
+      : 'Turn it on when the bank leaves the fee out of its message. Leave it off when it prints it (HSBC does).';
+
   String smsServiceRefused(String why) =>
       ar ? 'النظام رفض تشغيل القارئ: $why' : 'The phone refused to start the reader: $why';
   String get smsVendorSettings => ar

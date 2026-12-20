@@ -176,10 +176,11 @@ void main() {
   test('an InstaPay transfer adds its fee, and the amount stays as it came', () async {
     // The rate is not known yet, so the fee is set here the way it will be set
     // in the app once he gives the number.
-    MoneyStore.instapayFeeRate = 0.004;
-    addTearDown(() => MoneyStore.instapayFeeRate = 0);
+    addTearDown(() => MoneyStore.instapayFeeRate = 0.001);
     final MoneyStore s = await freshStore();
-    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    s.data.accounts.add(
+      Account(id: 'qnb', name: 'QNB', kind: 'bank', addInstapayFee: true),
+    );
     addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
     await s.ingestSms(<SmsMessage>[
       msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
@@ -205,26 +206,26 @@ void main() {
   });
 
   test('the fee stops at 20 pounds however big the transfer', () async {
-    MoneyStore.instapayFeeRate = 0.004;
-    addTearDown(() => MoneyStore.instapayFeeRate = 0);
+    addTearDown(() => MoneyStore.instapayFeeRate = 0.001);
     final MoneyStore s = await freshStore();
-    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    s.data.accounts.add(
+      Account(id: 'qnb', name: 'QNB', kind: 'bank', addInstapayFee: true),
+    );
     addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
     await s.ingestSms(<SmsMessage>[
-      msg('qnbegypt', 'IPN transfer sent with amount of EGP 5000.00'),
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 20000.00'),
     ]);
     expect(
       s.data.entries.firstWhere((Entry e) => e.merchant == 'InstaPay fee').amount,
       20,
     );
-    expect(MoneyStore.instapayFee(100, rate: 0.004), 0.5);
-    expect(MoneyStore.instapayFee(70, rate: 0.004), 0.5);
-    expect(MoneyStore.instapayFee(5000, rate: 0.004), 20);
-    expect(MoneyStore.instapayFee(2500, rate: 0.004), 10);
-    // And with no rate known, there is no fee at all - never a guessed one.
-    MoneyStore.instapayFeeRate = 0;
-    expect(MoneyStore.instapayFee(70), 0);
-    MoneyStore.instapayFeeRate = 0.004;
+    // His numbers, one by one.
+    expect(MoneyStore.instapayFee(70), 0.5);
+    expect(MoneyStore.instapayFee(500), 0.5);
+    expect(MoneyStore.instapayFee(1000), 1.0);
+    expect(MoneyStore.instapayFee(1234), 1.23);
+    expect(MoneyStore.instapayFee(20000), 20);
+    expect(MoneyStore.instapayFee(50000), 20);
   });
 
   test('a message that is not InstaPay adds no fee', () async {
@@ -242,10 +243,11 @@ void main() {
   });
 
   test('the bank sending the fee on its own does not charge him twice', () async {
-    MoneyStore.instapayFeeRate = 0.004;
-    addTearDown(() => MoneyStore.instapayFeeRate = 0);
+    addTearDown(() => MoneyStore.instapayFeeRate = 0.001);
     final MoneyStore s = await freshStore();
-    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    s.data.accounts.add(
+      Account(id: 'qnb', name: 'QNB', kind: 'bank', addInstapayFee: true),
+    );
     addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
     await s.ingestSms(<SmsMessage>[
       msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
@@ -277,6 +279,74 @@ void main() {
       msg('qnbegypt', 'Wallet top up plus EGP 40.00'),
     ]);
     expect(s.data.entries.last.type, 'in');
+  });
+
+  test('a bank whose switch is off gets no fee at all', () async {
+    final MoneyStore s = await freshStore();
+    // HSBC prints the fee inside the amount, so its switch stays off.
+    s.data.accounts.add(Account(id: 'hsbc', name: 'HSBC', kind: 'bank'));
+    addBank(s, 'hsbc', 'HSBC', 'hsbc', senders: <String>['HSBC']);
+    await s.ingestSms(<SmsMessage>[
+      msg('HSBC', 'IPN transfer sent with amount of EGP 70.00'),
+    ]);
+    expect(s.data.entries.length, 1);
+    expect(
+      s.data.entries.any((Entry e) => e.merchant == 'InstaPay fee'),
+      isFalse,
+      reason: 'the switch is the account\'s, and it is off',
+    );
+  });
+
+  test('a message that already names the fee gets no second one', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(
+      Account(id: 'qnb', name: 'QNB', kind: 'bank', addInstapayFee: true),
+    );
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg(
+        'qnbegypt',
+        'IPN transfer sent with amount of EGP 70.50 including fees',
+      ),
+    ]);
+    expect(
+      s.data.entries.any((Entry e) => e.merchant == 'InstaPay fee'),
+      isFalse,
+      reason: 'the fee is already in the 70.50',
+    );
+  });
+
+  test('turning the switch on affects new messages only', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
+    ]);
+    expect(
+      s.data.entries.any((Entry e) => e.merchant == 'InstaPay fee'),
+      isFalse,
+    );
+    final int before = s.data.entries.length;
+
+    // He turns it on. The row already written is not touched.
+    final int at = s.data.accounts.indexWhere((Account a) => a.id == 'qnb');
+    s.data.accounts[at] = Account(
+      id: 'qnb',
+      name: 'QNB',
+      kind: 'bank',
+      addInstapayFee: true,
+    );
+    expect(s.data.entries.length, before);
+
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 200.00'),
+    ]);
+    expect(
+      s.data.entries.where((Entry e) => e.merchant == 'InstaPay fee').length,
+      1,
+      reason: 'only the new message carries a fee',
+    );
   });
 
   test('a sender he linked writes where he pointed it, whatever its id', () async {

@@ -242,6 +242,7 @@ class Account {
     this.graceDays = 0,
     this.keys = const <String>[],
     this.pic = '',
+    this.addInstapayFee = false,
   });
   final String id;
   final String name;
@@ -271,6 +272,12 @@ class Account {
   /// This account's own currency. Empty on an account made before currencies
   /// existed, which means the default currency in Settings.
   final String currency;
+
+  /// Whether this account's bank leaves InstaPay's fee out of its messages.
+  /// Off by default: some banks (HSBC) already print the fee inside the amount,
+  /// and a fee added there would be charged twice. It belongs to the account,
+  /// not to the automation, so it is set on the account itself.
+  final bool addInstapayFee;
 
   /// cash | bank | wallet | card, the four kinds the live app offers.
   final String kind;
@@ -303,6 +310,7 @@ class Account {
     pic: _str(j['pic']),
     limit: _num(j['limit']).toDouble(),
     graceDays: _num(j['days']).round(),
+    addInstapayFee: j['ipfee'] == true,
     keys: j['keys'] is List
         ? (j['keys'] as List)
               .map((dynamic k) => '$k'.trim())
@@ -323,6 +331,7 @@ class Account {
     graceDays: graceDays,
     keys: <String>[...keys, key],
     pic: pic,
+    addInstapayFee: addInstapayFee,
   );
 
   Account withoutKey(String key) => Account(
@@ -336,6 +345,7 @@ class Account {
     graceDays: graceDays,
     keys: keys.where((String k) => k != key).toList(),
     pic: pic,
+    addInstapayFee: addInstapayFee,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -349,6 +359,7 @@ class Account {
     if (currency.isNotEmpty) 'cur': currency,
     if (icon.isNotEmpty) 'icon': icon,
     if (pic.isNotEmpty) 'pic': pic,
+    if (addInstapayFee) 'ipfee': true,
   };
 }
 

@@ -863,6 +863,10 @@ class _AccountSheetState extends State<_AccountSheet> {
   // A new account has no grace period yet, and reading one off it here threw
   // before the sheet could save: the card fields are only touched when Save
   // runs, so the throw landed after the name check and the button did nothing.
+  /// This account's own switch: does its bank leave InstaPay's fee out of the
+  /// message? Off unless he turned it on here.
+  late bool _instapayFee = widget.account?.addInstapayFee ?? false;
+
   late final TextEditingController _days = TextEditingController(
     text:
         '${(widget.account?.graceDays ?? 0) == 0 ? MoneyData.cardGraceDays : widget.account!.graceDays}',
@@ -1225,6 +1229,7 @@ class _AccountSheetState extends State<_AccountSheet> {
           currency: _currency,
           icon: _bankAsset,
           pic: _bankPic,
+          addInstapayFee: _kind == 'cash' ? false : _instapayFee,
         ),
         namedByUser: widget.account != null,
       );
@@ -1591,6 +1596,45 @@ class _AccountSheetState extends State<_AccountSheet> {
                         '0',
                         onChanged: (_) => _clearError(),
                       ),
+                      // A bank that prints the fee inside the amount (HSBC
+                      // does) must not have one added on top. The switch is
+                      // the account's, because it is the account's bank that
+                      // decides it.
+                      if (_kind != 'cash') ...<Widget>[
+                        const SizedBox(height: 14),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    t.accountInstapayFee.toUpperCase(),
+                                    style: MoneyText.label(p),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    t.accountInstapayFeeHint,
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 11,
+                                      w: FontWeight.w500,
+                                      color: p.ink3,
+                                      height: 1.3,
+                                      tracking: 0,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch(
+                              value: _instapayFee,
+                              onChanged: (bool v) =>
+                                  setState(() => _instapayFee = v),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (_kind == 'card') ...<Widget>[
                         const SizedBox(height: 14),
                         _field(

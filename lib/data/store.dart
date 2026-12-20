@@ -4098,7 +4098,13 @@ class MoneyStore extends ChangeNotifier {
       // InstaPay's own fee. The bank's message carries the amount it moved and
       // nothing about the charge, so the account would show more money than the
       // bank does. One row, on the same account and day, named for what it is.
-      if (r.isTransfer && MoneyStore.isInstaPayMessage(m.body)) {
+      // The switch is the account's, and it is off unless he turned it on: a
+      // bank that prints the fee inside the amount (HSBC does) would otherwise
+      // be charged for it twice. The message guard sits before the switch,
+      // because a message that already names a fee has it in the amount.
+      final bool feeWanted = data.accounts[at].addInstapayFee &&
+          !MoneyStore.messageCarriesFee(m.body, amount);
+      if (r.isTransfer && feeWanted && MoneyStore.isInstaPayMessage(m.body)) {
         final double fee = MoneyStore.instapayFee(amount);
         final String feeSource =
             'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId';
@@ -4499,11 +4505,9 @@ class MoneyStore extends ChangeNotifier {
   /// never more than 20 pounds. The rate between those two ends is the one
   /// number he has not stated; 0.4% is what makes his two examples land -
   /// 70 pounds goes to the floor, 5000 to the ceiling.
-  /// The rate is one number, here, and nowhere else. It is NOT known yet: he
-  /// gave the floor and the ceiling (0.50 and 20 pounds) but not the percentage
-  /// between them, so it stays 0 and no fee is written. Guessing a rate would
-  /// put a number in his ledger that the bank never charged.
-  static double instapayFeeRate = 0;
+  /// The rate, from his own numbers: 0.1% of the amount, never less than 0.50
+  /// and never more than 20 pounds. One place, so a change is one line.
+  static double instapayFeeRate = 0.001;
 
   /// The fee on an InstaPay transfer: his floor and ceiling, and the rate above.
   /// Zero when the rate is not known yet, and zero is "no fee row".
@@ -4513,6 +4517,20 @@ class MoneyStore extends ChangeNotifier {
     final double raw = amount * r;
     final double clamped = raw < 0.5 ? 0.5 : (raw > 20 ? 20 : raw);
     return (clamped * 100).roundToDouble() / 100;
+  }
+
+  /// Whether the message already carries the fee in its own amount: it names a
+  /// fee and the figure is not a round one. "70.50 and a fee of 0.50" is one
+  /// message that already accounts for the charge, and adding a second fee to
+  /// it would take money he never paid.
+  static bool messageCarriesFee(String body, double amount) {
+    final bool names = RegExp(
+      r'\b(?:fee|fees|charge|charges|commission)\b|رسوم|عمولة|مصاريف',
+      caseSensitive: false,
+    ).hasMatch(body);
+    if (!names) return false;
+    final double frac = amount - amount.floorToDouble();
+    return frac > 0.0001;
   }
 
   /// Whether this message is an InstaPay one: the wallet writes its name, and
