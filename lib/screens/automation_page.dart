@@ -370,6 +370,13 @@ class _AutomationPageState extends State<_AutomationPage> {
           _queue(p, t, held, context),
           const SizedBox(height: 20),
         ] else ...<Widget>[_quietQueue(p, t), const SizedBox(height: 20)],
+        // Rows a message wrote with no confirmed account. They are already in
+        // his ledger and no balance moved for them; this is where he says
+        // where they belong. Nothing here files them by itself.
+        if (widget.store.smsNeedsReview.isNotEmpty) ...<Widget>[
+          _reviewRows(p, t, context),
+          const SizedBox(height: 20),
+        ],
         Text(t.autoImportTitle.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 10),
         _import(p, t),
@@ -1696,6 +1703,140 @@ class _AutomationPageState extends State<_AutomationPage> {
         ],
       ),
     );
+  }
+
+  /// The rows that were written without a confirmed account, one tap from the
+  /// account they belong to. A row he ignores stays exactly as it is.
+  Widget _reviewRows(Palette p, MoneyStrings t, BuildContext context) {
+    final List<Entry> rows = widget.store.smsNeedsReview;
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface2,
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: p.rim),
+      ),
+      child: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 13, 16, 6),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    t.smsReviewTitle,
+                    style: MoneyText.base(
+                      p,
+                      size: 13,
+                      w: FontWeight.w700,
+                      color: p.ink,
+                      height: 1.2,
+                      tracking: -0.01,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 11),
+            child: Text(
+              t.smsReviewHint,
+              style: MoneyText.base(
+                p,
+                size: 11.5,
+                w: FontWeight.w500,
+                color: p.ink2,
+                height: 1.35,
+              ),
+            ),
+          ),
+          for (final Entry e in rows.take(5)) ...<Widget>[
+            Divider(height: 1, color: p.rim),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          e.merchant.isEmpty ? e.description : e.merchant,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w600,
+                            color: p.ink,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${formatMoney(e.amount)} · ${shortDate(e.date, ar: t.ar)}',
+                          style: MoneyText.base(
+                            p,
+                            size: 11,
+                            w: FontWeight.w500,
+                            color: p.ink2,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => _pickAccount(e, context, p, t),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.accentWash,
+                        borderRadius: BorderRadius.circular(Radii.chip),
+                      ),
+                      child: Text(
+                        t.smsReviewPick,
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w700,
+                          color: p.accentText,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// One tap: which account does this row belong to?
+  Future<void> _pickAccount(
+    Entry e,
+    BuildContext context,
+    Palette p,
+    MoneyStrings t,
+  ) async {
+    final List<Account> accounts = widget.store.data.accounts;
+    if (accounts.isEmpty) return;
+    final String? id = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext sheet) =>
+          _AccountPickerSheet(accounts: accounts, p: p, t: t),
+    );
+    if (id != null && id.isNotEmpty) {
+      await widget.store.setEntryAccount(e.id, id);
+    }
   }
 
   /// When the queue has something in it, this is the only part of the page
@@ -3108,14 +3249,15 @@ class _TeachSheetState extends State<_TeachSheet> {
   late String _accountId = _defaultAccount();
   String _error = '';
 
+  /// The account the sender is linked to, and nothing else. An unlinked
+  /// sender starts with no account chosen, so the row cannot land on a
+  /// balance he did not pick.
   String _defaultAccount() {
     final SmsSource? s = widget.store.sms.forSender(widget.held.sender);
     if (s != null &&
         widget.store.data.accounts.any((Account a) => a.id == s.accountId))
       return s.accountId;
-    return widget.store.data.accounts.isEmpty
-        ? ''
-        : widget.store.data.accounts.first.id;
+    return '';
   }
 
   @override
@@ -3130,6 +3272,10 @@ class _TeachSheetState extends State<_TeachSheet> {
     final double? amount = double.tryParse(raw);
     if (amount == null || amount <= 0) {
       setState(() => _error = widget.t.teachAmountNeeded);
+      return;
+    }
+    if (_accountId.isEmpty) {
+      setState(() => _error = widget.t.teachAccountNeeded);
       return;
     }
     await widget.store.teachHeld(
@@ -3464,6 +3610,73 @@ class _TeachSheetState extends State<_TeachSheet> {
             tracking: 0,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The accounts, as one row of chips. Used where the app needs him to say
+/// which account a row belongs to, and nowhere else.
+class _AccountPickerSheet extends StatelessWidget {
+  const _AccountPickerSheet({
+    required this.accounts,
+    required this.p,
+    required this.t,
+  });
+
+  final List<Account> accounts;
+  final Palette p;
+  final MoneyStrings t;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.panel),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(t.teachAccount.toUpperCase(), style: MoneyText.label(p)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final Account a in accounts)
+                GestureDetector(
+                  onTap: () => Navigator.of(context).pop(a.id),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      borderRadius: BorderRadius.circular(Radii.chip),
+                      border: Border.all(color: p.rim),
+                    ),
+                    child: Text(
+                      a.name,
+                      style: MoneyText.base(
+                        p,
+                        size: 12.5,
+                        w: FontWeight.w600,
+                        color: p.ink,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

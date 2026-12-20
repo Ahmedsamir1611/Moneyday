@@ -48,6 +48,31 @@ void addBank(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('a row with no confirmed account is listed for him and moves when he picks', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    s.data.entries.add(
+      Entry(
+        id: 'r1',
+        date: '2026-12-19',
+        amount: 70,
+        type: 'out',
+        merchant: 'METRO',
+        accountId: '',
+        source: 'sms|review|NBE|2026-12-19T19:40:00.000',
+      ),
+    );
+    expect(s.smsNeedsReview.map((Entry e) => e.id), <String>['r1']);
+    expect(s.data.balanceOfAccount(s.data.accounts.single), isNull);
+
+    await s.setEntryAccount('r1', 'qnb');
+
+    expect(s.data.entries.single.accountId, 'qnb');
+    expect(s.smsNeedsReview, isEmpty, reason: 'it left the list he answered');
+    expect(s.data.entries.single.source, 'sms|NBE|2026-12-19T19:40:00.000');
+    expect(s.data.balanceOfAccount(s.data.accounts.single), -70);
+  });
+
   test('a sender he linked writes where he pointed it, whatever its id', () async {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(
@@ -162,9 +187,11 @@ void main() {
     },
   );
 
-  test('a sender on no bank list is written and marked for review', () async {
+  test('a sender with no confirmed account writes nothing and waits', () async {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    final Account acct = s.data.accounts.single;
+    final double? before = s.data.balanceOfAccount(acct);
     final SmsIngestReport r = await s.ingestSms(<SmsMessage>[
       msg(
         'NBE',
@@ -172,14 +199,40 @@ void main() {
       ),
     ]);
 
-    expect(r.written, 1, reason: 'the row is not stopped for a missing link');
-    expect(r.held, 0);
-    expect(s.data.entries.single.merchant, contains('METRO'));
-    expect(
-      s.data.entries.single.source,
-      contains('review'),
-      reason: 'and it says it needs his eye',
+    // No account was confirmed, so the row is not filed into one: a guessed
+    // account moves money he never agreed to move.
+    expect(r.written, 0);
+    expect(r.held, 1);
+    expect(s.data.entries, isEmpty, reason: 'nothing lands on a balance');
+    expect(s.data.balanceOfAccount(s.data.accounts.single), before);
+    expect(s.sms.held.single.reason, 'no account');
+    expect(s.sms.held.single.body, contains('METRO'));
+    expect(s.sms.held.single.amount, 70);
+  });
+
+  test('picking an account in the queue is what writes the row', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    final Account acct = s.data.accounts.single;
+    final double? before = s.data.balanceOfAccount(acct);
+    await s.ingestSms(<SmsMessage>[
+      msg('NBE', 'Purchase of EGP 70.00 at METRO with card 4368'),
+    ]);
+    expect(s.data.entries, isEmpty);
+
+    await s.teachHeld(
+      s.sms.held.single.id,
+      amount: 70,
+      outgoing: true,
+      accountId: 'qnb',
+      merchant: 'METRO',
+      when: s.sms.held.single.at,
     );
+
+    expect(s.data.entries.length, 1);
+    expect(s.data.entries.single.accountId, 'qnb');
+    expect(s.data.balanceOfAccount(s.data.accounts.single), isNot(before));
+    expect(s.sms.held, isEmpty, reason: 'it left the queue once he picked');
   });
 
   test(

@@ -1032,6 +1032,13 @@ class MoneyStrings {
   String get teachSave => ar ? 'احفظها' : 'Save it';
   String get teachSkip => ar ? 'مش حركة فلوس' : 'Not a money message';
   String get teachAmountNeeded => ar ? 'اكتب المبلغ' : 'Enter an amount';
+  String get teachAccountNeeded => ar ? 'اختار الحساب' : 'Pick an account';
+  String get smsReviewTitle =>
+      ar ? 'صفوف محتاجة حسابك' : 'ROWS THAT NEED AN ACCOUNT';
+  String get smsReviewHint => ar
+      ? 'الرسالة دي مجابتش حساب مؤكد، فمفيش رصيد اتغيّر. اختار الحساب وهي تنزل عليه.'
+      : 'This message named no confirmed account, so no balance moved. Pick one and the row lands on it.';
+  String get smsReviewPick => ar ? 'اختار الحساب' : 'Pick account';
   String get teachLearned =>
       ar ? 'اتعلمت الاتجاه للمرسل ده' : 'Learned the direction for this sender';
   String get teachSkipped => ar ? 'اتشالت من القايمة' : 'Taken off the list';

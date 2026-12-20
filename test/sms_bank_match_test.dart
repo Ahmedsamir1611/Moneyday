@@ -124,12 +124,9 @@ void _accountNameCases() {
       'QNB',
       reason: 'an account is his, and a message does not rename it',
     );
-    expect(s.data.entries.length, 1, reason: 'the row is still written');
-    expect(
-      s.data.entries.single.source,
-      contains('review'),
-      reason: 'and it is marked for his eye',
-    );
+    expect(s.data.entries, isEmpty, reason: 'and it is not filed on a guess');
+    expect(s.sms.held.single.reason, 'no account');
+    expect(s.sms.held.single.body, contains('SHOP'));
   });
 
   test('editing the bank of an account changes its name and its mark', () async {

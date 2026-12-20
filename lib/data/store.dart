@@ -2439,6 +2439,30 @@ class MoneyStore extends ChangeNotifier {
   bool _edited(String key, String id) =>
       (editedRows[key] ?? const <String>{}).contains(id);
 
+  /// The rows a message wrote without a confirmed account, or on a word two
+  /// banks share. They carry the review mark in their source and wait for him
+  /// to say where they belong. Nothing here changes them on its own.
+  List<Entry> get smsNeedsReview => data.entries
+      .where((Entry e) => e.source.startsWith('sms|review|'))
+      .toList()
+    ..sort((Entry a, Entry b) => b.date.compareTo(a.date));
+
+  /// He picked the account for a row the automation could not place. The row
+  /// moves to that account and leaves the review list; nothing else about it
+  /// changes.
+  Future<void> setEntryAccount(String entryId, String accountId) async {
+    final int at = data.entries.indexWhere((Entry e) => e.id == entryId);
+    if (at < 0 || accountId.isEmpty) return;
+    final Entry e = data.entries[at];
+    if (e.accountId == accountId && !e.source.startsWith('sms|review|')) return;
+    data.entries[at] = e.copyWith(
+      accountId: accountId,
+      source: e.source.replaceFirst('sms|review|', 'sms|'),
+    );
+    noteNewRow('entries', entryId);
+    await persist(wait: true);
+  }
+
   void noteNewRow(String key, String id) {
     newRows.putIfAbsent(key, () => <String>{}).add(id);
     _engineWrite(key, id, removed: false);
@@ -3895,35 +3919,29 @@ class MoneyStore extends ChangeNotifier {
       // the row is written and marked, never filed as certain.
       bool forReview = match.weak;
       if (at < 0) {
-        final int fallback = data.accounts.indexWhere(
-          (Account a) => a.kind != 'card',
+        // No account was confirmed, so it gets no account. A row is never
+        // filed into a balance he did not choose: a guessed account moves
+        // money he never agreed to move, and he would only find out later.
+        // The message waits in the queue that needs him, and he picks.
+        final bool already = sms.held.any(
+          (HeldSms h) => h.sender == m.address && h.body == m.body,
         );
-        if (fallback >= 0) {
-          at = fallback;
-          accountId = data.accounts[at].id;
-          forReview = true;
-        } else {
-          // Nothing to write it into: an account has to exist first.
-          final bool already = sms.held.any(
-            (HeldSms h) => h.sender == m.address && h.body == m.body,
+        if (!already) {
+          sms.held.add(
+            HeldSms(
+              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+              sender: m.address,
+              body: m.body,
+              at: m.date,
+              reason: 'no account',
+              amount: r.amount,
+              currency: r.currency,
+              merchant: r.merchant,
+            ),
           );
-          if (!already) {
-            sms.held.add(
-              HeldSms(
-                id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-                sender: m.address,
-                body: m.body,
-                at: m.date,
-                reason: 'no account',
-                amount: r.amount,
-                currency: r.currency,
-                merchant: r.merchant,
-              ),
-            );
-            held++;
-          }
-          continue;
+          held++;
         }
+        continue;
       }
       // The bank the message names has to be the bank the account belongs to.
       // A sender linked to the wrong account - QNB Egypt filed under a bank he

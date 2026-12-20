@@ -45,6 +45,7 @@ class Entry {
     String? accountId,
     String? merchant,
     String? pic,
+    String? source,
   }) => Entry(
     id: id,
     date: date,
@@ -59,7 +60,7 @@ class Entry {
     time: time,
     tags: tags,
     billId: billId,
-    source: source,
+    source: source ?? this.source,
     pic: pic ?? this.pic,
   );
 
