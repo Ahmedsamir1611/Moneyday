@@ -18,6 +18,7 @@ import 'data/auto_notice.dart';
 import 'data/reminders.dart';
 import 'data/sms_inbox.dart';
 import 'data/store.dart';
+import 'data/sync_engine.dart';
 import 'data/supabase.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
@@ -162,6 +163,11 @@ class _MoneydayAppState extends State<MoneydayApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final MoneyStore _store = MoneyStore();
 
+  /// Every refused write, written to the log with the row it tried to send. A
+  /// refusal the user reports is then a payload and a code to read, not a
+  /// sentence to guess at.
+  static void _logWrite(String line) => debugPrint('moneyday $line');
+
   /// A soft dip whenever the accent changes. The whole app repaints at once on
   /// a new accent, and a hard cut reads as a flicker; this fades down and back
   /// over 280ms, so the colour arrives rather than snapping.
@@ -219,6 +225,7 @@ class _MoneydayAppState extends State<MoneydayApp>
 
   @override
   void initState() {
+    SyncEngine.log = _logWrite;
     super.initState();
     _inset = double.tryParse(Uri.base.queryParameters['inset'] ?? '') ?? 0;
     WidgetsBinding.instance.addObserver(this);

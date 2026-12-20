@@ -158,7 +158,7 @@ void main() {
     await _drain(tester);
   });
 
-  testWidgets('one name field, and the second is a quiet line', (
+  testWidgets('one name field, and no second-name row', (
     WidgetTester tester,
   ) async {
     final MoneyStore s = await _store(name: 'Ahmed Samir');
@@ -168,41 +168,27 @@ void main() {
     expect(
       find.text('Name in English'),
       findsNothing,
-      reason: 'not a second empty field',
+      reason: 'the profile has no second-name row',
     );
-    expect(find.text('A different name in the other language'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await _drain(tester);
   });
 
-  testWidgets('a second name he wrote stands as its own row', (
+  testWidgets('the page is three rows, and the second name has no row', (
     WidgetTester tester,
   ) async {
     final MoneyStore s = await _store(name: 'أحمد سمير');
+    // An English name that a build with the old row wrote: it stays on the
+    // account, and the page has no row for it.
     await s.setProfile(nameEn: 'Ahmed Samir');
     await tester.pumpWidget(_host(s));
     await tester.pumpAndSettle();
-    expect(find.text('Name in English'), findsOneWidget);
-    expect(find.text('Ahmed Samir'), findsOneWidget);
+    expect(find.text('Name'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Change password'), findsOneWidget);
+    expect(find.text('Name in English'), findsNothing);
     expect(find.text('A different name in the other language'), findsNothing);
-    await _drain(tester);
-  });
-
-  testWidgets('the quiet line opens the second name, and Save keeps it', (
-    WidgetTester tester,
-  ) async {
-    final MoneyStore s = await _store(name: 'Ahmed');
-    await tester.pumpWidget(_host(s));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('A different name in the other language'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Ahmed Samir');
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(find.text('Name in English'), findsOneWidget);
-    expect(s.data.settings.nameEn, 'Ahmed Samir');
-    expect(s.data.settings.name, 'Ahmed');
+    expect(s.data.settings.nameEn, 'Ahmed Samir', reason: 'kept on the row');
     await _drain(tester);
   });
 

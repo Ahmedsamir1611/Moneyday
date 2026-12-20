@@ -1802,7 +1802,11 @@ class MoneyStore extends ChangeNotifier {
   Future<bool> pushNow() async {
     if (!databaseMode || engine == null || usingDemoData) return true;
     await _syncEngine();
-    return lastSyncError.isEmpty;
+    // A row still in the outbox is a row the account does not have. Reporting
+    // that as saved is how his account disappeared at the next launch: it was
+    // on the phone, never on the server, and nothing said so.
+    final bool waiting = engine!.ledger.outbox.isNotEmpty;
+    return lastSyncError.isEmpty && !waiting;
   }
 
   /// His name, as typed here. Read back at launch and after every account
@@ -2411,7 +2415,9 @@ class MoneyStore extends ChangeNotifier {
     // points at a category by id, and a category that is only drawn on the
     // phone is an entry the database will refuse.
     final bool seeded = _seedCategoriesIfEmpty(ledger);
-    if (seeded) unawaited(_syncEngine());
+    // The standard tree going up is housekeeping, not a save he made: a refusal
+    // there must not put a toast on Home every time the app opens.
+    if (seeded) unawaited(_syncEngine(announce: false));
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
@@ -2556,7 +2562,7 @@ class MoneyStore extends ChangeNotifier {
   /// runs after it carrying everything that changed in between.
   /// One engine sync, after a save. The rows are already on the phone; this is
   /// what puts them on the server, and what reports it when it cannot.
-  Future<void> _syncEngine() async {
+  Future<void> _syncEngine({bool announce = true}) async {
     final SyncEngine? running = engine;
     if (running == null || !databaseMode) return;
     final SyncReport report = await running.sync();
@@ -2570,9 +2576,14 @@ class MoneyStore extends ChangeNotifier {
     }.join(' · ');
     final String said = report.error.isNotEmpty ? report.error : refused;
     lastSyncError = said;
-    // Said once: the same failure arriving again on the next attempt is not
-    // news, and a message per attempt is how the screen contradicted itself.
-    if (said.isNotEmpty && said != syncNotice) {
+    // Said once, and only when it just happened: a refusal made in this run is
+    // news, a row still parked from the last launch is not. Announcing it on
+    // every open put a broken-looking toast on Home before he had touched
+    // anything.
+    if (announce &&
+        said.isNotEmpty &&
+        said != syncNotice &&
+        report.refusedNow > 0) {
       syncNotice = said;
       showToast(said);
     }
@@ -3016,11 +3027,12 @@ class MoneyStore extends ChangeNotifier {
       final String from = data.currencyOfAccount(entry.accountId);
       final String to = data.currencyOfAccount(entry.toAccountId);
       if (from != to) {
+        // Kept for the screen that asked: it says it in its own popup, and a
+        // toast behind the page said nothing anyway.
         lastRefusal = MoneyStrings(uiLang).transferCurrencyMismatch(
           currencyLabel(from, uiLang == 'ar'),
           currencyLabel(to, uiLang == 'ar'),
         );
-        showToast(lastRefusal);
         return false;
       }
     }
@@ -3041,7 +3053,6 @@ class MoneyStore extends ChangeNotifier {
         MoneyStrings(uiLang),
         uiLang == 'ar',
       );
-      showToast(lastRefusal);
       return false;
     }
     lastRefusal = '';
@@ -3070,7 +3081,7 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     lastSyncError = '';
     await persist();
-    return lastSyncError.isEmpty;
+    return pushNow();
   }
 
   /// A new id for an entry.
@@ -3082,7 +3093,7 @@ class MoneyStore extends ChangeNotifier {
   String nextEntryId() => newId();
 
   /// Add or replace an account, written through like the bills.
-  Future<void> saveAccount(Account account, {bool namedByUser = false}) async {
+  Future<bool> saveAccount(Account account, {bool namedByUser = false}) async {
     if (namedByUser) {
       // He named this account himself. The automation stops renaming it, and
       // the name he typed is the name every later message is filed under.
@@ -3103,6 +3114,10 @@ class MoneyStore extends ChangeNotifier {
     }
     notifyListeners();
     await persist();
+    // The sheet that saved it waits for this: a refusal keeps the sheet open
+    // with what he typed still in it, instead of closing on a row the account
+    // never took.
+    return pushNow();
   }
 
   Future<void> saveGoal(Goal goal) async {

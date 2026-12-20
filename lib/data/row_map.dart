@@ -22,6 +22,11 @@ import 'models.dart';
 /// A value that belongs in a nullable column: empty means absent.
 Object? _orNull(String v) => v.trim().isEmpty ? null : v.trim();
 
+/// A value that belongs in a column the table requires. Empty is written as an
+/// empty string, never as null: one null refuses the whole row with 23502, and
+/// that refusal is how a row looked saved and was never there.
+String _required(String v) => v.trim();
+
 /// The date and the time an entry happened.
 String entryPeriodOf(Row row) {
   final String day = coerce.day(row['occurred_on']) ?? '';
@@ -37,7 +42,9 @@ Row entryRow(Entry e) => <String, dynamic>{
   'occurred_at': coerce.clock(e.time),
   'kind': e.type,
   'amount': e.amount,
-  'account_id': _orNull(e.accountId),
+  // Required by the table: a movement always names an account, so this is never
+  // sent as null.
+  'account_id': _required(e.accountId),
   'to_account_id': e.type == 'xfer' ? _orNull(e.toAccountId) : null,
   'category_id': _orNull(e.categoryId),
   'merchant': e.merchant,
@@ -82,7 +89,10 @@ Row accountRow(Account a) => <String, dynamic>{
   'name': a.name,
   'kind': a.kind,
   'opening': a.opening,
-  'currency': _orNull(a.currency),
+  // Required by the table, so it is never null: an account with no currency of
+  // its own is written as an empty string and read back as the display
+  // currency, exactly as before.
+  'currency': _required(a.currency),
   'credit_limit': a.limit,
   'grace_days': a.graceDays,
   'icon': a.icon,

@@ -1232,6 +1232,12 @@ class MoneyStrings {
   String get deletePayment => ar ? 'امسح الدفع' : 'Delete payment';
   String get paymentDeleted => ar ? 'الدفع اتمسح' : 'Payment deleted';
   String get gotIt => ar ? 'تمام' : 'Got it';
+
+  /// A refusal that came back from a save: one title, one button, the reason in
+  /// between in the words of whoever refused it.
+  String get refusalTitle => ar ? 'مش اتحفظ' : 'Not saved';
+
+  String get refusalOk => ar ? 'حسناً' : 'OK';
   String get orphanPayment => ar
       ? 'فيه دفعة الشهر ده مش مربوطة بفاتورة.'
       : 'A payment this month is not linked to a bill.';
@@ -1289,15 +1295,11 @@ class MoneyStrings {
   /// The same name in English, so the report and the English screens print it
   /// the way that language reads it. Either field can be empty; the screens
   /// take the one that matches, then the other.
-  String get profileNameEnLabel => ar ? 'الاسم بالإنجليزي' : 'Name in English';
   String get profileAddNameEn =>
       ar ? 'ضيف الاسم بالإنجليزي' : 'Add the name in English';
 
   /// The quiet line under the one name field: the second language's name is
   /// only there if he wants a different one, not because the form asks twice.
-  String get profileNameOther => ar
-      ? 'اسم مختلف في اللغة التانية'
-      : 'A different name in the other language';
   String get photoCamera => ar ? 'صوّر دلوقتي' : 'Take a photo';
   String get photoGallery => ar ? 'من المعرض' : 'Choose from gallery';
   String get photoRemove => ar ? 'امسح الصورة' : 'Remove the picture';

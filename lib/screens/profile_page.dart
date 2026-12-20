@@ -259,7 +259,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _editField({bool english = false}) async {
+  Future<void> _editField() async {
     final MoneyScope scope = MoneyScope.of(context);
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
@@ -268,13 +268,11 @@ class _ProfilePageState extends State<ProfilePage> {
     // review seed is the only case where the two could drift, and a field that
     // opens empty over a row that has a value is the defect this page exists
     // to end.
-    final String current = english
-        ? widget.store.data.settings.nameEn
-        : (widget.store.data.settings.name.trim().isEmpty
-              ? reviewProfileName.trim()
-              : widget.store.data.settings.name);
+    final String current = widget.store.data.settings.name.trim().isEmpty
+        ? reviewProfileName.trim()
+        : widget.store.data.settings.name;
     final TextEditingController c = TextEditingController(text: current);
-    final String label = english ? t.profileNameEnLabel : t.profileNameLabel;
+    final String label = t.profileNameLabel;
     await showModalBottomSheet<void>(
       useSafeArea: true,
       context: context,
@@ -344,12 +342,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 GestureDetector(
                   onTap: () async {
                     final String value = c.text.trim();
-                    await widget.store.setProfile(
-                      name: english ? widget.store.data.settings.name : value,
-                      nameEn: english
-                          ? value
-                          : widget.store.data.settings.nameEn,
-                    );
+                    await widget.store.setProfile(name: value);
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
                   behavior: HitTestBehavior.opaque,
@@ -452,7 +445,6 @@ class _ProfilePageState extends State<ProfilePage> {
     final String name = store.data.settings.name.trim().isEmpty
         ? reviewProfileName.trim()
         : store.data.settings.name.trim();
-    final String nameEn = store.data.settings.nameEn.trim();
     final String address = store.signedIn || store.accountNeedsReauth
         ? store.accountEmail
         : t.accountNone;
@@ -560,28 +552,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         inviting: name.isEmpty,
                         onTap: () => _editField(),
                       ),
-                      // The second name is offered, not asked: it appears as
-                      // a field only when he has a different one, and
-                      // otherwise as one quiet line he can open.
-                      if (nameEn.isNotEmpty && nameEn != name)
-                        _row(
-                          p,
-                          t,
-                          icon: Icons.translate_rounded,
-                          label: t.profileNameEnLabel,
-                          value: nameEn,
-                          ltr: true,
-                          onTap: () => _editField(english: true),
-                        )
-                      else
-                        _row(
-                          p,
-                          t,
-                          icon: Icons.translate_rounded,
-                          label: t.profileNameOther,
-                          value: '',
-                          onTap: () => _editField(english: true),
-                        ),
                       _row(
                         p,
                         t,

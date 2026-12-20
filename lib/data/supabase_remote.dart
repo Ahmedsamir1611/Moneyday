@@ -119,44 +119,43 @@ class SupabaseRemote implements Remote {
 
   /// The database's refusals, sorted into the two kinds the engine treats
   /// differently: retry later, or stop and tell the user.
+  ///
+  /// The sentence handed back is the database's own, with its code and whatever
+  /// it named - a column, a constraint, a policy. The app's own paraphrase was
+  /// worse than useless: "That change is not allowed on this account." named
+  /// neither the table nor the rule, so a refused account read as a mystery and
+  /// the row was never written.
   Object _fail(PostgrestException e) {
-    switch (e.code) {
-      // 42501 is the row-level policy refusing. It is not a network problem and
-      // a retry will not fix it: something in the row is not the caller's.
+    final String code = (e.code ?? '').trim();
+    final String said = <String>[
+      e.message.trim(),
+      if ('${e.details ?? ''}'.trim().isNotEmpty) '${e.details}'.trim(),
+      if ('${e.hint ?? ''}'.trim().isNotEmpty) 'hint: ${e.hint}'.trim(),
+    ].where((String x) => x.isNotEmpty).join(' · ');
+    final String full = code.isEmpty ? said : '$said [$code]';
+    switch (code) {
+      // 42501 is the row-level policy or a missing grant refusing. It is not a
+      // network problem and a retry will not fix it.
       case '42501':
-        return RemoteRejected(
-          '42501',
-          'That change is not allowed on this account.',
-        );
-      // Foreign key and check constraint: the row does not fit the ledger, for
-      // example a transfer with no second account.
+        return RemoteRejected(code, full);
+      // Foreign key and check constraint: the row does not fit the ledger.
       case '23503':
-        return RemoteRejected(
-          '23503',
-          'That change points at something that does not exist.',
-        );
+        return RemoteRejected(code, full);
       case '23514':
-        return RemoteRejected('23514', 'That change is not a valid row.');
+        return RemoteRejected(code, full);
       case '23502':
-        return RemoteRejected('23502', 'A required field is missing.');
+        return RemoteRejected(code, full);
       // A column or a table that is not there is schema drift, not bad signal.
-      // Treating it as "offline" is how a broken schema looks like a weak
-      // connection forever: the app retries, the user sees nothing, and the
-      // real fault is never mentioned.
       case '42703':
-        return RemoteRejected(
-          '42703',
-          'The database is missing a column this app expects.',
-        );
+        return RemoteRejected(code, full);
       case '42P01':
-        return RemoteRejected(
-          '42P01',
-          'The database is missing a table this app expects.',
-        );
+        return RemoteRejected(code, full);
       default:
         // Everything else - a timeout, a 5xx, a dropped connection - is worth
         // another try, so it stays in the outbox.
-        return RemoteUnavailable(e.message);
+        return RemoteUnavailable(
+          full.isEmpty ? 'The account did not answer.' : full,
+        );
     }
   }
 }

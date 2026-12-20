@@ -62,7 +62,9 @@ void main() {
       final Map<String, dynamic> row = entryRow(e);
       expect(row['to_account_id'], isNull, reason: 'no transfer target');
       expect(row['category_id'], isNull);
-      expect(row['account_id'], isNull);
+      // account_id is NOT NULL on the table, so it travels as an empty string:
+      // one null there refuses the whole row with 23502.
+      expect(row['account_id'], '');
       expect(row['bill_id'], isNull);
       expect(row['source'], isNull);
       expect(row['occurred_at'], isNull, reason: 'no time, not 00:00');

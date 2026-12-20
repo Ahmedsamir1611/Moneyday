@@ -12,6 +12,7 @@ import '../data/store.dart';
 import 'account_detail_page.dart';
 import 'custom_bank_sheet.dart';
 import '../design/components.dart';
+import '../design/refusal.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../design/category_pic.dart';
@@ -1150,6 +1151,14 @@ class _AccountSheetState extends State<_AccountSheet> {
     setState(() => _error = '');
   }
 
+  /// Says why the account did not save, over the sheet, and leaves everything
+  /// he typed where it is.
+  Future<void> _refuse(String reason) async {
+    if (!mounted) return;
+    setState(() => _error = reason);
+    await showRefusal(context, p: widget.p, t: widget.t, reason: reason);
+  }
+
   Future<void> _save() async {
     final String name = _name.text.trim();
     if (name.isEmpty) {
@@ -1175,7 +1184,7 @@ class _AccountSheetState extends State<_AccountSheet> {
     // A save that fails must say so in the sheet. Silence here read as the
     // button doing nothing at all, which is the worst way to lose an account.
     try {
-      await widget.store.saveAccount(
+      final bool landed = await widget.store.saveAccount(
         Account(
           id: widget.account?.id ?? widget.store.nextAccountId(),
           name: name,
@@ -1192,8 +1201,19 @@ class _AccountSheetState extends State<_AccountSheet> {
         ),
         namedByUser: widget.account != null,
       );
+      // Not on the account, so the sheet stays open with the account still in
+      // it and the reason in the middle of the screen. A sheet that closed on a
+      // refused row is how an account was gone at the next launch.
+      if (!landed) {
+        await _refuse(
+          widget.store.lastSyncError.isEmpty
+              ? widget.t.notSentYet
+              : widget.store.lastSyncError,
+        );
+        return;
+      }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      await _refuse('$e');
       return;
     }
     if (mounted) Navigator.of(context).pop();

@@ -7,6 +7,10 @@ const Duration kPageIn = Duration(milliseconds: 320);
 const Duration kPageOut = Duration(milliseconds: 220);
 const Duration kSheetIn = Duration(milliseconds: 300);
 const Duration kSheetOut = Duration(milliseconds: 200);
+
+/// A popup: the answer to a tap, so it is in place before the eye settles.
+const Duration kDialogIn = Duration(milliseconds: 180);
+const Duration kDialogOut = Duration(milliseconds: 130);
 const Duration kCount = Duration(milliseconds: 520);
 const Duration kGrow = Duration(milliseconds: 460);
 

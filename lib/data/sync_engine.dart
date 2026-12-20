@@ -63,6 +63,11 @@ class SyncReport {
   bool offline;
   String error;
 
+  /// How many rows the database refused during this run. A refusal that was
+  /// read once is not announced again on every launch; the sentence stays on
+  /// the row, and the screen that asks for a save gets it then.
+  int refusedNow = 0;
+
   bool get ok => error.isEmpty;
 }
 
@@ -78,6 +83,10 @@ class SyncEngine {
   final DateTime Function() _clock;
 
   int _opSeq = 0;
+
+  /// Where a refused write is written down, payload included. The app points
+  /// this at the debug log; the engine itself stays plain Dart.
+  static void Function(String line)? log;
 
   // ---------------------------------------------------------------- writes --
 
@@ -207,7 +216,15 @@ class SyncEngine {
   Future<void> _push(SyncReport report) async {
     // A copy: the loop removes from the real list.
     for (final SyncOp op in List<SyncOp>.of(ledger.outbox)) {
-      if (op.parked) continue;
+      if (op.parked) {
+        // A row the database refused stays refused. Saying nothing on the next
+        // save is how a refused account looked saved: the first refusal was a
+        // toast behind the sheet, and every save after it reported success.
+        if (report.error.isEmpty && op.refusal.isNotEmpty) {
+          report.error = op.refusal;
+        }
+        continue;
+      }
       final DateTime? due = op.nextAttempt;
       if (due != null && due.isAfter(_clock())) continue;
 
@@ -223,9 +240,14 @@ class SyncEngine {
         rethrow; // stop the run: keep the order, and do not hammer the network
       } on RemoteRejected catch (e) {
         // The server refused it and a retry will not help: park it and say so.
+        report.refusedNow++;
+        // The table is named in the sentence: "A required field is missing." on
+        // its own left him guessing which of the app's tables refused.
         op.parked = true;
+        op.refusal = '${op.table}: ${e.message}';
         report.parked++;
-        ledger.notices.add(Notice(op.table, op.rowId, 'parked', e.message));
+        if (report.error.isEmpty) report.error = op.refusal;
+        ledger.notices.add(Notice(op.table, op.rowId, 'parked', op.refusal));
       }
     }
   }
@@ -234,6 +256,7 @@ class SyncEngine {
   Future<bool> _pushOne(SyncOp op, SyncReport report) async {
     switch (op.kind) {
       case TableOp.insert:
+        log?.call('insert ${op.table}: ${op.row}');
         final Row? written = await remote.insert(op.table, op.row);
         if (written != null) {
           _adopt(op.table, written);
@@ -246,7 +269,13 @@ class SyncEngine {
           _adopt(op.table, existing);
           return true;
         }
-        return false;
+        // Neither written nor there. Returning false here was silence: the row
+        // stayed in the outbox, nothing was said, and the screen reported the
+        // save as done. It is a refusal, and it is said.
+        throw RemoteRejected(
+          'not-kept',
+          'The row was not written and is not on the account.',
+        );
 
       case TableOp.update:
         final Row? written = await remote.update(
@@ -290,7 +319,10 @@ class SyncEngine {
           _adopt(op.table, written);
           return true;
         }
-        return false;
+        throw RemoteRejected(
+          'not-kept',
+          'The row was not written and is not on the account.',
+        );
     }
   }
 

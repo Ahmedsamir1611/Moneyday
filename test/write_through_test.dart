@@ -40,8 +40,21 @@ class _Server implements Remote {
     return null;
   }
 
+  /// What a table does with a row it will not take: nothing is written and the
+  /// database says why.
+  String? refuseWith;
+  String? refuseTable;
+
+  /// True when the insert answers with no row and writes nothing: a policy that
+  /// hides the row, or a write the database dropped.
+  bool insertReturnsNothing = false;
+
   @override
   Future<Row?> insert(String table, Row row) async {
+    if (refuseWith != null && (refuseTable == null || refuseTable == table)) {
+      throw RemoteRejected('23502', refuseWith!);
+    }
+    if (insertReturnsNothing) return null;
     if (refuse != null) throw RemoteRejected('42501', refuse!);
     written.add(row);
     final Row stored = <String, dynamic>{...row, 'rev': 1};
@@ -192,4 +205,140 @@ void main() {
       expect(s.lastSyncError, isNotEmpty, reason: 'and it says why');
     },
   );
+
+  test(
+    'a refused account says which table, and is never reported saved',
+    () async {
+      final _Server server = _Server();
+      final MoneyStore s = await _signedIn(server);
+      server.refuseWith = 'A required field is missing.';
+      server.refuseTable = 'accounts';
+
+      final bool landed = await s.saveAccount(
+        Account(id: 'a9', name: 'Cash', opening: 130),
+      );
+
+      expect(landed, isFalse, reason: 'the sheet must not close');
+      expect(
+        s.lastSyncError,
+        contains('accounts'),
+        reason: 'the table is named',
+      );
+      expect(s.lastSyncError, contains('A required field is missing.'));
+      expect(
+        server.tables['accounts'] ?? <String, Row>{},
+        isEmpty,
+        reason: 'nothing was written',
+      );
+    },
+  );
+
+  test('a refused row keeps saying so on the next save', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    server.refuseWith = 'A required field is missing.';
+    server.refuseTable = 'accounts';
+    await s.saveAccount(Account(id: 'a9', name: 'Cash', opening: 130));
+
+    // The refusal has been read and the toast is gone. The next save must not
+    // report success while the row is still not on the account.
+    final bool again = await s.pushNow();
+
+    expect(again, isFalse);
+    expect(s.lastSyncError, contains('accounts'));
+  });
+
+  test('a row the server did not return is a refusal, not a save', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    // The insert answers with nothing and the row is not there either: a
+    // hidden row, a policy, a dropped write. It must not read as saved.
+    server.insertReturnsNothing = true;
+
+    final bool landed = await s.saveAccount(
+      Account(id: 'a9', name: 'Cash', opening: 130),
+    );
+
+    expect(landed, isFalse);
+    expect(s.lastSyncError, isNotEmpty);
+    expect(s.lastSyncError, contains('accounts'));
+  });
+
+  test(
+    'every column the accounts table requires is sent with a value',
+    () async {
+      final _Server server = _Server();
+      final MoneyStore s = await _signedIn(server);
+      await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+
+      final Row sent = server.written.firstWhere(
+        (Row r) => r['name'] == 'Cash',
+      );
+      for (final String column in <String>[
+        'name',
+        'kind',
+        'opening',
+        'credit_limit',
+        'grace_days',
+        'icon',
+        'match_keys',
+        'currency',
+      ]) {
+        expect(sent[column], isNotNull, reason: '$column is NOT NULL');
+      }
+    },
+  );
+
+  test(
+    'every column the entries table requires is sent with a value',
+    () async {
+      final _Server server = _Server();
+      final MoneyStore s = await _signedIn(server);
+      await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+      await s.upsertEntry(
+        Entry(
+          id: 'e3',
+          date: '2026-12-20',
+          amount: 10,
+          type: 'out',
+          accountId: 'a1',
+        ),
+      );
+
+      final Row sent = server.written.firstWhere((Row r) => r['id'] == 'e3');
+      for (final String column in <String>[
+        'occurred_on',
+        'kind',
+        'amount',
+        'account_id',
+      ]) {
+        expect(sent[column], isNotNull, reason: '$column is NOT NULL');
+      }
+    },
+  );
+
+  test('a parked refusal is not announced again at the next launch', () async {
+    final _Server server = _Server();
+    final MoneyStore first = await _signedIn(server);
+    server.refuseWith = 'new row violates row-level security policy for table "accounts" [42501]';
+    server.refuseTable = 'accounts';
+    await first.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+    expect(first.syncNotice, isNotEmpty, reason: 'said when it happened');
+
+    // The next launch: the same refused row is still there, and Home must not
+    // open under a toast about a save he made yesterday.
+    final MoneyStore again = await _signedIn(server);
+    await again.connectAccount();
+
+    expect(
+      again.syncNotice,
+      isEmpty,
+      reason: 'nothing is announced before he asks for anything',
+    );
+    expect(
+      again.lastSyncError,
+      isEmpty,
+      reason: 'and nothing is invented about a save this launch never made',
+    );
+  });
 }

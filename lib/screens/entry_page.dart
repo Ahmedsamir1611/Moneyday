@@ -7,6 +7,7 @@ import 'accounts_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/motion.dart';
+import '../design/refusal.dart';
 import '../data/attachments.dart';
 import '../data/format.dart';
 import '../data/receipt.dart';
@@ -511,28 +512,33 @@ class _EntryPageState extends State<EntryPage> {
     return s;
   }
 
+  /// Says why a save did not happen, in the middle of the screen, and leaves
+  /// the page exactly as it was. The last refusal stays on the state so the
+  /// field it belongs to keeps its mark, and no line is drawn under the form.
+  Future<void> _refuse(String reason) async {
+    if (!mounted) return;
+    setState(() => _error = reason);
+    await showRefusal(context, p: widget.p, t: widget.t, reason: reason);
+  }
+
   Future<void> _save() async {
     final double amount = _amountValue;
     if (amount <= 0) {
-      setState(() => _error = widget.t.errAmount);
-      widget.store.showToast(widget.t.errAmount);
+      await _refuse(widget.t.errAmount);
       return;
     }
     final String date = _dateStr();
     if (widget.store.data.accounts.isEmpty || _accountId.isEmpty) {
-      setState(() => _error = widget.t.errAccount);
-      widget.store.showToast(widget.t.errAccount);
+      await _refuse(widget.t.errAccount);
       return;
     }
     if (_type == 'xfer' &&
         (_toAccountId.isEmpty || _toAccountId == _accountId)) {
-      setState(() => _error = widget.t.errSameAccount);
-      widget.store.showToast(widget.t.errSameAccount);
+      await _refuse(widget.t.errSameAccount);
       return;
     }
     if (_type != 'xfer' && _effectiveCategoryId.isEmpty) {
-      setState(() => _error = widget.t.errCategory);
-      widget.store.showToast(widget.t.errCategory);
+      await _refuse(widget.t.errCategory);
       return;
     }
     final Entry entry = Entry(
@@ -554,13 +560,13 @@ class _EntryPageState extends State<EntryPage> {
     // never mistaken for a save.
     final bool written = await widget.store.upsertEntry(entry);
     if (!written) {
-      // The reason is the store's, and it belongs on this page: the shell's
-      // toast is behind it, so a refusal that only went there said nothing.
-      setState(() {
-        _error = widget.store.lastRefusal.isEmpty
+      // The reason is the store's, and it is the answer to the tap: a popup
+      // over this page, with the page still holding what he wrote.
+      await _refuse(
+        widget.store.lastRefusal.isEmpty
             ? widget.t.notSentYet
-            : widget.store.lastRefusal;
-      });
+            : widget.store.lastRefusal,
+      );
       return;
     }
     await _rememberAccount(_accountId);
@@ -579,8 +585,7 @@ class _EntryPageState extends State<EntryPage> {
         final String why = widget.store.lastSyncError.isEmpty
             ? widget.t.notSentYet
             : widget.store.lastSyncError;
-        setState(() => _error = why);
-        widget.store.showToast(why);
+        await _refuse(why);
         return;
       }
     }
@@ -786,20 +791,6 @@ class _EntryPageState extends State<EntryPage> {
                       _accountField(p, t.account, _accountId, '', (String id) {
                         setState(() => _accountId = id);
                       }),
-                    ],
-                    if (_error.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 14),
-                      Text(
-                        _error,
-                        style: MoneyText.base(
-                          p,
-                          size: 12.5,
-                          w: FontWeight.w600,
-                          color: p.neg,
-                          height: 1.4,
-                          tracking: 0,
-                        ),
-                      ),
                     ],
                     if (widget.entry != null) ...<Widget>[
                       const SizedBox(height: 22),

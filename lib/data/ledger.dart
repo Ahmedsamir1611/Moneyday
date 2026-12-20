@@ -100,6 +100,12 @@ class SyncOp {
   /// the screen says so, but nothing more is sent until the user asks.
   bool parked;
 
+  /// What the database said when it refused this row, in its own words and with
+  /// the table named. Kept on the operation so a screen that asks again - a
+  /// second save, a relaunch, a tap on Save after the toast has gone - gets the
+  /// same sentence instead of a silence.
+  String refusal = '';
+
   String get rowId => rowKey(table, match);
 
   Row toJson() => <String, dynamic>{
