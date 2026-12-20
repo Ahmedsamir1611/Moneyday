@@ -976,7 +976,7 @@ class _SettingsPageState extends State<_SettingsPage>
           // A debug build shows where the cold start went, on this phone and
           // without a cable: five seconds is not one number, it is a list of
           // steps, and the slow one has to be named before it can be fixed.
-          if (startupTracing && startupMarks.isNotEmpty) ...<Widget>[
+          if (startupMarks.isNotEmpty) ...<Widget>[
             const SizedBox(height: 22),
             Text('STARTUP', style: MoneyText.label(p)),
             const SizedBox(height: 10),

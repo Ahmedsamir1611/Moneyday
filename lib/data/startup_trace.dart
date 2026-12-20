@@ -10,14 +10,13 @@
 /// the build asked for it.
 library;
 
-import 'package:flutter/foundation.dart';
+/// The startup table is on in every build for now, release included: he takes
+/// release builds only, and a measurement he cannot see is not a measurement.
+/// It comes out again once the cold path has been measured on his phone.
+const bool kStartupTraceVisible = true;
 
-/// Set by `--dart-define=STARTUP_TRACE=true`. Off in a normal build.
-const bool kStartupTrace =
-    bool.fromEnvironment('STARTUP_TRACE', defaultValue: false);
-
-/// Whether to record at all: a debug build, or a build that asked for it.
-bool get startupTracing => kStartupTrace || kDebugMode;
+/// Whether to record at all.
+bool get startupTracing => kStartupTraceVisible;
 
 final Map<String, int> _marks = <String, int>{};
 final Stopwatch _clock = Stopwatch()..start();
