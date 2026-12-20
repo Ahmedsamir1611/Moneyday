@@ -26,6 +26,7 @@ class SmsReading {
     this.merchant = '',
     this.last4 = '',
     this.bankName = '',
+    this.isTransfer = false,
     this.when,
     this.receivedAt,
     this.reason = '',
@@ -58,6 +59,12 @@ class SmsReading {
 
   /// The bank's name, read from the message, falling back to the sender.
   final String bankName;
+
+  /// The message says the money was moved to or from a person or an account
+  /// rather than spent at a shop: "IPN transfer sent", "transfer out",
+  /// "transferred to", "تم تحويل". A transfer is not an expense, and filing it
+  /// as one was the tenth defect he found.
+  final bool isTransfer;
 
   final DateTime? when;
 
@@ -122,7 +129,8 @@ final List<RegExp> _outWords = <RegExp>[
   RegExp(r'\btransferred\b[^.]{0,40}?\bto\b', caseSensitive: false),
   RegExp(r"\bto\s+[A-Z][A-Za-z0-9&.'-]{1,}"),
   RegExp(r"\bat\s+[A-Z][A-Za-z0-9&.'-]{1,}"),
-  RegExp(r'(خصم|سحب|مسحوب|شراء|دفع|مدفوع|مدين|تحويل\s+صادر|حوالة\s+صادرة)'),
+  RegExp(r'\bminus\b', caseSensitive: false),
+  RegExp(r'(خصم|سحب|مسحوب|شراء|دفع|مدفوع|مدين|ناقص|تحويل\s+صادر|حوالة\s+صادرة)'),
   // Arabic writes a transfer out as "تم تحويل ... إلى" or "حولت ... إلى".
   RegExp(r'(تم\s+تحويل|حولت|تحويل\s+مبلغ)'),
   RegExp(r'\bإلى\s+[\u0600-\u06FF]{2,}'),
@@ -137,6 +145,7 @@ final List<RegExp> _inWords = <RegExp>[
   // Money arriving from a named party.
   RegExp(r'\breceived\b[^.]{0,30}?\bfrom\b', caseSensitive: false),
   RegExp(r"\bfrom\s+[A-Z][A-Za-z0-9&.'-]{1,}"),
+  RegExp(r'\bplus\b', caseSensitive: false),
   RegExp(
     r'(إيداع|ايداع|أضيف|اضيف|إضافة|اضافة|راتب|استلام|استلمت|دائن|تحويل\s+وارد|حوالة\s+واردة|مرتجع)',
   ),
@@ -330,6 +339,7 @@ SmsReading parseSms(String sender, String body, {DateTime? now}) {
   }
 
   final String merchant = _merchantOf(text);
+  final bool transfer = _isTransfer(text);
   final String last4 = _last4Of(text);
   final DateTime? when = _dateOf(text, clock);
 
@@ -351,6 +361,7 @@ SmsReading parseSms(String sender, String body, {DateTime? now}) {
                   ? true
                   : _firstOf(text, _outWords) < _firstOf(text, _inWords))),
     merchant: merchant,
+    isTransfer: transfer,
     last4: last4,
     bankName: bankName,
     when: when,
@@ -372,6 +383,25 @@ class _DirRule {
 }
 
 final List<_DirRule> _dirRules = <_DirRule>[
+  // A debit is a debit: "خصم", "سحب", "مدين", "debited", "withdrawn" name money
+  // leaving, and no other word in the same sentence turns that around. He found
+  // a message with a debit word in it filed as money coming in.
+  _DirRule(
+    RegExp(
+      r'\b(?:debited|withdrawn|withdrawal|deducted|charged|spent)\b|خصم|سحب|مدين|مسحوب',
+      caseSensitive: false,
+    ),
+    true,
+  ),
+  // The words the wallets print instead of a sentence: "minus" and "plus".
+  _DirRule(
+    RegExp(r'\bminus\b|\bwithdrawn\b|ناقص', caseSensitive: false),
+    true,
+  ),
+  _DirRule(
+    RegExp(r'\bplus\b|إضافة|اضافة', caseSensitive: false),
+    false,
+  ),
   _DirRule(
     RegExp(r'\breceived\b[^.]{0,40}?\bfrom\b', caseSensitive: false),
     false,
@@ -446,8 +476,10 @@ _Amount? _amountOf(String text) {
   for (final MapEntry<String, String> c in _currencyMarks.entries) {
     final String mark = RegExp.escape(c.key);
     // after: 450.00 EGP
+    // The number is read whole or not at all: the pattern used to stop after
+    // three digits, so 5000.00 was read as 500 and every fee on it was wrong.
     final RegExp after = RegExp(
-      '(\\d{1,3}(?:[.,\\s]?\\d{3})*(?:[.,]\\d{1,2})?)\\s*$mark',
+      '(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?!\\d)\\s*$mark',
       caseSensitive: false,
     );
     final Match? a = after.firstMatch(text);
@@ -457,7 +489,7 @@ _Amount? _amountOf(String text) {
     }
     // before: EGP 450.00
     final RegExp before = RegExp(
-      '$mark\\s*(\\d{1,3}(?:[.,\\s]?\\d{3})*(?:[.,]\\d{1,2})?)',
+      '$mark\\s*(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?!\\d)',
       caseSensitive: false,
     );
     final Match? b = before.firstMatch(text);
@@ -578,10 +610,36 @@ String _merchantOf(String text) {
       if (v.isEmpty) continue;
       if (_notMerchants.contains(v.toLowerCase())) continue;
       if (_looksLikeAccount(v)) continue;
+      // The bank's own name is not a shop. The message has a bank field of its
+      // own, and a row titled with the bank told him nothing about where the
+      // money went.
+      if (_bankOfText(v).isNotEmpty) continue;
       return v;
     }
   }
   return '';
+}
+
+/// Whether the message moved money between accounts rather than spending it.
+///
+/// Only the message's own words decide: a transfer names a move (transfer,
+/// IPN, تحويل, حوالة) and says which way it went. A message that says
+/// "transfer" but never names a move is left alone, so a card purchase at a
+/// shop called "Transfer" is still a purchase.
+bool _isTransfer(String text) {
+  final bool namesMove = RegExp(
+    r'\b(?:transfer|transferred|ipn|instapay|remittance)\b',
+    caseSensitive: false,
+  ).hasMatch(text) ||
+      RegExp(r'تحويل|حوالة|حولت').hasMatch(text);
+  if (!namesMove) return false;
+  // "transfer sent" and "sent ... transfer" are both the same statement.
+  return RegExp(
+        r'\b(?:sent|out|outgoing|to\b|withdrawn)\b',
+        caseSensitive: false,
+      ).hasMatch(text) ||
+      RegExp(r'تم تحويل|حولت|إلى|الى').hasMatch(text) ||
+      RegExp(r'\b(?:received|in|incoming)\b', caseSensitive: false).hasMatch(text);
 }
 
 /// Everything in [raw] up to the first word that names his own money or the

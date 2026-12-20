@@ -73,6 +73,212 @@ void main() {
     expect(s.data.balanceOfAccount(s.data.accounts.single), -70);
   });
 
+  test('IPN transfer sent is a Transfer out, and never an expense', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
+    ]);
+
+    final Entry e = s.data.entries.firstWhere((Entry x) => x.type == 'xfer');
+    expect(e.type, 'xfer');
+    expect(e.categoryId, s.categoryForName('Transfer'));
+    expect(e.merchant, '', reason: 'the bank is not a merchant');
+    expect(e.source, contains('review'));
+  });
+
+  test('IPN transfer received is income with the Transfer category', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer received with amount of EGP 500.00'),
+    ]);
+
+    final Entry e = s.data.entries.firstWhere((Entry x) => x.type == 'in');
+    expect(e.type, 'in');
+    expect(e.categoryId, s.categoryForName('Transfer'));
+  });
+
+  test('a known shop gets the category from the merchant itself', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'cib', name: 'CIB', kind: 'bank'));
+    addBank(s, 'cib', 'CIB', 'cib', senders: <String>['CIB']);
+    await s.ingestSms(<SmsMessage>[
+      msg('CIB', 'Purchase of EGP 240.00 at CARREFOUR with card 4821'),
+    ]);
+    expect(s.data.entries.single.merchant.toUpperCase(), 'CARREFOUR');
+    expect(
+      s.data.entries.single.categoryId,
+      s.categoryForName('groceries'),
+      reason: 'Carrefour is a supermarket',
+    );
+
+    await s.ingestSms(<SmsMessage>[
+      msg('CIB', 'Purchase of EGP 60.00 at UBER with card 4821'),
+    ]);
+    final Entry taxi = s.data.entries.last;
+    expect(taxi.categoryId, s.categoryForName('taxi'));
+  });
+
+  test('his own history beats the lexicon', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'cib', name: 'CIB', kind: 'bank'));
+    addBank(s, 'cib', 'CIB', 'cib', senders: <String>['CIB']);
+    // He filed a Carrefour run under something else last week. That is the
+    // answer for the next Carrefour message, not the lexicon's.
+    final String his = s.categoryForName('restaurants');
+    s.data.entries.add(
+      Entry(
+        id: 'old',
+        date: '2026-12-01',
+        amount: 100,
+        type: 'out',
+        merchant: 'CARREFOUR',
+        categoryId: his,
+        accountId: 'cib',
+        month: '2026-12',
+      ),
+    );
+    await s.ingestSms(<SmsMessage>[
+      msg('CIB', 'Purchase of EGP 240.00 at CARREFOUR with card 4821'),
+    ]);
+    expect(s.data.entries.last.categoryId, his);
+  });
+
+  test('a debit word is out even when the message also says in', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'cib', name: 'CIB', kind: 'bank'));
+    addBank(s, 'cib', 'CIB', 'cib', senders: <String>['CIB']);
+    await s.ingestSms(<SmsMessage>[
+      msg(
+        'CIB',
+        'Card 4821 debited EGP 90.00 at SPINNEYS, cash in offers apply',
+      ),
+    ]);
+    expect(s.data.entries.single.type, 'out');
+  });
+
+  test('a message with no merchant and no known bank stays empty and marked', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'cash', name: 'Cash', kind: 'cash'));
+    addBank(s, 'qnb', 'QNB', 'cash', senders: <String>['999999']);
+    await s.ingestSms(<SmsMessage>[
+      msg('999999', 'Purchase of EGP 33.00 at ZZZQ'),
+    ]);
+    final Entry e = s.data.entries.single;
+    expect(e.categoryId, '', reason: 'no history, no lexicon entry, no guess');
+    expect(e.source, contains('review'));
+    expect(e.merchant.toUpperCase(), 'ZZZQ');
+  });
+
+  test('an InstaPay transfer adds its fee, and the amount stays as it came', () async {
+    // The rate is not known yet, so the fee is set here the way it will be set
+    // in the app once he gives the number.
+    MoneyStore.instapayFeeRate = 0.004;
+    addTearDown(() => MoneyStore.instapayFeeRate = 0);
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
+    ]);
+
+    final Entry main = s.data.entries.firstWhere(
+      (Entry e) => e.type == 'xfer',
+    );
+    final Entry fee = s.data.entries.firstWhere(
+      (Entry e) => e.merchant == 'InstaPay fee',
+    );
+    expect(main.amount, 70, reason: 'the message amount is not touched');
+    expect(fee.amount, 0.5, reason: 'the floor, once the rate is known');
+    expect(fee.accountId, 'qnb');
+    expect(fee.date, main.date);
+    expect(fee.type, 'out');
+    expect(fee.categoryId, s.categoryForName('fees'));
+    // The account matches the bank: 70 out plus the fee.
+    expect(
+      s.data.balanceOfAccount(s.data.accounts.single),
+      -70.5,
+    );
+  });
+
+  test('the fee stops at 20 pounds however big the transfer', () async {
+    MoneyStore.instapayFeeRate = 0.004;
+    addTearDown(() => MoneyStore.instapayFeeRate = 0);
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 5000.00'),
+    ]);
+    expect(
+      s.data.entries.firstWhere((Entry e) => e.merchant == 'InstaPay fee').amount,
+      20,
+    );
+    expect(MoneyStore.instapayFee(100, rate: 0.004), 0.5);
+    expect(MoneyStore.instapayFee(70, rate: 0.004), 0.5);
+    expect(MoneyStore.instapayFee(5000, rate: 0.004), 20);
+    expect(MoneyStore.instapayFee(2500, rate: 0.004), 10);
+    // And with no rate known, there is no fee at all - never a guessed one.
+    MoneyStore.instapayFeeRate = 0;
+    expect(MoneyStore.instapayFee(70), 0);
+    MoneyStore.instapayFeeRate = 0.004;
+  });
+
+  test('a message that is not InstaPay adds no fee', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'cib', name: 'CIB', kind: 'bank'));
+    addBank(s, 'cib', 'CIB', 'cib', senders: <String>['CIB']);
+    await s.ingestSms(<SmsMessage>[
+      msg('CIB', 'Purchase of EGP 240.00 at CARREFOUR with card 4821'),
+    ]);
+    expect(s.data.entries.length, 1);
+    expect(
+      s.data.entries.any((Entry e) => e.merchant == 'InstaPay fee'),
+      isFalse,
+    );
+  });
+
+  test('the bank sending the fee on its own does not charge him twice', () async {
+    MoneyStore.instapayFeeRate = 0.004;
+    addTearDown(() => MoneyStore.instapayFeeRate = 0);
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
+    ]);
+    expect(
+      s.data.entries.where((Entry e) => e.merchant == 'InstaPay fee').length,
+      1,
+    );
+    // The bank's own message for the same fee, arriving after the transfer.
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'IPN fee of EGP 0.50 debited'),
+    ]);
+    expect(
+      s.data.entries.where((Entry e) => e.source.startsWith('sms|fee|')).length,
+      1,
+      reason: 'one fee, whichever message reported it',
+    );
+  });
+
+  test('minus is out and plus is in', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'Wallet top up minus EGP 25.00'),
+    ]);
+    expect(s.data.entries.first.type, 'out');
+    await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'Wallet top up plus EGP 40.00'),
+    ]);
+    expect(s.data.entries.last.type, 'in');
+  });
+
   test('a sender he linked writes where he pointed it, whatever its id', () async {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(

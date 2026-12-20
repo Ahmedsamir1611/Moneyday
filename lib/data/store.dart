@@ -3983,37 +3983,13 @@ class MoneyStore extends ChangeNotifier {
               m.date.hour,
               m.date.minute,
             );
-      // The merchant, else the bank that wrote it, else the sender as it
-      // arrived: a row is never left without a name he can read.
-      final String merchant = r.merchant.isNotEmpty
-          ? r.merchant
-          : (r.bankName.isNotEmpty
-              ? r.bankName
-              : (src != null && src.name.isNotEmpty ? src.name : r.sender));
-      // Identity is date, direction, amount and account; the merchant decides
-      // the category. But a row with no merchant at all is not written: it
-      // goes to the unread list for him to teach, which is his own rule.
-      if (merchant.trim().isEmpty) {
-        final bool alreadyHeld = sms.held.any(
-          (HeldSms h) => h.sender == m.address && h.body == m.body,
-        );
-        if (!alreadyHeld) {
-          sms.held.add(
-            HeldSms(
-              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-              sender: m.address,
-              body: m.body,
-              at: m.date,
-              reason: 'no merchant',
-              amount: amount,
-              currency: r.currency,
-              merchant: '',
-            ),
-          );
-          held++;
-        }
-        continue;
-      }
+      // The merchant the message actually named, or nothing. The bank that
+      // wrote it is not a merchant: it has its own field, and a row titled
+      // "QNB" told him nothing about where the money went.
+      final String merchant = r.merchant;
+      // A field the message did not confirm stays empty and the row carries a
+      // review mark. An empty merchant is not a reason to drop money that
+      // moved, and a guessed merchant is worse than a blank one - his words.
       // History is not news. A message older than the moment automation was
       // armed, read in a bulk pass over the inbox, is his import list's
       // business and is never written on its own. A message the phone hands
@@ -4071,11 +4047,29 @@ class MoneyStore extends ChangeNotifier {
         collapsed++;
         continue;
       }
+      // A message that only reports the fee is that fee, not a transfer of its
+      // own: it is written under the fee's own source so the transfer that
+      // follows sees it and does not charge him twice.
+      final bool feeOnly = MoneyStore.isInstaPayMessage(m.body) &&
+          !r.isTransfer &&
+          RegExp(
+            r'\b(?:fee|fees|commission)\b|رسوم|عمولة',
+            caseSensitive: false,
+          ).hasMatch(m.body);
+      final String rowCategory = smsCategoryFor(
+        merchant,
+        transfer: r.isTransfer,
+      );
       final Entry entry = Entry(
         id: nextEntryId(),
         date: dateStr,
         amount: amount,
-        type: outgoing ? 'out' : 'in',
+        // A transfer is not an expense. Sent money leaves the account either
+        // way, but the row has to say it was moved rather than spent; money
+        // that came in is income with the Transfer category on it.
+        type: r.isTransfer
+            ? (outgoing ? 'xfer' : 'in')
+            : (outgoing ? 'out' : 'in'),
         accountId: accountId,
         merchant: merchant,
         // The message itself, so he can open the row and see where it came
@@ -4086,9 +4080,11 @@ class MoneyStore extends ChangeNotifier {
             '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
         time:
             '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
-        categoryId: smsCategory(merchant),
+        categoryId: rowCategory,
         source:
-            'sms|${forReview || unlinked ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
+            feeOnly
+                ? 'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId'
+                : 'sms|${forReview || unlinked || merchant.isEmpty || rowCategory.isEmpty || r.isTransfer ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
       );
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
@@ -4099,6 +4095,44 @@ class MoneyStore extends ChangeNotifier {
       }
       sms.collapsed[dk] = sms.collapsed[dk] ?? 1;
       written++;
+      // InstaPay's own fee. The bank's message carries the amount it moved and
+      // nothing about the charge, so the account would show more money than the
+      // bank does. One row, on the same account and day, named for what it is.
+      if (r.isTransfer && MoneyStore.isInstaPayMessage(m.body)) {
+        final double fee = MoneyStore.instapayFee(amount);
+        final String feeSource =
+            'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId';
+        // The bank sometimes sends the fee as its own message. Then the row
+        // exists already, and adding a second one would charge him twice.
+        final bool already = data.entries.any(
+          (Entry e) =>
+              (e.source == feeSource ||
+                  (e.source.startsWith('sms|fee|') &&
+                      e.date == dateStr &&
+                      e.accountId == accountId &&
+                      (e.amount - fee).abs() < 0.01)),
+        );
+        if (fee > 0 && !already) {
+          final Entry feeRow = Entry(
+            id: nextEntryId(),
+            date: dateStr,
+            amount: fee,
+            type: 'out',
+            accountId: accountId,
+            merchant: 'InstaPay fee',
+            description: m.body.trim(),
+            month:
+                '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
+            time:
+                '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+            categoryId: categoryForName('fees'),
+            source: feeSource,
+          );
+          data.entries.add(feeRow);
+          noteNewRow('entries', '${feeRow.id}');
+          sms.written['fee|${feeRow.id}'] = feeRow.id;
+        }
+      }
       if (DateTime.now().difference(m.date) <= AutoNotice.live) {
         final Account wroteInto = data.accounts[at];
         justNow.add(
@@ -4366,62 +4400,198 @@ class MoneyStore extends ChangeNotifier {
   /// The site's own merchant lexicon, word for word, so a bank message lands
   /// in the category it would land in on the web: Carrefour is groceries, Uber
   /// is taxi, Talabat is delivery, without him saying so.
-  static final Map<String, RegExp> kSmsCategories = <String, RegExp>{
-    'groceries': RegExp(
-      r'(بقاله|سوبر ماركت|سوبرماركت|هايبر|كارفور|خضار|فاكهه|فاكهة|اسبينيس|مترو ماركت|عطار|groceries|grocery|supermarket|carrefour|spinneys)',
-      caseSensitive: false,
-    ),
-    'restaurants': RegExp(
-      r'(مطعم|عشاء|غدا|غداء|فطار|فطور|اكل بره|كشري|بيتزا|برجر|restaurant|lunch|dinner|breakfast|pizza|burger|kfc|mcdonald)',
-      caseSensitive: false,
-    ),
-    'coffee': RegExp(
-      r'(قهوه|كافيه|ستاربكس|كوفي|نسكافيه|coffee|cafe|starbucks)',
-      caseSensitive: false,
-    ),
-    'delivery': RegExp(
-      r'(طلبات|دليفري|ديليفري|توصيل اكل|delivery|talabat|elmenus|المنيوز)',
-      caseSensitive: false,
-    ),
-    'fuel': RegExp(
-      r'(بنزين|سولار|وقود|fuel|petrol|gasoline)',
-      caseSensitive: false,
-    ),
-    'taxi': RegExp(
-      r'(اوبر|تاكسي|كريم|انديرايف|اندرايف|مشوار|uber|taxi|careem|indrive)',
-      caseSensitive: false,
-    ),
-    'pharmacy': RegExp(
-      r'(صيدليه|دوا|ادويه|pharmacy|medicine)',
-      caseSensitive: false,
-    ),
-    'doctor': RegExp(
-      r'(دكتور|طبيب|كشف|عياده|doctor|clinic)',
-      caseSensitive: false,
-    ),
-    'electricity': RegExp(r'(كهربا|كهرباء|electric)', caseSensitive: false),
-    'water': RegExp(r'(مياه|ميه الشرب|water bill)', caseSensitive: false),
-    'internet': RegExp(
-      r'(انترنت|النت|راوتر|internet|wifi)',
-      caseSensitive: false,
-    ),
-    'mobile': RegExp(
-      r'(رصيد|فودافون|اورنج|اتصالات|موبايل|mobile|vodafone|orange|etisalat)',
-      caseSensitive: false,
-    ),
-    'rent': RegExp(r'(ايجار|rent)', caseSensitive: false),
-    'gym': RegExp(r'(جيم|نادي|gym)', caseSensitive: false),
+  /// A shop's name to the category it belongs to, matched as whole words.
+  ///
+  /// The names are what the banks and the wallets actually print, in both
+  /// scripts. A name is matched whole - "مترو ماركت" and "metro" are names,
+  /// "metropolitan" is not - because a word cut out of a longer run is how
+  /// "qnb" was once read as another bank.
+  static const Map<String, List<String>> kSmsMerchants = <String, List<String>>{
+    'groceries': <String>[
+      'بقاله', 'بقالة', 'سوبر ماركت', 'سوبرماركت', 'هايبر', 'هايبر ماركت',
+      'كارفور', 'خضار', 'فاكهه', 'فاكهة', 'سبينيس', 'اسبينيس', 'مترو',
+      'مترو ماركت', 'عطار', 'سعودي', 'سعودي ماركت', 'فريش فودز', 'جورميه',
+      'groceries', 'grocery', 'supermarket', 'hypermarket', 'carrefour',
+      'spinneys', 'metro', 'seoudi', 'fresh foods', 'gourmet', 'lulu',
+      'kheir', 'خير',
+    ],
+    'restaurants': <String>[
+      'مطعم', 'عشاء', 'غدا', 'غداء', 'فطار', 'فطور', 'اكل بره', 'كشري',
+      'بيتزا', 'برجر', 'restaurant', 'lunch', 'dinner', 'breakfast', 'pizza',
+      'burger', 'kfc', 'mcdonald', 'بافلو', 'buffalo',
+    ],
+    'delivery': <String>[
+      'طلبات', 'دليفري', 'ديليفري', 'توصيل اكل', 'أوت لوك', 'اوت لوك',
+      'إلفوود', 'الفود', 'delivery', 'talabat', 'elmenus', 'otlob',
+      'elfood', 'المنيوز',
+    ],
+    'coffee': <String>[
+      'قهوه', 'قهوة', 'كافيه', 'ستاربكس', 'كوفي', 'نسكافيه', 'coffee',
+      'cafe', 'starbucks', 'costa', 'كاستا',
+    ],
+    'fuel': <String>[
+      'بنزين', 'سولار', 'وقود', 'محطة', 'fuel', 'petrol', 'gasoline',
+      'shell', 'شل', 'توتال', 'total', 'موبيل', 'mobil', 'wataniya',
+      'وطنية', 'تعاون', 'taawen',
+    ],
+    'taxi': <String>[
+      'اوبر', 'أوبر', 'تاكسي', 'كريم', 'سويفل', 'انديرايف', 'اندرايف',
+      'مشوار', 'uber', 'taxi', 'careem', 'swvl', 'indrive',
+    ],
+    'pharmacy': <String>[
+      'صيدليه', 'صيدلية', 'دوا', 'ادويه', 'أدوية', 'pharmacy', 'medicine',
+      'صيدليات', 'العزبي', 'el ezaby', 'seif', 'سيف',
+    ],
+    'doctor': <String>['دكتور', 'طبيب', 'كشف', 'عياده', 'عيادة', 'doctor', 'clinic'],
+    'electricity': <String>['كهربا', 'كهرباء', 'electric'],
+    'water': <String>['مياه', 'ميه الشرب', 'water bill'],
+    'internet': <String>['انترنت', 'إنترنت', 'النت', 'راوتر', 'internet', 'wifi', 'we', 'te data'],
+    'mobile': <String>[
+      'رصيد', 'فودافون', 'اورنج', 'أورنج', 'اتصالات', 'موبايل', 'mobile',
+      'vodafone', 'orange', 'etisalat',
+    ],
+    'rent': <String>['ايجار', 'إيجار', 'rent'],
+    'gym': <String>['جيم', 'نادي', 'gym'],
+    'shopping': <String>[
+      'ناينتي', 'ناينتى', 'أمازون', 'امازون', 'نون', 'noon', 'amazon',
+      'jumia', 'جوميا', 'ديكاتلون', 'decathlon', 'ايكيا', 'ikea', 'زارا',
+      'zara', 'اتش اند ام', 'h&m',
+    ],
   };
 
   /// The category a merchant belongs to, read from its name the way the site
   /// reads it. Falls back to a category whose own name is the merchant.
   String smsCategory(String merchant) {
-    for (final MapEntry<String, RegExp> e in kSmsCategories.entries) {
-      if (!e.value.hasMatch(merchant)) continue;
-      final String id = categoryForName(e.key);
-      return id.isNotEmpty ? id : e.key;
+    final String m = merchant.trim();
+    if (m.isEmpty) return '';
+    for (final MapEntry<String, List<String>> e in kSmsMerchants.entries) {
+      for (final String word in e.value) {
+        if (!_wholeWord(m, word)) continue;
+        // The category has to exist on his tree. A name the tree does not have
+        // leaves the field empty and the row marked, which is the truth; an id
+        // the app invented would point at nothing.
+        return categoryForName(e.key);
+      }
     }
-    return categoryForName(merchant);
+    return categoryForName(m);
+  }
+
+  /// [word] inside [text] as a whole word, with any spacing between its parts.
+  /// Never a fragment of a longer run: "metro" is not "metropolitan", and
+  /// "qnb" is not "qnbegypt" when the id itself is the thing being read.
+  static bool _wholeWord(String text, String word) {
+    final String body = word
+        .trim()
+        .split(RegExp(r'\s+'))
+        .map(RegExp.escape)
+        .join(r'\s+');
+    if (body.isEmpty) return false;
+    return RegExp(
+      '(^|[^\\p{L}\\p{N}])$body([^\\p{L}\\p{N}]|\$)',
+      unicode: true,
+      caseSensitive: false,
+    ).hasMatch(text);
+  }
+
+  /// InstaPay's fee: the bank writes the amount it moved and charges the fee
+  /// separately, so the message never carries it and the balance would not
+  /// match the bank without it. His own numbers: never less than 0.50 and
+  /// never more than 20 pounds. The rate between those two ends is the one
+  /// number he has not stated; 0.4% is what makes his two examples land -
+  /// 70 pounds goes to the floor, 5000 to the ceiling.
+  /// The rate is one number, here, and nowhere else. It is NOT known yet: he
+  /// gave the floor and the ceiling (0.50 and 20 pounds) but not the percentage
+  /// between them, so it stays 0 and no fee is written. Guessing a rate would
+  /// put a number in his ledger that the bank never charged.
+  static double instapayFeeRate = 0;
+
+  /// The fee on an InstaPay transfer: his floor and ceiling, and the rate above.
+  /// Zero when the rate is not known yet, and zero is "no fee row".
+  static double instapayFee(double amount, {double? rate}) {
+    final double r = rate ?? instapayFeeRate;
+    if (amount <= 0 || r <= 0) return 0;
+    final double raw = amount * r;
+    final double clamped = raw < 0.5 ? 0.5 : (raw > 20 ? 20 : raw);
+    return (clamped * 100).roundToDouble() / 100;
+  }
+
+  /// Whether this message is an InstaPay one: the wallet writes its name, and
+  /// the banks that route through it write IPN.
+  static bool isInstaPayMessage(String body) {
+    // His words: "IPN transfer" or "تحويل لحظي", in either script. The word
+    // instapay itself need not appear.
+    final String ipn = RegExp.escape('ipn');
+    final String transfer = RegExp.escape('transfer');
+    if (RegExp(
+      '(^|[^\\p{L}\\p{N}])$ipn\\s+$transfer([^\\p{L}\\p{N}]|\$)',
+      unicode: true,
+      caseSensitive: false,
+    ).hasMatch(body)) {
+      return true;
+    }
+    return RegExp(
+      r'\binstapay\b|إنستا\s*باي|انستا\s*باي|انستاباي|تحويل\s+لحظي|تحويل\s+لحظى',
+      caseSensitive: false,
+    ).hasMatch(body);
+  }
+
+  /// The category his own entries point at for this merchant: most used, and
+  /// on a tie the most recent. Nothing is guessed for a merchant he has never
+  /// used - no history means no answer, and the field stays empty.
+  ///
+  /// The same rule the entry screen has always used, so a row the automation
+  /// writes is filed the way he would have filed it himself.
+  String categoryFromHistory(String merchant) {
+    final String key = merchant.trim().toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    if (key.isEmpty) return '';
+    final Map<String, int> counts = <String, int>{};
+    final Map<String, String> latest = <String, String>{};
+    for (final Entry e in data.entries) {
+      if (e.categoryId.isEmpty) continue;
+      if (e.merchant.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') !=
+          key)
+        continue;
+      counts[e.categoryId] = (counts[e.categoryId] ?? 0) + 1;
+      final String stamp = '${e.date} ${e.time}';
+      if ((latest[e.categoryId] ?? '').compareTo(stamp) < 0) {
+        latest[e.categoryId] = stamp;
+      }
+    }
+    if (counts.isEmpty) return '';
+    String best = counts.keys.first;
+    for (final String id in counts.keys) {
+      final int a = counts[id]!;
+      final int b = counts[best]!;
+      if (a > b ||
+          (a == b && (latest[id] ?? '').compareTo(latest[best] ?? '') > 0)) {
+        best = id;
+      }
+    }
+    return best;
+  }
+
+  /// Where a message's row is filed: his own history for that merchant first,
+  /// then the app's merchant lexicon. Empty when neither knows, and an empty
+  /// category is written as empty and marked for review, never filled with a
+  /// guess.
+  String smsCategoryFor(String merchant, {bool transfer = false}) {
+    // A transfer is a transfer whatever the message also mentions: "IPN
+    // transfer" names the kind of movement, and a merchant read out of the same
+    // sentence cannot outrank it. His words: التحويل بيتغلب على التاجر.
+    if (transfer) {
+      final String t = categoryForName('Transfer');
+      if (t.isNotEmpty) return t;
+    }
+    final String fromHistory = categoryFromHistory(merchant);
+    if (fromHistory.isNotEmpty) return fromHistory;
+    if (merchant.trim().isNotEmpty) {
+      final String known = smsCategory(merchant);
+      if (known.isNotEmpty) return known;
+    }
+    return '';
   }
 
   String categoryForName(String name) {

@@ -1,7 +1,7 @@
 name: moneyday
 description: "Moneyday - income, expenses, budgets, bills and accounts."
 publish_to: 'none'
-version: 0.3.13+124
+version: 0.3.14+125
 
 environment:
   sdk: ^3.14.3

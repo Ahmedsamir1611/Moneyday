@@ -1904,33 +1904,13 @@ class _EntryPageState extends State<EntryPage> {
   /// a tie the most recent. Nothing here guesses for a merchant he has never
   /// used; no history means no suggestion at all.
   Category? get _suggestion {
-    final String merchant = _merchant.text.trim().toLowerCase().replaceAll(
-      RegExp(r'\s+'),
-      ' ',
-    );
-    if (merchant.isEmpty) return null;
-    final Map<String, int> counts = <String, int>{};
-    final Map<String, String> latest = <String, String>{};
-    for (final Entry e in widget.store.data.entries) {
-      if (e.merchant.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') !=
-          merchant)
-        continue;
-      counts[e.categoryId] = (counts[e.categoryId] ?? 0) + 1;
-      final String stamp = '${e.date} ${e.time}';
-      if ((latest[e.categoryId] ?? '').compareTo(stamp) < 0)
-        latest[e.categoryId] = stamp;
-    }
-    if (counts.isEmpty) return null;
-    String best = counts.keys.first;
-    for (final String id in counts.keys) {
-      final int a = counts[id]!;
-      final int b = counts[best]!;
-      if (a > b ||
-          (a == b && (latest[id] ?? '').compareTo(latest[best] ?? '') > 0))
-        best = id;
-    }
+    // One rule, in the store, so a row the automation writes and a row he types
+    // are filed the same way. Most used for that merchant, tie to the most
+    // recent, and nothing at all for a merchant he has never used.
+    final String id = widget.store.categoryFromHistory(_merchant.text);
+    if (id.isEmpty) return null;
     for (final Category c in _cats) {
-      if (c.id == best) return c;
+      if (c.id == id) return c;
     }
     return null;
   }
