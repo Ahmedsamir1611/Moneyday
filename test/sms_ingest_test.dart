@@ -48,6 +48,25 @@ void addBank(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('a sender he linked writes where he pointed it, whatever its id', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(
+      Account(id: 'qnb-acct', name: 'QNB Alahli', kind: 'bank'),
+    );
+    s.data.accounts.add(
+      Account(id: 'nbe-acct', name: 'National Bank of Egypt', kind: 'bank'),
+    );
+    // He pointed QNB's own sender at the National Bank of Egypt account. The
+    // link is the final word: no name matching runs after it.
+    addBank(s, 'nbe', 'National Bank of Egypt', 'nbe-acct',
+        senders: <String>['qnbegypt']);
+    final SmsIngestReport r = await s.ingestSms(<SmsMessage>[
+      msg('qnbegypt', 'Purchase of EGP 90.00 at METRO with card 5332'),
+    ]);
+    expect(r.written, 1);
+    expect(s.data.entries.single.accountId, 'nbe-acct');
+  });
+
   test('a message naming a card lands on the card by its last four', () async {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(

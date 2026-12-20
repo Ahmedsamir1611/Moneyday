@@ -11,8 +11,6 @@
 /// dropped before any of the reading happens, and its text is not kept.
 library;
 
-import 'dart:convert';
-
 /// One reading of one message. [ok] is false when the message is not a
 /// transaction or when something essential could not be read; [reason] says
 /// which, in the words the held list shows.
@@ -192,6 +190,7 @@ const List<String> _bankNames = <String>[
   'Banque Misr',
   'Faisal Islamic Bank',
   'QNB Alahli',
+  'QNB',
   'AlexBank',
   'Deutsche Bank',
   'Vodafone Cash',
@@ -229,6 +228,14 @@ const List<String> _bankNames = <String>[
 
 /// Senders that are a bank even when the body says nothing about the name.
 const Map<String, String> _senderBanks = <String, String>{
+  // The ids the banks send from, spelled as they arrive. Each one is a whole
+  // id: "bankalahli" is the National Bank of Egypt's, and it is written here
+  // rather than cut out of a longer run.
+  'bankalahli': 'National Bank of Egypt',
+  'bankalahly': 'National Bank of Egypt',
+  'alahlibank': 'National Bank of Egypt',
+  'nbeegypt': 'National Bank of Egypt',
+  'qnbegypt': 'QNB Alahli',
   'cib': 'CIB',
   'nbe': 'National Bank of Egypt',
   'banquemisr': 'Banque Misr',
@@ -704,50 +711,100 @@ DateTime? _date(int d, int m, int y) {
 /// sender id is known by, else the sender itself, which is still a name he can
 /// correct in the app.
 String _bankOf(String sender, String text) {
-  for (final String name in _bankNames) {
-    if (RegExp(
-      '(^|[^\\p{L}])${RegExp.escape(name)}([^\\p{L}]|\$)',
-      unicode: true,
-      caseSensitive: false,
-    ).hasMatch(text)) {
-      return name;
-    }
-  }
+  // The sender decides first. A message that names another bank in its own
+  // words - an ATM, a transfer - is still the sender's message, and the sender
+  // is the one thing that cannot be misread.
   final String key = sender.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '');
-  for (final MapEntry<String, String> e in _senderBanks.entries) {
-    if (key == e.key || key.startsWith(e.key) || key.contains(e.key))
-      return e.value;
-  }
-  // A sender that looks like a brand rather than a phone number is its own
-  // name; a number is not, so the message's own words are used when they have
-  // something that reads like a name.
-  if (RegExp(r'[a-zA-Z]{3,}').hasMatch(sender)) return sender;
-  return _brandFromText(text);
+  final String bySender = _bankOfSender(key);
+  if (bySender.isNotEmpty) return bySender;
+  // Then the name the message signs itself with, as the whole name it wrote:
+  // "Bank alahli" and "QNB Egypt" are names, and a name is matched whole. A
+  // word is never cut out of a longer run to find one, which is the same rule
+  // that keeps q-nbe-gypt from being the National Bank of Egypt.
+  final String byText = _bankOfText(text);
+  if (byText.isNotEmpty) return byText;
+  // Nothing was confirmed, so there is no bank. The row still says who wrote
+  // it, and it goes to him for review rather than being filed under a guess.
+  return '';
 }
 
-/// The first capitalised or Arabic run of words before the sentence's colon,
-/// which is where banks put their own name.
-String _brandFromText(String text) {
-  final Match? head = RegExp(r'^([^:\n]{2,40})[:\-]').firstMatch(text);
-  if (head != null) {
-    final String v = _squeeze(head.group(1)!);
-    if (v.isNotEmpty && !RegExp(r'^\d+$').hasMatch(v)) return v;
+/// The bank a message names in its own words, whole name only.
+String _bankOfText(String text) {
+  final List<MapEntry<String, String>> aliases = _bankAliases.entries.toList()
+    ..sort((MapEntry<String, String> a, MapEntry<String, String> b) =>
+        b.key.length.compareTo(a.key.length));
+  for (final MapEntry<String, String> e in aliases) {
+    if (_wholePhrase(text, e.key)) return e.value;
+  }
+  for (final String name in _bankNames) {
+    if (_wholePhrase(text, name)) return name;
   }
   return '';
 }
 
-/// Where a reading goes in the ledger, as the store's own entry shape. Kept
-/// here so the reader and the writer cannot drift apart.
-Map<String, dynamic> entryFrom(
-  SmsReading r,
-  String accountId,
-) => <String, dynamic>{
-  'id': 'sms-${base64Url.encode(utf8.encode(r.dedupeKey)).replaceAll('=', '')}',
-  'date': (r.when ?? DateTime.now()).toIso8601String().substring(0, 10),
-  'amount': r.amount,
-  'type': r.outgoing ? 'out' : 'in',
-  'account': accountId,
-  'note': r.merchant,
-  'source': 'sms',
-  'key': r.dedupeKey,
+/// Whether [text] carries [phrase] as whole words, with any spacing between
+/// them: "Bank  alahli" and "bank alahli" are the same name.
+bool _wholePhrase(String text, String phrase) {
+  final String body = phrase
+      .trim()
+      .split(RegExp(r'\s+'))
+      .map(RegExp.escape)
+      .join(r'\s+');
+  if (body.isEmpty) return false;
+  return RegExp(
+    '(^|[^\\p{L}\\p{N}])$body([^\\p{L}\\p{N}]|\$)',
+    unicode: true,
+    caseSensitive: false,
+  ).hasMatch(text);
+}
+
+/// The names a bank signs a message with, other than the one it is stored
+/// under. Whole phrases only, longest first, so "QNB Alahli" is QNB's own name
+/// and never read as the National Bank of Egypt.
+const Map<String, String> _bankAliases = <String, String>{
+  'bank alahli': 'National Bank of Egypt',
+  'bank al ahli': 'National Bank of Egypt',
+  'al ahli bank': 'National Bank of Egypt',
+  'alahli bank': 'National Bank of Egypt',
+  'national bank of egypt': 'National Bank of Egypt',
+  'nbe egypt': 'National Bank of Egypt',
+  'qnb alahli': 'QNB Alahli',
+  'qnb al ahli': 'QNB Alahli',
+  'qnb egypt': 'QNB Alahli',
+  'cib egypt': 'CIB',
+  'banque du caire': 'Banque du Caire',
+  'bank of alexandria': 'AlexBank',
 };
+
+/// Which bank a sender id belongs to, by whole tokens only.
+///
+/// A three-letter code matched anywhere inside a longer run is how
+/// "qnbegypt" - QNB's own sender id - was read as the National Bank of Egypt:
+/// q-nbe-gypt carries "nbe" in the middle of it. Exact first, then the id
+/// starting with the code, then the code as a whole run between separators.
+/// A bare substring is never a match.
+String _bankOfSender(String key) {
+  if (key.isEmpty) return '';
+  // The whole id.
+  for (final MapEntry<String, String> e in _senderBanks.entries) {
+    if (key == e.key) return e.value;
+  }
+  // The id starting with a code: "qnbegypt" is QNB's, and the longest code
+  // that starts it wins. Nothing matches in the middle of an id, which is how
+  // q-nbe-gypt was read as the National Bank of Egypt.
+  String best = '';
+  String found = '';
+  for (final MapEntry<String, String> e in _senderBanks.entries) {
+    if (key.startsWith(e.key) && e.key.length > best.length) {
+      best = e.key;
+      found = e.value;
+    }
+  }
+  if (found.isNotEmpty) return found;
+  // A long code sitting at the end of an id, after a separator.
+  for (final MapEntry<String, String> e in _senderBanks.entries) {
+    if (e.key.length < 5) continue;
+    if (key.endsWith('-${e.key}')) return e.value;
+  }
+  return '';
+}

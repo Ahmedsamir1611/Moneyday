@@ -58,6 +58,8 @@ void main() {
     MoneyStore.refreshOverride = null;
   });
 
+  _accountNameCases();
+
   test('a QNB message lands on the QNB account and never names another bank', () async {
     final MoneyStore s = await _store();
     await s.ingestSms(<SmsMessage>[
@@ -107,5 +109,47 @@ void main() {
     expect(found.first.accountId, 'qnb');
     expect(found.first.bankName, 'QNB');
     expect(found.first.bankName.toUpperCase(), isNot(contains('NATIONAL')));
+  });
+}
+
+void _accountNameCases() {
+  test('a message from another bank never renames his account', () async {
+    final MoneyStore s = await _store();
+    await s.ingestSms(<SmsMessage>[
+      _msg('National Bank of Egypt', 'NBE: Purchase of EGP 40.00 at SHOP on 20/12'),
+    ]);
+
+    expect(
+      s.data.accounts.single.name,
+      'QNB',
+      reason: 'an account is his, and a message does not rename it',
+    );
+    expect(s.data.entries.length, 1, reason: 'the row is still written');
+    expect(
+      s.data.entries.single.source,
+      contains('review'),
+      reason: 'and it is marked for his eye',
+    );
+  });
+
+  test('editing the bank of an account changes its name and its mark', () async {
+    final MoneyStore s = await _store();
+    final Account before = s.data.accounts.single;
+    await s.saveAccount(
+      Account(
+        id: before.id,
+        name: 'QNB',
+        kind: 'bank',
+        currency: 'EGP',
+        opening: before.opening,
+        icon: 'assets/banks/qnb.png',
+        keys: before.keys,
+      ),
+      namedByUser: true,
+    );
+    final Account after = s.data.accounts.single;
+    expect(after.name, 'QNB');
+    expect(after.icon, 'assets/banks/qnb.png');
+    expect(s.bankIdOfAccount(after.id), 'qnb');
   });
 }

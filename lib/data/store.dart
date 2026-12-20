@@ -3439,8 +3439,10 @@ class MoneyStore extends ChangeNotifier {
       // Each fallback has to be a real value: an empty account id is "none",
       // and stopping on it would file the message nowhere while a bank below
       // was ready to take it.
-      String accountId = match.account?.id ?? '';
-      if (accountId.isEmpty) accountId = src?.accountId ?? '';
+      // The link he made on the Banks screen is the final word: a sender
+      // pointed at an account writes there, whatever its id or text suggests.
+      String accountId = src?.accountId ?? '';
+      if (accountId.isEmpty) accountId = match.account?.id ?? '';
       if (accountId.isEmpty) accountId = bank?.accountId ?? '';
       final DateTime when = r.when == null
           ? m.date
@@ -3494,7 +3496,9 @@ class MoneyStore extends ChangeNotifier {
           when: when,
           date: date,
           accountId: accountId,
-          merchant: r.merchant.isNotEmpty ? r.merchant : r.bankName,
+          merchant: r.merchant.isNotEmpty
+              ? r.merchant
+              : (src != null && src.name.isNotEmpty ? src.name : r.bankName),
           // The bank shown is the one on HIS account, or the sender as it
           // arrived. A name from the registry is not a bank he has, and a row
           // labelled with one he never added read as a bank invented out of
@@ -3932,23 +3936,12 @@ class MoneyStore extends ChangeNotifier {
           namedBank != accountBank) {
         forReview = true;
       }
-      if (src != null &&
-          !src.named &&
-          r.bankName.isNotEmpty &&
-          data.accounts[at].name != r.bankName) {
-        // A later message from the same sender names the bank more fully.
-        // Only until he names it himself: after that his name stands.
-        renamed.add(r.bankName);
-        data.accounts[at] = Account(
-          id: data.accounts[at].id,
-          name: r.bankName,
-          opening: data.accounts[at].opening,
-          kind: data.accounts[at].kind,
-          currency: data.accounts[at].currency,
-          icon: data.accounts[at].icon,
-        );
-        src.name = r.bankName;
-      }
+      // An account is his, and its name is his. A message used to rename it
+      // here - "a later message names the bank more fully" - and one wrong read
+      // turned his QNB account into the National Bank of Egypt for good: the
+      // bank an account belongs to is read from its name, so a renamed account
+      // became a different bank everywhere. Nothing a message says renames an
+      // account now; he changes it on the account itself.
 
       // The same transaction twice - the bank's SMS and the wallet's - is one
       // entry, and the count says how many messages it came from.
@@ -3972,7 +3965,13 @@ class MoneyStore extends ChangeNotifier {
               m.date.hour,
               m.date.minute,
             );
-      final String merchant = r.merchant.isNotEmpty ? r.merchant : r.bankName;
+      // The merchant, else the bank that wrote it, else the sender as it
+      // arrived: a row is never left without a name he can read.
+      final String merchant = r.merchant.isNotEmpty
+          ? r.merchant
+          : (r.bankName.isNotEmpty
+              ? r.bankName
+              : (src != null && src.name.isNotEmpty ? src.name : r.sender));
       // Identity is date, direction, amount and account; the merchant decides
       // the category. But a row with no merchant at all is not written: it
       // goes to the unread list for him to teach, which is his own rule.
