@@ -1105,7 +1105,7 @@ class MoneyStore extends ChangeNotifier {
       );
       if (shown != null) {
         data = fromPayload(shown);
-        cacheNote = 'hit ${data.entries.length}';
+        cacheNote = 'hit · ${_copySize()}';
       } else {
         cacheNote = 'miss';
       }
@@ -2666,14 +2666,14 @@ class MoneyStore extends ChangeNotifier {
     // is the projection of the rows that did arrive, which is what the account
     // holds for everything it answered for.
     if (usingDemoData) {
-      cacheNote = 'demo, not kept';
+      cacheNote = 'not kept · demo rows';
     } else if (data.accounts.isEmpty && data.entries.isEmpty) {
       // Nothing to keep, and an empty copy must not replace a good one.
       cacheNote = 'nothing to keep';
     } else {
       try {
         await DisplayCache.save(prefs, owner: accountEmail, data: data);
-        cacheNote = 'written ${data.entries.length}';
+        cacheNote = 'written · ${_copySize()}';
       } catch (e) {
         cacheNote = 'error: $e';
       }
@@ -3879,6 +3879,16 @@ class MoneyStore extends ChangeNotifier {
   /// error. One line, so a launch that shows a shape says why instead of being
   /// guessed at.
   String cacheNote = '';
+
+  /// What the copy holds, in the words a row can print: the rows he would
+  /// recognise, not every table's count. `4 entries · 1 account`.
+  String _copySize() {
+    final int entries = data.entries.length;
+    final int accounts = data.accounts.length;
+    final String e = entries == 1 ? '1 entry' : '$entries entries';
+    final String a = accounts == 1 ? '1 account' : '$accounts accounts';
+    return '$e · $a';
+  }
 
   /// Whether this phone already holds rows. A screen with data on it does not
   /// need a shape: the shape is what a device with nothing shows.

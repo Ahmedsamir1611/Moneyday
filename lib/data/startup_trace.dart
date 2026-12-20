@@ -12,18 +12,24 @@
 /// never goes backwards, a name is recorded once, and every row is the gap
 /// from the row above it.
 ///
-/// The table is on in every build for now, release included: he takes release
-/// builds only, and a measurement he cannot see is not a measurement. It comes
-/// out again once the cold path has been measured on his phone.
+/// It was on in every build, release included, while the cold path was being
+/// measured - he takes release builds only, and a measurement he cannot see is
+/// not a measurement. The measurement is done, so it is off.
 library;
 
 import 'package:flutter/services.dart';
 
-/// Whether the table is shown at all.
-const bool kStartupTraceVisible = true;
+/// Whether the cold path is measured at all.
+///
+/// Off, and it stays off: the path has been measured on his phone and he has
+/// seen the numbers. Nothing is recorded while this is false - not the marks,
+/// not the phone's own rows - so the table costs nothing on a launch, and the
+/// code is still here for the next time a launch needs taking apart. Turn it on
+/// for one build, read the table, turn it back off.
+bool startupTraceVisible = false;
 
 /// Whether to record at all.
-bool get startupTracing => kStartupTraceVisible;
+bool get startupTracing => startupTraceVisible;
 
 final MethodChannel _boot = const MethodChannel('moneyday/boot');
 
@@ -78,11 +84,15 @@ void startupMark(String what) {
 /// into `main()`, so the phone's clock at the first line of `main()` is `now`
 /// minus that.
 Future<Map<String, Object?>?> startupReadPhoneMarks() async {
-  if (!startupTracing) return null;
+  // The call is made whether or not the table is on: the same reply carries the
+  // saved values the phone read while the engine was coming up, and a launch
+  // that skipped this would go back to waiting on the preferences file before
+  // the first frame. Only the recording below is switched off with the table.
   try {
     final Map<Object?, Object?>? m = await _boot
         .invokeMapMethod<Object?, Object?>('marks');
     if (m == null) return null;
+    if (!startupTracing) return _prefsOf(m);
     final int start = (m['processStart'] as num?)?.toInt() ?? 0;
     final int created = (m['activityCreate'] as num?)?.toInt() ?? 0;
     final int engine = (m['engineAttached'] as num?)?.toInt() ?? 0;

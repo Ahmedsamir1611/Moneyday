@@ -143,9 +143,11 @@ void main() {
 
   for (final bool ar in <bool>[false, true]) {
     for (final double balance in <double>[113.37, -30.50]) {
-      testWidgets('hero ${ar ? 'ar' : 'en'} $balance', (
-        WidgetTester tester,
-      ) async {
+      testWidgets(
+        'hero ${ar ? 'ar' : 'en'} $balance',
+        // Regenerate with: HERO_CAPTURE=1 flutter test test/hero_capture_test.dart --update-goldens
+        skip: Platform.environment['HERO_CAPTURE'] != '1',
+        (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 420);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
@@ -156,11 +158,16 @@ void main() {
         await tester.pumpAndSettle();
         final String name =
             'hero_${ar ? 'ar' : 'en'}_${balance < 0 ? 'over' : 'ok'}.png';
+        // A picture for a person to look at, not a golden: the card carries
+        // today's date ("Day 26 of 30"), so a stored image would be wrong by
+        // tomorrow morning and the suite would go red for the calendar rather
+        // than for the app. The numbers are guarded by hero_spend_line_test.
         await expectLater(
           find.byKey(const Key('home-hero')),
           matchesGoldenFile('goldens/$name'),
         );
-      });
+        },
+      );
     }
   }
 }

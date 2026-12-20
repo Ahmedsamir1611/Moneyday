@@ -162,7 +162,9 @@ Future<void> main() async {
   // Whether the first frame was drawn from the account's own copy, and what
   // came back on the wire. Two rows, so a launch that opens on a shape says
   // why instead of being guessed at.
-  startupMark('cache: ${opened.cacheNote}');
+  startupMark(
+    'cache ${opened.cacheNote.isEmpty ? 'unknown' : opened.cacheNote}',
+  );
   // The lock is read here, before the first frame, so a locked app draws the
   // passcode screen first instead of showing the home screen for a moment and
   // then covering it. It is a local read: a few milliseconds.
@@ -367,7 +369,7 @@ class _MoneydayAppState extends State<MoneydayApp>
           _store.connectAccount().then((bool _) {
             startupMark(
               'sync: ${_store.lastSyncError.isEmpty ? 'ok' : 'err'} · '
-              '${_store.lastPullRows} rows · cache: ${_store.cacheNote}',
+              '${_store.lastPullRows} rows · cache ${_store.cacheNote}',
             );
           }),
         );

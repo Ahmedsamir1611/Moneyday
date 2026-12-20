@@ -1076,7 +1076,10 @@ class _SettingsPageState extends State<_SettingsPage>
                   ),
                 ),
                 Text(
-                  kAppVersion,
+                  // The number a person reads. The build number after the '+'
+                  // is Android's version code: it orders updates on a phone and
+                  // says nothing on a settings screen.
+                  kAppVersionLabel,
                   textDirection: TextDirection.ltr,
                   style: MoneyText.base(
                     p,
