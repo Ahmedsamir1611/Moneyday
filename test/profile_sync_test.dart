@@ -499,4 +499,25 @@ void _neverNull() {
     MoneyStore.readProfileOverride = null;
     MoneyStore.saveProfileOverride = null;
   });
+
+  test('an update that changed no row is a refusal, not a save', () async {
+    final MoneyStore s = await _phone();
+    s.databaseMode = true;
+    MoneyStore.readProfileOverride = () async => _row();
+    await s.pullProfile();
+    // What a policy that does not cover UPDATE returns: no error, no rows.
+    MoneyStore.saveProfileOverride = (Row patch) async =>
+        throw RemoteRejected('not-kept', 'The account did not keep your name.');
+
+    await s.setProfile(name: 'Ahmed');
+
+    expect(s.profileError, contains('did not keep'));
+    expect(
+      s.settingsChanged,
+      isNot(contains('name')),
+      reason: 'a refusal is not queued for another try',
+    );
+    MoneyStore.readProfileOverride = null;
+    MoneyStore.saveProfileOverride = null;
+  });
 }

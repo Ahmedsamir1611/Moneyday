@@ -8,6 +8,7 @@
 /// field that comes back wrong.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/ids.dart';
 import 'package:moneyday/data/row_map.dart';
 
 void main() {
@@ -29,18 +30,18 @@ void main() {
       source: 'sms',
     );
     final Entry back = entryFromRow(entryRow(e));
-    expect(back.id, e.id);
+    expect(back.id, uuidOf(e.id), reason: 'the row carries the server id');
     expect(back.date, e.date);
     expect(back.amount, e.amount);
     expect(back.type, e.type);
-    expect(back.categoryId, e.categoryId);
-    expect(back.accountId, e.accountId);
-    expect(back.toAccountId, e.toAccountId);
+    expect(back.categoryId, uuidOf(e.categoryId));
+    expect(back.accountId, uuidOf(e.accountId));
+    expect(back.toAccountId, uuidOf(e.toAccountId));
     expect(back.merchant, e.merchant);
     expect(back.description, e.description);
     expect(back.time, e.time);
     expect(back.tags, e.tags);
-    expect(back.billId, e.billId);
+    expect(back.billId, uuidOf(e.billId));
     expect(back.source, e.source);
     expect(
       back.month,
@@ -64,7 +65,11 @@ void main() {
       expect(row['category_id'], isNull);
       // account_id is NOT NULL on the table, so it travels as an empty string:
       // one null there refuses the whole row with 23502.
-      expect(row['account_id'], '');
+      expect(
+        row['account_id'],
+        isNull,
+        reason: 'an entry with no account names none',
+      );
       expect(row['bill_id'], isNull);
       expect(row['source'], isNull);
       expect(row['occurred_at'], isNull, reason: 'no time, not 00:00');
@@ -106,7 +111,7 @@ void main() {
       pic: 'bank-cib',
     );
     final Account back = accountFromRow(accountRow(a));
-    expect(back.id, a.id);
+    expect(back.id, uuidOf(a.id));
     expect(back.name, a.name);
     expect(back.opening, a.opening);
     expect(back.kind, a.kind);
@@ -131,10 +136,10 @@ void main() {
     final Category back = categoryFromRow(
       categoryRow(c, sortOrder: 7, legacyId: 'groceries'),
     );
-    expect(back.id, c.id);
+    expect(back.id, uuidOf(c.id));
     expect(back.en, c.en);
     expect(back.ar, c.ar);
-    expect(back.group, c.group);
+    expect(back.group, uuidOf(c.group));
     expect(back.icon, c.icon);
     expect(back.emoji, c.emoji);
     expect(back.pic, c.pic);
@@ -171,14 +176,14 @@ void main() {
       reason: 'a paid month is a bill_periods row, not a column',
     );
     final Bill back = billFromRow(row, paidMonths: const <String>['2026-11']);
-    expect(back.id, b.id);
+    expect(back.id, uuidOf(b.id));
     expect(back.name, b.name);
     expect(back.amount, b.amount);
     expect(back.sub, b.sub);
     expect(back.day, b.day);
     expect(back.paused, b.paused);
-    expect(back.accountId, b.accountId);
-    expect(back.categoryId, b.categoryId);
+    expect(back.accountId, uuidOf(b.accountId));
+    expect(back.categoryId, uuidOf(b.categoryId));
     expect(back.startMonth, b.startMonth);
     expect(back.endMonth, b.endMonth);
     expect(back.paidMonths, <String>['2026-11']);
@@ -190,9 +195,9 @@ void main() {
       '2026-12',
       entryId: 'e-1',
     );
-    expect(row['bill_id'], 'bill-1');
+    expect(row['bill_id'], uuidOf('bill-1'));
     expect(row['period'], '2026-12');
-    expect(row['entry_id'], 'e-1');
+    expect(row['entry_id'], uuidOf('e-1'));
     expect(row.containsKey('id'), isFalse, reason: 'the pair is the identity');
     expect(periodMonthOf(row), '2026-12');
     expect(periodIsPaid(row), isTrue);
@@ -214,14 +219,18 @@ void main() {
         'target': gb.target,
       },
       <String, dynamic>{
-        'id': g.id,
+        'id': uuidOf(g.id),
         'name': g.name,
         'saved': g.saved,
         'target': g.target,
       },
     );
     final Map<String, dynamic> b = budgetRow('cat-1', 2500);
-    expect(b['category_id'], 'cat-1');
+    expect(
+      b['category_id'],
+      uuidOf('cat-1'),
+      reason: 'a budget names its category by the id the server knows',
+    );
     expect(b['amount'], 2500);
     expect(
       b.containsKey('id'),

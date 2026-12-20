@@ -8,6 +8,7 @@
 /// the engine for real - it is attached only when a remote exists, and today it
 /// does not. The document is still where a save lands.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/ids.dart';
 import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
@@ -65,7 +66,12 @@ void main() {
     final (MoneyStore store, Ledger ledger) = await _store();
     await store.upsertEntry(_entry('e1'));
     // The server answers and gives the row a revision.
-    ledger.put('entries', <String, dynamic>{..._entry('e1').toJson()}, rev: 4);
+    // The ledger is keyed by the id the server knows: a legacy id is mapped to
+    // a uuid on its way into a row.
+    ledger.put('entries', <String, dynamic>{
+      ..._entry('e1').toJson(),
+      'id': uuidOf('e1'),
+    }, rev: 4);
     ledger.outbox.clear();
 
     await store.upsertEntry(
@@ -87,7 +93,10 @@ void main() {
   test('a delete leaves a tombstone, not a delete', () async {
     final (MoneyStore store, Ledger ledger) = await _store();
     await store.upsertEntry(_entry('e1'));
-    ledger.put('entries', <String, dynamic>{..._entry('e1').toJson()}, rev: 2);
+    ledger.put('entries', <String, dynamic>{
+      ..._entry('e1').toJson(),
+      'id': uuidOf('e1'),
+    }, rev: 2);
     ledger.outbox.clear();
 
     await store.deleteEntryEverywhere('e1');

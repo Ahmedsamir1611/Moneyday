@@ -70,7 +70,17 @@ Future<void> saveAccountProfile(Row patch) async {
         if (coerce.text(kept[e.key]).trim() != coerce.text(e.value).trim())
           e.key,
     ];
-    if (kept.isNotEmpty && dropped.isNotEmpty) {
+    // An update that matched no row comes back empty, with no error at all -
+    // which is what a row-level policy that does not cover UPDATE looks like.
+    // Empty is therefore a refusal, not a success: reading it as success is how
+    // a profile looked saved and every column stayed as it was.
+    if (kept.isEmpty) {
+      throw RemoteRejected(
+        'not-kept',
+        'The account did not keep ${patch.keys.map(kProfileFieldOf).join(', ')}.',
+      );
+    }
+    if (dropped.isNotEmpty) {
       throw RemoteRejected(
         'not-kept',
         'The account did not keep ${dropped.map(kProfileFieldOf).join(', ')}.',
@@ -79,9 +89,11 @@ Future<void> saveAccountProfile(Row patch) async {
   } on PostgrestException catch (e) {
     switch (e.code) {
       case '42501':
+        // The database's own words, with its code: this is the refusal that
+        // named nothing and cost a night of guessing.
         throw RemoteRejected(
           '42501',
-          'That change is not allowed on this account.',
+          '${e.message}${e.details == null ? '' : ' · ${e.details}'} [42501]',
         );
       case '42703':
         throw RemoteRejected(

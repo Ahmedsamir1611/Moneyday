@@ -257,7 +257,32 @@ class SyncEngine {
     switch (op.kind) {
       case TableOp.insert:
         log?.call('insert ${op.table}: ${op.row}');
-        final Row? written = await remote.insert(op.table, op.row);
+        Row? written;
+        String refused = '';
+        String refusedCode = '';
+        try {
+          written = await remote.insert(op.table, op.row);
+        } on RemoteRejected catch (e) {
+          // A refused insert is not the end of the road: the row may already be
+          // there from an attempt that landed, or the table may take an update
+          // where it will not take an add. Both are tried before the refusal is
+          // passed on, and the sentence keeps the database's own words.
+          refused = e.message;
+          refusedCode = e.code;
+          final Row? there = await remote.selectOne(op.table, op.match);
+          if (there != null) {
+            _adopt(op.table, there);
+            return true;
+          }
+          // Only a refusal about permission or identity can be answered by an
+          // update. A value the column cannot take - a legacy id in a uuid
+          // column, a missing required field - would be refused the same way,
+          // and pretending otherwise only delays the sentence.
+          const Set<String> retryable = <String>{'42501', '23505'};
+          if (retryable.contains(e.code)) {
+            written = await remote.upsert(op.table, op.row, 'id');
+          }
+        }
         if (written != null) {
           _adopt(op.table, written);
           return true;
@@ -268,6 +293,14 @@ class SyncEngine {
         if (existing != null) {
           _adopt(op.table, existing);
           return true;
+        }
+        if (refused.isNotEmpty) {
+          // Said in full: the table, the database's sentence, and the fact that
+          // the row is nowhere on the account.
+          throw RemoteRejected(
+            refusedCode.isEmpty ? 'not-kept' : refusedCode,
+            '$refused - and the row is not on the account.',
+          );
         }
         // Neither written nor there. Returning false here was silence: the row
         // stayed in the outbox, nothing was said, and the screen reported the

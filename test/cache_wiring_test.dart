@@ -10,6 +10,7 @@ import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/local_cache.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/projection.dart';
+import 'package:moneyday/data/ids.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,7 +71,9 @@ void main() {
     expect(store.data.entries.length, 1);
     expect(store.data.entries.single.amount, 400);
     expect(store.data.accounts.single.name, 'CIB');
-    expect(store.data.budgets['food'], 2500);
+    // A budget is named by the category id the server knows, which is the
+    // mapped uuid of the tree's own name.
+    expect(store.data.budgets[uuidOf('food')], 2500);
   });
 
   test('the demo seed is not written into the cache', () async {

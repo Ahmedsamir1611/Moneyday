@@ -2443,16 +2443,22 @@ class MoneyStore extends ChangeNotifier {
   /// rows with fresh ids, and returns whether it did.
   ///
   /// The ids have to be made here rather than taken from the tree: the tree's
-  /// ids are names ('food'), and the column is a uuid. Each parent's new id is
-  /// what its children point at, and the parents go in first so the self
-  /// foreign key never sees a child without its parent.
+  /// ids are names ('food'), and the column is a uuid. Each parent's id is what
+  /// its children point at, and the parents go in first so the self foreign key
+  /// never sees a child without its parent.
+  ///
+  /// The uuid comes from the seed's own name through [uuidOf], not from a fresh
+  /// random one: a row that came from the web document still names `food`, and
+  /// it has to land on the same category that this tree just made - otherwise
+  /// the entry points at a category that is not there and the foreign key
+  /// refuses it.
   bool _seedCategoriesIfEmpty(Ledger ledger) {
     final SyncEngine? e = engine;
     if (e == null || usingDemoData) return false;
     if (ledger.visible('categories').isNotEmpty) return false;
     final Map<String, String> idOf = <String, String>{};
     for (final CatSeed seed in kCategoryTree) {
-      idOf[seed.id] = newId();
+      idOf[seed.id] = uuidOf(seed.id);
     }
     final List<CatSeed> ordered = <CatSeed>[
       for (final CatSeed seed in kCategoryTree)
@@ -2463,7 +2469,7 @@ class MoneyStore extends ChangeNotifier {
     int order = 0;
     for (final CatSeed seed in ordered) {
       final Category c = Category(
-        id: idOf[seed.id] ?? newId(),
+        id: idOf[seed.id] ?? uuidOf(seed.id),
         en: seed.en,
         ar: seed.ar,
         group: seed.parent.isEmpty ? '' : (idOf[seed.parent] ?? ''),
@@ -2575,10 +2581,18 @@ class MoneyStore extends ChangeNotifier {
     // What the server said about a single row is as much a failure as a sync
     // that could not run: a row it refused is a row that is not saved, and the
     // screen that asked has to hear it in the server's own words.
-    final String refused = <String>{
+    // The seed's own refusals are the app's housekeeping; what he saved comes
+    // first. Otherwise a refused category tree hid the sentence about the
+    // account he had just tried to save.
+    final List<String> parked = <String>[
       for (final Notice n in running.takeNotices())
         if (n.kind == 'parked') n.detail,
-    }.join(' · ');
+    ];
+    final List<String> his = <String>[
+      for (final String d in parked)
+        if (!d.startsWith('categories:')) d,
+    ];
+    final String refused = (his.isEmpty ? parked : his).join(' · ');
     final String said = report.error.isNotEmpty ? report.error : refused;
     lastSyncError = said;
     // Said once, and only when it just happened: a refusal made in this run is
@@ -3145,23 +3159,11 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
-  String nextGoalId() {
-    int max = 0;
-    for (final Goal g in data.goals) {
-      final int n = int.tryParse(g.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      if (n > max) max = n;
-    }
-    return 'g${max + 1}';
-  }
+  /// A uuid, like every id this build makes: the server's columns are `uuid`,
+  /// and a made-up id like `g1` refuses the whole row.
+  String nextGoalId() => newId();
 
-  String nextAccountId() {
-    int max = 0;
-    for (final Account a in data.accounts) {
-      final int n = int.tryParse(a.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      if (n > max) max = n;
-    }
-    return 'a${max + 1}';
-  }
+  String nextAccountId() => newId();
 
   /// Puts a backup file's ledger in place of the one here.
   ///
@@ -4333,14 +4335,7 @@ class MoneyStore extends ChangeNotifier {
     await persist();
   }
 
-  String nextBillId() {
-    int max = 0;
-    for (final Bill b in data.bills) {
-      final int n = int.tryParse(b.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      if (n > max) max = n;
-    }
-    return 'b${max + 1}';
-  }
+  String nextBillId() => newId();
 
   dynamic _decode(String? s) {
     if (s == null || s.isEmpty) return null;

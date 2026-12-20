@@ -16,11 +16,17 @@
 library;
 
 import 'coerce.dart' as coerce;
+import 'ids.dart';
 import 'ledger.dart';
 import 'models.dart';
 
 /// A value that belongs in a nullable column: empty means absent.
 Object? _orNull(String v) => v.trim().isEmpty ? null : v.trim();
+
+/// A value that names another row: the uuid the server knows it by, or nothing.
+/// A legacy id is mapped, never sent as it stands - one `a1` in a `uuid` column
+/// refuses the whole row with `invalid input syntax for type uuid`.
+String? _uuidOr(String v) => v.trim().isEmpty ? null : uuidOf(v);
 
 /// A value that belongs in a column the table requires. Empty is written as an
 /// empty string, never as null: one null refuses the whole row with 23502, and
@@ -37,20 +43,20 @@ String entryPeriodOf(Row row) {
 
 /// An entry as the `entries` table holds it.
 Row entryRow(Entry e) => <String, dynamic>{
-  'id': e.id,
+  'id': uuidOf(e.id),
   'occurred_on': e.date,
   'occurred_at': coerce.clock(e.time),
   'kind': e.type,
   'amount': e.amount,
   // Required by the table: a movement always names an account, so this is never
   // sent as null.
-  'account_id': _required(e.accountId),
-  'to_account_id': e.type == 'xfer' ? _orNull(e.toAccountId) : null,
-  'category_id': _orNull(e.categoryId),
+  'account_id': _uuidOr(e.accountId),
+  'to_account_id': e.type == 'xfer' ? _uuidOr(e.toAccountId) : null,
+  'category_id': _uuidOr(e.categoryId),
   'merchant': e.merchant,
   'description': e.description,
   'tags': e.tags,
-  'bill_id': _orNull(e.billId),
+  'bill_id': _uuidOr(e.billId),
   'source': _orNull(e.source),
   // Left out entirely when there is no picture, not written as null: the
   // column arrives with a migration, and a build that names a column the
@@ -85,7 +91,7 @@ Entry entryFromRow(Row r) => Entry(
 // ----------------------------------------------------------------- accounts --
 
 Row accountRow(Account a) => <String, dynamic>{
-  'id': a.id,
+  'id': uuidOf(a.id),
   'name': a.name,
   'kind': a.kind,
   'opening': a.opening,
@@ -119,8 +125,8 @@ Account accountFromRow(Row r) => Account(
 
 Row categoryRow(Category c, {int sortOrder = 0, String legacyId = ''}) =>
     <String, dynamic>{
-      'id': c.id,
-      'parent_id': _orNull(c.group),
+      'id': uuidOf(c.id),
+      'parent_id': _uuidOr(c.group),
       'name_en': c.en,
       'name_ar': c.ar,
       'icon': c.icon,
@@ -145,13 +151,13 @@ Category categoryFromRow(Row r) => Category(
 /// A bill as the `bills` table holds it. Its paid months are not here: they are
 /// rows in `bill_periods`, one per month.
 Row billRow(Bill b) => <String, dynamic>{
-  'id': b.id,
+  'id': uuidOf(b.id),
   'name': b.name,
   'amount': b.amount,
   'is_subscription': b.sub,
   'due_day': b.day,
-  'account_id': _orNull(b.accountId),
-  'category_id': _orNull(b.categoryId),
+  'account_id': _uuidOr(b.accountId),
+  'category_id': _uuidOr(b.categoryId),
   'starts_period': _orNull(b.startMonth),
   'ends_period': _orNull(b.endMonth),
   'paused': b.paused,
@@ -182,10 +188,10 @@ Row periodRow(
   String status = 'paid',
   String entryId = '',
 }) => <String, dynamic>{
-  'bill_id': billId,
+  'bill_id': uuidOf(billId),
   'period': period,
   'status': status,
-  'entry_id': _orNull(entryId),
+  'entry_id': _uuidOr(entryId),
 };
 
 /// The month a period row names, as `yyyy-MM`, or empty when it is not one.
@@ -200,7 +206,7 @@ bool periodIsPaid(Row r) => coerce.text(r['status']) == 'paid';
 // -------------------------------------------------------------------- goals --
 
 Row goalRow(Goal g) => <String, dynamic>{
-  'id': g.id,
+  'id': uuidOf(g.id),
   'name': g.name,
   'saved': g.saved,
   'target': g.target,
@@ -217,7 +223,7 @@ Goal goalFromRow(Row r) => Goal(
 
 /// A budget is a pair: the category and the limit. There is no id.
 Row budgetRow(String categoryId, double amount) => <String, dynamic>{
-  'category_id': categoryId,
+  'category_id': uuidOf(categoryId),
   'amount': amount,
 };
 

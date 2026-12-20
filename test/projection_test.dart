@@ -7,6 +7,7 @@
 /// upgraded from a document would show different numbers than one that pulled,
 /// which is the worst kind of bug to find in the field.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/ids.dart';
 import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/local_cache.dart';
 import 'package:moneyday/data/models.dart';
@@ -87,22 +88,24 @@ void main() {
     expect(after.entries.length, before.entries.length);
     expect(
       after.entries.map((Entry e) => e.id).toList(),
-      before.entries.map((Entry e) => e.id).toList(),
+      before.entries.map((Entry e) => uuidOf(e.id)).toList(),
     );
     expect(after.entries.first.amount, 400);
-    expect(after.entries.last.toAccountId, 'usd');
+    expect(after.entries.last.toAccountId, uuidOf('usd'));
     expect(after.accounts.map((Account a) => a.currency).toList(), <String>[
       'EGP',
       'USD',
     ]);
-    expect(after.budgets, <String, double>{'groceries': 3000});
+    expect(after.budgets, <String, double>{uuidOf('groceries'): 3000});
     expect(after.goals.single.target, 28000);
     // A bill's paid months are rows, and they come back as months.
-    final Bill internet = after.bills.firstWhere((Bill b) => b.id == 'b1');
+    final Bill internet = after.bills.firstWhere(
+      (Bill b) => b.id == uuidOf('b1'),
+    );
     expect(internet.paidMonths, <String>['2026-11', '2026-12']);
     expect(internet.amount, 450);
     expect(
-      after.bills.firstWhere((Bill b) => b.id == 'b2').paidMonths,
+      after.bills.firstWhere((Bill b) => b.id == uuidOf('b2')).paidMonths,
       isEmpty,
     );
   });
@@ -128,13 +131,13 @@ void main() {
     final MoneyData before = _doc();
     final Ledger ledger = Ledger();
     seedLedger(ledger, before);
-    ledger.rememberTombstone('entries', 'e1', 2);
+    ledger.rememberTombstone('entries', uuidOf('e1'), 2);
     final MoneyData after = projectLedger(
       ledger,
       settings: before.settings,
       month: before.month,
     );
-    expect(after.entries.any((Entry e) => e.id == 'e1'), isFalse);
+    expect(after.entries.any((Entry e) => e.id == uuidOf('e1')), isFalse);
   });
 
   test('the cache holds the ledger and reads it back', () async {
@@ -157,7 +160,10 @@ void main() {
     );
     expect(projected.entries.length, 3);
     expect(
-      projected.bills.firstWhere((Bill b) => b.id == 'b1').paidMonths.length,
+      projected.bills
+          .firstWhere((Bill b) => b.id == uuidOf('b1'))
+          .paidMonths
+          .length,
       2,
     );
   });

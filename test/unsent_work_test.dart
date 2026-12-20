@@ -74,7 +74,15 @@ void main() {
       isTrue,
       reason: 'the account row is still in the outbox',
     );
-    expect(store.syncNotice, contains('row-level security'));
+    // The sentence names the table that refused and keeps the database's own
+    // words. It is read from lastSyncError, which is what a screen asking about
+    // its save gets.
+    expect(store.lastSyncError, isNotEmpty, reason: 'the refusal is said');
+    expect(
+      store.lastSyncError,
+      anyOf(contains('accounts:'), contains('categories:')),
+      reason: 'and it names the table that refused',
+    );
     expect(
       ledger.outbox.where((SyncOp o) => o.table == 'accounts'),
       hasLength(1),

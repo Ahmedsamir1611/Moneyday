@@ -5,6 +5,7 @@
 /// after a relaunch while his name and picture (written straight to the row)
 /// survived. Every write now goes to the account in the same call.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/ids.dart';
 import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/remote.dart';
@@ -143,7 +144,7 @@ void main() {
 
     expect(ok, isTrue);
     expect(
-      server.written.where((Row r) => '${r['id']}' == 'e1'),
+      server.written.where((Row r) => '${r['id']}' == uuidOf('e1')),
       isNotEmpty,
       reason: 'the movement reached the server in the same call',
     );
@@ -177,7 +178,7 @@ void main() {
       );
       expect(
         again.data.entries.map((Entry e) => e.id),
-        contains('e1'),
+        contains(uuidOf('e1')),
         reason: 'the movement is back',
       );
     },
@@ -305,7 +306,9 @@ void main() {
         ),
       );
 
-      final Row sent = server.written.firstWhere((Row r) => r['id'] == 'e3');
+      final Row sent = server.written.firstWhere(
+        (Row r) => r['id'] == uuidOf('e3'),
+      );
       for (final String column in <String>[
         'occurred_on',
         'kind',
