@@ -11,6 +11,17 @@ import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/row_map.dart';
 
 void main() {
+  test('the mapping is fixed: these values may never change', () {
+    // uuid v5 over the app's namespace. Pinned here so a later edit cannot move
+    // the ids of rows that are already on the account, and so a build on the
+    // web gives the same uuids as a build on the phone.
+    expect(uuidOf('a1'), '223c2390-8063-5e0d-b04d-65f998353673');
+    expect(uuidOf('food'), '02d8f3eb-88bb-5723-a8ea-a09941569d3a');
+    expect(uuidOf('g1'), 'f9c64490-3913-547f-a081-b15848cde9c7');
+    expect(uuidOf('b1'), 'e3b58590-5e76-5d37-ae6e-b1e427ad753f');
+    expect(uuidOf('e1'), '83255f80-6138-56a8-a914-9fc7ecd93452');
+  });
+
   test('a legacy id becomes a uuid, and always the same one', () {
     for (final String legacy in <String>['a1', 'g1', 'b1', 'food', '12']) {
       final String id = uuidOf(legacy);

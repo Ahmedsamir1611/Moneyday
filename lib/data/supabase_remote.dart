@@ -143,6 +143,11 @@ class SupabaseRemote implements Remote {
         return RemoteRejected(code, full);
       case '23514':
         return RemoteRejected(code, full);
+      // A value the column cannot take - a legacy id in a uuid column, text in
+      // a number - is not bad signal. Retrying it five times and then parking
+      // the row told him the network was at fault when the row was the fault.
+      case '22P02':
+        return RemoteRejected(code, full);
       case '23502':
         return RemoteRejected(code, full);
       // A column or a table that is not there is schema drift, not bad signal.
