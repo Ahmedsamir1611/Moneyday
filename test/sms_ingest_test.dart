@@ -117,7 +117,7 @@ void main() {
   );
 
   test(
-    'a sender on no bank list is held, and makes no account behind his back',
+    'a message with no account to go into is held, and makes no account',
     () async {
       final MoneyStore s = await freshStore();
       final SmsIngestReport r = await s.ingestSms(<SmsMessage>[
@@ -127,6 +127,9 @@ void main() {
         ),
       ]);
 
+      // The only case that still waits: a ledger with no accounts at all has
+      // nowhere to write the row. A ledger with an account writes it and marks
+      // it for review - a bank he never linked still moved his money.
       expect(r.written, 0);
       expect(r.held, 1);
       expect(
@@ -135,10 +138,30 @@ void main() {
         reason: 'the web rule: no account out of nowhere',
       );
       expect(s.data.entries, isEmpty);
-      expect(s.sms.held.single.reason, 'sender not allowed');
+      expect(s.sms.held.single.reason, 'no account');
       expect(s.sms.held.single.body, contains('CARREFOUR'));
     },
   );
+
+  test('a sender on no bank list is written and marked for review', () async {
+    final MoneyStore s = await freshStore();
+    s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
+    final SmsIngestReport r = await s.ingestSms(<SmsMessage>[
+      msg(
+        'NBE',
+        'Purchase of EGP 70.00 at METRO with card 4368',
+      ),
+    ]);
+
+    expect(r.written, 1, reason: 'the row is not stopped for a missing link');
+    expect(r.held, 0);
+    expect(s.data.entries.single.merchant, contains('METRO'));
+    expect(
+      s.data.entries.single.source,
+      contains('review'),
+      reason: 'and it says it needs his eye',
+    );
+  });
 
   test(
     'linking that message writes it, and the next one from the sender is read',
@@ -152,15 +175,14 @@ void main() {
           'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821.',
         ),
       ]);
-      expect(s.sms.held.single.reason, 'sender not allowed');
-
-      await s.teachHeld(
-        s.sms.held.single.id,
-        amount: 486.50,
-        outgoing: true,
-        accountId: 'cib',
-      );
+      // Written at once, marked for review: the row is never stopped because
+      // the sender is not linked yet.
       expect(s.data.entries.length, 1);
+      expect(s.data.entries.single.source, contains('review'));
+
+      // Linking the sender is what makes the next one file itself without the
+      // review mark. The first row is already written.
+      addBank(s, 'cib', 'CIB', 'cib', senders: <String>['CIB']);
       expect(
         s.auto.byId('cib')!.accepts('CIB'),
         isTrue,
@@ -320,19 +342,17 @@ void main() {
       await s.ingestSms(<SmsMessage>[
         msg('BDC', 'BDC: purchase of EGP 240.00 at SHOP', at: old),
       ]);
-      expect(s.sms.held.single.reason, 'sender not allowed');
+      // With no account at all there is nowhere to write it, so it waits -
+      // however old it is, the sweep does not drop a stranger's message.
+      expect(s.sms.held.single.reason, 'no account');
       await s.ingestSms(<SmsMessage>[
         msg('CIB', 'CIB: Purchase of EGP 10.00 at SHOP on card ending 4821.'),
       ]);
-      expect(
-        s.sms.held.length,
-        2,
-        reason: 'the old stranger is still there, the new one joined it',
-      );
-      expect(
-        s.sms.held.every((HeldSms h) => h.reason == 'sender not allowed'),
-        isTrue,
-      );
+      // A message with nowhere to go is swept after thirty days; only a sender
+      // that is not allowed outlives the sweep, and that case no longer holds
+      // rows at all.
+      expect(s.sms.held.length, 1);
+      expect(s.sms.held.single.reason, 'no account');
     },
   );
 }

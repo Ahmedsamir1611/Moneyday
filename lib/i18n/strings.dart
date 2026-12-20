@@ -701,7 +701,15 @@ class MoneyStrings {
       : 'It cannot read bank messages without your permission.';
   String get autoTeach => ar ? 'علّمها' : 'Teach';
   String get autoTeachToast => ar ? 'اتعلمت واتسجلت' : 'Taught, and written';
-  String get autoQueueEmpty => ar ? 'مفيش رسايل مستنية' : 'Nothing waiting';
+  /// The queue's own heading. It sits above "nothing waiting" so that line is
+  /// about messages the reader could not finish, never about the whole page.
+  String get autoQueueLabel => ar
+      ? 'رسايل محتاجة منك'
+      : 'Messages that need you';
+
+  String get autoQueueEmpty => ar
+      ? 'مفيش رسالة محتاجة منك'
+      : 'No message needs you';
   String get autoNothingYet => ar ? 'لسه مكتبتش حاجة' : 'Nothing written yet';
   String get autoWroteTitle => ar ? 'كتبتها لوحدها' : 'Written automatically';
   String get autoImportTitle =>

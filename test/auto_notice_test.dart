@@ -150,8 +150,11 @@ void main() {
     expect(said, isEmpty, reason: 'an import of old messages is not news');
   });
 
-  test('a message that is held rather than written says nothing', () async {
+  test('a message with nowhere to go says nothing', () async {
+    // No accounts at all: the only case that still holds a message rather than
+    // recording it. A sender that is merely unknown is written and marked.
     final MoneyStore store = await _storeWithCib();
+    store.data.accounts.clear();
 
     final SmsIngestReport report = await store.ingestSms(<SmsMessage>[
       SmsMessage(

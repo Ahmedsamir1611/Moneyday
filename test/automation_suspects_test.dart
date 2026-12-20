@@ -58,7 +58,7 @@ void main() {
     expect(s.data.entries.length, 1, reason: 'one message is one row');
   });
 
-  test('a message for a bank with no account linked writes nothing', () async {
+  test('a message for a bank with no account linked is written for review', () async {
     final MoneyStore s = await _store();
     // The sender is known but has no account.
     s.sms.sources.add(
@@ -68,9 +68,11 @@ void main() {
     final SmsIngestReport r = await s.ingestSms(<SmsMessage>[
       _msg('Purchase of EGP 90.00 at CAFE with card 4368'),
     ]);
-    expect(r.written, 0, reason: 'nowhere to put it');
-    expect(s.data.entries, isEmpty);
-    expect(r.held, greaterThanOrEqualTo(0));
+    // Money that moved is recorded: the row goes into the account he has and
+    // carries the review mark, instead of waiting for a link he may never make.
+    expect(r.written, 1);
+    expect(s.data.entries.single.merchant, contains('CAFE'));
+    expect(s.data.entries.single.source, contains('review'));
   });
 
   test('Arabic-Indic digits and a decimal amount are read as a number', () {

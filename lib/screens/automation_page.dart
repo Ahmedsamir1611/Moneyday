@@ -361,6 +361,11 @@ class _AutomationPageState extends State<_AutomationPage> {
         const SizedBox(height: 14),
         _addBank(p, t),
         const SizedBox(height: 20),
+        // The queue has its own heading: without it, "Nothing waiting" sat
+        // directly above a list of five ready messages and read as the app
+        // saying nothing at all had been read.
+        Text(t.autoQueueLabel.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 10),
         if (held.isNotEmpty) ...<Widget>[
           _queue(p, t, held, context),
           const SizedBox(height: 20),

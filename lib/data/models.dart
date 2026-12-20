@@ -360,12 +360,16 @@ class CardCharge {
 
 /// Which account a message names, and whether it names two equally.
 class AccountMatch {
-  const AccountMatch(this.account, {this.ambiguous = false});
+  const AccountMatch(this.account, {this.ambiguous = false, this.weak = false});
   final Account? account;
 
   /// True when two accounts matched just as well. The message is held rather
   /// than guessed onto one of them.
   final bool ambiguous;
+
+  /// The only thing that named the account is a word two banks share, so the
+  /// row is written and marked for review rather than filed as certain.
+  final bool weak;
 }
 
 /// Whether this main category heads the income tree.
@@ -1313,8 +1317,26 @@ class MoneyData {
       }
     }
     if (tie) return const AccountMatch(null, ambiguous: true);
-    return AccountMatch(winner);
+    // A match on a word two banks share is not a match. "الأهلي" alone is in
+    // QNB Alahli and in the National Bank of Egypt, so the row goes in marked
+    // for review instead of landing on whichever account scored higher.
+    return AccountMatch(winner, weak: best <= _kWeakScore);
   }
+
+  /// Words that name more than one bank in Egypt. "الأهلي" is in QNB Alahli
+  /// and in the National Bank of Egypt; a message carrying it alone must not
+  /// pick one of them.
+  static const Set<String> _kWeakKeys = <String>{
+    'alahli',
+    'al ahli',
+    'الأهلي',
+    'الاهلي',
+    'ahli',
+  };
+
+  /// The score a weak word gets: enough to name a candidate, never enough to
+  /// beat a specific key.
+  static const int _kWeakScore = 1;
 
   /// How strongly one key names an account in [hay], or 0 when it does not
   /// appear as a whole word or a whole digit run.
@@ -1331,6 +1353,7 @@ class MoneyData {
     // A word character on either side means the key sits inside a longer word.
     final String wordish = r'[\w\u0600-\u06FF]';
     if (!RegExp('(?<!$wordish)$escaped(?!$wordish)').hasMatch(hay)) return 0;
+    if (_kWeakKeys.contains(k)) return _kWeakScore;
     return k.length;
   }
 

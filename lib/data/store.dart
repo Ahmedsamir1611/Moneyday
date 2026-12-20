@@ -3495,7 +3495,13 @@ class MoneyStore extends ChangeNotifier {
           date: date,
           accountId: accountId,
           merchant: r.merchant.isNotEmpty ? r.merchant : r.bankName,
-          bankName: bank?.name(false) ?? r.bankName,
+          // The bank shown is the one on HIS account, or the sender as it
+          // arrived. A name from the registry is not a bank he has, and a row
+          // labelled with one he never added read as a bank invented out of
+          // nowhere.
+          bankName: accountId.isEmpty
+              ? m.address
+              : (data.accountOf(accountId)?.name ?? m.address),
           dedupeKey: dk,
           dup: dup,
           noAccount: accountId.isEmpty,
@@ -3529,7 +3535,7 @@ class MoneyStore extends ChangeNotifier {
         type: c.outgoing ? 'out' : 'in',
         accountId: c.accountId,
         merchant: c.merchant,
-        description: '',
+        description: c.message.body.trim(),
         month: c.date.substring(0, 7),
         time:
             '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
@@ -3701,13 +3707,19 @@ class MoneyStore extends ChangeNotifier {
 
   Future<int> readSmsNow() async {
     if (!SmsInbox.granted) return 0;
-    final List<String> senders = <String>[
+    // Every sender the app has read before, and every sender on a bank he
+    // switched on - not only the banks he added. A bank he never added still
+    // moved his money, and the reader skipping it was why six messages he could
+    // see in the import list were never recorded on their own.
+    final Set<String> senders = <String>{
       for (final AutoBank b in auto.banks)
-        if (b.sms && b.accountId.isNotEmpty) ...b.senders,
-    ];
+        if (b.sms) ...b.senders,
+      for (final SmsSource s in sms.sources)
+        if (!s.ignored) s.sender,
+    };
     if (senders.isEmpty) return 0;
     final List<SmsMessage> got = await SmsInbox.readNow(
-      senders: senders,
+      senders: senders.toList(),
       since: sms.armedAt,
     );
     lastAutoRead = DateTime.now();
@@ -3854,27 +3866,11 @@ class MoneyStore extends ChangeNotifier {
           src != null ||
           match.account != null ||
           (bank != null && bank.accepts(m.address));
-      if (!allowed) {
-        final bool already = sms.held.any(
-          (HeldSms h) => h.sender == m.address && h.body == m.body,
-        );
-        if (!already) {
-          sms.held.add(
-            HeldSms(
-              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-              sender: m.address,
-              body: m.body,
-              at: m.date,
-              reason: 'sender not allowed',
-              amount: r.amount,
-              currency: r.currency,
-              merchant: r.merchant,
-            ),
-          );
-          held++;
-        }
-        continue;
-      }
+      // A sender he never linked is not a reason to drop money that moved: the
+      // row is written and marked for review, and the page offers to link the
+      // sender so the next one files itself. Only a ledger with no accounts at
+      // all has nowhere to put it.
+      final bool unlinked = !allowed;
       // An account that did not have this key yet learns it from the message
       // that named it, so the next one matches by itself.
       if (match.account == null && r.last4.isNotEmpty) {
@@ -3885,31 +3881,58 @@ class MoneyStore extends ChangeNotifier {
           data.accounts[known] = data.accounts[known].withKey(r.last4);
         }
       }
-      final int at = data.accounts.indexWhere((Account a) => a.id == accountId);
+      int at = data.accounts.indexWhere((Account a) => a.id == accountId);
+      // Written, not queued, when the message is money that moved but names no
+      // account this ledger knows. He asked for the row, not for a queue: it
+      // goes into the account the message names, or the sender's, or the first
+      // one he has, and it carries a review mark so it is never silently filed.
+      // The page still offers Link and add to give it the right account.
+      // A match on a shared word - "الأهلي" - is a candidate, not an answer:
+      // the row is written and marked, never filed as certain.
+      bool forReview = match.weak;
       if (at < 0) {
-        // The web's rule, and his: a sender that is on no bank's list does not
-        // make an account behind his back. The message waits, with its reason,
-        // and the page offers Link and add or Teach this message.
-        final bool already = sms.held.any(
-          (HeldSms h) => h.sender == m.address && h.body == m.body,
+        final int fallback = data.accounts.indexWhere(
+          (Account a) => a.kind != 'card',
         );
-        if (!already) {
-          sms.held.add(
-            HeldSms(
-              id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
-              sender: m.address,
-              body: m.body,
-              at: m.date,
-              reason: bank == null ? 'sender not allowed' : 'no account',
-              amount: r.amount,
-              currency: r.currency,
-              merchant: r.merchant,
-            ),
+        if (fallback >= 0) {
+          at = fallback;
+          accountId = data.accounts[at].id;
+          forReview = true;
+        } else {
+          // Nothing to write it into: an account has to exist first.
+          final bool already = sms.held.any(
+            (HeldSms h) => h.sender == m.address && h.body == m.body,
           );
-          held++;
+          if (!already) {
+            sms.held.add(
+              HeldSms(
+                id: 'h${m.date.millisecondsSinceEpoch}-${sms.held.length}',
+                sender: m.address,
+                body: m.body,
+                at: m.date,
+                reason: 'no account',
+                amount: r.amount,
+                currency: r.currency,
+                merchant: r.merchant,
+              ),
+            );
+            held++;
+          }
+          continue;
         }
-        continue;
-      } else if (src != null &&
+      }
+      // The bank the message names has to be the bank the account belongs to.
+      // A sender linked to the wrong account - QNB Egypt filed under a bank he
+      // does not even have - is how a row lands on the wrong balance. Such a
+      // row is written and marked, never filed as certain.
+      final String namedBank = bank?.id ?? '';
+      final String accountBank = _bankIdOfAccount(accountId);
+      if (namedBank.isNotEmpty &&
+          accountBank.isNotEmpty &&
+          namedBank != accountBank) {
+        forReview = true;
+      }
+      if (src != null &&
           !src.named &&
           r.bankName.isNotEmpty &&
           data.accounts[at].name != r.bankName) {
@@ -4038,13 +4061,17 @@ class MoneyStore extends ChangeNotifier {
         type: outgoing ? 'out' : 'in',
         accountId: accountId,
         merchant: merchant,
-        description: '',
+        // The message itself, so he can open the row and see where it came
+        // from: the merchant is the parsed name, the description is the bank's
+        // own words.
+        description: m.body.trim(),
         month:
             '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}',
         time:
             '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
         categoryId: smsCategory(merchant),
-        source: 'sms|${m.address}|${m.date.toIso8601String()}',
+        source:
+            'sms|${forReview || unlinked ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
       );
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
