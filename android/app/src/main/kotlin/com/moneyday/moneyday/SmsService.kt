@@ -34,9 +34,36 @@ class SmsService : Service() {
         private const val NOTIFICATION_ID = 4711
         const val ENTRYPOINT = "smsBackgroundMain"
 
+        /** The notification's own stop button. */
+        const val ACTION_STOP = "com.moneyday.moneyday.STOP_READER"
+
+        /**
+         * Whether the reader is supposed to be running. Written by the app when
+         * he turns automation on or off, and read by the boot receiver: without
+         * it a phone that restarted would either stay silent or wake a service
+         * he had turned off.
+         */
+        private const val ARMED_KEY = "moneyday.sms.armed"
+
+        fun isArmed(context: Context): Boolean =
+            prefs(context).getBoolean(ARMED_KEY, false)
+
+        fun setArmed(context: Context, armed: Boolean) {
+            prefs(context).edit().putBoolean(ARMED_KEY, armed).apply()
+        }
+
+        /** Whether the service is up right now, for the page to print. */
+        @Volatile
+        var running: Boolean = false
+            private set
+
+        private fun prefs(context: Context) =
+            context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+
         private const val ERROR_KEY = "moneyday.sms.serviceError"
 
         fun start(context: Context) {
+            setArmed(context, true)
             val intent = Intent(context, SmsService::class.java)
             try {
                 ContextCompat.startForegroundService(context, intent)
@@ -62,6 +89,7 @@ class SmsService : Service() {
         }
 
         fun stop(context: Context) {
+            setArmed(context, false)
             context.stopService(Intent(context, SmsService::class.java))
         }
     }
@@ -71,12 +99,22 @@ class SmsService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATION_ID, notification())
-        if (engine != null) return START_NOT_STICKY
-        val pending = SmsQueue.size(this)
-        if (pending == 0) {
+        // The notification's stop button: he turned automation off, so the
+        // reader stops and does not come back on its own.
+        if (intent?.action == ACTION_STOP) {
+            setArmed(this, false)
             stopSelf()
             return START_NOT_STICKY
+        }
+        startForeground(NOTIFICATION_ID, notification())
+        running = true
+        // The service now stays up for as long as automation is on: it is what
+        // keeps the process alive between messages, so a message is written the
+        // moment it arrives instead of waiting for a cold start.
+        val pending = SmsQueue.size(this)
+        if (engine != null || pending == 0) {
+            if (pending == 0) note(this, "")
+            return START_STICKY
         }
         try {
             val loader = FlutterInjector.instance().flutterLoader()
@@ -91,17 +129,23 @@ class SmsService : Service() {
             // Without the engine the queue still waits, and the app drains it on
             // the next open. The reason is recorded so the page can show it.
             note(this, e.javaClass.simpleName + ": " + (e.message ?: ""))
-            stopSelf()
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
-    /** Called by the Dart side when the queue has been written. */
+    /**
+     * Called by the Dart side when the queue has been written. The engine is
+     * torn down (a second Flutter engine has no business living for nothing)
+     * but the service stays: the next message starts a fresh one, and the
+     * process it lives in is already warm.
+     */
     fun finished() {
-        stopSelf()
+        engine?.destroy()
+        engine = null
     }
 
     override fun onDestroy() {
+        running = false
         engine?.destroy()
         engine = null
         super.onDestroy()
@@ -122,10 +166,27 @@ class SmsService : Service() {
         }
         return NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Moneyday")
-            .setContentText("Recording a bank message")
+            .setContentText(
+                if (java.util.Locale.getDefault().language == "ar")
+                    "بيراقب رسايل البنك"
+                else "Watching your bank messages"
+            )
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true)
+            .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .addAction(
+                0,
+                if (java.util.Locale.getDefault().language == "ar")
+                    "وقّف الأتمتة"
+                else "Stop automation",
+                android.app.PendingIntent.getService(
+                    this,
+                    1,
+                    Intent(this, SmsService::class.java).setAction(ACTION_STOP),
+                    android.app.PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .build()
     }
 }

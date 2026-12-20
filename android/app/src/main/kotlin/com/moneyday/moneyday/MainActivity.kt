@@ -83,9 +83,16 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(true)
                 }
                 "serviceFinished" -> {
+                    // The queue is written. The engine goes, the service stays:
+                    // it is what keeps the process warm for the next message.
                     result.success(true)
-                    SmsService.stop(this)
                 }
+                "setArmed" -> {
+                    val armed = call.argument<Boolean>("armed") ?: false
+                    if (armed) SmsService.setArmed(this, true) else SmsService.stop(this)
+                    result.success(true)
+                }
+                "serviceRunning" -> result.success(SmsService.running)
                 "batteryState" -> result.success(batteryState())
                 "requestBatteryExemption" -> {
                     // Which screen opened, so the page can say where it took
@@ -405,6 +412,8 @@ class MainActivity : FlutterFragmentActivity() {
             "model" to Build.MODEL,
             "notifications" to notif,
             "serviceError" to SmsService.lastError(this),
+            "serviceRunning" to SmsService.running,
+            "armed" to SmsService.isArmed(this),
             "vendor" to (vendorIntent() != null),
         )
     }

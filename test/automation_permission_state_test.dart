@@ -87,6 +87,8 @@ void main() {
       'notifications': true,
       'vendor': true,
       'serviceError': '',
+      'serviceRunning': true,
+      'armed': true,
     };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('moneyday/sms'), (
@@ -152,6 +154,8 @@ void main() {
     expect(find.text(t.smsGrantedNotExempt), findsOneWidget);
     expect(find.text(t.smsGranted), findsNothing);
     expect(find.text(t.smsBatteryAllow), findsOneWidget);
+    // The reader itself is up, and the page says so from the phone's answer.
+    expect(find.text(t.smsServiceState(true)), findsOneWidget);
     // The maker's own screen is offered: the system list does not hold the app
     // on this phone, which is why the warning kept coming back.
     expect(find.text(t.smsVendorSettings), findsOneWidget);

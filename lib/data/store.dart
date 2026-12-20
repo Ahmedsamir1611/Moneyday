@@ -3722,10 +3722,15 @@ class MoneyStore extends ChangeNotifier {
     // permission that was granted, until something happened to ask again.
     unawaited(SmsInbox.refreshPermission());
     if (!readerWanted) {
+      // Automation is off, so the reader goes with it: no notification, no
+      // service, nothing left running that he did not ask for.
+      if (readerArmed) await SmsInbox.stopService();
       readerArmed = false;
+      notifyListeners();
       return 0;
     }
     final int written = await drainSmsQueue();
+    await SmsInbox.setArmed(true);
     await SmsInbox.startService();
     await SmsInbox.refreshBatteryState();
     readerArmed = true;

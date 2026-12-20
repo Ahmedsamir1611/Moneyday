@@ -42,6 +42,21 @@
             android:name=".SmsService"
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
+        <!-- The reader comes back after a restart, but only if automation was
+             on: the receiver asks the flag the app wrote before the phone went
+             down. This is also the one path Android 14 allows a dataSync
+             service to start from the background. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <activity
             android:name=".MainActivity"
             android:exported="true"

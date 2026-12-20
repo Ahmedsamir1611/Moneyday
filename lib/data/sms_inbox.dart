@@ -276,6 +276,7 @@ class SmsInbox {
         vendorSettingsAvailable = raw['vendor'] == true;
         notificationsAllowed = raw['notifications'] != false;
         serviceError = '${raw['serviceError'] ?? ''}';
+        serviceRunning = raw['serviceRunning'] == true;
         // The same answer the phone gives for READ_SMS, so the page's idea of
         // the permission is never older than the moment it drew itself.
         if (raw['permission'] is bool) granted = raw['permission'] as bool;
@@ -313,6 +314,20 @@ class SmsInbox {
     if (kIsWeb) return;
     try {
       await _channel.invokeMethod<bool>('startService');
+    } catch (_) {}
+  }
+
+  /// Whether the phone's reader is up right now.
+  static bool serviceRunning = false;
+
+  /// Tell the phone whether automation is on. The boot receiver reads it, so a
+  /// restart brings the reader back only when he had it on.
+  static Future<void> setArmed(bool armed) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('setArmed', <String, dynamic>{
+        'armed': armed,
+      });
     } catch (_) {}
   }
 

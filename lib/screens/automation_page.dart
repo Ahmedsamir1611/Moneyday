@@ -1584,6 +1584,24 @@ class _AutomationPageState extends State<_AutomationPage>
                   ),
                 ),
                 const SizedBox(height: 3),
+                // The service itself, as the phone reports it: a reader that
+                // was asked for and is not running is the difference between
+                // "quiet" and "dead".
+                if (widget.store.readerWanted)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      t.smsServiceState(SmsInbox.serviceRunning),
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        w: FontWeight.w600,
+                        color: SmsInbox.serviceRunning ? p.pos : p.neg,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
                 Text(
                   '${t.smsLastCheck(when)} · ${t.smsCount(SmsInbox.readCount)}',
                   style: MoneyText.base(
