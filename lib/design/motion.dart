@@ -14,6 +14,10 @@ const Duration kDialogOut = Duration(milliseconds: 130);
 const Duration kCount = Duration(milliseconds: 520);
 const Duration kGrow = Duration(milliseconds: 460);
 
+/// A figure arriving, and a figure changing: short, and never a count.
+const Duration kValueIn = Duration(milliseconds: 190);
+const Duration kValueOut = Duration(milliseconds: 130);
+
 /// The bottom sheet timing, handed to showModalBottomSheet so every sheet in
 /// the app rises with the same weight and leaves faster than it arrived.
 const AnimationStyle kSheetStyle = AnimationStyle(
@@ -67,10 +71,14 @@ Route<T> appPageRoute<T>(Widget child) {
   );
 }
 
-/// Counts a money figure from its previous value to the new one. It draws the
-/// number it is given on the first build, so a screen that has just opened does
-/// not count up from zero for no reason; only a change animates.
-class AnimatedAmount extends StatefulWidget {
+/// A money figure that arrives rather than counts.
+///
+/// It used to tick from its old value to the new one, and the tester read the
+/// ticking as a wrong number before the right one appeared ("108.74" on the way
+/// to 130). A figure now fades and rises into place, and a change crosses over
+/// from the old value to the new: no intermediate number is ever drawn, so the
+/// screen never shows a figure that is not true.
+class AnimatedAmount extends StatelessWidget {
   const AnimatedAmount({
     super.key,
     required this.value,
@@ -83,37 +91,38 @@ class AnimatedAmount extends StatefulWidget {
   final Widget Function(BuildContext context, double value) builder;
   final TextStyle? style;
 
-  /// Count up from zero the first time the figure is drawn. On for the money
-  /// cards, so a page opens with its numbers arriving rather than already
-  /// sitting there; off anywhere a number should simply be true at once.
+  /// Kept so existing call sites keep compiling. It is ignored: a figure is
+  /// true the moment it is drawn, which is the point of the change.
   final bool fromZeroOnFirst;
 
   @override
-  State<AnimatedAmount> createState() => _AnimatedAmountState();
-}
-
-class _AnimatedAmountState extends State<AnimatedAmount> {
-  late double _from = widget.fromZeroOnFirst ? 0 : widget.value;
-  late double _to = widget.value;
-
-  @override
-  void didUpdateWidget(AnimatedAmount old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) {
-      _from = _to;
-      _to = widget.value;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (_from == _to) return widget.builder(context, _to);
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: _from, end: _to),
-      duration: kCount,
-      curve: Curves.easeOutCubic,
-      builder: (BuildContext context, double v, Widget? _) =>
-          widget.builder(context, v),
+    return AnimatedSwitcher(
+      duration: kValueIn,
+      reverseDuration: kValueOut,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (Widget child, Animation<double> a) {
+        final Animation<double> eased = CurvedAnimation(
+          parent: a,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: eased,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.08),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey<String>(value.toStringAsFixed(2)),
+        child: builder(context, value),
+      ),
     );
   }
 }

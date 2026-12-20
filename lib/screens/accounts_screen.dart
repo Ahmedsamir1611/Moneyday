@@ -11,6 +11,7 @@ import '../data/sms_inbox.dart';
 import '../data/store.dart';
 import 'account_detail_page.dart';
 import 'custom_bank_sheet.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/refusal.dart';
 import '../design/theme.dart';
@@ -351,7 +352,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        if (_d.goals.isEmpty)
+        if (accountPending(widget.store) && _d.goals.isEmpty)
+          AccountPending(store: widget.store, p: p, t: t)
+        else if (_d.goals.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),
             child: Text(

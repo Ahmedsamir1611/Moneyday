@@ -4,6 +4,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -512,7 +513,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           label: _incomeMode
               ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${formatCount(months.length)} ${t.anMonthsShort}'}'
               : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${formatCount(months.length)} ${t.anMonthsShort}'}',
-          child: catRows.isEmpty
+          child: accountPending(widget.store) && catRows.isEmpty
+              ? AccountPending(store: widget.store, p: p, t: t)
+              : catRows.isEmpty
               ? Text(
                   t.anEmpty,
                   style: MoneyText.base(

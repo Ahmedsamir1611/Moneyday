@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
@@ -254,6 +255,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
           actions: <Widget>[const ProfileButton()],
         ),
         const SizedBox(height: 4),
+        // Before the account answers, a shape instead of "nothing budgeted":
+        // the empty page would be a statement about his data, and the read has
+        // not come back yet.
+        if (accountPending(widget.store) && total == 0)
+          AccountPending(store: widget.store, p: p, t: t),
         if (total > 0)
           _BudgetHero(
             label: left < 0 ? t.overBy : t.leftToSpend,

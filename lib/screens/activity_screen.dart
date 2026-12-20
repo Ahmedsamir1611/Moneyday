@@ -4,6 +4,7 @@ import '../data/format.dart';
 import '../data/entry_search.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
@@ -250,7 +251,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            if (rows.isEmpty)
+            if (accountPending(widget.store) && rows.isEmpty)
+              AccountPending(store: widget.store, p: p, t: t)
+            else if (rows.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   Space.page,

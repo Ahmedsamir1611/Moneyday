@@ -1708,6 +1708,17 @@ class MoneyStore extends ChangeNotifier {
   /// failure, which sent the search after the wrong table.
   String profileError = '';
 
+  /// True from the moment an account launch starts until the first answer from
+  /// the server arrives. No screen draws an empty state while it is true: a
+  /// list that is empty because it has not been read yet says "you have
+  /// nothing", which is a lie about his data.
+  bool accountLoading = false;
+
+  /// Why the last account read did not finish. Empty when it did, or when
+  /// nothing has been read yet. A screen shows this with a retry, never as an
+  /// empty state.
+  String accountLoadError = '';
+
   /// Why the store refused the last row it was handed, in words a screen can
   /// print.
   ///
@@ -2390,6 +2401,23 @@ class MoneyStore extends ChangeNotifier {
   /// the device. Returns false when there is no session, which is the guest
   /// path rather than an error.
   Future<bool> connectAccount() async {
+    if (databaseMode && !usingDemoData) {
+      accountLoading = true;
+      accountLoadError = '';
+      notifyListeners();
+    }
+    try {
+      return await _connectAccount();
+    } finally {
+      accountLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Ask the account again after a read that did not finish.
+  Future<bool> reloadAccount() => connectAccount();
+
+  Future<bool> _connectAccount() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     // Before anything is read: a phone that holds another account's rows sets
     // them aside. The sync merges into this ledger, so a leftover row would be
@@ -2431,7 +2459,10 @@ class MoneyStore extends ChangeNotifier {
     // row is one of them.
     await pullProfile();
     notifyListeners();
-    if (report.error.isNotEmpty) lastSyncError = report.error;
+    if (report.error.isNotEmpty) {
+      lastSyncError = report.error;
+      accountLoadError = report.error;
+    }
     return true;
   }
 

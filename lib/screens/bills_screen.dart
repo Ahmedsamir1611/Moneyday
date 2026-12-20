@@ -8,6 +8,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -258,7 +259,9 @@ class _BillsScreenState extends State<BillsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (sorted.isEmpty)
+              if (accountPending(widget.store) && sorted.isEmpty)
+                AccountPending(store: widget.store, p: p, t: t)
+              else if (sorted.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: FadeIn(

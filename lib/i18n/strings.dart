@@ -1237,6 +1237,15 @@ class MoneyStrings {
   /// between in the words of whoever refused it.
   String get refusalTitle => ar ? 'مش اتحفظ' : 'Not saved';
 
+  /// The account has not answered yet: a shape, never an empty state.
+  String get loading => ar ? 'بنجيب بياناتك' : 'Loading your account';
+
+  /// The read did not finish. Said plainly, with a retry beside it.
+  String get loadFailedTitle =>
+      ar ? 'مقدرناش نجيب بياناتك' : 'Could not load your account';
+
+  String get retry => ar ? 'حاول تاني' : 'Try again';
+
   String get refusalOk => ar ? 'حسناً' : 'OK';
   String get orphanPayment => ar
       ? 'فيه دفعة الشهر ده مش مربوطة بفاتورة.'

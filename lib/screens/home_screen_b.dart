@@ -7,6 +7,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/theme.dart';
 import '../data/bank_tints.dart';
@@ -267,10 +268,15 @@ class HomeScreenB extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
+        // Before the account has answered, a shape where the numbers will be:
+        // "No accounts yet" while the read is still in the air is the app
+        // telling him he has nothing, which is not something it knows yet.
+        if (accountPending(store))
+          AccountPending(store: store, p: p, t: t)
         // A brand-new account has no accounts, so every number below is a zero
         // and there is nothing on this screen to do. This is the door: it makes
         // the first account here, and it is gone the moment one exists.
-        if (d.accounts.isEmpty)
+        else if (d.accounts.isEmpty)
           Semantics(
             // Its own node, with its own children: without the container the
             // whole card was merged into the page node and a screen reader read

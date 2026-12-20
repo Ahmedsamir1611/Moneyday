@@ -255,6 +255,11 @@ class _MoneydayAppState extends State<MoneydayApp>
       if (!mounted) return;
       setState(() => _onboarded = reviewNoTour || (seen && !reviewOnboard));
     });
+    // A session means the account is the source of truth, and the first frame
+    // is drawn before it has been read. The flag is set here, before that
+    // frame, so no screen can say "you have nothing" while the answer is still
+    // on its way.
+    if (hasSupabaseSession) _store.accountLoading = true;
     _store.load().then((_) async {
       // The account's database, when there is a session. The cache is already
       // what the screens are reading by now, so this is a background refresh
