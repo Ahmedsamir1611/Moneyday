@@ -264,6 +264,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           _BudgetHero(
             label: left < 0 ? t.overBy : t.leftToSpend,
             value: formatMoney(left.abs()),
+            valueNumber: left.abs(),
             // The currency the figures are actually in, not a fixed EGP: a
             // display setting of USD used to leave every one of these labelled
             // in pounds.
@@ -497,6 +498,7 @@ class _BudgetHero extends StatelessWidget {
   const _BudgetHero({
     required this.label,
     required this.value,
+    required this.valueNumber,
     required this.currency,
     required this.ratio,
     required this.budgetedLabel,
@@ -509,6 +511,7 @@ class _BudgetHero extends StatelessWidget {
 
   final String label;
   final String value;
+  final double valueNumber;
   final String currency;
   final double ratio;
   final String budgetedLabel;
@@ -562,15 +565,18 @@ class _BudgetHero extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Directionality(
                     textDirection: TextDirection.ltr,
-                    child: Text(
-                      value,
-                      style: MoneyText.base(
-                        p,
-                        size: 34,
-                        w: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.05,
-                        tracking: -0.02,
+                    child: AnimatedAmount(
+                      value: valueNumber,
+                      builder: (BuildContext c, double v) => Text(
+                        formatMoney(v),
+                        style: MoneyText.base(
+                          p,
+                          size: 34,
+                          w: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.05,
+                          tracking: -0.02,
+                        ),
                       ),
                     ),
                   ),

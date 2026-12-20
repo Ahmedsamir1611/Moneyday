@@ -127,6 +127,44 @@ class AnimatedAmount extends StatelessWidget {
   }
 }
 
+/// A figure written as text - a formatted amount with its currency - that
+/// arrives and changes with the same motion as [AnimatedAmount]. For the places
+/// that hold a string rather than a number.
+class FadeValue extends StatelessWidget {
+  const FadeValue({super.key, required this.value, required this.style});
+
+  final String value;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: kValueIn,
+      reverseDuration: kValueOut,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (Widget child, Animation<double> a) {
+        final Animation<double> eased = CurvedAnimation(
+          parent: a,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: eased,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.08),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          ),
+        );
+      },
+      child: Text(value, key: ValueKey<String>(value), style: style),
+    );
+  }
+}
+
 /// Grows a widget from nothing to full size once, when it first appears. Used
 /// for bars and charts so a screen fills in rather than snapping to its final
 /// state. [delay] staggers rows without changing how long any one takes.

@@ -6,6 +6,7 @@ import '../data/period.dart';
 import '../data/store.dart';
 import '../design/account_state.dart';
 import '../design/components.dart';
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 
@@ -681,8 +682,8 @@ class _Stat extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: Text(
-                value,
+              child: FadeValue(
+                value: value,
                 style: MoneyText.base(
                   p,
                   size: 19,

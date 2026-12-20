@@ -257,7 +257,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        if (accounts.isEmpty)
+        if (accountPending(widget.store) && accounts.isEmpty)
+          AccountPending(store: widget.store, p: p, t: t)
+        else if (accounts.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),
             child: FadeIn(
