@@ -94,6 +94,20 @@ class _EntryPageState extends State<EntryPage> {
   /// Listening for a spoken entry, and the sentence as it is being recognised.
   bool _listening = false;
   bool _sending = false;
+
+  /// True from the tap on the tick until the answer is on the screen. A second
+  /// tap while the first one is still going is the same save, not a second row:
+  /// two taps made two Uber rows for 30 in the same minute.
+  bool _saving = false;
+
+  /// The id this form will be written under, made once.
+  ///
+  /// It used to be made inside the save, so a retry after a refusal wrote a
+  /// second row beside the first: the same movement, twice. A draft keeps its
+  /// id from the moment the form opens, so every attempt - and every retry -
+  /// names the same row and the account can only hold one of it.
+  String? _draftId;
+  String get _id => widget.entry?.id ?? (_draftId ??= widget.store.nextEntryId());
   String _heard = '';
 
   /// Set once he picks a category himself, which ends the suggestion here.
@@ -330,10 +344,23 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   String _firstCategory(String type) {
-    for (final Category c in widget.store.data.categories) {
-      if (type == 'in' ? c.group == 'income' : c.group != 'income') return c.id;
+    final List<Category> leaves = _leavesOf(type == 'in');
+    return leaves.isEmpty ? '' : leaves.first.id;
+  }
+
+  /// The leaves of one side of the tree: what an entry can actually point at.
+  ///
+  /// The side is read from the main category's own identity rather than from
+  /// the id 'income' alone: on the account every id is a uuid, so the name
+  /// matched nothing and the income side listed no categories at all.
+  List<Category> _leavesOf(bool income) {
+    final List<Category> out = <Category>[];
+    for (final Category m in widget.store.data.categories) {
+      if (!m.isMain) continue;
+      if (isIncomeTree(m) != income) continue;
+      out.addAll(widget.store.data.childrenOf(m.id));
     }
-    return '';
+    return out;
   }
 
   String _firstAccount() => widget.store.data.accounts.isEmpty
@@ -354,18 +381,7 @@ class _EntryPageState extends State<EntryPage> {
   /// and the row itself picks the parent.
   final Set<String> _openCats = <String>{};
 
-  List<Category> get _cats {
-    final bool income = _type == 'in';
-    // Only sub-categories can be picked. A main category is a heading in the
-    // tree, not something an entry points at.
-    final List<Category> out = <Category>[];
-    for (final Category m in widget.store.data.categories) {
-      if (!m.isMain) continue;
-      if ((m.id == 'income') != income) continue;
-      out.addAll(widget.store.data.childrenOf(m.id));
-    }
-    return out;
-  }
+  List<Category> get _cats => _leavesOf(_type == 'in');
 
   @override
   void dispose() {
@@ -515,34 +531,54 @@ class _EntryPageState extends State<EntryPage> {
   /// Says why a save did not happen, in the middle of the screen, and leaves
   /// the page exactly as it was. The last refusal stays on the state so the
   /// field it belongs to keeps its mark, and no line is drawn under the form.
-  Future<void> _refuse(String reason) async {
-    if (!mounted) return;
+  Future<bool> _refuse(String reason, {bool offerRetry = false}) async {
+    if (!mounted) return false;
     setState(() => _error = reason);
-    await showRefusal(context, p: widget.p, t: widget.t, reason: reason);
+    return showRefusal(
+      context,
+      p: widget.p,
+      t: widget.t,
+      reason: reason,
+      offerRetry: offerRetry,
+    );
   }
 
+  /// Saves once, and again if he asked to try again. The guard is the promise
+  /// that the tick is one save: a second tap while the first is still in the
+  /// air does nothing, and a retry is the same row with the same id.
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      while (await _attemptSave()) {}
+    } finally {
+      _saving = false;
+    }
+  }
+
+  /// One save. True when the refusal offered a retry and he took it.
+  Future<bool> _attemptSave() async {
     final double amount = _amountValue;
     if (amount <= 0) {
       await _refuse(widget.t.errAmount);
-      return;
+      return false;
     }
     final String date = _dateStr();
     if (widget.store.data.accounts.isEmpty || _accountId.isEmpty) {
       await _refuse(widget.t.errAccount);
-      return;
+      return false;
     }
     if (_type == 'xfer' &&
         (_toAccountId.isEmpty || _toAccountId == _accountId)) {
       await _refuse(widget.t.errSameAccount);
-      return;
+      return false;
     }
     if (_type != 'xfer' && _effectiveCategoryId.isEmpty) {
       await _refuse(widget.t.errCategory);
-      return;
+      return false;
     }
     final Entry entry = Entry(
-      id: widget.entry?.id ?? widget.store.nextEntryId(),
+      id: _id,
       date: date,
       amount: amount,
       type: _type,
@@ -564,32 +600,19 @@ class _EntryPageState extends State<EntryPage> {
       // over this page, with the page still holding what he wrote.
       await _refuse(
         widget.store.lastRefusal.isEmpty
-            ? widget.t.notSentYet
+            ? widget.t.serverRefused
             : widget.store.lastRefusal,
       );
-      return;
+      return false;
     }
     await _rememberAccount(_accountId);
-    // The tick is the promise that it is saved. On the database that promise
-    // belongs to the server, so the screen waits for it: a write it refused
-    // keeps the page open and says so, and the row stays queued on the phone.
-    if (widget.store.databaseMode) {
-      setState(() => _sending = true);
-      final bool accepted = await widget.store.pushNow();
-      if (!mounted) return;
-      setState(() => _sending = false);
-      if (!accepted) {
-        // The row is not on the account, so this screen does not close and does
-        // not pretend it was saved: the reason is the server's own, and the row
-        // goes up by itself once it can.
-        final String why = widget.store.lastSyncError.isEmpty
-            ? widget.t.notSentYet
-            : widget.store.lastSyncError;
-        await _refuse(why);
-        return;
-      }
-    }
+    // The screen closes on the row he can already see. The account is written
+    // in the background - one insert, not a whole month pulled and pushed on
+    // the frame he tapped - and a row the account refuses comes off the list
+    // with the database's own sentence in a toast. Nothing here waits on the
+    // network, so recording a coffee is a tap, not a second of waiting.
     if (mounted) Navigator.of(context).pop();
+    return false;
   }
 
   Future<void> _delete() async {
@@ -2122,7 +2145,7 @@ class _EntryPageState extends State<EntryPage> {
     final List<Widget> rows = <Widget>[];
     for (final Category main in widget.store.data.categories) {
       if (!main.isMain) continue;
-      if ((main.id == 'income') != income) continue;
+      if (isIncomeTree(main) != income) continue;
       final List<Category> kids = widget.store.data.childrenOf(main.id);
       final List<Category> shown = q.isEmpty
           ? kids

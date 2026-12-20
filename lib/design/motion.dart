@@ -363,16 +363,17 @@ class _StaggerInState extends State<StaggerIn>
       animation: _t,
       builder: (BuildContext context, Widget? kid) {
         final double t = _t.value;
+        // Fade only, in place. A block that rose as it appeared read as the
+        // page sliding up under the skeleton - the tester saw the card climb
+        // out from under the grey blocks. Content now arrives where it will
+        // stay; only its opacity changes.
         return Opacity(
           opacity: t,
           // A block that is still fading in is still there: a screen reader
           // must be able to read the whole screen the moment it opens, not
           // wait out the animation.
           alwaysIncludeSemantics: true,
-          child: Transform.translate(
-            offset: Offset(0, 8 * (1 - t)),
-            child: kid,
-          ),
+          child: kid,
         );
       },
       child: widget.child,

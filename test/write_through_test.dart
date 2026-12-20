@@ -128,7 +128,7 @@ void main() {
     );
   });
 
-  test('a movement is on the server before the call returns', () async {
+  test('a movement is on the phone at once and on the server behind it', () async {
     final _Server server = _Server();
     final MoneyStore s = await _signedIn(server);
     await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
@@ -142,11 +142,21 @@ void main() {
       ),
     );
 
+    // The save returns on the row being on the phone: the screen must not wait
+    // for the network to say a movement was recorded.
     expect(ok, isTrue);
+    expect(
+      s.data.entries.map((Entry e) => e.id),
+      contains('e1'),
+      reason: 'the row is in the list in the same frame',
+    );
+
+    // And the account gets it without the screen waiting.
+    await pumpEventQueue();
     expect(
       server.written.where((Row r) => '${r['id']}' == uuidOf('e1')),
       isNotEmpty,
-      reason: 'the movement reached the server in the same call',
+      reason: 'the movement reached the account right behind the screen',
     );
   });
 
@@ -202,8 +212,21 @@ void main() {
         ),
       );
 
-      expect(ok, isFalse, reason: 'the screen does not say saved');
+      // The row appears at once, and the account's refusal takes it back off
+      // the list rather than leaving it there looking saved.
+      expect(ok, isTrue, reason: 'the phone took the row');
+      await pumpEventQueue();
+      expect(
+        s.data.entries.map((Entry e) => e.id),
+        isNot(contains('e2')),
+        reason: 'a row the account refused is not on the screen as saved',
+      );
       expect(s.lastSyncError, isNotEmpty, reason: 'and it says why');
+      expect(
+        s.syncNotice,
+        contains('not allowed'),
+        reason: 'in the account own words',
+      );
     },
   );
 
@@ -306,6 +329,7 @@ void main() {
         ),
       );
 
+      await pumpEventQueue();
       final Row sent = server.written.firstWhere(
         (Row r) => r['id'] == uuidOf('e3'),
       );

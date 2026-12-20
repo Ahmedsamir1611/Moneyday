@@ -5,6 +5,7 @@ import '../design/motion.dart';
 import 'package:flutter/services.dart';
 
 import '../data/format.dart';
+import '../data/ids.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
 import '../data/store.dart';
@@ -1486,7 +1487,7 @@ class _BillSheetState extends State<_BillSheet> {
     final bool ar = widget.ar;
     final MoneyStrings t = widget.t;
     final List<Category> cats = widget.store.data.categories
-        .where((Category c) => c.id != 'income' && c.group != 'income')
+        .where((Category c) => !isIncomeId(c.id) && !isIncomeId(c.group))
         .toList();
     final String? picked = await showModalBottomSheet<String>(
       context: context,

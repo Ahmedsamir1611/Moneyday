@@ -1365,7 +1365,7 @@ class MoneyStore extends ChangeNotifier {
       (Category d) =>
           d.isMain &&
           d.id == toGroup &&
-          (d.id == 'income') == (c.group == 'income' || toGroup == 'income'),
+          isIncomeId(d.id) == (isIncomeId(c.group) || isIncomeId(toGroup)),
     );
     if (!groupOk) return false;
     final List<Category> rest = <Category>[...data.categories]..removeAt(i);
@@ -1406,7 +1406,7 @@ class MoneyStore extends ChangeNotifier {
         (Category d) =>
             d.id == into &&
             !d.isMain &&
-            (d.id == 'income') == (c.id == 'income'),
+            isIncomeId(d.id) == isIncomeId(c.id),
       );
       if (!destOk) return -1;
     }
@@ -1446,7 +1446,7 @@ class MoneyStore extends ChangeNotifier {
       if (to == null || to.isEmpty || to == id) return -1;
       final bool ok = data.categories.any(
         (Category d) =>
-            d.id == to && !d.isMain && (d.id == 'income') == (c.id == 'income'),
+            d.id == to && !d.isMain && isIncomeId(d.id) == isIncomeId(c.id),
       );
       if (!ok) return -1;
     }
@@ -1674,7 +1674,7 @@ class MoneyStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> persist() async {
+  Future<void> persist({bool wait = true}) async {
     try {
       await _persist();
       saveFailed = false;
@@ -1683,17 +1683,56 @@ class MoneyStore extends ChangeNotifier {
     }
     notifyListeners();
     if (databaseMode) {
-      // A save on the account is a write to the account, here and now: the
-      // profile's columns, then a picture whose row has an id at last, then the
-      // rows themselves. The caller waits for the answer, so a screen never
-      // says "saved" before the account has it, and a write that is still on
-      // its way is not left in a queue that a closed app takes with it.
+      // A save on the account is a write to the account: the profile's
+      // columns, then a picture whose row has an id at last, then the rows.
+      //
+      // `wait: false` is the path a movement takes. The row is on the phone
+      // and on the screen before this returns, and the account gets it in the
+      // background: eight tables and a profile row pulled and pushed on the
+      // frame he tapped save was a second of nothing happening, and he read it
+      // as the app being slow to record a coffee.
+      if (!wait) {
+        unawaited(_pushAfterSave());
+        return;
+      }
       await _pushProfile();
       if (_picturesInFlight == null) await _sendLocalPictures();
       await _syncEngine();
       return;
     }
     _schedulePush();
+  }
+
+  /// The write that follows a movement, after the screen has already moved on.
+  ///
+  /// One insert, then the account's own answer. A row the account refused is
+  /// not a row that will go up later, so it comes off the list and the toast
+  /// carries the database's sentence; a row that could not be reached stays
+  /// queued and goes up when the network is back.
+  Future<void> _pushAfterSave() async {
+    await _pushProfile();
+    if (_picturesInFlight == null) await _sendLocalPictures();
+    // One insert, and no month pulled behind it.
+    await _syncEngine(pull: false);
+    final SyncEngine? e = engine;
+    if (e == null || offline) return;
+    final List<String> parked = <String>[
+      for (final SyncOp op in e.ledger.outbox)
+        if (op.parked && op.table == 'entries') op.rowId,
+    ];
+    if (parked.isEmpty) return;
+    for (final String key in parked) {
+      final int i = data.entries.indexWhere((Entry en) => uuidOf(en.id) == key);
+      if (i >= 0) {
+        final String id = data.entries[i].id;
+        data.entries.removeAt(i);
+        newRows['entries']?.remove(id);
+        editedRows['entries']?.remove(id);
+      }
+      e.forget('entries', key);
+    }
+    notifyListeners();
+    await _persist();
   }
 
   /// A save on a signed-in phone goes to the account too, shortly after the
@@ -2630,10 +2669,10 @@ class MoneyStore extends ChangeNotifier {
   /// runs after it carrying everything that changed in between.
   /// One engine sync, after a save. The rows are already on the phone; this is
   /// what puts them on the server, and what reports it when it cannot.
-  Future<void> _syncEngine({bool announce = true}) async {
+  Future<void> _syncEngine({bool announce = true, bool pull = true}) async {
     final SyncEngine? running = engine;
     if (running == null || !databaseMode) return;
-    final SyncReport report = await running.sync();
+    final SyncReport report = await running.sync(pull: pull);
     offline = report.offline;
     // What the server said about a single row is as much a failure as a sync
     // that could not run: a row it refused is a row that is not saved, and the
@@ -3156,8 +3195,34 @@ class MoneyStore extends ChangeNotifier {
     }
     notifyListeners();
     lastSyncError = '';
+    // The row is his the moment it is on the phone; the account hears about it
+    // in the background. The screen does not wait for the network to say a
+    // movement was recorded.
+    await persist(wait: false);
+    return true;
+  }
+
+  /// Takes back a movement the account refused.
+  ///
+  /// A refusal is not a save that will happen later: the server says the same
+  /// thing to the same row however many times it is sent. Leaving the row in
+  /// the list is the row reading as saved while it is nowhere on the account,
+  /// which is exactly what he saw. The form keeps what he typed, and trying
+  /// again writes the same id, so a second attempt cannot become a second row.
+  Future<void> discardRefusedEntry(Entry entry, {Entry? previous}) async {
+    final int i = data.entries.indexWhere((Entry e) => e.id == entry.id);
+    if (previous == null) {
+      if (i >= 0) data.entries.removeAt(i);
+    } else if (i >= 0) {
+      data.entries[i] = previous;
+    } else {
+      data.entries.add(previous);
+    }
+    newRows['entries']?.remove(entry.id);
+    editedRows['entries']?.remove(entry.id);
+    engine?.forget('entries', uuidOf(entry.id));
+    notifyListeners();
     await persist();
-    return pushNow();
   }
 
   /// A new id for an entry.
@@ -4236,7 +4301,8 @@ class MoneyStore extends ChangeNotifier {
   String categoryForName(String name) {
     final String n = name.trim().toLowerCase();
     if (n.isEmpty) return '';
-    bool expense(Category c) => c.id != 'income' && c.group != 'income';
+    bool expense(Category c) =>
+        !isIncomeId(c.id) && !isIncomeId(c.group);
     for (final Category c in data.categories) {
       if (!expense(c)) continue;
       if (c.id.toLowerCase() == n ||
@@ -4432,7 +4498,7 @@ class MoneyStore extends ChangeNotifier {
       bool fixed = false;
       for (int i = 0; i < d.categories.length; i++) {
         final Category c = d.categories[i];
-        if (c.isMain || c.id == 'income') continue;
+        if (c.isMain || isIncomeId(c.id)) continue;
         if (d.categories.any((Category p) => p.id == c.group)) continue;
         d.categories[i] = Category(
           id: c.id,
@@ -4453,7 +4519,7 @@ class MoneyStore extends ChangeNotifier {
       final String? moved = map[c.id];
       if (moved != null) continue;
       // His own category keeps its name and its id; it just gains a parent.
-      if (c.isMain && c.id != 'income') {
+      if (c.isMain && !isIncomeTree(c)) {
         kept.add(
           Category(
             id: c.id,
@@ -4606,7 +4672,7 @@ class MoneyStore extends ChangeNotifier {
     final Map<String, String> remap = <String, String>{};
     final List<Category> out = <Category>[];
     for (final Category c in cats) {
-      final bool income = c.id == 'income' || c.group == 'income';
+      final bool income = isIncomeId(c.id) || isIncomeId(c.group);
       final String key =
           '${c.en.trim().toLowerCase()}|${c.ar.trim()}|${income ? 'in' : 'out'}|${c.group}';
       final String? have = survivor[key];

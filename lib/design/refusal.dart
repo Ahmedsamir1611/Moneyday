@@ -14,22 +14,35 @@ import 'theme.dart';
 import 'tokens.dart';
 
 /// Shows the refusal and completes when it is closed.
-Future<void> showRefusal(
+///
+/// A refusal that can be tried again - the network was not there, the account
+/// had not answered - carries the try again button, and the answer is whether
+/// he asked for it. A refusal the server itself gave carries none: the same
+/// row sent again is refused the same way, and a button that cannot work is
+/// worse than no button.
+Future<bool> showRefusal(
   BuildContext context, {
   required Palette p,
   required MoneyStrings t,
   required String reason,
-}) {
-  return Navigator.of(context).push<void>(
+  bool offerRetry = false,
+}) async {
+  final bool? again = await Navigator.of(context).push<bool>(
     _RefusalRoute(
-      builder: (BuildContext ctx) => _RefusalCard(p: p, t: t, reason: reason),
+      builder: (BuildContext ctx) => _RefusalCard(
+        p: p,
+        t: t,
+        reason: reason,
+        offerRetry: offerRetry,
+      ),
     ),
   );
+  return again ?? false;
 }
 
 /// The route, so the popup enters with the app's own motion and leaves a little
 /// faster. Nothing waits on it: the state behind has already been decided.
-class _RefusalRoute extends PopupRoute<void> {
+class _RefusalRoute extends PopupRoute<bool> {
   _RefusalRoute({required this.builder});
 
   final WidgetBuilder builder;
@@ -81,11 +94,17 @@ class _RefusalRoute extends PopupRoute<void> {
 }
 
 class _RefusalCard extends StatelessWidget {
-  const _RefusalCard({required this.p, required this.t, required this.reason});
+  const _RefusalCard({
+    required this.p,
+    required this.t,
+    required this.reason,
+    this.offerRetry = false,
+  });
 
   final Palette p;
   final MoneyStrings t;
   final String reason;
+  final bool offerRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -153,34 +172,57 @@ class _RefusalCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Align(
-                    alignment: ar
-                        ? Alignment.centerLeft
-                        : Alignment.centerRight,
-                    child: GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        height: 42,
-                        padding: const EdgeInsets.symmetric(horizontal: 22),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: kAccent,
-                          borderRadius: BorderRadius.circular(12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      if (offerRetry) ...<Widget>[
+                        GestureDetector(
+                          onTap: () => Navigator.of(context).pop(false),
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            height: 42,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            alignment: Alignment.center,
+                            child: Text(
+                              t.refusalOk,
+                              style: MoneyText.base(
+                                p,
+                                size: 14,
+                                w: FontWeight.w600,
+                                height: 1.2,
+                                tracking: 0,
+                                color: p.ink2,
+                              ),
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          t.refusalOk,
-                          style: MoneyText.base(
-                            p,
-                            size: 14,
-                            w: FontWeight.w700,
-                            height: 1.2,
-                            tracking: 0,
-                            color: Colors.white,
+                        const SizedBox(width: 4),
+                      ],
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(offerRetry),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          height: 42,
+                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: kAccent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            offerRetry ? t.retry : t.refusalOk,
+                            style: MoneyText.base(
+                              p,
+                              size: 14,
+                              w: FontWeight.w700,
+                              height: 1.2,
+                              tracking: 0,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),

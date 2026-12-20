@@ -5,6 +5,7 @@
 library;
 
 import 'format.dart';
+import 'ids.dart';
 import 'period.dart';
 
 num _num(dynamic v) {
@@ -366,6 +367,16 @@ class AccountMatch {
   /// than guessed onto one of them.
   final bool ambiguous;
 }
+
+/// Whether this main category heads the income tree.
+///
+/// The name is the last thing that still says so: a row that came from an
+/// import before the ids were uuids carries an id of its own, and the tree on
+/// the phone is the one the entries' `in` kind has to line up with.
+bool isIncomeTree(Category c) =>
+    isIncomeId(c.id) ||
+    c.en.trim().toLowerCase() == 'income' ||
+    c.ar.trim() == 'الدخل';
 
 class Category {
   Category({
@@ -920,7 +931,7 @@ class MoneyData {
     };
     return <Category>[
       for (final Category c in categories)
-        if (c.id != 'income' && !parents.contains(c.id)) c,
+        if (!isIncomeId(c.id) && !parents.contains(c.id)) c,
     ];
   }
 
@@ -1515,7 +1526,9 @@ class MoneyData {
   /// The main categories, in the tree's own order. The income tree is left out
   /// because a spending screen never shows it.
   List<Category> get mainCategories =>
-      categories.where((Category c) => c.isMain && c.id != 'income').toList();
+      categories
+          .where((Category c) => c.isMain && !isIncomeTree(c))
+          .toList();
 
   /// The sub-categories of one main category, in the tree's own order.
   List<Category> childrenOf(String mainId) =>

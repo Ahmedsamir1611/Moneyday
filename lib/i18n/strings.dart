@@ -1899,11 +1899,18 @@ class MoneyStrings {
         : '$account is now $amount $currency short after this message. A movement before it is probably missing.',
   );
 
-  /// The save itself failed. The row stays on the phone and the screen stays
-  /// open, so nothing reads as saved when it is not.
+  /// The save did not reach the account, and the screen stays open so nothing
+  /// reads as saved when it is not. It never says the row was saved anywhere:
+  /// there is no copy of his money on the phone that counts.
   String get notSentYet => ar
-      ? 'اتحفظ على الموبايل بس السيرفر ما استقبلوش. جرّب تاني.'
-      : 'Saved on this phone only - the server has not taken it. Try again.';
+      ? 'مش اتحفظ — مقدرناش نوصل للسيرفر. جرّب تاني.'
+      : 'Not saved - the server could not be reached. Try again.';
+
+  /// The account answered and said no. The sentence under it is the database's
+  /// own, with the table it named.
+  String get serverRefused => ar
+      ? 'السيرفر رفض الحركة.'
+      : 'The server refused this movement.';
   String get errSameAccount =>
       ar ? 'اختار حسابين مختلفين.' : 'Pick two different accounts.';
 

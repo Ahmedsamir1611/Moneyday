@@ -177,7 +177,9 @@ class _Shape extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.page, 4, Space.page, 0),
+      // No top padding: the first block stands where the real one stands, and
+      // a few points of gap here is a few points of jump when the data lands.
+      padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: switch (kind) {
@@ -229,22 +231,33 @@ class _Shape extends StatelessWidget {
     );
   }
 
+  /// Home, block for block, at the sizes and the gaps the real page has.
+  ///
+  /// Every figure here was measured off the loaded page rather than guessed:
+  /// the month switcher is 40 tall, the balance card 242, the four tiles 64,
+  /// and the first section starts 32 below them. A skeleton that is a few
+  /// points out is the page jumping when the account answers.
   List<Widget> _home() => <Widget>[
-    // The hero: the same height and the same corner as the real card.
-    const SkeletonBox(height: 186, radius: Radii.hero),
-    const SizedBox(height: 12),
-    // The four quick tiles, the same size and the same gap as the real row.
+    // The month switcher above the card, and the gap under it.
+    const SkeletonBox(key: Key('skel-month'), height: 40, radius: 14),
+    const SizedBox(height: 14),
+    // The balance card: the same height and the same corner as the real one.
+    const SkeletonBox(key: Key('skel-hero'), height: 242, radius: Radii.hero),
+    const SizedBox(height: 4),
+    // The four quick tiles, the same height and the same gap as the real row.
     Row(
+      key: const Key('skel-actions'),
       children: <Widget>[
         for (int i = 0; i < 4; i++) ...<Widget>[
           if (i > 0) const SizedBox(width: 10),
-          const Expanded(child: SkeletonBox(height: 60, radius: 16)),
+          const Expanded(child: SkeletonBox(height: 64, radius: 16)),
         ],
       ],
     ),
-    const SizedBox(height: 26),
+    // The section's own 32 above its heading, then its rows.
+    const SizedBox(height: 32),
     _sectionHead(),
-    const SizedBox(height: 12),
+    const SizedBox(height: 14),
     for (int i = 0; i < 3; i++) ...<Widget>[
       const SkeletonBox(height: 54, radius: 12),
       const SizedBox(height: 10),

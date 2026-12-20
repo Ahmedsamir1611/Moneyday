@@ -258,557 +258,620 @@ class HomeScreenB extends StatelessWidget {
       // pill: the last block has to be able to come up clear of both, so the
       // end of the scroll is the button's room, not a band the list stops at.
       padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
-      children: staggerList(<Widget>[
-        TopBar(
-          title: t.home,
-          // The demo note is on whenever the ledger in front of him is the
-          // seed rather than his own: the seed is loaded only by the review
-          // hook, so a real account never shows it, and a screen that is
-          // showing made-up numbers says so.
-          subtitle: store.usingDemoData ? t.demoNote : t.balance,
-          actions: <Widget>[
-            AutomationButton(store: store),
-            const ProfileButton(),
-          ],
-        ),
-        const SizedBox(height: 6),
-        // Before the account has answered, a shape where the numbers will be:
-        // "No accounts yet" while the read is still in the air is the app
-        // telling him he has nothing, which is not something it knows yet.
-        if (accountPending(store))
-          AccountPending(store: store, p: p, t: t, kind: SkeletonKind.home)
-        // A brand-new account has no accounts, so every number below is a zero
-        // and there is nothing on this screen to do. This is the door: it makes
-        // the first account here, and it is gone the moment one exists.
-        else if (d.accounts.isEmpty)
-          Semantics(
-            // Its own node, with its own children: without the container the
-            // whole card was merged into the page node and a screen reader read
-            // one long line, with nothing to press.
-            container: true,
-            explicitChildNodes: true,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Space.page, 2, Space.page, 12),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(Radii.panel),
-                  border: Border.all(color: p.ring),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Icon(
-                          Icons.account_balance_wallet_rounded,
-                          size: 18,
-                          color: p.accentText,
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            t.noAccountsTitle,
-                            style: MoneyText.base(
-                              p,
-                              size: 14.5,
-                              w: FontWeight.w700,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t.noAccountsBody,
-                      style: MoneyText.base(
-                        p,
-                        size: 12,
-                        w: FontWeight.w500,
-                        color: p.ink2,
-                        height: 1.45,
-                        tracking: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Semantics(
-                      container: true,
-                      button: true,
-                      label: t.addAccount,
-                      onTap: () => showAccountSheet(context, store: store),
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: () => showAccountSheet(context, store: store),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: kAccent,
-                            borderRadius: BorderRadius.circular(Radii.chip),
-                          ),
-                          child: Text(
-                            t.addAccount,
-                            style: MoneyText.base(
-                              p,
-                              size: 13,
-                              w: FontWeight.w700,
-                              color: Colors.white,
-                              height: 1.1,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+      children: <Widget>[
+        // The shape and the page are one slot, cross-fading in place: the
+        // skeleton's blocks stand exactly where the real ones will, so nothing
+        // climbs out from under anything when the account answers. No size
+        // change, no slide - only opacity.
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 240),
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeIn,
+          layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
+            alignment: AlignmentDirectional.topStart,
+            children: <Widget>[...previous, if (current != null) current],
+          ),
+          transitionBuilder: (Widget child, Animation<double> a) =>
+              FadeTransition(opacity: a, child: child),
+          child: Column(
+            key: ValueKey<bool>(pending),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: staggerList(<Widget>[
+              TopBar(
+                title: t.home,
+                // The demo note is on whenever the ledger in front of him is the
+                // seed rather than his own: the seed is loaded only by the review
+                // hook, so a real account never shows it, and a screen that is
+                // showing made-up numbers says so.
+                subtitle: store.usingDemoData ? t.demoNote : t.balance,
+                actions: <Widget>[
+                  AutomationButton(store: store),
+                  const ProfileButton(),
+                ],
               ),
-            ),
-          ),
-        // With no account at all there is no period and no balance: the screen
-        // is the empty card and the four actions, and nothing dressed up as
-        // data. Deleting the last account used to leave a full balance card
-        // reading 0, 0, 0 over a cycle that did not exist.
-        if (d.accounts.isNotEmpty) ...<Widget>[
-          MonthBar(
-            label: periodLabel(d.month, d.settings.monthStart, ar: ar),
-            onPrev: () => store.shiftMonth(-1),
-            onNext: () => store.shiftMonth(1),
-          ),
-          const SizedBox(height: 14),
-        ],
-        // The hero carries its own side margin (HeroCard's margin is
-        // Space.page), so it must not be wrapped in another one: the two added
-        // up to a card 36 points in from each edge while every other card on
-        // every screen sits at 18.
-        if (d.accounts.isNotEmpty)
-          HeroCard(
-            // The hero is what he has, and what a day of the rest of the cycle can
-            // spend, the way the old card read it. The bad news - how far over the
-            // cycle is - sits below in small warning text, not in the big number:
-            // a large negative under "left over" told him nothing he could act on.
-            // In another month the figure is still today's balance, so the card
-            // says so instead of implying it belongs to the month on screen.
-            label: onCurrentCycle ? t.balance : t.currentBalance,
-            value: formatMoney(d.totalBalance),
-            valueNumber: d.totalBalance,
-            // The code of the currency the figure is in, not the one chosen for
-            // display: choosing USD does not turn his EGP into dollars or into
-            // zero. A second currency is named on the line below.
-            currency: currencyLabel(d.moneyCurrency, ar),
-            // Says which money it is: what this cycle has left, a day at a time -
-            // and when the cycle has nothing left, it says only how many days are
-            // left rather than printing a negative daily figure.
-            contextLine: <String>[
-              if (periodLeft <= 0)
-                t.daysLeftOnly(daysLeft)
-              else
-                t.daysLeftCycle(
-                  '${formatMoney(perDayLeft.roundToDouble())} ${currencyLabel(d.moneyCurrency, ar)}',
-                  daysLeft,
-                ),
-              // Another currency is named on its own, with its own figure: the
-              // two are never added, because there is no rate here to add them
-              // with.
-              for (final MapEntry<String, double> o in d.otherMoneyCurrencies)
-                '${currencyLabel(o.key, ar)} ${formatMoney(o.value)}',
-              // Spending in another currency is never silently left out: a
-              // month with a dollar expense in it is not a month with nothing
-              // spent, and the words say so on the line that already carries
-              // the other currencies.
-              for (final MapEntry<String, double> o in d.otherCurrencySpend)
-                t.plusSpent(
-                  '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
-                ),
-            ].join(' · '),
-            progressLabel: t.dayOfCycle(
-              math.min(d.daysElapsed, periodDays),
-              periodDays,
-            ),
-            progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
-            // The warning is about the period it sits on, not about the balance
-            // the card shows: spending out of money he already had is not an
-            // overrun. It speaks only when this period's spending is past this
-            // period's income, and it names that difference.
-            // The line speaks only when there is something real to compare
-            // against: income recorded in the period, or a budget set. Spending
-            // money is not a failure, and a man who has just started has no
-            // income to be over.
-            warningLine: d.overrunSpeaks
-                ? (d.income <= 0
-                      // Nothing recorded as income is not a share of zero.
-                      ? t.overNoIncome(
-                          '${formatMoney(d.spent - d.income)} ${currencyLabel(d.moneyCurrency, ar)}',
-                        )
-                      : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${currencyLabel(d.moneyCurrency, ar)}')}')
-                : null,
-            cells: <MapEntry<String, String>>[
-              MapEntry<String, String>(t.income, formatMoney(d.income)),
-              MapEntry<String, String>(t.spent, formatMoney(d.spent)),
-            ],
-            negative: false,
-          ),
-        const SizedBox(height: 4),
-        _Actions(
-          labels: <String>[t.expense, t.incomeOne, t.transfer, t.budgets],
-          onTaps: quickTaps,
-          icons: <IconData>[
-            Icons.north_east_rounded,
-            Icons.south_west_rounded,
-            Icons.swap_horiz_rounded,
-            Icons.data_usage_rounded,
-          ],
-          // The four actions carry their words in their own colour on a 10%
-          // wash of it. In the light theme the mint and the sky-blue read at
-          // 2.9 and 2.5 to 1 - under the 4.5 floor - so the light theme uses
-          // deeper versions of the same hues: 5.6 and 5.3 to 1, and the violet
-          // goes to 6.0. The dark theme keeps the bright ones, which are
-          // already well clear.
-          hues: <Color>[
-            kAccent,
-            p.bright ? kActionIncomeLight : p.pos,
-            p.bright ? kActionTransferLight : const Color(0xFF7B5CF0),
-            p.bright ? kActionBudgetLight : const Color(0xFF3FA9C9),
-          ],
-        ),
-        if (d.accounts.isNotEmpty && !pending)
-          CanvasSection(
-            label: t.whereItWent,
-            trailing: t.activity,
-            onTrailing: onOpenActivity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (ring.isEmpty && d.spentByCurrency.isEmpty)
-                  FadeIn(
-                    child: Text(
-                      t.noSpendingYet,
-                      style: MoneyText.base(
-                        p,
-                        size: 12.5,
-                        color: p.ink3,
-                        height: 1.4,
-                        tracking: 0,
-                      ),
+              const SizedBox(height: 6),
+              // Before the account has answered, a shape where the numbers will be:
+              // "No accounts yet" while the read is still in the air is the app
+              // telling him he has nothing, which is not something it knows yet.
+              if (accountPending(store))
+                AccountPending(
+                  store: store,
+                  p: p,
+                  t: t,
+                  kind: SkeletonKind.home,
+                )
+              // A brand-new account has no accounts, so every number below is a zero
+              // and there is nothing on this screen to do. This is the door: it makes
+              // the first account here, and it is gone the moment one exists.
+              else if (d.accounts.isEmpty)
+                Semantics(
+                  // Its own node, with its own children: without the container the
+                  // whole card was merged into the page node and a screen reader read
+                  // one long line, with nothing to press.
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.page,
+                      2,
+                      Space.page,
+                      12,
                     ),
-                  )
-                else ...<Widget>[
-                  // The bar takes the full width of its card. It used to stop
-                  // 78 points short - the width it reserved for the floating
-                  // button, which no longer sits in this band - so the track
-                  // ended before every row above and below it and read as
-                  // squeezed. Nothing is behind the button here now: the shell
-                  // keeps its own band clear.
-                  CategoryBar(
-                    key: const ValueKey<String>('where-track'),
-                    values: ring
-                        .map((MapEntry<String, double> e) => e.value)
-                        .toList(),
-                    total: ringTotal,
-                    colors: <Color>[
-                      for (final MapEntry<String, double> e in ring)
-                        categoryColor(e.key),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  for (int i = 0; i < ring.length; i++)
-                    CategoryShareRow(
-                      name: d.categoryOf(ring[i].key)?.name(ar) ?? t.otherLabel,
-                      value: ring[i].value,
-                      share: ringTotal <= 0 ? 0 : ring[i].value / ringTotal,
-                      color: categoryColor(ring[i].key),
-                      icon: categoryIcon(
-                        d.categoryOf(ring[i].key)?.icon ?? ring[i].key,
-                        categoryId: ring[i].key,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(Radii.panel),
+                        border: Border.all(color: p.ring),
                       ),
-                      showTop: i > 0,
-                    ),
-                ],
-              ],
-            ),
-          ),
-        // Insights only says something it actually knows. A comparison needs a
-        // prior period to compare against, and a savings rate needs income; a
-        // bare dash in either place reads as a broken screen, so the cell is
-        // dropped and, when neither has anything to say, so is the section.
-        if (!pending &&
-            (vsDelta != null ||
-                savingsRate != null ||
-                d.budgetTotal > 0 ||
-                d.biggestExpenses().isNotEmpty))
-          CanvasSection(
-            label: t.insights,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    // What is left to spend this cycle, and how long is left to
-                    // spend it: the one figure on this screen that answers
-                    // "can I still do this".
-                    if (d.budgetTotal > 0) ...<Widget>[
-                      Expanded(
-                        child: _Insight(
-                          label: t.insightBudgetLeft,
-                          value: formatMoney(
-                            (d.budgetTotal - d.budgetSpent).abs(),
-                          ),
-                          color: d.budgetSpent > d.budgetTotal ? p.neg : null,
-                          sub:
-                              '${currencyLabel(d.moneyCurrency, ar)} · ${t.insightDaysLeft(d.daysLeft)}',
-                        ),
-                      ),
-                      Container(
-                        width: 1,
-                        height: 46,
-                        color: p.ring,
-                        margin: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                    ],
-                    if (vsDelta != null) ...<Widget>[
-                      Expanded(
-                        child: _Insight(
-                          label: t.vsLast,
-                          value:
-                              '${vsDelta > 0 ? '+' : ''}${formatCount(vsDelta)}%',
-                          color: vsDelta > 0 ? p.neg : p.pos,
-                          sub: '${t.lastMonthNote} ${formatMoney(lastSame)}',
-                        ),
-                      ),
-                      if (savingsRate != null)
-                        Container(
-                          width: 1,
-                          height: 46,
-                          color: p.ring,
-                          margin: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                    ],
-                    if (savingsRate != null)
-                      Expanded(
-                        child: _Insight(
-                          label: t.anSavings,
-                          value: '${formatCount(savingsRate)}%',
-                          sub: t.anOfIncome,
-                        ),
-                      ),
-                  ],
-                ),
-                // A cell that was dropped for lack of data says so, rather than
-                // leaving the section looking half-built.
-                if (vsDelta == null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    t.insightNoComparison,
-                    style: MoneyText.base(
-                      p,
-                      size: 11.5,
-                      color: p.ink3,
-                      height: 1.3,
-                      tracking: 0,
-                    ),
-                  ),
-                ],
-                // The three biggest single payments of the cycle: the only
-                // place the amounts are named one by one.
-                if (d.biggestExpenses().isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Text(
-                    t.insightBiggest.toUpperCase(),
-                    style: MoneyText.label(p),
-                  ),
-                  const SizedBox(height: 6),
-                  for (final Entry e in d.biggestExpenses())
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              <String>[
-                                e.merchant.isNotEmpty
-                                    ? e.merchant
-                                    : (d.categoryOf(e.categoryId)?.name(ar) ??
-                                          t.otherLabel),
-                                shortDate(e.date, ar: ar),
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: MoneyText.base(
-                                p,
-                                size: 12.5,
-                                w: FontWeight.w500,
-                                height: 1.25,
-                                tracking: 0,
+                          Row(
+                            children: <Widget>[
+                              Icon(
+                                Icons.account_balance_wallet_rounded,
+                                size: 18,
+                                color: p.accentText,
                               ),
-                            ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  t.noAccountsTitle,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 14.5,
+                                    w: FontWeight.w700,
+                                    height: 1.2,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(height: 8),
                           Text(
-                            formatMoney(e.amount),
+                            t.noAccountsBody,
                             style: MoneyText.base(
                               p,
-                              size: 12.5,
-                              w: FontWeight.w600,
-                              height: 1.25,
+                              size: 12,
+                              w: FontWeight.w500,
+                              color: p.ink2,
+                              height: 1.45,
                               tracking: 0,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Semantics(
+                            container: true,
+                            button: true,
+                            label: t.addAccount,
+                            onTap: () =>
+                                showAccountSheet(context, store: store),
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              onTap: () =>
+                                  showAccountSheet(context, store: store),
+                              behavior: HitTestBehavior.opaque,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 11,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: kAccent,
+                                  borderRadius: BorderRadius.circular(
+                                    Radii.chip,
+                                  ),
+                                ),
+                                child: Text(
+                                  t.addAccount,
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 13,
+                                    w: FontWeight.w700,
+                                    color: Colors.white,
+                                    height: 1.1,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                ],
-              ],
-            ),
-          ),
-        if (onCurrentCycle && !pending)
-          CanvasSection(
-            label: t.comingUp,
-            trailing: t.bills,
-            onTrailing: () => onSelectTab(3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                DayStrip(
-                  key: const ValueKey<String>('bills-day-strip'),
-                  days: strip,
-                  dueDays: dueDays,
-                  today: todayKey,
-                  ar: ar,
+                  ),
                 ),
-                if (upcoming.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: FadeIn(
-                      child: Text(
-                        t.nothingDue,
-                        style: MoneyText.base(
-                          p,
-                          size: 12.5,
-                          color: p.ink3,
-                          height: 1.45,
-                          tracking: 0,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  for (int i = 0; i < math.min(3, upcoming.length); i++)
-                    _BillRow(
-                      bill: upcoming[i],
-                      due: upcoming[i].nextDue(todayKey),
-                      paid: upcoming[i].isPaidFor(
-                        upcoming[i].nextDue(todayKey).substring(0, 7),
-                      ),
-                      todayKey: todayKey,
-                      ar: ar,
-                      t: t,
-                      p: p,
-                    ),
+              // With no account at all there is no period and no balance: the screen
+              // is the empty card and the four actions, and nothing dressed up as
+              // data. Deleting the last account used to leave a full balance card
+              // reading 0, 0, 0 over a cycle that did not exist.
+              // Nothing of the real page is drawn under the shape: the card
+              // and the tiles used to be drawn below the grey blocks, so the
+              // blue card sat in the middle of the screen while the skeleton
+              // was still sweeping above it.
+              if (d.accounts.isNotEmpty && !pending) ...<Widget>[
+                MonthBar(
+                  label: periodLabel(d.month, d.settings.monthStart, ar: ar),
+                  onPrev: () => store.shiftMonth(-1),
+                  onNext: () => store.shiftMonth(1),
+                ),
+                const SizedBox(height: 14),
               ],
-            ),
-          ),
-        if (!pending)
-          CanvasSection(
-            label: t.budgetTitle,
-            child: Column(
-              children: <Widget>[
-                for (int i = 0; i < budgetRows.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
+              // The hero carries its own side margin (HeroCard's margin is
+              // Space.page), so it must not be wrapped in another one: the two added
+              // up to a card 36 points in from each edge while every other card on
+              // every screen sits at 18.
+              if (d.accounts.isNotEmpty && !pending)
+                HeroCard(
+                  key: const Key('home-hero'),
+                  // The hero is what he has, and what a day of the rest of the cycle can
+                  // spend, the way the old card read it. The bad news - how far over the
+                  // cycle is - sits below in small warning text, not in the big number:
+                  // a large negative under "left over" told him nothing he could act on.
+                  // In another month the figure is still today's balance, so the card
+                  // says so instead of implying it belongs to the month on screen.
+                  label: onCurrentCycle ? t.balance : t.currentBalance,
+                  value: formatMoney(d.totalBalance),
+                  valueNumber: d.totalBalance,
+                  // The code of the currency the figure is in, not the one chosen for
+                  // display: choosing USD does not turn his EGP into dollars or into
+                  // zero. A second currency is named on the line below.
+                  currency: currencyLabel(d.moneyCurrency, ar),
+                  // Says which money it is: what this cycle has left, a day at a time -
+                  // and when the cycle has nothing left, it says only how many days are
+                  // left rather than printing a negative daily figure.
+                  contextLine: <String>[
+                    if (periodLeft <= 0)
+                      t.daysLeftOnly(daysLeft)
+                    else
+                      t.daysLeftCycle(
+                        '${formatMoney(perDayLeft.roundToDouble())} ${currencyLabel(d.moneyCurrency, ar)}',
+                        daysLeft,
+                      ),
+                    // Another currency is named on its own, with its own figure: the
+                    // two are never added, because there is no rate here to add them
+                    // with.
+                    for (final MapEntry<String, double> o
+                        in d.otherMoneyCurrencies)
+                      '${currencyLabel(o.key, ar)} ${formatMoney(o.value)}',
+                    // Spending in another currency is never silently left out: a
+                    // month with a dollar expense in it is not a month with nothing
+                    // spent, and the words say so on the line that already carries
+                    // the other currencies.
+                    for (final MapEntry<String, double> o
+                        in d.otherCurrencySpend)
+                      t.plusSpent(
+                        '${formatMoney(o.value)} ${currencyWord(o.key, ar)}',
+                      ),
+                  ].join(' · '),
+                  progressLabel: t.dayOfCycle(
+                    math.min(d.daysElapsed, periodDays),
+                    periodDays,
+                  ),
+                  progress: periodDays <= 0 ? 0 : d.daysElapsed / periodDays,
+                  // The warning is about the period it sits on, not about the balance
+                  // the card shows: spending out of money he already had is not an
+                  // overrun. It speaks only when this period's spending is past this
+                  // period's income, and it names that difference.
+                  // The line speaks only when there is something real to compare
+                  // against: income recorded in the period, or a budget set. Spending
+                  // money is not a failure, and a man who has just started has no
+                  // income to be over.
+                  warningLine: d.overrunSpeaks
+                      ? (d.income <= 0
+                            // Nothing recorded as income is not a share of zero.
+                            ? t.overNoIncome(
+                                '${formatMoney(d.spent - d.income)} ${currencyLabel(d.moneyCurrency, ar)}',
+                              )
+                            : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${currencyLabel(d.moneyCurrency, ar)}')}')
+                      : null,
+                  cells: <MapEntry<String, String>>[
+                    MapEntry<String, String>(t.income, formatMoney(d.income)),
+                    MapEntry<String, String>(t.spent, formatMoney(d.spent)),
+                  ],
+                  negative: false,
+                ),
+              const SizedBox(height: 4),
+              if (!pending)
+                _Actions(
+                  key: const Key('home-actions'),
+                  labels: <String>[
+                    t.expense,
+                    t.incomeOne,
+                    t.transfer,
+                    t.budgets,
+                  ],
+                  onTaps: quickTaps,
+                  icons: <IconData>[
+                    Icons.north_east_rounded,
+                    Icons.south_west_rounded,
+                    Icons.swap_horiz_rounded,
+                    Icons.data_usage_rounded,
+                  ],
+                  // The four actions carry their words in their own colour on a 10%
+                  // wash of it. In the light theme the mint and the sky-blue read at
+                  // 2.9 and 2.5 to 1 - under the 4.5 floor - so the light theme uses
+                  // deeper versions of the same hues: 5.6 and 5.3 to 1, and the violet
+                  // goes to 6.0. The dark theme keeps the bright ones, which are
+                  // already well clear.
+                  hues: <Color>[
+                    kAccent,
+                    p.bright ? kActionIncomeLight : p.pos,
+                    p.bright ? kActionTransferLight : const Color(0xFF7B5CF0),
+                    p.bright ? kActionBudgetLight : const Color(0xFF3FA9C9),
+                  ],
+                ),
+              if (d.accounts.isNotEmpty && !pending)
+                CanvasSection(
+                  key: const Key('home-went'),
+                  label: t.whereItWent,
+                  trailing: t.activity,
+                  onTrailing: onOpenActivity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      if (ring.isEmpty && d.spentByCurrency.isEmpty)
+                        FadeIn(
+                          child: Text(
+                            t.noSpendingYet,
+                            style: MoneyText.base(
+                              p,
+                              size: 12.5,
+                              color: p.ink3,
+                              height: 1.4,
+                              tracking: 0,
+                            ),
+                          ),
+                        )
+                      else ...<Widget>[
+                        // The bar takes the full width of its card. It used to stop
+                        // 78 points short - the width it reserved for the floating
+                        // button, which no longer sits in this band - so the track
+                        // ended before every row above and below it and read as
+                        // squeezed. Nothing is behind the button here now: the shell
+                        // keeps its own band clear.
+                        CategoryBar(
+                          key: const ValueKey<String>('where-track'),
+                          values: ring
+                              .map((MapEntry<String, double> e) => e.value)
+                              .toList(),
+                          total: ringTotal,
+                          colors: <Color>[
+                            for (final MapEntry<String, double> e in ring)
+                              categoryColor(e.key),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        for (int i = 0; i < ring.length; i++)
+                          CategoryShareRow(
+                            name:
+                                d.categoryOf(ring[i].key)?.name(ar) ??
+                                t.otherLabel,
+                            value: ring[i].value,
+                            share: ringTotal <= 0
+                                ? 0
+                                : ring[i].value / ringTotal,
+                            color: categoryColor(ring[i].key),
+                            icon: categoryIcon(
+                              d.categoryOf(ring[i].key)?.icon ?? ring[i].key,
+                              categoryId: ring[i].key,
+                            ),
+                            showTop: i > 0,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              // Insights only says something it actually knows. A comparison needs a
+              // prior period to compare against, and a savings rate needs income; a
+              // bare dash in either place reads as a broken screen, so the cell is
+              // dropped and, when neither has anything to say, so is the section.
+              if (!pending &&
+                  (vsDelta != null ||
+                      savingsRate != null ||
+                      d.budgetTotal > 0 ||
+                      d.biggestExpenses().isNotEmpty))
+                CanvasSection(
+                  label: t.insights,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          // What is left to spend this cycle, and how long is left to
+                          // spend it: the one figure on this screen that answers
+                          // "can I still do this".
+                          if (d.budgetTotal > 0) ...<Widget>[
                             Expanded(
-                              child: Text(
-                                budgetRows[i].key.name(ar),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: MoneyText.base(
-                                  p,
-                                  size: 12.5,
-                                  w: FontWeight.w500,
-                                  color: p.ink2,
-                                  height: 1.2,
-                                  tracking: 0,
+                              child: _Insight(
+                                label: t.insightBudgetLeft,
+                                value: formatMoney(
+                                  (d.budgetTotal - d.budgetSpent).abs(),
                                 ),
+                                color: d.budgetSpent > d.budgetTotal
+                                    ? p.neg
+                                    : null,
+                                sub:
+                                    '${currencyLabel(d.moneyCurrency, ar)} · ${t.insightDaysLeft(d.daysLeft)}',
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            // The share closes the row on the same right edge as
-                            // the track under it.
-                            Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                key: ValueKey<String>('budget-share-$i'),
-                                '${formatCount((budgetRows[i].value * 100).round())}%',
-                                textAlign: TextAlign.end,
-                                style: MoneyText.base(
-                                  p,
-                                  size: 11.5,
-                                  w: FontWeight.w600,
-                                  color: p.ink3,
-                                  height: 1.2,
-                                  tracking: 0,
-                                ),
+                            Container(
+                              width: 1,
+                              height: 46,
+                              color: p.ring,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 14,
                               ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 7),
-                        // Full width of the row: the track used to stop at the
-                        // share column, 44 points short of every other edge.
-                        Bar(
-                          key: ValueKey<String>('budget-track-$i'),
-                          value: budgetRows[i].value,
-                          height: 4,
+                          if (vsDelta != null) ...<Widget>[
+                            Expanded(
+                              child: _Insight(
+                                label: t.vsLast,
+                                value:
+                                    '${vsDelta > 0 ? '+' : ''}${formatCount(vsDelta)}%',
+                                color: vsDelta > 0 ? p.neg : p.pos,
+                                sub:
+                                    '${t.lastMonthNote} ${formatMoney(lastSame)}',
+                              ),
+                            ),
+                            if (savingsRate != null)
+                              Container(
+                                width: 1,
+                                height: 46,
+                                color: p.ring,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                              ),
+                          ],
+                          if (savingsRate != null)
+                            Expanded(
+                              child: _Insight(
+                                label: t.anSavings,
+                                value: '${formatCount(savingsRate)}%',
+                                sub: t.anOfIncome,
+                              ),
+                            ),
+                        ],
+                      ),
+                      // A cell that was dropped for lack of data says so, rather than
+                      // leaving the section looking half-built.
+                      if (vsDelta == null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        Text(
+                          t.insightNoComparison,
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            color: p.ink3,
+                            height: 1.3,
+                            tracking: 0,
+                          ),
                         ),
                       ],
-                    ),
+                      // The three biggest single payments of the cycle: the only
+                      // place the amounts are named one by one.
+                      if (d.biggestExpenses().isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 12),
+                        Text(
+                          t.insightBiggest.toUpperCase(),
+                          style: MoneyText.label(p),
+                        ),
+                        const SizedBox(height: 6),
+                        for (final Entry e in d.biggestExpenses())
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    <String>[
+                                      e.merchant.isNotEmpty
+                                          ? e.merchant
+                                          : (d
+                                                    .categoryOf(e.categoryId)
+                                                    ?.name(ar) ??
+                                                t.otherLabel),
+                                      shortDate(e.date, ar: ar),
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: MoneyText.base(
+                                      p,
+                                      size: 12.5,
+                                      w: FontWeight.w500,
+                                      height: 1.25,
+                                      tracking: 0,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  formatMoney(e.amount),
+                                  style: MoneyText.base(
+                                    p,
+                                    size: 12.5,
+                                    w: FontWeight.w600,
+                                    height: 1.25,
+                                    tracking: 0,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ],
                   ),
-              ],
-            ),
+                ),
+              if (onCurrentCycle && !pending)
+                CanvasSection(
+                  label: t.comingUp,
+                  trailing: t.bills,
+                  onTrailing: () => onSelectTab(3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      DayStrip(
+                        key: const ValueKey<String>('bills-day-strip'),
+                        days: strip,
+                        dueDays: dueDays,
+                        today: todayKey,
+                        ar: ar,
+                      ),
+                      if (upcoming.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: FadeIn(
+                            child: Text(
+                              t.nothingDue,
+                              style: MoneyText.base(
+                                p,
+                                size: 12.5,
+                                color: p.ink3,
+                                height: 1.45,
+                                tracking: 0,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        for (int i = 0; i < math.min(3, upcoming.length); i++)
+                          _BillRow(
+                            bill: upcoming[i],
+                            due: upcoming[i].nextDue(todayKey),
+                            paid: upcoming[i].isPaidFor(
+                              upcoming[i].nextDue(todayKey).substring(0, 7),
+                            ),
+                            todayKey: todayKey,
+                            ar: ar,
+                            t: t,
+                            p: p,
+                          ),
+                    ],
+                  ),
+                ),
+              if (!pending)
+                CanvasSection(
+                  label: t.budgetTitle,
+                  child: Column(
+                    children: <Widget>[
+                      for (int i = 0; i < budgetRows.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: Text(
+                                      budgetRows[i].key.name(ar),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MoneyText.base(
+                                        p,
+                                        size: 12.5,
+                                        w: FontWeight.w500,
+                                        color: p.ink2,
+                                        height: 1.2,
+                                        tracking: 0,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  // The share closes the row on the same right edge as
+                                  // the track under it.
+                                  Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      key: ValueKey<String>('budget-share-$i'),
+                                      '${formatCount((budgetRows[i].value * 100).round())}%',
+                                      textAlign: TextAlign.end,
+                                      style: MoneyText.base(
+                                        p,
+                                        size: 11.5,
+                                        w: FontWeight.w600,
+                                        color: p.ink3,
+                                        height: 1.2,
+                                        tracking: 0,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              // Full width of the row: the track used to stop at the
+                              // share column, 44 points short of every other edge.
+                              Bar(
+                                key: ValueKey<String>('budget-track-$i'),
+                                value: budgetRows[i].value,
+                                height: 4,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              // Account balances in the slot the Activity list used to hold, drawn
+              // as a reading rather than a list of numbers: the total leads, one bar
+              // splits it by account, and each account carries its share under it.
+              if (d.balanceAccounts.isNotEmpty && !pending)
+                CanvasSection(
+                  label: t.balancesTitle,
+                  trailing: t.accounts,
+                  onTrailing: () => onSelectTab(5),
+                  child: _BalancesBlock(
+                    d: d,
+                    p: p,
+                    t: t,
+                    ar: ar,
+                    onOpen: () => onSelectTab(5),
+                    bankOf: store.bankIdOfAccount,
+                    dark: !store.lightTheme,
+                  ),
+                ),
+              // Goals last: it is the least time-sensitive block on the screen and
+              // it was taking the slot right under the hero.
+              if (d.goals.isNotEmpty && !pending)
+                CanvasSection(
+                  label: t.goal,
+                  child: _GoalBlock(
+                    name: d.goals.first.name,
+                    saved: d.goals.first.saved,
+                    target: d.goals.first.target,
+                    currency: currencyLabel(d.moneyCurrency, ar),
+                    ofLabel: t.ofLabel,
+                  ),
+                ),
+            ]),
           ),
-        // Account balances in the slot the Activity list used to hold, drawn
-        // as a reading rather than a list of numbers: the total leads, one bar
-        // splits it by account, and each account carries its share under it.
-        if (d.balanceAccounts.isNotEmpty && !pending)
-          CanvasSection(
-            label: t.balancesTitle,
-            trailing: t.accounts,
-            onTrailing: () => onSelectTab(5),
-            child: _BalancesBlock(
-              d: d,
-              p: p,
-              t: t,
-              ar: ar,
-              onOpen: () => onSelectTab(5),
-              bankOf: store.bankIdOfAccount,
-              dark: !store.lightTheme,
-            ),
-          ),
-        // Goals last: it is the least time-sensitive block on the screen and
-        // it was taking the slot right under the hero.
-        if (d.goals.isNotEmpty && !pending)
-          CanvasSection(
-            label: t.goal,
-            child: _GoalBlock(
-              name: d.goals.first.name,
-              saved: d.goals.first.saved,
-              target: d.goals.first.target,
-              currency: currencyLabel(d.moneyCurrency, ar),
-              ofLabel: t.ofLabel,
-            ),
-          ),
-      ]),
+        ),
+      ],
     );
   }
 }
@@ -990,6 +1053,7 @@ class _BillRow extends StatelessWidget {
 /// coloured tiles of their own hue.
 class _Actions extends StatelessWidget {
   const _Actions({
+    super.key,
     required this.labels,
     required this.icons,
     required this.hues,

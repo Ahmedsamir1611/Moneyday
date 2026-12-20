@@ -83,9 +83,10 @@ void main() {
       ))
         Size(b.width ?? 0, b.height),
     ];
-    expect(sizes.first.height, 186, reason: 'the hero block');
+    expect(sizes.first.height, 40, reason: 'the month switcher');
+    expect(sizes[1].height, 242, reason: 'the balance card');
     expect(
-      sizes.where((Size z) => z.height == 60).length,
+      sizes.where((Size z) => z.height == 64).length,
       4,
       reason: 'four quick tiles',
     );

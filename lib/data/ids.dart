@@ -16,6 +16,15 @@ const Uuid _uuid = Uuid();
 /// A new id for a row this device is creating.
 String newId() => _uuid.v4();
 
+/// The income tree's own name, on the web document and on the account.
+///
+/// The document names the main income category `income`. A row's id column is a
+/// uuid, so the same category carries [uuidOf]('income') there - and comparing
+/// against the name alone found nothing on the account at all, which is how the
+/// income side of the entry form came up with no categories under it.
+bool isIncomeId(String id) =>
+    id.isNotEmpty && (id == 'income' || id == uuidOf('income'));
+
 /// Whether [id] is one of ours. A legacy row carries a number as its id (the
 /// web app numbered its rows), so anything that is not a uuid belongs to an
 /// older document and is read, never reissued.

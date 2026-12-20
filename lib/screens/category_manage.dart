@@ -472,9 +472,9 @@ Future<void> _moveSheet({
       .where((Category c) => !c.isMain && c.group == cat.group)
       .toList();
   final int idx = sibs.indexWhere((Category c) => c.id == cat.id);
-  final bool isIncome = cat.group == 'income';
+  final bool isIncome = isIncomeTree(store.data.mainOf(cat) ?? cat);
   final List<Category> groups = store.data.categories
-      .where((Category g) => g.isMain && (g.id == 'income') == isIncome)
+      .where((Category g) => g.isMain && isIncomeTree(g) == isIncome)
       .toList();
   await showModalBottomSheet<void>(
     useSafeArea: true,
@@ -599,11 +599,13 @@ Future<void> _deleteSheet({
           (Entry a, Entry b) =>
               '${b.date} ${b.time}'.compareTo('${a.date} ${a.time}'),
         );
-  final bool isIncome = cat.id == 'income';
+  final bool isIncome = isIncomeTree(store.data.mainOf(cat) ?? cat);
   final List<Category> options = store.data.categories
       .where(
         (Category c) =>
-            !c.isMain && c.id != cat.id && (c.id == 'income') == isIncome,
+            !c.isMain &&
+            c.id != cat.id &&
+            isIncomeTree(store.data.mainOf(c) ?? c) == isIncome,
       )
       .toList();
   int at = 0;

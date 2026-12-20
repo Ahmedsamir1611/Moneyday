@@ -71,7 +71,10 @@ void main() {
         reason: 'an entry with no account names none',
       );
       expect(row['bill_id'], isNull);
-      expect(row['source'], isNull);
+      // source is NOT NULL with '' as its default: a null here refused the
+      // whole row with 23502 and nothing reached the account.
+      expect(row['source'], '');
+      expect(row['source'], isNotNull);
       expect(row['occurred_at'], isNull, reason: 'no time, not 00:00');
       final Entry back = entryFromRow(row);
       expect(back.toAccountId, '');

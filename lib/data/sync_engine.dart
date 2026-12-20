@@ -195,15 +195,32 @@ class SyncEngine {
 
   String _nextOpId() => 'op-${_clock().microsecondsSinceEpoch}-${_opSeq++}';
 
+  /// Takes a write back, as if it had never been queued.
+  ///
+  /// Only for a row the account has refused: the same row sent again would be
+  /// refused the same way, so keeping it queued is a row that will never exist
+  /// sitting in the ledger and on the screen. A row that is merely waiting for
+  /// the network is not this.
+  void forget(String table, String key) {
+    ledger.outbox.removeWhere(
+      (SyncOp op) => op.table == table && op.rowId == key,
+    );
+    ledger.table(table).remove(key);
+  }
+
   // ------------------------------------------------------------------ sync --
 
   /// Push what is waiting, then pull what changed. Safe to call often; it does
   /// nothing when there is nothing to do.
-  Future<SyncReport> sync() async {
+  Future<SyncReport> sync({bool pull = true}) async {
     final SyncReport report = SyncReport();
     try {
       await _push(report);
-      await _pull(report);
+      // The save path sends and stops: the row this device just wrote is the
+      // only thing it needs, and pulling eight tables behind every movement is
+      // what made recording one take a second. A pull still runs on the launch,
+      // on pull-to-refresh, and after anything that changed the tree.
+      if (pull) await _pull(report);
     } on RemoteUnavailable catch (e) {
       report.offline = true;
       report.error = e.message;

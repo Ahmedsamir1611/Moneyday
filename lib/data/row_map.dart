@@ -57,7 +57,11 @@ Row entryRow(Entry e) => <String, dynamic>{
   'description': e.description,
   'tags': e.tags,
   'bill_id': _uuidOr(e.billId),
-  'source': _orNull(e.source),
+  // Required by the table, with '' as its default. Sent as null, one movement
+  // refused the whole row with 23502 and nothing reached the account; every
+  // row already there holds '', so an empty source is written as '' rather
+  // than given a second spelling.
+  'source': _required(e.source),
   // Left out entirely when there is no picture, not written as null: the
   // column arrives with a migration, and a build that names a column the
   // database does not have yet cannot save a single entry. An entry with no
