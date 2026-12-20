@@ -39,6 +39,22 @@ class SmsReceiver : BroadcastReceiver() {
             val address = key.substringBefore('|')
             SmsQueue.append(context, address, body.toString(), at)
         }
+        // He sees it in the same second it arrived: posted from here, before
+        // Flutter has started. The same notification is updated when the row is
+        // written, and taken away a few seconds later.
+        val first = byKey.entries.first()
+        val amount = Regex("(?:EGP|USD|EUR|SAR|AED)\\s*([0-9][0-9,.]*)")
+            .find(first.value)?.groupValues?.getOrNull(1)
+        SmsNotice.show(
+            context,
+            if (SmsNotice.arabicFor(context)) "رسالة بنك" else "Bank message",
+            when {
+                amount != null && SmsNotice.arabicFor(context) -> "بيتسجل · $amount"
+                amount != null -> "Recording · $amount"
+                SmsNotice.arabicFor(context) -> "بيتسجل دلوقتي"
+                else -> "Recording now"
+            },
+        )
         // The broadcast's own window, used properly: the write happens on a
         // background thread and the receiver reports back when it is done. No
         // service, no notification, nothing left running afterwards.
@@ -49,6 +65,15 @@ class SmsReceiver : BroadcastReceiver() {
             } catch (e: Throwable) {
                 // The queue keeps it; the next open writes it.
             } finally {
+                val outcome = SmsQueue.outcome(context)
+                if (outcome.isNotEmpty()) {
+                    SmsNotice.show(
+                        context,
+                        if (SmsNotice.arabicFor(context)) "رسالة بنك" else "Bank message",
+                        outcome,
+                    )
+                }
+                SmsNotice.dismissSoon(context)
                 pending.finish()
             }
         }.start()

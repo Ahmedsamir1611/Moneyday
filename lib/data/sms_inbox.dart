@@ -232,6 +232,16 @@ class SmsInbox {
 
   /// How many messages are waiting on the phone. Used by the page to say that
   /// something is waiting rather than that nothing arrived.
+  /// One line for the phone's own notification: what the last read decided.
+  static Future<void> setOutcome(String line) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('setOutcome', <String, dynamic>{
+        'text': line,
+      });
+    } catch (_) {}
+  }
+
   static Future<int> queueSize() async {
     if (kIsWeb) return 0;
     try {

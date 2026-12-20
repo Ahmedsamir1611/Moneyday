@@ -42,6 +42,11 @@ object SmsQueue {
         return all.toString()
     }
 
+    /** What the last write decided, for the notification: set by Dart. */
+    fun outcome(context: Context): String =
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getString("moneyday.sms.outcome", "") ?: ""
+
     @Synchronized
     fun size(context: Context): Int {
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)

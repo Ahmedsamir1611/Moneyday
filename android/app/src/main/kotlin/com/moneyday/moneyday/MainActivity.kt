@@ -78,6 +78,12 @@ class MainActivity : FlutterFragmentActivity() {
                 // message with the broadcast's own window, and the app writes
                 // anything left over when it opens.
                 "serviceFinished" -> result.success(true)
+                "setOutcome" -> {
+                    val text = call.argument<String>("text") ?: ""
+                    getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                        .edit().putString("moneyday.sms.outcome", text).apply()
+                    result.success(true)
+                }
                 "batteryState" -> result.success(batteryState())
                 "requestBatteryExemption" -> {
                     // Which screen opened, so the page can say where it took

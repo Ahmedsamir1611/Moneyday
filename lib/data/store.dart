@@ -3623,9 +3623,26 @@ class MoneyStore extends ChangeNotifier {
     }
     await _persistSmsReader();
     refreshShortAccounts();
+    // One line for the phone's own notification, which is the only thing he
+    // sees until the app opens: what was written, or that it needs him.
+    final bool ar = uiLang == 'ar';
+    final Entry? last = report.written > 0 && data.entries.isNotEmpty
+        ? data.entries.last
+        : null;
+    lastReaderLine = last != null
+        ? (ar
+              ? 'اتسجلت: ${last.merchant.isEmpty ? 'حركة' : last.merchant} ${formatMoney(last.amount)}'
+              : 'Recorded: ${last.merchant.isEmpty ? 'an entry' : last.merchant} ${formatMoney(last.amount)}')
+        : (report.held > 0
+              ? (ar ? 'محتاجة منك' : 'Needs you')
+              : (ar ? 'مفيش حاجة جديدة' : 'Nothing new'));
+    await SmsInbox.setOutcome(lastReaderLine);
     notifyListeners();
     return report.written;
   }
+
+  /// What the last read decided, in one line, for the phone's notification.
+  String lastReaderLine = '';
 
   /// Accounts a bank message has taken under the floor.
   ///
