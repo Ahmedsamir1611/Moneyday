@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
@@ -342,7 +343,15 @@ class _AccountDetail extends StatelessWidget {
               ],
               // A card's charges and repayments are its whole story; a
               // transactions list under them would repeat the same rows.
-              if (!card) ...<Widget>[
+              if (accountPending(store)) ...<Widget>[
+                const SizedBox(height: 18),
+                AccountPending(
+                  store: store,
+                  p: p,
+                  t: t,
+                  kind: SkeletonKind.accountPage,
+                ),
+              ] else if (!card) ...<Widget>[
                 const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.page),

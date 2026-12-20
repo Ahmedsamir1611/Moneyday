@@ -10,6 +10,7 @@ import '../data/sms_inbox.dart';
 import '../data/sms_ledger.dart';
 import '../data/sms_parse.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/refusal.dart';
 import '../data/format.dart';
 import '../design/motion.dart';
@@ -273,6 +274,22 @@ class _AutomationPageState extends State<_AutomationPage> {
   }
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
+    // The banks and their rules live on the account's row, so the page is a
+    // shape until that read answers.
+    if (accountPending(widget.store)) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.only(
+          top: MediaQuery.of(context).padding.top + 10,
+          bottom: 28 + bottomInset(context),
+        ),
+        child: AccountPending(
+          store: widget.store,
+          p: p,
+          t: t,
+          kind: SkeletonKind.automation,
+        ),
+      );
+    }
     final List<HeldSms> held = widget.store.sms.held;
     return ListView(
       padding: EdgeInsets.fromLTRB(

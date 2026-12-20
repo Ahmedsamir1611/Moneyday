@@ -261,7 +261,12 @@ class _BillsScreenState extends State<BillsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (accountPending(widget.store) && sorted.isEmpty)
-                AccountPending(store: widget.store, p: p, t: t)
+                AccountPending(
+                  store: widget.store,
+                  p: p,
+                  t: t,
+                  kind: SkeletonKind.bills,
+                )
               else if (sorted.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

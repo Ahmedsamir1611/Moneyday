@@ -259,7 +259,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
         // the empty page would be a statement about his data, and the read has
         // not come back yet.
         if (accountPending(widget.store) && total == 0)
-          AccountPending(store: widget.store, p: p, t: t),
+          AccountPending(
+            store: widget.store,
+            p: p,
+            t: t,
+            kind: SkeletonKind.budgets,
+          ),
         if (total > 0)
           _BudgetHero(
             label: left < 0 ? t.overBy : t.leftToSpend,

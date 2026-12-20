@@ -6,6 +6,7 @@ import '../data/attachments.dart';
 import '../data/avatar_store.dart';
 
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -461,121 +462,132 @@ class _ProfilePageState extends State<ProfilePage> {
               bottom: Space.cardGap + bottomInset(context),
             ),
             children: <Widget>[
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                child: Row(
-                  children: <Widget>[
-                    Semantics(
-                      button: true,
-                      label: t.backLabel,
-                      child: GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: p.surface2,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: p.ring),
-                          ),
-                          child: Icon(
-                            Icons.arrow_back_rounded,
-                            size: 18,
-                            color: p.ink2,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        t.profileTitle,
-                        style: MoneyText.base(
-                          p,
-                          size: 16,
-                          w: FontWeight.w700,
-                          height: 1.2,
-                          tracking: -0.01,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              FadeIn(
-                child: ProfileHeaderBlock(
+              if (accountPending(store))
+                AccountPending(
                   store: store,
-                  onTap: null,
-                  onPickPhoto: canPickPicture ? _pickPhoto : null,
-                  onRemovePhoto: store.avatarKey.isEmpty ? null : _removePhoto,
-                ),
-              ),
-              if (canPickPicture)
+                  p: p,
+                  t: t,
+                  kind: SkeletonKind.profile,
+                )
+              else ...<Widget>[
+                const SizedBox(height: 8),
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Center(
-                    child: GestureDetector(
-                      onTap: store.avatarKey.isEmpty
-                          ? _pickPhoto
-                          : _removePhoto,
-                      behavior: HitTestBehavior.opaque,
-                      child: Text(
-                        store.avatarKey.isEmpty
-                            ? t.profileAddPhoto
-                            : t.profileRemovePhoto,
-                        style: MoneyText.link(p),
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 22),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(Radii.panel),
-                    border: Border.all(color: p.ring),
-                  ),
-                  child: Column(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                  child: Row(
                     children: <Widget>[
-                      _row(
-                        p,
-                        t,
-                        icon: Icons.person_outline_rounded,
-                        label: t.profileNameLabel,
-                        value: name.isEmpty ? t.profileAddName : name,
-                        inviting: name.isEmpty,
-                        onTap: () => _editField(),
+                      Semantics(
+                        button: true,
+                        label: t.backLabel,
+                        child: GestureDetector(
+                          onTap: () => Navigator.of(context).pop(),
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: p.surface2,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: p.ring),
+                            ),
+                            child: Icon(
+                              Icons.arrow_back_rounded,
+                              size: 18,
+                              color: p.ink2,
+                            ),
+                          ),
+                        ),
                       ),
-                      _row(
-                        p,
-                        t,
-                        icon: Icons.alternate_email_rounded,
-                        label: t.emailLabel,
-                        value: address,
-                        ltr: true,
-                        badge: store.accountVerified,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          t.profileTitle,
+                          style: MoneyText.base(
+                            p,
+                            size: 16,
+                            w: FontWeight.w700,
+                            height: 1.2,
+                            tracking: -0.01,
+                          ),
+                        ),
                       ),
-                      if (store.signedIn)
-                        _row(
-                          p,
-                          t,
-                          icon: Icons.lock_outline_rounded,
-                          label: t.changePassword,
-                          onTap: _changePassword,
-                          last: true,
-                        )
-                      else
-                        const SizedBox.shrink(),
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(height: 18),
+                FadeIn(
+                  child: ProfileHeaderBlock(
+                    store: store,
+                    onTap: null,
+                    onPickPhoto: canPickPicture ? _pickPhoto : null,
+                    onRemovePhoto: store.avatarKey.isEmpty
+                        ? null
+                        : _removePhoto,
+                  ),
+                ),
+                if (canPickPicture)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: store.avatarKey.isEmpty
+                            ? _pickPhoto
+                            : _removePhoto,
+                        behavior: HitTestBehavior.opaque,
+                        child: Text(
+                          store.avatarKey.isEmpty
+                              ? t.profileAddPhoto
+                              : t.profileRemovePhoto,
+                          style: MoneyText.link(p),
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 22),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(Radii.panel),
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        _row(
+                          p,
+                          t,
+                          icon: Icons.person_outline_rounded,
+                          label: t.profileNameLabel,
+                          value: name.isEmpty ? t.profileAddName : name,
+                          inviting: name.isEmpty,
+                          onTap: () => _editField(),
+                        ),
+                        _row(
+                          p,
+                          t,
+                          icon: Icons.alternate_email_rounded,
+                          label: t.emailLabel,
+                          value: address,
+                          ltr: true,
+                          badge: store.accountVerified,
+                        ),
+                        if (store.signedIn)
+                          _row(
+                            p,
+                            t,
+                            icon: Icons.lock_outline_rounded,
+                            label: t.changePassword,
+                            onTap: _changePassword,
+                            last: true,
+                          )
+                        else
+                          const SizedBox.shrink(),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

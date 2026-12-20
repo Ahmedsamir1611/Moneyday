@@ -17,6 +17,7 @@ import '../data/applock.dart';
 import '../data/file_pick.dart';
 import '../data/store.dart';
 import '../data/version.dart';
+import '../design/account_state.dart';
 import '../design/components.dart';
 import 'automation_page.dart';
 import 'profile_page.dart';
@@ -460,6 +461,18 @@ class _SettingsPageState extends State<_SettingsPage>
   /// neither the time nor the date.
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
+    // The profile card at the top of this page is read from the account, so the
+    // page is a shape until that read answers.
+    if (accountPending(store)) {
+      return SingleChildScrollView(
+        child: AccountPending(
+          store: store,
+          p: p,
+          t: t,
+          kind: SkeletonKind.settings,
+        ),
+      );
+    }
     final bool ar = t.ar;
     // The page was one merged node: a screen reader read the whole of Settings
     // as a single long line with nothing to move through and nothing to press.

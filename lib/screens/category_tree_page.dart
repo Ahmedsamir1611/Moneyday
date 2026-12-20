@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/store.dart';
+import '../design/account_state.dart';
 import '../design/category_pic.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -62,6 +63,21 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
   }
 
   Widget _body(Palette p, MoneyStrings t, BuildContext context) {
+    // The tree is the account's rows; until they answer the page is its shape.
+    if (accountPending(store)) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.only(
+          top: MediaQuery.of(context).padding.top + 10,
+          bottom: 28 + bottomInset(context),
+        ),
+        child: AccountPending(
+          store: store,
+          p: p,
+          t: t,
+          kind: SkeletonKind.categories,
+        ),
+      );
+    }
     final bool ar = t.ar;
     // The spending tree first, then the income tree: the same order the rest
     // of the app walks the categories in.

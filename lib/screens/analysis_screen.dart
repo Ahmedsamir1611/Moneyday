@@ -515,7 +515,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               ? '${t.anByCategoryIncome} · ${months.length == 1 ? t.rangeLabel(1) : '${formatCount(months.length)} ${t.anMonthsShort}'}'
               : '${t.anByCategory} · ${months.length == 1 ? t.rangeLabel(1) : '${formatCount(months.length)} ${t.anMonthsShort}'}',
           child: accountPending(widget.store) && catRows.isEmpty
-              ? AccountPending(store: widget.store, p: p, t: t)
+              ? AccountPending(
+                  store: widget.store,
+                  p: p,
+                  t: t,
+                  kind: SkeletonKind.analysis,
+                )
               : catRows.isEmpty
               ? Text(
                   t.anEmpty,
