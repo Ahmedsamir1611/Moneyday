@@ -240,7 +240,7 @@ class _Shape extends StatelessWidget {
   /// Home, block for block, at the sizes and the gaps the real page has.
   ///
   /// Every figure here was measured off the loaded page rather than guessed:
-  /// the month switcher is 40 tall, the balance card 242, the four tiles 64,
+  /// the month switcher is 40 tall, the balance card 265, the four tiles 64,
   /// and the first section starts 32 below them. A skeleton that is a few
   /// points out is the page jumping when the account answers.
   List<Widget> _home() => <Widget>[
@@ -248,7 +248,10 @@ class _Shape extends StatelessWidget {
     const SkeletonBox(key: Key('skel-month'), height: 40, radius: 14),
     const SizedBox(height: 14),
     // The balance card: the same height and the same corner as the real one.
-    const SkeletonBox(key: Key('skel-hero'), height: 242, radius: Radii.hero),
+    // 265: the card always carries the line under its bar now - the balance
+    // spread over the days left, or how far past zero it is - so it is one
+    // height on every screen instead of growing when that line appears.
+    const SkeletonBox(key: Key('skel-hero'), height: 265, radius: Radii.hero),
     const SizedBox(height: 4),
     // The four quick tiles, the same height and the same gap as the real row.
     Row(

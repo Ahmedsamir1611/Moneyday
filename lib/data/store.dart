@@ -2621,6 +2621,10 @@ class MoneyStore extends ChangeNotifier {
     final SyncEngine? built = (engineFactory ?? (Ledger l) => null)(ledger);
     if (built == null) return false;
     attachEngine(built);
+    // What he changed before this launch had read the account goes into the
+    // ledger before the pull, so it travels up in the same sync instead of
+    // being replaced by the rows that come back.
+    _flushHeld();
     final SyncReport report = await built.sync();
     // An account that holds nothing starts on the standard tree, and the rows
     // are written as rows so the categories exist on the server too: an entry
@@ -2759,13 +2763,48 @@ class MoneyStore extends ChangeNotifier {
     }
   }
 
+  /// A change he made in the moment before this launch had read the account.
+  ///
+  /// The screen shows the account's own last answer from the first frame, so a
+  /// row is editable a moment before the engine exists. Writing that change
+  /// into the model alone loses it: the pull lands a second later and replaces
+  /// the model. The row itself is held here - not its id - and goes up in the
+  /// same sync that the pull rides in on.
+  final List<_HeldWrite> _held = <_HeldWrite>[];
+
+  void _flushHeld() {
+    final SyncEngine? e = engine;
+    if (e == null || _held.isEmpty) return;
+    final List<_HeldWrite> writes = List<_HeldWrite>.from(_held);
+    _held.clear();
+    for (final _HeldWrite w in writes) {
+      try {
+        if (e.ledger.byId(w.key, rowKey(w.key, w.row)) == null) {
+          e.insert(w.key, w.row);
+        } else {
+          e.update(w.key, rowKey(w.key, w.row), w.row);
+        }
+      } catch (_) {
+        // The engine reports its own refusals; a held row that cannot be
+        // queued must not break the launch.
+      }
+    }
+  }
+
   /// Send one change through the engine. A row the ledger has never seen is an
   /// insert; one it holds is an update carrying its revision. A failure here
   /// never breaks the save that caused it: the document is still written, and
   /// the next sync reads the ledger.
   void _engineWrite(String key, String id, {required bool removed}) {
     final SyncEngine? e = engine;
-    if (e == null || usingDemoData) return;
+    if (e == null || usingDemoData) {
+      // Not dropped: held until the engine is attached a moment from now.
+      if (!usingDemoData && !removed) {
+        final Row? waiting = _rowOf(key, id);
+        if (waiting != null) _held.add(_HeldWrite(key, waiting));
+      }
+      return;
+    }
     try {
       final Row? row = _rowOf(key, id);
       if (removed) {
@@ -5584,4 +5623,12 @@ class _CategoryFold {
     });
     return out;
   }
+}
+
+/// One change made before the account had been read on this launch.
+class _HeldWrite {
+  _HeldWrite(this.key, this.row);
+
+  final String key;
+  final Row row;
 }

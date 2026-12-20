@@ -72,15 +72,19 @@ class HomeScreenB extends StatelessWidget {
     // per-day average is gone from this card: it was a number with no question
     // behind it, and he read it as advice.
     final int daysLeft = d.daysLeft;
-    // One idea per line. The big number is his balance, across every account,
-    // all time. This line is the cycle: what this period's income has left
-    // after this period's spending, over the days the period has left. Dividing
-    // an all-time balance by the days left in a month was a third number with
-    // no name.
-    final double periodLeft = d.income - d.spent;
-    final double perDayLeft = daysLeft <= 0
-        ? periodLeft
-        : periodLeft / daysLeft;
+    // The big number is his balance, across every account, all time, and the
+    // line under it is that same balance spread over the days the cycle has
+    // left. He asked for exactly this: "what I have now, how far does it take
+    // me". An earlier card divided this period's income less its spending
+    // instead, and printed "Over by 30.50 of 70 EGP income" under a balance of
+    // +113.37 - a contradiction on one card, because it was one.
+    final ({String? line, bool over}) spendLine = heroSpendLine(
+      balance: d.totalBalance,
+      daysLeft: daysLeft,
+      currencyCode: d.moneyCurrency,
+      ar: ar,
+      t: t,
+    );
     final int periodDays = periodLength(d.month, d.settings.monthStart);
 
     final List<MapEntry<String, double>> ring = d.ringRows(
@@ -417,13 +421,10 @@ class HomeScreenB extends StatelessWidget {
                   // and when the cycle has nothing left, it says only how many days are
                   // left rather than printing a negative daily figure.
                   contextLine: <String>[
-                    if (periodLeft <= 0)
-                      t.daysLeftOnly(daysLeft)
-                    else
-                      t.daysLeftCycle(
-                        '${formatMoney(perDayLeft.roundToDouble())} ${currencyLabel(d.moneyCurrency, ar)}',
-                        daysLeft,
-                      ),
+                    // The days left, and nothing else: the day's figure has its
+                    // own line below, and two different averages on one card is
+                    // how the numbers stopped adding up in his head.
+                    t.daysLeftOnly(daysLeft),
                     // Another currency is named on its own, with its own figure: the
                     // two are never added, because there is no rate here to add them
                     // with.
@@ -453,14 +454,14 @@ class HomeScreenB extends StatelessWidget {
                   // against: income recorded in the period, or a budget set. Spending
                   // money is not a failure, and a man who has just started has no
                   // income to be over.
-                  warningLine: d.overrunSpeaks
-                      ? (d.income <= 0
-                            // Nothing recorded as income is not a share of zero.
-                            ? t.overNoIncome(
-                                '${formatMoney(d.spent - d.income)} ${currencyLabel(d.moneyCurrency, ar)}',
-                              )
-                            : '${t.overBy} ${formatMoney(d.spent - d.income)} ${t.ofIncome('${formatMoney(d.income)} ${currencyLabel(d.moneyCurrency, ar)}')}')
-                      : null,
+                  // The line under the bar is the balance's own arithmetic: what
+                  // a day of the rest of the cycle can carry, or how far past
+                  // zero it is. White while there is money, red only when there
+                  // is not.
+                  warningLine: spendLine.line,
+                  warningColor: spendLine.over
+                      ? null
+                      : Colors.white.withValues(alpha: 0.92),
                   cells: <MapEntry<String, String>>[
                     MapEntry<String, String>(t.income, formatMoney(d.income)),
                     MapEntry<String, String>(t.spent, formatMoney(d.spent)),
@@ -1708,4 +1709,32 @@ class _DonutPainter extends CustomPainter {
       old.values != values ||
       old.colors != colors ||
       old.track != track;
+}
+
+/// The line under the hero: the balance spread over the days the cycle has
+/// left, or how far past zero it is.
+///
+/// One figure, from the number the card already shows. The days left are on the
+/// line above, so they are not repeated here, and nothing is said at all once
+/// the cycle has no days left: there is no average to take, and the balance is
+/// already the big number.
+({String? line, bool over}) heroSpendLine({
+  required double balance,
+  required int daysLeft,
+  required String currencyCode,
+  required bool ar,
+  required MoneyStrings t,
+}) {
+  if (daysLeft <= 0) return (line: null, over: false);
+  if (balance > 0) {
+    final String amount =
+        '${formatMoney(balance / daysLeft)} ${currencyLabel(currencyCode, ar)}';
+    return (
+      line: daysLeft == 1 ? t.leftForToday(amount) : t.aDayFromBalance(amount),
+      over: false,
+    );
+  }
+  final String amount =
+      '${formatMoney(balance.abs())} ${currencyLabel(currencyCode, ar)}';
+  return (line: t.overBalance(amount), over: true);
 }

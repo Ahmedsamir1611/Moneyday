@@ -203,6 +203,27 @@ class MoneyStrings {
   String get spentPerDaySoFar =>
       ar ? 'اتصرف في اليوم لحد دلوقتي' : 'Spent a day so far';
 
+  /// Under the balance: what a day of the rest of the cycle can spend, taken
+  /// from the balance itself. One figure and no words around it - the days left
+  /// are already on the line above, and repeating them is what made the card
+  /// read as a paragraph instead of a number.
+  String aDayFromBalance(String amount) =>
+      localizeDigits(ar ? '≈ $amount في اليوم' : '≈ $amount a day');
+
+  /// The last day of the cycle: there is no average left to take, so the
+  /// balance is what today has.
+  String leftForToday(String amount) =>
+      localizeDigits(ar ? '≈ $amount باقي لليوم' : '≈ $amount left for today');
+
+  /// A balance at or below zero: how far past it the money went.
+  ///
+  /// Measured against the balance, not against the period's income. The line
+  /// that compared spending with income printed "Over by 30.50 of 70 EGP
+  /// income" under a balance of +113.37, and he read the contradiction.
+  String overBalance(String amount) => localizeDigits(
+    ar ? 'أكتر من اللي معاك بـ $amount' : 'Over by $amount',
+  );
+
   /// Under the balance: what a day of the rest of the cycle can spend.
   String daysLeftCycle(String perDay, int days) {
     if (ar) {

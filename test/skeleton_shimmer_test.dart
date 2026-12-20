@@ -84,7 +84,7 @@ void main() {
         Size(b.width ?? 0, b.height),
     ];
     expect(sizes.first.height, 40, reason: 'the month switcher');
-    expect(sizes[1].height, 242, reason: 'the balance card');
+    expect(sizes[1].height, 265, reason: 'the balance card');
     expect(
       sizes.where((Size z) => z.height == 64).length,
       4,

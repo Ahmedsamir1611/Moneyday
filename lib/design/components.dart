@@ -402,6 +402,7 @@ class HeroCard extends StatelessWidget {
     this.progressLabel,
     this.progress,
     this.warningLine,
+    this.warningColor,
   });
 
   final String label;
@@ -429,6 +430,11 @@ class HeroCard extends StatelessWidget {
   /// the cycle, and what that is measured against. The big number stays what he
   /// has; the bad news is here rather than in the hero.
   final String? warningLine;
+
+  /// The colour of [warningLine]. A balance that still has money is not a
+  /// warning: the same line carries the day's figure in the card's own white,
+  /// and turns red only when the money is gone.
+  final Color? warningColor;
 
   @override
   Widget build(BuildContext context) {
@@ -595,7 +601,7 @@ class HeroCard extends StatelessWidget {
                 p,
                 size: 11.5,
                 w: FontWeight.w600,
-                color: const Color(0xFFFFD9D9),
+                color: warningColor ?? const Color(0xFFFFD9D9),
                 height: 1.2,
                 tracking: 0,
               ),

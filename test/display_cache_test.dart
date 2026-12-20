@@ -9,9 +9,54 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/display_cache.dart';
+import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/remote.dart';
 import 'package:moneyday/data/store.dart';
+import 'package:moneyday/data/sync_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// The account's database, holding what the test says and recording every write
+/// it is handed.
+class _FakeRemote implements Remote {
+  _FakeRemote(this.rows);
+
+  final Map<String, List<Row>> rows;
+  final List<Row> written = <Row>[];
+
+  @override
+  Future<List<Row>> selectSince(
+    String table,
+    String sinceIso, {
+    int limit = 500,
+  }) async => rows[table] ?? const <Row>[];
+
+  @override
+  Future<Row?> selectOne(String table, Row match) async => null;
+
+  @override
+  Future<Row?> insert(String table, Row row) async {
+    written.add(row);
+    return <String, dynamic>{...row, 'rev': 1};
+  }
+
+  @override
+  Future<Row?> update(
+    String table,
+    Row match,
+    Row patch,
+    int expectedRev,
+  ) async {
+    written.add(patch);
+    return <String, dynamic>{...match, ...patch, 'rev': expectedRev + 1};
+  }
+
+  @override
+  Future<Row?> upsert(String table, Row row, String onConflict) async {
+    written.add(row);
+    return <String, dynamic>{...row, 'rev': 1};
+  }
+}
 
 MoneyData _data({String merchant = 'Carrefour'}) => MoneyData(
   settings: Settings(name: 'Ahmed', theme: 'light'),
@@ -132,5 +177,48 @@ void main() {
     expect(store.data.entries.map((Entry e) => e.id).toList(), <String>['e1']);
     expect(store.data.accounts.map((Account a) => a.id).toList(), <String>['a1']);
     expect(store.loaded, isTrue);
+  });
+
+  test('a row he adds before the account is read still goes up', () async {
+    final SharedPreferences prefs = await _signedIn('a@example.com');
+    await DisplayCache.save(prefs, owner: 'a@example.com', data: _data());
+    final MoneyStore store = MoneyStore();
+    await store.load();
+
+    // The moment the screen has rows on it and the account has not answered
+    // yet: the engine does not exist.
+    final bool ok = await store.upsertEntry(
+      Entry(
+        id: 'e2',
+        date: '2026-12-11',
+        amount: 50,
+        type: 'out',
+        accountId: 'a1',
+        merchant: 'Uber',
+        month: '2026-12',
+      ),
+    );
+    expect(ok, isTrue);
+
+    final _FakeRemote remote = _FakeRemote(<String, List<Row>>{
+      'entries': <Row>[],
+      'accounts': <Row>[],
+    });
+    store.engineFactory = (Ledger l) => SyncEngine(ledger: l, remote: remote);
+    store.accountEmail = 'a@example.com';
+    await store.connectAccount();
+
+    // It travelled to the account in the same sync, and the pull that landed
+    // did not take it off the screen. The id on the wire is the row's uuid, so
+    // the row is found by what he typed.
+    expect(
+      remote.written.where((Row r) => r['merchant'] == 'Uber'),
+      isNotEmpty,
+      reason: 'a row added in that moment must not be lost',
+    );
+    expect(
+      store.data.entries.map((Entry e) => e.merchant),
+      contains('Uber'),
+    );
   });
 }
