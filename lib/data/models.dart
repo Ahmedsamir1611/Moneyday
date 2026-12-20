@@ -913,7 +913,15 @@ class MoneyData {
     final DateTime now = DateTime.now();
     final String current = periodKeyOf(now, monthStart);
     if (month == current) {
-      final int d = now.difference(periodStart).inDays + 1;
+      // Whole days between two calendar dates, not a wall-clock subtraction:
+      // an hour lost to a clock change turned day 26 into day 25.
+      final DateTime today = DateTime(now.year, now.month, now.day);
+      final DateTime start = periodStart;
+      final int d =
+          DateTime(today.year, today.month, today.day)
+              .difference(DateTime(start.year, start.month, start.day))
+              .inDays +
+          1;
       return d.clamp(1, daysInPeriod);
     }
     return month.compareTo(current) < 0 ? daysInPeriod : 0;

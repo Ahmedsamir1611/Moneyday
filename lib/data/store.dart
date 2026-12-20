@@ -981,6 +981,17 @@ class MoneyStore extends ChangeNotifier {
       .map((SmsSource s) => s.sender)
       .toList();
 
+  /// Opens the app on the period that holds today.
+  ///
+  /// The month on screen used to be whatever the last write left in the
+  /// document - the web app's calendar month - so on the 20th of December with
+  /// a cycle that starts on the 25th, Home opened on 25 Dec - 24 Jan: the next
+  /// cycle, at day 0, with nothing in it and no spending under "where it went".
+  /// The period is derived from today and the start day, never carried over.
+  void openOnCurrentPeriod() {
+    data.month = periodKeyOf(DateTime.now(), data.settings.monthStart);
+  }
+
   /// Move the month he is looking at, and take every screen with it.
   Future<void> shiftMonth(int delta) async {
     if (delta == 0) return;
@@ -1056,6 +1067,9 @@ class MoneyStore extends ChangeNotifier {
       addressBeforeSignIn = accountEmail.trim().toLowerCase();
       accountVerified = p.getBool(kVerified) ?? false;
       serverRev = p.getInt(kRev) ?? -1;
+      // The first frame is already on the cycle that holds today, whatever
+      // month the last write left in the document.
+      openOnCurrentPeriod();
       loaded = true;
       // The account is the store, from the first frame of this launch.
       databaseMode = true;
@@ -1086,6 +1100,9 @@ class MoneyStore extends ChangeNotifier {
         (session != 'account' || !hasCache);
     if (any) {
       data = fromPayload(raw);
+      // The document's own month is not today's period: the settings it carries
+      // may not even be the account's yet.
+      openOnCurrentPeriod();
       if (migrateToTree(data)) await _persistCategories();
       // Whether what is stored still starts from the demo seed. A saved entry
       // does not turn demo data into his data, so the header keeps saying so
@@ -1221,6 +1238,7 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     seedAutoBanks();
+    openOnCurrentPeriod();
     loaded = true;
     notifyListeners();
   }
@@ -1946,7 +1964,11 @@ class MoneyStore extends ChangeNotifier {
     // this phone holds.
     final String avatar = after.avatar.trim();
     if (avatar.isNotEmpty) _avatarKey = avatar;
+    final int wasStart = data.settings.monthStart;
     data.settings = after.copyWith(avatar: _avatarKey);
+    // A start day that just arrived from the account moves the period with it:
+    // the month on screen was derived from the old one.
+    if (data.settings.monthStart != wasStart) openOnCurrentPeriod();
     _applyProfile();
     // The picture itself: the account holds the path, the phone holds a copy.
     // A phone that has never held this one draws his initials for now and gets
@@ -2497,6 +2519,10 @@ class MoneyStore extends ChangeNotifier {
     // so they come back on any phone. Read after the rows, because the profile
     // row is one of them.
     await pullProfile();
+    // The account's own start day is only known now: the phone's default was a
+    // calendar month, and the period has to be the one that holds today under
+    // his rule, not under the default.
+    openOnCurrentPeriod();
     notifyListeners();
     if (report.error.isNotEmpty) {
       lastSyncError = report.error;
