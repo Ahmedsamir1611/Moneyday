@@ -2045,6 +2045,20 @@ class MoneyStrings {
         : 'A bill is paid from an account in its own currency ($currency).',
   );
 
+  /// A bill is filed against an account. With none at all, the picker says so
+  /// instead of opening blank.
+  String get billNeedsAccount => ar
+      ? 'الفاتورة بتتسجل على حساب. ضيف حساب الأول.'
+      : 'A bill is filed against an account. Add one first.';
+
+  /// A bill whose currency no account holds: the picker names the currency and
+  /// what the rule is, instead of opening empty.
+  String billPayNoAccount(String currency) => localizeDigits(
+    ar
+        ? 'مفيش عندك حساب بـ $currency، والفاتورة بتتدفع من حساب بنفس عملتها.'
+        : 'You have no account in $currency, and a bill is paid from an account in its own currency.',
+  );
+
   /// Spending in another currency, said in words rather than left out.
   /// The budget screen counts one currency. Money spent in another one under
   /// a budgeted category is named here, never folded in and never dropped.

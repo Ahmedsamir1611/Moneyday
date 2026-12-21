@@ -2,8 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import 'accounts_screen.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/components.dart';
@@ -16,6 +14,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../data/voice.dart';
 import '../design/theme.dart';
+import 'account_picker_sheet.dart';
 import 'category_picker_sheet.dart';
 import 'scroll_time_picker.dart';
 import '../design/tokens.dart';
@@ -1968,108 +1967,23 @@ class _EntryPageState extends State<EntryPage> {
     final Account? current = widget.store.data.accounts
         .where((Account a) => a.id == accountId)
         .firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _label(p, label),
-        const SizedBox(height: 6),
-        GestureDetector(
-          onTap: () async {
-            final String? picked = await _pickAccount(p, exclude, accountId);
-            if (picked != null) onPick(picked);
-          },
-          behavior: HitTestBehavior.opaque,
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: p.surface2,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: p.ring),
+    return AccountField(
+      p: p,
+      label: label,
+      name: current?.name ?? widget.t.pickAccount,
+      // The same word the amount line uses: an Arabic sheet says ج.م in both
+      // places, and the code stays Latin in reports and file names.
+      currency: current == null
+          ? ''
+          : currencyLabel(
+              widget.store.data.currencyOfAccount(current.id),
+              widget.t.ar,
             ),
-            child: Row(
-              children: <Widget>[
-                _accountMark(p, current),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    current?.name ?? widget.t.pickAccount,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MoneyText.base(
-                      p,
-                      size: 13.5,
-                      w: FontWeight.w600,
-                      height: 1.2,
-                      tracking: 0,
-                    ),
-                  ),
-                ),
-                if (current != null)
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      // The same word the amount line uses: an Arabic sheet
-                      // says ج.م in both places, and the code stays Latin in
-                      // reports and file names.
-                      currencyLabel(
-                        widget.store.data.currencyOfAccount(current.id),
-                        widget.t.ar,
-                      ),
-                      style: MoneyText.base(
-                        p,
-                        size: 11.5,
-                        color: p.ink3,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                Icon(Icons.expand_more_rounded, size: 18, color: p.ink3),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _accountMark(Palette p, Account? a) {
-    if (a != null && a.icon.isNotEmpty) {
-      return Container(
-        width: 34,
-        height: 34,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Image.asset(a.icon, width: 26, height: 26, fit: BoxFit.contain),
-      );
-    }
-    return Container(
-      width: 34,
-      height: 34,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: p.ring),
-      ),
-      child: Text(
-        (a?.name.isNotEmpty ?? false)
-            ? a!.name.characters.first.toUpperCase()
-            : '•',
-        style: MoneyText.base(
-          p,
-          size: 14,
-          w: FontWeight.w700,
-          color: p.ink2,
-          height: 1.1,
-          tracking: 0,
-        ),
-      ),
+      mark: current,
+      onTap: () async {
+        final String? picked = await _pickAccount(p, exclude, accountId);
+        if (picked != null) onPick(picked);
+      },
     );
   }
 
@@ -2081,156 +1995,18 @@ class _EntryPageState extends State<EntryPage> {
     // list offers only accounts in the currency of the other end - which is
     // what stops 200 pounds becoming 200 dollars in a single tap.
     final String want = exclude.isEmpty ? '' : d.currencyOfAccount(exclude);
-    final List<Account> offers = exclude.isEmpty
-        ? d.accounts
-        : d.transferTargets(exclude);
     final bool anyOther = d.accounts.any((Account a) => a.id != exclude);
-    return showModalBottomSheet<String>(
-      useSafeArea: true,
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext c) => Directionality(
-        textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            Space.page,
-            16,
-            Space.page,
-            16 + bottomInset(context),
-          ),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-            border: Border.all(color: p.ring),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                t.pickAccount,
-                style: MoneyText.base(
-                  p,
-                  size: 16,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: -0.01,
-                ),
-              ),
-              const SizedBox(height: 10),
-              // A transfer needs a second account. With only one, this sheet
-              // used to open empty - a blank panel with its title pinned at the
-              // bottom edge - so a man with one account who tried a transfer
-              // reached a dead end with nothing telling him why.
-              if (offers.isEmpty) ...<Widget>[
-                Text(
-                  anyOther && want.isNotEmpty
-                      ? t.transferSameCurrency(currencyLabel(want, t.ar))
-                      : t.transferNeedsSecond,
-                  style: MoneyText.base(
-                    p,
-                    size: 13,
-                    color: p.ink2,
-                    height: 1.45,
-                    tracking: 0,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                GestureDetector(
-                  onTap: () {
-                    Navigator.of(c).pop();
-                    showAccountSheet(
-                      context,
-                      store: widget.store,
-                      account: null,
-                    );
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: kAccent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      t.addAccount,
-                      style: MoneyText.base(
-                        p,
-                        size: 13.5,
-                        w: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              for (final Account a in offers)
-                GestureDetector(
-                  onTap: () => Navigator.of(c).pop(a.id),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 56,
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: p.surface2,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        _accountMark(p, a),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            a.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: MoneyText.base(
-                              p,
-                              size: 13.5,
-                              w: FontWeight.w600,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            currencyLabel(
-                              widget.store.data.currencyOfAccount(a.id),
-                              widget.t.ar,
-                            ),
-                            style: MoneyText.base(
-                              p,
-                              size: 11.5,
-                              color: p.ink3,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // One account per entry, so one tick: only the account
-                        // this picker is choosing carries the mark.
-                        if (a.id == current)
-                          Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: p.accentText,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+    return showAccountPickerSheet(
+      context,
+      store: widget.store,
+      p: p,
+      t: t,
+      ar: t.ar,
+      accounts: exclude.isEmpty ? d.accounts : d.transferTargets(exclude),
+      current: current,
+      emptyNote: anyOther && want.isNotEmpty
+          ? t.transferSameCurrency(currencyLabel(want, t.ar))
+          : t.transferNeedsSecond,
     );
   }
 

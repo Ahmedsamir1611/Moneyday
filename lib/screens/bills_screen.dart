@@ -13,6 +13,7 @@ import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../review.dart';
+import 'account_picker_sheet.dart';
 import 'category_picker_sheet.dart';
 
 /// Bills and subscriptions, in the approved B language.
@@ -1376,20 +1377,13 @@ class _BillSheetState extends State<_BillSheet> {
                 ],
               ),
               const SizedBox(height: 14),
-              Text(t.account.toUpperCase(), style: MoneyText.label(p)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final Account a in widget.store.data.accounts)
-                    _choice(
-                      p,
-                      a.name,
-                      _accountId == a.id,
-                      () => setState(() => _accountId = a.id),
-                    ),
-                ],
+              AccountField(
+                p: p,
+                label: t.account,
+                name: _accountName(),
+                currency: _accountCurrency(),
+                mark: _account(),
+                onTap: _pickAccount,
               ),
               const SizedBox(height: 14),
               Text(t.category.toUpperCase(), style: MoneyText.label(p)),
@@ -1534,6 +1528,39 @@ class _BillSheetState extends State<_BillSheet> {
     if (_categoryId.isEmpty) return widget.t.chooseCategory;
     final Category? c = widget.store.data.categoryOf(_categoryId);
     return c == null ? _categoryId : c.name(widget.ar);
+  }
+
+  Account? _account() => widget.store.data.accounts
+      .where((Account a) => a.id == _accountId)
+      .firstOrNull;
+
+  /// The chosen account's name, for the field that opens the picker.
+  String _accountName() => _account()?.name ?? widget.t.pickAccount;
+
+  /// Its currency, written the way the amount line writes it.
+  String _accountCurrency() {
+    final Account? a = _account();
+    return a == null
+        ? ''
+        : currencyLabel(
+            widget.store.data.currencyOfAccount(a.id),
+            widget.t.ar,
+          );
+  }
+
+  Future<void> _pickAccount() async {
+    final String? id = await showAccountPickerSheet(
+      context,
+      store: widget.store,
+      p: widget.p,
+      t: widget.t,
+      ar: widget.t.ar,
+      accounts: widget.store.data.accounts,
+      current: _accountId,
+      emptyNote: widget.t.billNeedsAccount,
+    );
+    if (id == null || !mounted) return;
+    setState(() => _accountId = id);
   }
 
   /// The same tree the entry page opens: every category, its icon, the search
@@ -1898,37 +1925,32 @@ class _PaySheetState extends State<_PaySheet> {
                   '18 Dec 2026',
                 ),
                 const SizedBox(height: 14),
-                Text(t.paidFrom.toUpperCase(), style: MoneyText.label(p)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final Account a in _payFrom)
-                      _choice(
-                        p,
-                        a.name,
-                        a.id == _accountId,
-                        () => setState(() => _accountId = a.id),
-                      ),
-                    if (_payFrom.isEmpty)
-                      Text(
-                        t.payCurrencyMismatch(
-                          currencyLabel(
-                            widget.store.data.currencyOfBill(widget.bill),
-                            t.ar,
-                          ),
-                        ),
-                        style: MoneyText.base(
-                          p,
-                          size: 12,
-                          color: p.ink2,
-                          height: 1.4,
-                          tracking: 0,
-                        ),
-                      ),
-                  ],
+                AccountField(
+                  p: p,
+                  label: t.paidFrom,
+                  name: _payAccountName(),
+                  currency: _payAccountCurrency(),
+                  mark: _payAccount(),
+                  onTap: _pickPayAccount,
                 ),
+                if (_payFrom.isEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    t.payCurrencyMismatch(
+                      currencyLabel(
+                        widget.store.data.currencyOfBill(widget.bill),
+                        t.ar,
+                      ),
+                    ),
+                    style: MoneyText.base(
+                      p,
+                      size: 12,
+                      color: p.ink2,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
                 if (_error.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 10),
                   Text(
@@ -1952,6 +1974,38 @@ class _PaySheetState extends State<_PaySheet> {
     );
   }
 
+  Account? _payAccount() =>
+      _payFrom.where((Account a) => a.id == _accountId).firstOrNull;
+
+  String _payAccountName() => _payAccount()?.name ?? widget.t.pickAccount;
+
+  String _payAccountCurrency() {
+    final Account? a = _payAccount();
+    return a == null
+        ? ''
+        : currencyLabel(
+            widget.store.data.currencyOfAccount(a.id),
+            widget.t.ar,
+          );
+  }
+
+  Future<void> _pickPayAccount() async {
+    final String? id = await showAccountPickerSheet(
+      context,
+      store: widget.store,
+      p: widget.p,
+      t: widget.t,
+      ar: widget.t.ar,
+      accounts: _payFrom,
+      current: _accountId,
+      emptyNote: widget.t.billPayNoAccount(
+        currencyLabel(widget.store.data.currencyOfBill(widget.bill), widget.t.ar),
+      ),
+    );
+    if (id == null || !mounted) return;
+    setState(() => _accountId = id);
+  }
+
   Widget _field(
     Palette p,
     String label,
@@ -1968,32 +2022,6 @@ class _PaySheetState extends State<_PaySheet> {
     ar: widget.ar,
     digits: digits,
   );
-
-  Widget _choice(Palette p, String label, bool on, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: on ? kAccent.withValues(alpha: 0.12) : p.surface2,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: on ? kAccent : p.ring),
-        ),
-        child: Text(
-          label,
-          style: MoneyText.base(
-            p,
-            size: 12.5,
-            w: on ? FontWeight.w700 : FontWeight.w600,
-            color: on ? p.accentText : p.ink2,
-            height: 1.2,
-            tracking: 0,
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _button(
     Palette p,
