@@ -5,7 +5,6 @@ import '../design/motion.dart';
 import 'package:flutter/services.dart';
 
 import '../data/format.dart';
-import '../data/ids.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
 import '../data/store.dart';
@@ -14,6 +13,7 @@ import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../review.dart';
+import 'category_picker_sheet.dart';
 
 /// Bills and subscriptions, in the approved B language.
 ///
@@ -915,6 +915,73 @@ class _BillSheetState extends State<_BillSheet> {
   /// A month and year to pick from: the twelve before this one and the twelve
   /// after it, which covers a bill that started last year and a plan that runs
   /// into next.
+  /// A count he steps: − and +, the number in the middle. The field it
+  /// replaces needed a keyboard for a number that is usually six, twelve or
+  /// twenty-four.
+  Widget _monthsStepper(Palette p, MoneyStrings t) {
+    Widget button(IconData icon, VoidCallback onTap, String semantic) =>
+        Semantics(
+          label: semantic,
+          button: true,
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.ring),
+              ),
+              child: Icon(icon, size: 18, color: p.ink),
+            ),
+          ),
+        );
+    return Row(
+      children: <Widget>[
+        button(Icons.remove_rounded, () {
+          if (_endAfter <= 1) return;
+          setState(() {
+            _endAfter -= 1;
+            _endAfterText.text = '$_endAfter';
+          });
+        }, t.decrease),
+        const SizedBox(width: 10),
+        Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 92),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: p.surface2,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.ring),
+          ),
+          child: Text(
+            localizeDigits(t.billMonths(_endAfter)),
+            style: MoneyText.base(
+              p,
+              size: 13.5,
+              w: FontWeight.w600,
+              height: 1.2,
+              tracking: 0,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        button(Icons.add_rounded, () {
+          if (_endAfter >= 120) return;
+          setState(() {
+            _endAfter += 1;
+            _endAfterText.text = '$_endAfter';
+          });
+        }, t.increase),
+      ],
+    );
+  }
+
   Future<void> _pickMonth(
     Palette p,
     MoneyStrings t,
@@ -1091,11 +1158,20 @@ class _BillSheetState extends State<_BillSheet> {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
             border: Border.all(color: p.ring),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          // The sheet keeps its buttons where a thumb is and clear of the
+          // gesture bar: the body scrolls, the two buttons do not. Before this
+          // the whole sheet was one Column, so a long bill pushed the buttons
+          // past the bottom edge and the gesture bar sat on top of the word
+          // Save.
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
               Center(
                 child: Container(
                   width: 36,
@@ -1138,7 +1214,15 @@ class _BillSheetState extends State<_BillSheet> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
               _field(
                 p,
                 t.billName,
@@ -1176,9 +1260,16 @@ class _BillSheetState extends State<_BillSheet> {
               // When it starts, and when it stops. A rent or a subscription has
               // no end; a loan or an installment plan runs its months and then
               // stops, without deleting itself or its history.
-              Text(t.startsLabel.toUpperCase(), style: MoneyText.label(p)),
-              const SizedBox(height: 8),
-              GestureDetector(
+              // The same picker field the entry page uses: a label, an icon
+              // and the value, tapped to choose. It used to be a row of its own
+              // that read as a text box with the month inside it.
+              MoneyPickerTile(
+                p: p,
+                label: t.startsLabel,
+                value: _startMonth.isEmpty
+                    ? t.startsAlways
+                    : periodLabel(_startMonth, 1, ar: t.ar),
+                icon: Icons.event_rounded,
                 onTap: () => _pickMonth(
                   p,
                   t,
@@ -1187,29 +1278,6 @@ class _BillSheetState extends State<_BillSheet> {
                     _startMonth = m;
                     if (_endMode == 2 && _endOn.compareTo(m) < 0) _endOn = m;
                   }),
-                ),
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  height: 46,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  alignment: AlignmentDirectional.centerStart,
-                  decoration: BoxDecoration(
-                    color: p.surface2,
-                    borderRadius: BorderRadius.circular(Radii.chip),
-                    border: Border.all(color: p.ring),
-                  ),
-                  child: Text(
-                    _startMonth.isEmpty
-                        ? t.startsAlways
-                        : periodLabel(_startMonth, 1, ar: t.ar),
-                    style: MoneyText.base(
-                      p,
-                      size: 13,
-                      w: FontWeight.w600,
-                      height: 1.2,
-                      tracking: 0,
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -1262,52 +1330,28 @@ class _BillSheetState extends State<_BillSheet> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                // The presets are shortcuts, not the range: an installment can
-                // be ten months or thirty, so the number is his to type.
-                SizedBox(
-                  width: 140,
-                  child: _field(
-                    p,
-                    t.monthsUnit,
-                    _endAfterText,
-                    TextInputType.number,
-                    '12',
-                  ),
-                ),
+                // A stepper, not a keyboard: the presets are shortcuts and the
+                // number is his to set, but a count is a thing to step, not a
+                // field to type into on a sheet that is already asking for two
+                // amounts.
+                _monthsStepper(p, t),
               ],
               if (_endMode == 2) ...<Widget>[
                 const SizedBox(height: 10),
-                GestureDetector(
+                MoneyPickerTile(
+                  p: p,
+                  label: t.endsLabel,
+                  value: periodLabel(
+                    _endOn.isEmpty ? _startMonth : _endOn,
+                    1,
+                    ar: t.ar,
+                  ),
+                  icon: Icons.event_available_rounded,
                   onTap: () => _pickMonth(
                     p,
                     t,
                     _endOn.isEmpty ? _startMonth : _endOn,
                     (String m) => setState(() => _endOn = m),
-                  ),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    alignment: AlignmentDirectional.centerStart,
-                    decoration: BoxDecoration(
-                      color: p.surface2,
-                      borderRadius: BorderRadius.circular(Radii.chip),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Text(
-                      periodLabel(
-                        _endOn.isEmpty ? _startMonth : _endOn,
-                        1,
-                        ar: t.ar,
-                      ),
-                      style: MoneyText.base(
-                        p,
-                        size: 13,
-                        w: FontWeight.w600,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
                   ),
                 ),
               ],
@@ -1417,9 +1461,14 @@ class _BillSheetState extends State<_BillSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              Row(
-                children: <Widget>[
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + bottomInset(context)),
+                child: Row(
+                  children: <Widget>[
                   Expanded(
                     child: GestureDetector(
                       onTap: () => Navigator.of(context).pop(),
@@ -1471,7 +1520,8 @@ class _BillSheetState extends State<_BillSheet> {
                       ),
                     ),
                   ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -1486,103 +1536,24 @@ class _BillSheetState extends State<_BillSheet> {
     return c == null ? _categoryId : c.name(widget.ar);
   }
 
-  /// The bill's category, chosen once here so every payment it makes carries
-  /// it. Sub-categories are listed under their main one, since that is the
-  /// level a bill like Rent or Internet actually lives at.
+  /// The same tree the entry page opens: every category, its icon, the search
+  /// and the way to add one. The bill sheet had its own short flat list, which
+  /// meant a category he could file an entry against was not reachable when he
+  /// was making the bill that would write it.
   Future<void> _pickCategory() async {
-    final Palette p = widget.p;
-    final bool ar = widget.ar;
-    final MoneyStrings t = widget.t;
-    final List<Category> cats = widget.store.data.categories
-        .where((Category c) => !isIncomeId(c.id) && !isIncomeId(c.group))
-        .toList();
-    final String? picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
-      sheetAnimationStyle: kSheetStyle,
-      builder: (BuildContext ctx) => Directionality(
-        textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(ctx).size.height * 0.8,
-          ),
-          padding: EdgeInsets.fromLTRB(20, 14, 20, 16 + bottomInset(ctx)),
-          decoration: BoxDecoration(
-            color: p.sheet,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(Radii.panel),
-            ),
-            border: Border.all(color: p.ring),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                t.category,
-                style: MoneyText.base(
-                  p,
-                  size: 15,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: <Widget>[
-                    for (final Category c in cats)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => Navigator.of(ctx).pop(c.id),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            c.isMain ? 0 : 18,
-                            11,
-                            0,
-                            11,
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  c.name(ar),
-                                  style: MoneyText.base(
-                                    p,
-                                    size: c.isMain ? 13.5 : 13,
-                                    w: c.isMain
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: c.isMain ? p.ink : p.ink2,
-                                    height: 1.2,
-                                    tracking: 0,
-                                  ),
-                                ),
-                              ),
-                              if (c.id == _categoryId)
-                                Icon(
-                                  Icons.check_rounded,
-                                  size: 18,
-                                  color: p.accentText,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final String? picked = await showCategoryPickerSheet(
+      context,
+      store: widget.store,
+      p: widget.p,
+      t: widget.t,
+      ar: widget.ar,
+      income: false,
+      selectedId: _categoryId,
     );
-    if (picked != null && mounted) setState(() => _categoryId = picked);
+    if (picked == null || !mounted) return;
+    setState(() => _categoryId = picked);
   }
+
 
   Widget _field(
     Palette p,
@@ -1590,74 +1561,16 @@ class _BillSheetState extends State<_BillSheet> {
     TextEditingController c,
     TextInputType type,
     String hint, {
-    // A day of the month is two digits; an amount is not. One limiter of 3 on
-    // every numeric field was why a bill could not be entered above 999.
     int digits = 9,
-  }) {
-    final bool numeric =
-        type == TextInputType.number ||
-        type == const TextInputType.numberWithOptions(decimal: true);
-    final bool ar = widget.ar;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(label.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 6),
-        TextField(
-          controller: c,
-          keyboardType: type,
-          textDirection: numeric
-              ? TextDirection.ltr
-              : (ar ? TextDirection.rtl : TextDirection.ltr),
-          textAlign: numeric || ar ? TextAlign.right : TextAlign.left,
-          inputFormatters:
-              type == const TextInputType.numberWithOptions(decimal: true) ||
-                  type == TextInputType.number
-              ? <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                  LengthLimitingTextInputFormatter(digits + 2),
-                ]
-              : null,
-          style: MoneyText.base(
-            p,
-            size: 14,
-            w: FontWeight.w600,
-            height: 1.3,
-            tracking: 0,
-          ),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: hint,
-            hintStyle: MoneyText.base(
-              p,
-              size: 13,
-              color: p.ink3,
-              height: 1.3,
-              tracking: 0,
-            ),
-            filled: true,
-            fillColor: p.surface2,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: p.ring),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: p.ring),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: kAccent, width: 1.4),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  }) => MoneyTextField(
+    p: p,
+    label: label,
+    controller: c,
+    type: type,
+    hint: hint,
+    ar: widget.ar,
+    digits: digits,
+  );
 
   Widget _choice(Palette p, String label, bool on, VoidCallback onTap) {
     return GestureDetector(
@@ -2044,49 +1957,17 @@ class _PaySheetState extends State<_PaySheet> {
     String label,
     TextEditingController c,
     TextInputType type,
-    String hint,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(label.toUpperCase(), style: MoneyText.label(p)),
-        const SizedBox(height: 6),
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          alignment: AlignmentDirectional.centerStart,
-          decoration: BoxDecoration(
-            color: p.surface2,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: p.ring),
-          ),
-          child: TextField(
-            controller: c,
-            keyboardType: type,
-            style: MoneyText.base(
-              p,
-              size: 13.5,
-              w: FontWeight.w600,
-              height: 1.2,
-              tracking: 0,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              hintText: hint,
-              hintStyle: MoneyText.base(
-                p,
-                size: 13.5,
-                color: p.ink3,
-                height: 1.2,
-                tracking: 0,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+    String hint, {
+    int digits = 9,
+  }) => MoneyTextField(
+    p: p,
+    label: label,
+    controller: c,
+    type: type,
+    hint: hint,
+    ar: widget.ar,
+    digits: digits,
+  );
 
   Widget _choice(Palette p, String label, bool on, VoidCallback onTap) {
     return GestureDetector(

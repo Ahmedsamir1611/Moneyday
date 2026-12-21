@@ -6,6 +6,7 @@ import 'accounts_screen.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../design/components.dart';
 import '../design/motion.dart';
 import '../design/refusal.dart';
 import '../data/attachments.dart';
@@ -15,8 +16,8 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../data/voice.dart';
 import '../design/theme.dart';
+import 'category_picker_sheet.dart';
 import 'scroll_time_picker.dart';
-import 'category_manage.dart';
 import '../design/tokens.dart';
 import '../design/category_pic.dart';
 import '../i18n/strings.dart';
@@ -379,7 +380,6 @@ class _EntryPageState extends State<EntryPage> {
   /// Which parents are open in the category picker. Same behaviour as the
   /// category screen in Settings: a parent starts closed, its arrow opens it,
   /// and the row itself picks the parent.
-  final Set<String> _openCats = <String>{};
 
   List<Category> get _cats => _leavesOf(_type == 'in');
 
@@ -1915,486 +1915,46 @@ class _EntryPageState extends State<EntryPage> {
     return null;
   }
 
-  Future<void> _openCategoryPicker(Palette p, MoneyStrings t, bool ar) {
+  Future<void> _openCategoryPicker(Palette p, MoneyStrings t, bool ar) async {
     final Category? suggested = _suggestion;
-    final TextEditingController search = TextEditingController();
-    _catQuery.value = '';
-    return showModalBottomSheet<void>(
-      useSafeArea: true,
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      sheetAnimationStyle: kSheetStyle,
-      builder: (BuildContext ctx) {
-        // Edit mode is a state of the sheet itself: the page's setState cannot
-        // reach inside a modal sheet, so the sheet rebuilds itself.
-        bool managing = false;
-        return StatefulBuilder(
-          builder:
-              (
-                BuildContext ctx,
-                void Function(void Function()) setSheet,
-              ) => MoneyScope(
-                palette: p,
-                strings: t,
-                rtl: ar,
-                store: widget.store,
-                child: Directionality(
-                  textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-                  child: Container(
-                    padding: EdgeInsets.fromLTRB(
-                      Space.page,
-                      14,
-                      Space.page,
-                      14 + bottomInset(context),
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.sheet,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(Radii.panel),
-                      ),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Text(
-                              t.category,
-                              style: MoneyText.base(
-                                p,
-                                size: 15,
-                                w: FontWeight.w700,
-                                height: 1.2,
-                                tracking: 0,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        if (suggested != null && !_pickedManually) ...<Widget>[
-                          // A suggestion is drawn differently from a choice, so it can
-                          // never be mistaken for one he made.
-                          GestureDetector(
-                            onTap: () {
-                              setState(() => _categoryId = suggested.id);
-                              Navigator.of(ctx).pop();
-                            },
-                            behavior: HitTestBehavior.opaque,
-                            child: Container(
-                              padding: const EdgeInsets.fromLTRB(
-                                12,
-                                10,
-                                12,
-                                10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: kAccent.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: p.accentLine),
-                              ),
-                              child: Row(
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.auto_awesome_rounded,
-                                    size: 16,
-                                    color: p.accentText,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          t.suggestedLabel,
-                                          style: MoneyText.label(p),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${suggested.name(ar)}  ·  ${t.suggestedBecause}',
-                                          style: MoneyText.base(
-                                            p,
-                                            size: 12.5,
-                                            w: FontWeight.w600,
-                                            color: p.accentText,
-                                            height: 1.25,
-                                            tracking: 0,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: p.surface2,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: p.ring),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Icon(
-                                Icons.search_rounded,
-                                size: 18,
-                                color: p.ink3,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: search,
-                                  style: MoneyText.base(
-                                    p,
-                                    size: 13.5,
-                                    w: FontWeight.w600,
-                                    height: 1.2,
-                                    tracking: 0,
-                                  ),
-                                  onChanged: (String v) => _catQuery.value = v,
-                                  decoration: InputDecoration(
-                                    isCollapsed: true,
-                                    border: InputBorder.none,
-                                    hintText: t.search,
-                                    hintStyle: MoneyText.base(
-                                      p,
-                                      size: 13,
-                                      color: p.ink3,
-                                      height: 1.2,
-                                      tracking: 0,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Flexible(
-                          child: ValueListenableBuilder<String>(
-                            valueListenable: _catQuery,
-                            builder: (BuildContext vctx, String q, Widget? _) =>
-                                ListView(
-                                  shrinkWrap: true,
-                                  children: <Widget>[
-                                    ..._categoryRows(
-                                      p,
-                                      t,
-                                      ar,
-                                      q,
-                                      ctx,
-                                      managing: managing,
-                                      onChanged: () => setSheet(() {}),
-                                    ),
-                                  ],
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-        );
-      },
+    final String? picked = await showCategoryPickerSheet(
+      context,
+      store: widget.store,
+      p: p,
+      t: t,
+      ar: ar,
+      income: _type == 'in',
+      selectedId: _effectiveCategoryId,
+      // Only when it should be drawn: a suggestion he has already overridden is
+      // not a suggestion any more.
+      suggestedId: (!_pickedManually && suggested != null) ? suggested.id : null,
     );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _categoryId = picked;
+      _pickedManually = true;
+    });
   }
 
   /// The tree as rows: a heading for each main category, then its
   /// sub-categories. While searching the matches are listed flat with the main
   /// category named under each, because the tree shape is no help there.
-  List<Widget> _categoryRows(
-    Palette p,
-    MoneyStrings t,
-    bool ar,
-    String query,
-    BuildContext ctx, {
-    bool managing = false,
-    VoidCallback? onChanged,
-  }) {
-    final bool income = _type == 'in';
-    final String q = query.trim();
-    final List<Widget> rows = <Widget>[];
-    for (final Category main in widget.store.data.categories) {
-      if (!main.isMain) continue;
-      if (isIncomeTree(main) != income) continue;
-      final List<Category> kids = widget.store.data.childrenOf(main.id);
-      final List<Category> shown = q.isEmpty
-          ? kids
-          : kids
-                .where(
-                  (Category c) =>
-                      c.en.toLowerCase().contains(q.toLowerCase()) ||
-                      c.ar.contains(q),
-                )
-                .toList();
-      if (q.isEmpty) {
-        // The parent is a row he can pick, with a 40x40 arrow that opens and
-        // closes the sub-categories underneath it. The arrow's tap never
-        // reaches the row.
-        final bool open = _openCats.contains(main.id);
-        final bool onMain = main.id == _effectiveCategoryId;
-        rows.add(
-          GestureDetector(
-            // A parent row opens its own sub-categories in place. It used to
-            // select the parent and close the sheet, which left the field
-            // reading "Choose a category" because a parent is not a leaf he can
-            // file into - and anyone who did not find the arrow could not
-            // record an expense at all.
-            onTap: () {
-              setState(() {
-                if (!_openCats.remove(main.id)) _openCats.add(main.id);
-              });
-              onChanged?.call();
-            },
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
-              decoration: BoxDecoration(
-                // The same card as the Categories screen in Settings: the tile
-                // carrying the group's icon, the name, the count underneath,
-                // and the chevron on the edge. He could not tell the two
-                // levels apart because this row had none of that.
-                color: p.surface,
-                borderRadius: BorderRadius.circular(Radii.panel),
-                border: Border.all(color: onMain ? kAccent : p.ring),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: onMain
-                          ? kAccent.withValues(alpha: 0.18)
-                          : p.surface2,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: _catGlyph(
-                      p,
-                      main,
-                      color: onMain ? p.accentText : p.ink2,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          main.name(ar),
-                          style: MoneyText.base(
-                            p,
-                            size: 14,
-                            w: FontWeight.w700,
-                            color: onMain ? p.accentText : p.ink,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          t.childCount(kids.length),
-                          style: MoneyText.base(
-                            p,
-                            size: 11.5,
-                            w: FontWeight.w500,
-                            color: p.ink3,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (kids.isNotEmpty)
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          if (!_openCats.remove(main.id))
-                            _openCats.add(main.id);
-                        });
-                        onChanged?.call();
-                      },
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        child: AnimatedRotation(
-                          turns: open ? 0.25 : 0,
-                          duration: const Duration(milliseconds: 160),
-                          child: Icon(
-                            ar
-                                ? Icons.chevron_left_rounded
-                                : Icons.chevron_right_rounded,
-                            size: 18,
-                            color: p.ink3,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-        if (!open) continue;
-      }
-      if (shown.isEmpty) continue;
-      for (final Category c in shown) {
-        final bool on = c.id == _effectiveCategoryId;
-        rows.add(
-          GestureDetector(
-            onTap: managing
-                ? () async {
-                    await showCategoryManage(
-                      context: context,
-                      store: widget.store,
-                      p: p,
-                      t: t,
-                      ar: ar,
-                      cat: c,
-                    );
-                    onChanged?.call();
-                  }
-                : () {
-                    setState(() {
-                      _categoryId = c.id;
-                      _pickedManually = true;
-                    });
-                    Navigator.of(ctx).pop();
-                  },
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              height: q.isEmpty ? 46 : 54,
-              // Under its group, and visibly under it: the children are
-              // indented past the tile so the parent card reads as the heading
-              // of what follows rather than as another row beside them.
-              padding: EdgeInsetsDirectional.only(
-                start: q.isEmpty ? 62 : 6,
-                end: 6,
-              ),
-              child: Row(
-                children: <Widget>[
-                  SizedBox(
-                    width: 24,
-                    child: Center(
-                      child: _catGlyph(p, c, color: on ? p.accentText : p.ink2),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          c.name(ar),
-                          style: MoneyText.base(
-                            p,
-                            size: 13.5,
-                            w: on ? FontWeight.w700 : FontWeight.w600,
-                            color: on ? p.accentText : p.ink,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                        ),
-                        if (q.isNotEmpty)
-                          Text(
-                            main.name(ar),
-                            style: MoneyText.base(
-                              p,
-                              size: 11.5,
-                              w: FontWeight.w500,
-                              color: p.ink3,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (managing)
-                    Icon(Icons.edit_outlined, size: 17, color: p.ink3)
-                  else if (on)
-                    Icon(Icons.check_rounded, size: 18, color: p.accentText),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-    }
-    return rows;
-  }
-
   /// A field that opens a picker instead of a keyboard: the date and the time.
+  /// The picker field, from the one place it is drawn. The bill sheet uses the
+  /// same widget, so a date on either screen is the same control.
   Widget _pickerTile(
     Palette p,
     String label,
     String value,
     IconData icon,
     VoidCallback onTap,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _label(p, label),
-        const SizedBox(height: 6),
-        // Part of the text field's own tap region: with the keyboard up, a tap
-        // here belongs to this control, not to the tap that dismisses the
-        // keyboard. Without it the first tap only closed the keyboard and the
-        // second one opened the picker.
-        TextFieldTapRegion(
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: p.surface2,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.ring),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(icon, size: 15, color: p.ink3),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(
-                        p,
-                        size: 13,
-                        w: FontWeight.w600,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  ) => MoneyPickerTile(
+    p: p,
+    label: label,
+    value: value,
+    icon: icon,
+    onTap: onTap,
+  );
 
   /// The account, with its bank mark, opened as a list rather than chips: the
   /// mark is what he recognises at a glance when two accounts share a bank.
@@ -2681,94 +2241,13 @@ class _EntryPageState extends State<EntryPage> {
     TextInputType type,
     String hint, {
     bool numeric = false,
-  }) {
-    final bool rtl = widget.t.ar;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _label(p, label),
-        const SizedBox(height: 6),
-        Directionality(
-          textDirection: numeric
-              ? TextDirection.ltr
-              : (rtl ? TextDirection.rtl : TextDirection.ltr),
-          child: Stack(
-            children: <Widget>[
-              TextField(
-                controller: c,
-                keyboardType: type,
-                textDirection: numeric
-                    ? TextDirection.ltr
-                    : (rtl ? TextDirection.rtl : TextDirection.ltr),
-                textAlign: numeric || rtl ? TextAlign.right : TextAlign.left,
-                style: MoneyText.base(
-                  p,
-                  size: 14,
-                  w: FontWeight.w600,
-                  height: 1.3,
-                  tracking: 0,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: true,
-                  fillColor: p.surface2,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: p.ring),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: p.ring),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: kAccent, width: 1.4),
-                  ),
-                ),
-              ),
-              // The hint is drawn here instead of through hintText, so it sits
-              // on the same edge as the text he types, in both directions.
-              if (hint.isNotEmpty)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: c,
-                      builder:
-                          (BuildContext ctx, TextEditingValue v, Widget? _) {
-                            if (v.text.isNotEmpty)
-                              return const SizedBox.shrink();
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              child: Align(
-                                alignment: numeric || rtl
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Text(
-                                  hint,
-                                  style: MoneyText.base(
-                                    p,
-                                    size: 13,
-                                    color: p.ink3,
-                                    height: 1.3,
-                                    tracking: 0,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  }) => MoneyTextField(
+    p: p,
+    label: label,
+    controller: c,
+    type: type,
+    hint: hint,
+    ar: widget.t.ar,
+    digits: numeric ? 12 : 9,
+  );
 }

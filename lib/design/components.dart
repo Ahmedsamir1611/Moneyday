@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/models.dart';
 import '../data/attachments.dart';
@@ -2984,6 +2985,212 @@ class ToastPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A field that opens a picker instead of a keyboard: a label, an icon and the
+/// value it holds.
+///
+/// One widget for the entry page and the bill sheet. The bill sheet had its own
+/// row-shaped container, which is why its dates read as text boxes that happen
+/// to be tappable rather than as pickers - two copies of the same idea, drifting
+/// apart. A control that opens something is this widget, everywhere.
+class MoneyPickerTile extends StatelessWidget {
+  const MoneyPickerTile({
+    super.key,
+    required this.p,
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+    this.height = 48,
+  });
+
+  final Palette p;
+  final String label;
+  final String value;
+  final IconData icon;
+  final VoidCallback onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(label.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 6),
+        // Part of a text field's tap region: with a keyboard up, a tap here
+        // belongs to this control, not to the tap that dismisses the keyboard.
+        TextFieldTapRegion(
+          child: GestureDetector(
+            onTap: onTap,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: height,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.ring),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(icon, size: 15, color: p.ink3),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MoneyText.base(
+                        p,
+                        size: 13,
+                        w: FontWeight.w600,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A text field, drawn once.
+///
+/// The entry page and the bill sheet each had their own copy, and they had
+/// drifted: one limited every numeric field to three digits (which is why a
+/// bill could not be entered above 999), the other aligned its hint with
+/// `hintText` and left the hint on the wrong edge in Arabic. One widget, so the
+/// same field on two screens is the same field.
+class MoneyTextField extends StatelessWidget {
+  const MoneyTextField({
+    super.key,
+    required this.p,
+    required this.label,
+    required this.controller,
+    required this.type,
+    this.hint = '',
+    this.digits = 9,
+    this.ar = false,
+  });
+
+  final Palette p;
+  final String label;
+  final TextEditingController controller;
+  final TextInputType type;
+  final String hint;
+
+  /// How many digits a numeric field holds. A day of the month is two; an
+  /// amount is not.
+  final int digits;
+
+  final bool ar;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool numeric =
+        type == TextInputType.number ||
+        type == const TextInputType.numberWithOptions(decimal: true);
+    final TextDirection dir = numeric
+        ? TextDirection.ltr
+        : (ar ? TextDirection.rtl : TextDirection.ltr);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(label.toUpperCase(), style: MoneyText.label(p)),
+        const SizedBox(height: 6),
+        Directionality(
+          textDirection: dir,
+          child: Stack(
+            children: <Widget>[
+              TextField(
+                controller: controller,
+                keyboardType: type,
+                textDirection: dir,
+                textAlign: numeric || ar ? TextAlign.right : TextAlign.left,
+                inputFormatters: numeric
+                    ? <TextInputFormatter>[
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                        LengthLimitingTextInputFormatter(digits + 2),
+                      ]
+                    : null,
+                style: MoneyText.base(
+                  p,
+                  size: 14,
+                  w: FontWeight.w600,
+                  height: 1.3,
+                  tracking: 0,
+                ),
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: p.surface2,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: p.ring),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: kAccent, width: 1.4),
+                  ),
+                ),
+              ),
+              // The hint is drawn here instead of through hintText, so it sits
+              // on the same edge as the text he types, in both directions.
+              if (hint.isNotEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: controller,
+                      builder:
+                          (BuildContext _, TextEditingValue v, Widget? __) =>
+                              v.text.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Align(
+                                    alignment: numeric
+                                        ? AlignmentDirectional.centerEnd
+                                        : AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      hint,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MoneyText.base(
+                                        p,
+                                        size: 13,
+                                        color: p.ink3,
+                                        height: 1.3,
+                                        tracking: 0,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

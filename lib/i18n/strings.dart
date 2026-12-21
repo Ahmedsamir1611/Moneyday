@@ -173,6 +173,10 @@ class MoneyStrings {
   // past the income.
   String get overBy => ar ? 'أكتر من الدخل بـ' : 'Over by';
 
+  /// The two ends of a stepper, for a screen reader.
+  String get decrease => ar ? 'أقل' : 'Less';
+  String get increase => ar ? 'أكتر' : 'More';
+
   /// The overrun line when nothing has been recorded as income: there is no
   /// denominator to be a share of, and saying "of 0 income" is nonsense.
   ///
