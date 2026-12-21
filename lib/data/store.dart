@@ -441,163 +441,18 @@ class MoneyStore extends ChangeNotifier {
   int serverRev = -1;
   static const String kRev = 'money-tracker.server-rev.v1';
 
-  /// Sends what this device holds, merged with the account's copy. Nothing is
-  /// dropped on either side: a 409 comes back with the account's newer copy, and
-  /// the merge is redone against it and sent again.
+  /// The web app's document is no longer written, to anyone.
+  ///
+  /// `moneyloops.pages.dev` answers with a page that says the app has moved to
+  /// Android - there is no web app left to read a document, and this blob was
+  /// what wrote over his data twice. The rows are the account now, and the pull
+  /// reads the tables. The builder below is kept only for the phone's own local
+  /// copy, which never leaves the device.
   Future<String?> pushToAccount([Map<String, dynamic>? alreadyRead]) async {
-    // The document is not written in database mode, whatever the token says: a
-    // save goes through the engine, and writing the old blob as well would be a
-    // second copy of his money.
-    if (databaseMode) return null;
-    if (accountToken.isEmpty) return null;
-    // Sample rows are never sent to an account, whatever the session says.
-    if (usingDemoData) return null;
-    Map<String, dynamic> rawRemote = <String, dynamic>{};
-    Map<String, dynamic> remote = <String, dynamic>{};
-    int base = serverRev;
-    if (alreadyRead != null) {
-      remote = decodePayload(alreadyRead);
-      rawRemote = <String, dynamic>{};
-      noteAccountCopy(alreadyRead);
-    } else {
-      final DataResult read = await const MoneyApiClient().fetchData(
-        accountToken,
-      );
-      if (!read.ok) {
-        return read.unreachable
-            ? 'Could not reach the account.'
-            : (read.message ?? 'Could not read the account.');
-      }
-      rawRemote = <String, dynamic>{...read.payload!};
-      remote = decodePayload(
-        (read.payload!['data'] as Map<String, dynamic>?) ?? <String, dynamic>{},
-      );
-      noteAccountCopy(remote);
-      base = read.rev;
-      serverRev = read.rev;
-    }
-    // An account that answers with nothing is an account that could not be
-    // read, not an account that is empty. Writing then is how 0.1.27 replaced
-    // his ledger with a device copy.
-    if (remote.isEmpty && _lastRemote.isNotEmpty) {
-      return 'The account could not be read, so nothing was saved.';
-    }
-    final Map<String, dynamic> local = localPayloadForAccount();
-    // Only the keys that changed here are rebuilt. Everything else goes back
-    // exactly as the account sent it, so a save of one entry can never touch
-    // his bills, goals or settings.
-    Map<String, dynamic> outgoing;
-    if (rawRemote.isEmpty) {
-      // A caller that handed us a decoded copy: rebuild all seven from the
-      // merge, as before, because there is no raw text to preserve.
-      final Map<String, dynamic> merged = mergePayload(
-        local,
-        remote,
-        settingsChanged: settingsChanged,
-        removedBudgets: budgetsRemoved,
-      );
-      final Map<String, dynamic> cleaned = applyRemovals(merged, removedRows);
-      final String? refused = shrinkRefusal(
-        cleaned,
-        remote,
-        settingsChanged: settingsChanged,
-        removed: removedRows,
-      );
-      if (refused != null) return refused;
-      outgoing = encodePayload(cleaned);
-    } else {
-      outgoing = payloadForWrite(
-        rawRemote: rawRemote,
-        decodedRemote: remote,
-        local: local,
-        removed: removedRows,
-        settingsChanged: settingsChanged,
-        newRows: newRows,
-        categoriesChanged: categoriesDirty,
-        removedBudgets: budgetsRemoved,
-        touchedBudgets: budgetsTouched,
-      );
-      // The guard, per key that is actually being written: nothing goes up that
-      // would remove a row the account holds, or change a setting he did not
-      // change here.
-      for (final String key in local.keys) {
-        final String serverKey = kServerKeys[key] ?? key;
-        final String? sent = outgoing[serverKey] as String?;
-        final String? theirs = rawRemote[serverKey] as String?;
-        if (sent == null || theirs == null || sent == theirs) continue;
-        final String? refused = shrinkRefusal(
-          <String, dynamic>{key: jsonDecode(sent)},
-          <String, dynamic>{key: jsonDecode(theirs)},
-          settingsChanged: settingsChanged,
-          removed: removedRows,
-        );
-        if (refused != null) return refused;
-      }
-      if (!payloadDiffers(outgoing, rawRemote)) return null;
-    }
-    if (payloadChars(outgoing) > kMaxPayloadChars) {
-      return 'This ledger is too large for the account (over 4 million characters).';
-    }
-    DataResult wrote = await const MoneyApiClient().putData(
-      accountToken,
-      base: base,
-      data: outgoing,
-    );
-    if (wrote.conflict) {
-      final Map<String, dynamic> theirsRaw = <String, dynamic>{
-        ...?wrote.conflictData,
-      };
-      final Map<String, dynamic> theirs = decodePayload(theirsRaw);
-      // The retry is built the same way the first write was: onto the account's
-      // newer copy, with only the keys he touched here. A plain merge of the
-      // two device pictures would put this phone's older budget, bill or entry
-      // back over what the other writer just saved.
-      final Map<String, dynamic> merged = decodePayload(
-        payloadForWrite(
-          rawRemote: theirsRaw,
-          decodedRemote: theirs,
-          local: local,
-          removed: removedRows,
-          settingsChanged: settingsChanged,
-          newRows: newRows,
-          categoriesChanged: categoriesDirty,
-          removedBudgets: budgetsRemoved,
-          touchedBudgets: budgetsTouched,
-        ),
-      );
-      final Map<String, dynamic> cleaned = merged;
-      final String? refusedAfter = shrinkRefusal(
-        cleaned,
-        theirs,
-        settingsChanged: settingsChanged,
-        removed: removedRows,
-      );
-      if (refusedAfter != null) return refusedAfter;
-      outgoing = encodePayload(cleaned);
-      if (payloadChars(outgoing) > kMaxPayloadChars) {
-        return 'This ledger is too large for the account (over 4 million characters).';
-      }
-      wrote = await const MoneyApiClient().putData(
-        accountToken,
-        base: wrote.conflictRev,
-        data: outgoing,
-      );
-    }
-    if (!wrote.ok) {
-      return wrote.unreachable
-          ? 'Could not reach the account.'
-          : (wrote.message ?? 'The account did not accept the save.');
-    }
-    serverRev = wrote.rev;
-    settingsChanged.clear();
-    removedRows.clear();
-    newRows.clear();
-    editedRows.clear();
-    categoriesDirty = false;
-    budgetsRemoved.clear();
-    budgetsTouched.clear();
     return null;
   }
+
+
 
   /// True when the launch dropped demo rows that an earlier build had written
   /// into a real account. The page says so once, so the change is not silent.
