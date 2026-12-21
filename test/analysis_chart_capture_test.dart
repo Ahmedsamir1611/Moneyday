@@ -1,0 +1,193 @@
+/// The line chart on Analysis, drawn with his own numbers.
+///
+/// He read the axis as days of the calendar month and the single point as a
+/// line climbing at the end. This draws the period 25 Nov - 24 Dec, one expense
+/// of 100.50 on its first day, and 270 of income later in it - so the picture
+/// says whether the axis names dates, whether today carries a mark, and whether
+/// income and expenses now look different.
+///   ANALYSIS_CAPTURE=1 flutter test test/analysis_chart_capture_test.dart --update-goldens
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/store.dart';
+import 'package:moneyday/design/theme.dart';
+import 'package:moneyday/design/tokens.dart';
+import 'package:moneyday/i18n/strings.dart';
+import 'package:moneyday/screens/analysis_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _fonts() async {
+  const Map<String, List<String>> faces = <String, List<String>>{
+    'Plex': <String>[
+      'assets/fonts/IBMPlexSans-Regular.ttf',
+      'assets/fonts/IBMPlexSans-Medium.ttf',
+      'assets/fonts/IBMPlexSans-SemiBold.ttf',
+      'assets/fonts/IBMPlexSans-Bold.ttf',
+    ],
+    'PlexArabic': <String>[
+      'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+      'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+      'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+      'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+    ],
+  };
+  const String icons =
+      '/home/sandbox/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  if (File(icons).existsSync()) {
+    final FontLoader loader = FontLoader('MaterialIcons')
+      ..addFont(
+        File(icons).readAsBytes().then(
+          (List<int> b) => ByteData.view(Uint8List.fromList(b).buffer),
+        ),
+      );
+    await loader.load();
+  }
+  for (final MapEntry<String, List<String>> e in faces.entries) {
+    final FontLoader loader = FontLoader(e.key);
+    for (final String file in e.value) {
+      loader.addFont(rootBundle.load(file));
+    }
+    await loader.load();
+  }
+}
+
+/// His period: 25 Nov - 24 Dec, one expense on its first day, income later.
+MoneyData _data({bool empty = false}) => MoneyData(
+  settings: Settings(monthStart: 25),
+  month: '2026-11',
+  accounts: <Account>[Account(id: 'a1', name: 'CIB', currency: 'EGP')],
+  categories: <Category>[
+    Category(id: 'food', en: 'Food', ar: 'الأكل'),
+    Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
+  ],
+  budgets: <String, double>{},
+  goals: <Goal>[],
+  bills: <Bill>[],
+  entries: empty
+      ? <Entry>[]
+      : <Entry>[
+          // Day 1 of the period.
+          Entry(
+            id: '1',
+            date: '2026-11-25',
+            amount: 100.50,
+            type: 'out',
+            categoryId: 'groceries',
+            accountId: 'a1',
+            month: '2026-11',
+          ),
+          // Day 11 of the period.
+          Entry(
+            id: '2',
+            date: '2026-12-05',
+            amount: 270,
+            type: 'in',
+            categoryId: '',
+            accountId: 'a1',
+            month: '2026-11',
+          ),
+        ],
+);
+
+Future<void> _pump(
+  WidgetTester tester,
+  MoneyData data,
+  String lang,
+) async {
+  tester.view.physicalSize = const Size(364, 1500);
+  tester.view.devicePixelRatio = 1;
+  tester.view.padding = const FakeViewPadding(bottom: 34);
+  tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+  addTearDown(tester.view.reset);
+
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final MoneyStore store = MoneyStore();
+  await store.load();
+  store.uiLang = lang;
+  store.data = data;
+  final MoneyStrings t = MoneyStrings(lang);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      home: MoneyScope(
+        palette: Palette.dark,
+        strings: t,
+        rtl: t.ar,
+        store: store,
+        child: AnimatedBuilder(
+          animation: store,
+          builder: (BuildContext c, Widget? _) => Scaffold(
+            // The app paints its own background behind every page; a bare
+            // Scaffold here would put the dark text on white.
+            backgroundColor: Palette.dark.canvas,
+            body: AnalysisScreen(store: store),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(_fonts);
+
+  for (final String lang in <String>['en', 'ar']) {
+    final MoneyStrings t = MoneyStrings(lang);
+
+    testWidgets(
+      'the analysis chart, expenses, $lang',
+      skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+      (WidgetTester tester) async {
+        await _pump(tester, _data(), lang);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/analysis_exp_$lang.png'),
+        );
+
+        // The same period in income: the shape has to differ, because the shape
+        // is now the month.
+        await tester.tap(find.text(t.incomes).first);
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/analysis_inc_$lang.png'),
+        );
+      },
+    );
+
+    testWidgets(
+      'the analysis chart, twelve months, $lang',
+      skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+      (WidgetTester tester) async {
+        await _pump(tester, _data(), lang);
+        await tester.tap(find.text(t.rangeLabel(12)).first);
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/analysis_12m_$lang.png'),
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'the analysis chart, an empty period',
+    skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+    (WidgetTester tester) async {
+      await _pump(tester, _data(empty: true), 'en');
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/analysis_empty_en.png'),
+      );
+    },
+  );
+}

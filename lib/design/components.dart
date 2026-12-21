@@ -2238,10 +2238,16 @@ class CategoryShareRow extends StatelessWidget {
 
 /// One point on a grouped bar chart: two series and an optional tick label.
 class ChartPoint {
-  const ChartPoint({required this.a, required this.b, this.tick = ''});
+  const ChartPoint({required this.a, required this.b, this.tick = '', this.at});
   final double a;
   final double b;
   final String tick;
+
+  /// Where this point sits across the chart, 0 at the first day of the axis and
+  /// 1 at the last. Null means "space the points evenly", which is right for a
+  /// month per point; a day inside a period is placed by its own date, so the
+  /// line stops at today instead of being stretched to the edge.
+  final double? at;
 }
 
 /// Grouped bars straight on the canvas, no card. Pass [single] to draw one
@@ -2415,11 +2421,17 @@ class LineChart extends StatelessWidget {
     required this.color,
     this.height = 148,
     this.scaleLabel = '',
+    this.todayAt,
   });
 
   final List<ChartPoint> points;
   final Color color;
   final double height;
+
+  /// Where today sits on the same 0..1 axis, when the chart is showing the
+  /// period he is in. Null on a finished or future period, where "today" is not
+  /// inside the chart at all.
+  final double? todayAt;
 
   /// The top of the scale, written at the head of the chart so a spike has a
   /// value attached to it.
@@ -2445,6 +2457,7 @@ class LineChart extends StatelessWidget {
             progress: t,
             rtl: scope.rtl,
             scaleLabel: scaleLabel,
+            todayAt: todayAt,
           ),
         ),
       ),
@@ -2461,6 +2474,7 @@ class _LinePainter extends CustomPainter {
     required this.progress,
     required this.rtl,
     required this.scaleLabel,
+    required this.todayAt,
   });
 
   final List<ChartPoint> points;
@@ -2473,6 +2487,7 @@ class _LinePainter extends CustomPainter {
   /// right, so the chart mirrors with the rest of the screen.
   final bool rtl;
   final String scaleLabel;
+  final double? todayAt;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2500,13 +2515,17 @@ class _LinePainter extends CustomPainter {
 
     final int n = points.length;
     final double usable = size.width - side * 2;
-    final double step = n == 1 ? 0 : usable / (n - 1);
+    // Time runs across the whole axis, so a point carries its own place when
+    // its date is known; points with no date are spread evenly.
+    double xOf(int i) {
+      final double f = points[i].at ?? (n == 1 ? 0.5 : i / (n - 1));
+      return rtl ? size.width - (side + usable * f) : side + usable * f;
+    }
+
     final List<Offset> pts = <Offset>[
       for (int i = 0; i < n; i++)
         Offset(
-          n == 1
-              ? size.width / 2
-              : (rtl ? size.width - (side + step * i) : side + step * i),
+          xOf(i),
           chartH - (points[i].b / maxV) * (chartH - top - band),
         ),
     ];
@@ -2561,6 +2580,28 @@ class _LinePainter extends CustomPainter {
       canvas.drawCircle(last, 3.2, Paint()..color = color);
     }
 
+    // Where he is in the period. A hairline the whole height of the chart and a
+    // dot on the baseline: without it a day number on the axis read as a day of
+    // the calendar month, and there was nothing to say which day this is.
+    final double? today = todayAt;
+    if (today != null) {
+      final double tx = rtl
+          ? size.width - (side + usable * today)
+          : side + usable * today;
+      canvas.drawLine(
+        Offset(tx, top),
+        Offset(tx, chartH),
+        Paint()
+          ..color = color.withValues(alpha: 0.35)
+          ..strokeWidth = 1,
+      );
+      canvas.drawCircle(
+        Offset(tx, chartH),
+        2.8,
+        Paint()..color = color.withValues(alpha: 0.9),
+      );
+    }
+
     for (int i = 0; i < pts.length; i++) {
       final String tick = points[i].tick;
       if (tick.isEmpty) continue;
@@ -2574,7 +2615,7 @@ class _LinePainter extends CustomPainter {
             color: tickColor,
           ),
         ),
-        textDirection: TextDirection.ltr,
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       )..layout();
       final double x = (pts[i].dx - tp.width / 2).clamp(
         0.0,
@@ -2663,7 +2704,10 @@ class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LinePainter old) =>
-      old.progress != progress || old.points != points || old.color != color;
+      old.progress != progress ||
+      old.points != points ||
+      old.color != color ||
+      old.todayAt != todayAt;
 }
 
 /// Fourteen days from today, with a dot under the days something falls due.

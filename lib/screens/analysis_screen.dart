@@ -166,11 +166,29 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return ((now - before) / before * 100).round();
   }
 
-  String _tick(String month, bool ar) {
+  /// The date a day of the period carries on the axis, or empty.
+  ///
+  /// Once a week, plus the last day the line reaches: without it the axis of a
+  /// period that is still running ended on a date that was not today.
+  String _dayTick(int day, int last, String month, int startDay, bool ar) {
+    final bool weekly = (day - 1) % 7 == 0;
+    final bool finalDay = day == last;
+    // A weekly label within three days of the last one would collide with it.
+    final bool crowded = last - day < 3 && last - day > 0;
+    if (!finalDay && (!weekly || crowded)) return '';
+    return shortDate(dateAtPeriodDay(month, startDay, day), ar: ar);
+  }
+
+  /// A month's name on the axis, spaced so the labels never run into each
+  /// other: three months all say their name, six say every other one, twelve
+  /// every third. Counted from the newest, so the month he is in always carries
+  /// one - a twelve-month axis labelled from the oldest would end unlabelled.
+  String _monthTick(int i, int n, String month, bool ar) {
+    final int every = n <= 3 ? 1 : (n <= 6 ? 2 : 3);
+    if ((n - 1 - i) % every != 0) return '';
     final int m = int.tryParse(month.split('-').last) ?? 1;
-    if (ar) return '$m';
-    final String name = kMonthNames[(m - 1).clamp(0, 11)];
-    return name.substring(0, 3);
+    final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
+    return ar ? name : name.substring(0, 3);
   }
 
   bool _sameAsCategory(MoneyData d, Entry e) {
@@ -273,21 +291,22 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final Color seriesColor = kAccent;
 
     final List<ChartPoint> points;
+    double? todayAt;
     if (_range == 1) {
       final String m = months.last;
       final int days = periodLength(m, d.monthStart);
-      // The series ends where the data ends. It used to run to the last day of
-      // the period whether or not that day had arrived, so every remaining day
-      // was a point at zero and the line sat on the baseline past today - a
-      // month that had barely started looked like a month that had stopped.
-      int last = 0;
+      // One point per day of the period, zero included, up to the last day that
+      // has happened. It used to stop at the last day that had any money on it,
+      // which turned a single entry on day 27 into "zeros, then a climb" drawn
+      // across the whole width - the same shape in both tabs, because the shape
+      // was never the month.
       final int reached = d.month == m ? d.daysElapsed : days;
-      for (int i = 1; i <= days && i <= reached; i++) {
-        if (_totalOn(d, m, i, _type) > 0) last = i;
-      }
       double running = 0;
+      // A day number on the axis read as a day of the calendar month: "1" over
+      // a period that starts on 25 November looked like the first of November.
+      // The axis now names the date each label stands on, once a week.
       points = <ChartPoint>[
-        for (int i = 1; i <= last; i++)
+        for (int i = 1; i <= reached; i++)
           ChartPoint(
             a: 0,
             // The line is the day's own spending: it rises and falls with the
@@ -297,13 +316,27 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             b: AnalysisScreen.cumulativeChart
                 ? (running += _totalOn(d, m, i, _type))
                 : _totalOn(d, m, i, _type),
-            tick: (i == 1 || i % 5 == 0) ? '$i' : '',
+            // Its own day of the period across the whole period, so the line
+            // ends at today and not at the right edge.
+            at: days <= 1 ? 0 : (i - 1) / (days - 1),
+            // A date a week, and always the last day the line reaches - the
+            // day he is on. A weekly label that would sit on top of it is
+            // dropped instead of drawn twice.
+            tick: _dayTick(i, reached, m, d.monthStart, ar),
           ),
       ];
+      // Only the period he is in has a today inside it.
+      if (d.month == m && reached > 0 && days > 1) {
+        todayAt = (reached - 1) / (days - 1);
+      }
     } else {
       points = <ChartPoint>[
-        for (final String m in months)
-          ChartPoint(a: 0, b: _totalIn(d, m, _type), tick: _tick(m, ar)),
+        for (int i = 0; i < months.length; i++)
+          ChartPoint(
+            a: 0,
+            b: _totalIn(d, months[i], _type),
+            tick: _monthTick(i, months.length, months[i], ar),
+          ),
       ];
     }
 
@@ -379,20 +412,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     // The daily figure divides by the days the period has actually covered, so
     // a month halfway through reads honestly instead of looking thin.
-    final List<String> firstParts = months.first.split('-');
-    final List<String> lastParts = months.last.split('-');
-    final DateTime periodStart = DateTime(
-      int.parse(firstParts[0]),
-      int.parse(firstParts[1]),
-      1,
+    // The period the numbers describe, not the calendar months they are filed
+    // under: a 25 Nov - 24 Dec period read as November divided by 30 when only
+    // 27 days had happened.
+    final DateTime periodStart = periodStartOf(
+      months.first,
+      d.settings.monthStart,
     );
-    final DateTime periodEnd = DateTime(
-      int.parse(lastParts[0]),
-      int.parse(lastParts[1]) + 1,
-      0,
-    );
+    final DateTime periodEnd = periodEndOf(months.last, d.settings.monthStart);
     final DateTime nowDay = DateTime.now();
-    final DateTime countedTo = nowDay.isBefore(periodEnd) ? nowDay : periodEnd;
+    final DateTime today = DateTime(nowDay.year, nowDay.month, nowDay.day);
+    final DateTime countedTo = today.isBefore(periodEnd) ? today : periodEnd;
     final int coveredDays = countedTo.difference(periodStart).inDays + 1;
     final double? daily = coveredDays <= 0 ? null : modeTotal / coveredDays;
 
@@ -451,6 +481,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 )
               : LineChart(
                   points: points,
+                  todayAt: todayAt,
                   color: seriesColor,
                   height: _range == 1 ? 92 : 148,
                   scaleLabel: formatMoney(
