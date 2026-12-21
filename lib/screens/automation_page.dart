@@ -1620,6 +1620,50 @@ class _AutomationPageState extends State<_AutomationPage>
                     tracking: 0,
                   ),
                 ),
+                // Whether a message can reach the app at all as it arrives.
+                // The permission to walk the inbox and the permission to be
+                // handed a new message are two different grants, and only one
+                // of them was ever asked for: this line is what makes the
+                // difference visible on the phone instead of in a code read.
+                if (!SmsInbox.canReceive) ...<Widget>[
+                  const SizedBox(height: 4),
+                  GestureDetector(
+                    onTap: _permissionAction,
+                    behavior: HitTestBehavior.opaque,
+                    child: Text(
+                      t.smsNoReceive,
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        w: FontWeight.w600,
+                        color: p.neg,
+                        height: 1.3,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                ],
+                // What the phone has actually handed over, ever. "Nothing in
+                // the ledger" has two causes that look identical on the phone:
+                // the message never arrived, or it arrived and could not be
+                // written. This line is the difference.
+                if (widget.store.readerWanted) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    t.smsReceiverLine(
+                      SmsInbox.receiverAt,
+                      SmsInbox.receiverCount,
+                    ),
+                    style: MoneyText.base(
+                      p,
+                      size: 10.5,
+                      w: FontWeight.w500,
+                      color: SmsInbox.receiverCount == 0 ? p.neg : p.ink3,
+                      height: 1.3,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
                 // What the reader itself wrote, and when. This is the line that
                 // tells him whether closing the app still records: a time from
                 // while it was closed is proof, and a time from the moment he

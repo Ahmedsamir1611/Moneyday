@@ -54,6 +54,20 @@ class SmsInbox {
   static const MethodChannel _channel = MethodChannel('moneyday/sms');
 
   static bool granted = false;
+
+  /// Whether the phone will hand the app a message as it arrives.
+  ///
+  /// A different permission from [granted]: READ_SMS walks the inbox, and the
+  /// delivery of a new message needs the receive one. The page says which of
+  /// the two it holds, because "permission granted" over a reader that is never
+  /// handed anything is the sentence that hid this for a week.
+  static bool canReceive = false;
+
+  /// When the phone last handed this app a message, and how many it has ever
+  /// handed over. Zero count means the broadcast has never arrived, which is a
+  /// different fault from one that arrives and cannot be written.
+  static DateTime? receiverAt;
+  static int receiverCount = 0;
   static DateTime? lastCheck;
   static int readCount = 0;
 
@@ -296,6 +310,12 @@ class SmsInbox {
         // The same answer the phone gives for READ_SMS, so the page's idea of
         // the permission is never older than the moment it drew itself.
         if (raw['permission'] is bool) granted = raw['permission'] as bool;
+        if (raw['receive'] is bool) canReceive = raw['receive'] as bool;
+        final int at = (raw['receiverAt'] as num?)?.toInt() ?? 0;
+        receiverAt = at > 0
+            ? DateTime.fromMillisecondsSinceEpoch(at)
+            : null;
+        receiverCount = (raw['receiverCount'] as num?)?.toInt() ?? 0;
       }
     } catch (_) {
       batteryExempt = false;

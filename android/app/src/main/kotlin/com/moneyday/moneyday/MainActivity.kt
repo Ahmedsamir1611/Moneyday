@@ -491,6 +491,8 @@ class MainActivity : FlutterFragmentActivity() {
             "model" to Build.MODEL,
             "notifications" to notif,
             "receive" to hasReceive(),
+            "receiverAt" to SmsQueue.enteredAt(this),
+            "receiverCount" to SmsQueue.enteredCount(this),
             "vendor" to (vendorIntent() != null),
         )
     }
@@ -603,7 +605,11 @@ class MainActivity : FlutterFragmentActivity() {
     private fun hasReceive(): Boolean = granted(Manifest.permission.RECEIVE_SMS)
 
     private fun requestPermission(result: MethodChannel.Result) {
-        if (hasPermission()) {
+        // Both, not either. This returned early the moment READ_SMS was
+        // granted, so a phone that had allowed reading was never asked for the
+        // permission that delivers a message: the prompt never appeared, the
+        // receiver never fired, and the page still said "Permission granted".
+        if (hasPermission() && hasReceive()) {
             result.success(true)
             return
         }

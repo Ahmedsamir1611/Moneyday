@@ -42,6 +42,31 @@ object SmsQueue {
         return all.toString()
     }
 
+    /**
+     * Marks that the phone handed this app a message.
+     *
+     * Written before anything else in the receiver runs, so the page can tell
+     * "the broadcast never arrived" from "it arrived and the write failed".
+     * Without it the two look identical from the phone: nothing in the ledger.
+     */
+    fun entered(context: Context) {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val count = prefs.getLong("moneyday.sms.receiver.count", 0L) + 1L
+        prefs.edit()
+            .putLong("moneyday.sms.receiver.count", count)
+            .putLong("moneyday.sms.receiver.at", System.currentTimeMillis())
+            .apply()
+    }
+
+    /** When the phone last handed a message over, and how many it has ever. */
+    fun enteredAt(context: Context): Long =
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getLong("moneyday.sms.receiver.at", 0L)
+
+    fun enteredCount(context: Context): Long =
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getLong("moneyday.sms.receiver.count", 0L)
+
     /** What the last write decided, for the notification: set by Dart. */
     fun outcome(context: Context): String =
         context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)

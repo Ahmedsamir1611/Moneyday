@@ -82,6 +82,7 @@ void main() {
       'exempt': false,
       'canAsk': true,
       'permission': true,
+      'receive': true,
       'manufacturer': 'xiaomi',
       'model': 'M2101K7AG',
       'notifications': true,
@@ -104,6 +105,7 @@ void main() {
         .setMockMethodCallHandler(const MethodChannel('moneyday/sms'), null);
     SmsInbox.granted = false;
     SmsInbox.batteryExempt = false;
+    SmsInbox.canReceive = false;
   });
 
   Future<void> open(WidgetTester tester, MoneyStore store) async {
@@ -131,6 +133,31 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+
+  testWidgets('a phone that will not hand over a new message says so', (
+    WidgetTester tester,
+  ) async {
+    // The permission to walk the inbox and the permission to be handed a
+    // message as it arrives are two grants. The card said "Permission granted"
+    // over a reader that was never handed anything, so it now names the one
+    // that is missing.
+    phone['receive'] = false;
+    final MoneyStore store = await _store();
+    final b = store.auto.ensure('qnb', en: 'QNB');
+    b.accountId = 'a1';
+    b.sms = true;
+    await open(tester, store);
+    expect(find.text(MoneyStrings('ar').smsNoReceive), findsOneWidget);
+  });
+
+  testWidgets('and says nothing when it will', (WidgetTester tester) async {
+    final MoneyStore store = await _store();
+    final b = store.auto.ensure('qnb', en: 'QNB');
+    b.accountId = 'a1';
+    b.sms = true;
+    await open(tester, store);
+    expect(find.text(MoneyStrings('ar').smsNoReceive), findsNothing);
+  });
 
   Future<MoneyStore> armed() async {
     final MoneyStore store = await _store();

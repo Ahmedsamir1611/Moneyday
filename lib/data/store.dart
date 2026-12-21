@@ -3902,14 +3902,15 @@ class MoneyStore extends ChangeNotifier {
 
   Future<int> readSmsNow() async {
     if (!SmsInbox.granted) return 0;
-    // The first read of any kind only draws the line between history and news.
-    // Everything already on the phone belongs in the import list for him to
-    // pick from, never in the ledger on its own.
+    // The first read of any kind only draws the line between history and news:
+    // everything already on the phone belongs in the import list for him to
+    // pick from, never in the ledger on its own. It then carries on and reads
+    // from that line, so the page reports a check that happened instead of
+    // sitting on "Not checked yet" for ever - which is what the screen said
+    // after the first build that wired this up.
     if (sms.armedAt == null) {
       sms.armedAt = DateTime.now();
       await _persistSmsReader();
-      notifyListeners();
-      return 0;
     }
     // Every sender the app has read before, and every sender on a bank he
     // switched on - not only the banks he added. A bank he never added still

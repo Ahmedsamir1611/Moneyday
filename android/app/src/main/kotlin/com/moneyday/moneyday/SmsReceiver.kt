@@ -15,6 +15,12 @@ import android.provider.Telephony
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        // Counted first, before anything that can throw: the page has to be
+        // able to say whether the phone ever handed a message over.
+        try {
+            SmsQueue.entered(context)
+        } catch (e: Throwable) {
+        }
         val parts = try {
             Telephony.Sms.Intents.getMessagesFromIntent(intent)
         } catch (e: Throwable) {

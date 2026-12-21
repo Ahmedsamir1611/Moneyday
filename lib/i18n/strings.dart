@@ -690,6 +690,28 @@ class MoneyStrings {
   String get smsBatteryAllow =>
       ar ? 'اسمح بالشغل في الخلفية' : 'Allow background running';
 
+  /// What the phone has handed the app, ever. The line that separates "the
+  /// message never reached us" from "it reached us and could not be written".
+  String smsReceiverLine(DateTime? at, int count) {
+    if (count == 0) {
+      return ar
+          ? 'التليفون ما سلّمش ولا رسالة للتطبيق من يوم ما اتركّب.'
+          : 'The phone has never handed a message to the app since it was installed.';
+    }
+    final String when = at == null
+        ? ''
+        : '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return localizeDigits(
+      ar
+          ? 'التليفون سلّم $count رسالة، آخرها $when.'
+          : 'The phone handed over $count messages, the last at $when.',
+    );
+  }
+
+  String get smsNoReceive => ar
+      ? 'استقبال الرسايل الجديدة مقفول: التليفون مش هيسلّم الرسالة وهي واصلة.'
+      : 'Receiving a new message is off: the phone will not hand one over as it arrives.';
+
   String get smsReadsWhenOpen => ar
       ? 'بيقرأ الرسايل الجديدة كل مرة ترجع للتطبيق. مفيش قراءة والتطبيق مقفول.'
       : 'New messages are read each time you come back to the app. Nothing is read while it is closed.';
