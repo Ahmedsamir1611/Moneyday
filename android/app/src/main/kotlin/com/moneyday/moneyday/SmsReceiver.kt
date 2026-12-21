@@ -60,12 +60,16 @@ class SmsReceiver : BroadcastReceiver() {
         // service, no notification, nothing left running afterwards.
         val pending = goAsync()
         Thread {
+            var outcome = ""
             try {
+                // Waits for Dart to finish, so what it decided is on disk before
+                // this reads it. Starting the entrypoint used to return at once
+                // and the outcome was read from an empty file.
                 SmsDrainer.drain(context.applicationContext)
+                outcome = SmsQueue.outcome(context)
             } catch (e: Throwable) {
                 // The queue keeps it; the next open writes it.
             } finally {
-                val outcome = SmsQueue.outcome(context)
                 if (outcome.isNotEmpty()) {
                     SmsNotice.show(
                         context,
@@ -73,7 +77,9 @@ class SmsReceiver : BroadcastReceiver() {
                         outcome,
                     )
                 }
-                SmsNotice.dismissSoon(context)
+                // It stays in the shade until he taps it. Taking it away six
+                // seconds later is why "it was recorded" was never seen: the
+                // only proof of the write deleted itself.
                 pending.finish()
             }
         }.start()

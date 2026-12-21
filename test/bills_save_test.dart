@@ -154,11 +154,10 @@ void main() {
   testWidgets('the bill is Overdue, then Upcoming, then gone', (
     WidgetTester tester,
   ) async {
-    // The screen reads the clock, and the case he reported is 21 December.
-    final DateTime real = DateTime.now();
-    final String today =
-        '${real.year}-${real.month.toString().padLeft(2, '0')}-${real.day.toString().padLeft(2, '0')}';
-    expect(today, '2026-12-21', reason: 'this case is his own day');
+    // The day is not pinned: every case below is worked out from the clock, so
+    // the test says the same thing on any day. Pinning it to the 21st - the day
+    // he reported it - made the whole suite fail on the 22nd for no reason but
+    // the calendar.
 
     for (final (String month, bool shown, bool late) in <(String, bool, bool)>[
       ('2026-11', true, true), // 25 Nov - 24 Dec, due 1 Dec: past

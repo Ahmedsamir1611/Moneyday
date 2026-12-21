@@ -3693,7 +3693,7 @@ class MoneyStore extends ChangeNotifier {
   Future<int> drainSmsQueue({bool background = false}) async {
     final List<SmsMessage> parked = await SmsInbox.takeQueue();
     if (parked.isEmpty) return 0;
-    final SmsIngestReport report = await ingestSms(parked, fromInbox: true);
+    final SmsIngestReport report = await ingestSms(parked, fromInbox: true, parked: true);
     // Who wrote it matters more than how many: a message written by the reader
     // while the app was closed proves the reader works, and one written when he
     // opened the app proves only that the queue was drained. They are kept
@@ -3880,7 +3880,10 @@ class MoneyStore extends ChangeNotifier {
     // The permission lives in the phone, not in this process. A cold start
     // began with `granted` false and the page drew "needs permission" for a
     // permission that was granted, until something happened to ask again.
-    unawaited(SmsInbox.refreshPermission());
+    // Awaited: `readerWanted` reads `granted`, and on a cold start that was
+    // still false when this line ran, so the drain below was skipped for a
+    // permission that was granted all along.
+    await SmsInbox.refreshPermission();
     if (!readerWanted) {
       readerArmed = false;
       return 0;
@@ -3888,12 +3891,26 @@ class MoneyStore extends ChangeNotifier {
     final int written = await drainSmsQueue();
     await SmsInbox.refreshBatteryState();
     readerArmed = true;
+    // The sweep itself. `readSmsNow` existed with no caller at all, so the page
+    // reported "Read 0 messages" on a phone that had granted the permission and
+    // switched three banks on: the reader was armed and never once ran. Not
+    // awaited: walking the inbox takes a moment and the screens come up first.
+    unawaited(readSmsNow());
     notifyListeners();
     return written;
   }
 
   Future<int> readSmsNow() async {
     if (!SmsInbox.granted) return 0;
+    // The first read of any kind only draws the line between history and news.
+    // Everything already on the phone belongs in the import list for him to
+    // pick from, never in the ledger on its own.
+    if (sms.armedAt == null) {
+      sms.armedAt = DateTime.now();
+      await _persistSmsReader();
+      notifyListeners();
+      return 0;
+    }
     // Every sender the app has read before, and every sender on a bank he
     // switched on - not only the banks he added. A bank he never added still
     // moved his money, and the reader skipping it was why six messages he could
@@ -3918,7 +3935,13 @@ class MoneyStore extends ChangeNotifier {
   Future<SmsIngestReport> ingestSms(
     List<SmsMessage> messages, {
     bool fromInbox = false,
+    bool parked = false,
   }) async {
+    // What counts as news. A sweep of the inbox is quiet about anything older
+    // than a few minutes, because it is reading history. A message the phone
+    // parked while the app was closed is not history: it arrived while he was
+    // not looking and is only being written now, so it gets a longer window.
+    final Duration fresh = parked ? AutoNotice.parked : AutoNotice.live;
     int written = 0;
     // What this read recorded, for the one notice at the end. Only messages
     // that arrived a few minutes ago qualify: an import of old messages is not
@@ -4306,7 +4329,7 @@ class MoneyStore extends ChangeNotifier {
           sms.written['fee|${feeRow.id}'] = feeRow.id;
         }
       }
-      if (DateTime.now().difference(m.date) <= AutoNotice.live) {
+      if (DateTime.now().difference(m.date) <= fresh) {
         final Account wroteInto = data.accounts[at];
         justNow.add(
           Wrote(

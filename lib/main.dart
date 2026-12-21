@@ -317,6 +317,12 @@ class _MoneydayAppState extends State<MoneydayApp>
     // frame is marked separately, as 'content ready'.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupMark('first frame');
+      // A bank message that arrived while the app was closed is on the phone's
+      // disk, not in the ledger, and a cold start never fires the lifecycle
+      // event that used to be the only thing that drained it. Without this the
+      // message waited for the next time he backgrounded and returned, which
+      // reads as the app never having seen it.
+      unawaited(_store.resumeReader());
     });
     // The eye's stored state is read before the first frame, so a man who
     // left the figures hidden opens the app to hidden figures rather than to

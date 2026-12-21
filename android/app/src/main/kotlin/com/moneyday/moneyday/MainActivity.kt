@@ -490,6 +490,7 @@ class MainActivity : FlutterFragmentActivity() {
             "manufacturer" to Build.MANUFACTURER.lowercase(java.util.Locale.ROOT),
             "model" to Build.MODEL,
             "notifications" to notif,
+            "receive" to hasReceive(),
             "vendor" to (vendorIntent() != null),
         )
     }
@@ -587,8 +588,19 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+    private fun granted(what: String): Boolean =
+        ContextCompat.checkSelfPermission(this, what) == PackageManager.PERMISSION_GRANTED
+
+    /// Reading the inbox. This is the sweep: it asks the phone for messages that
+    /// are already there.
+    private fun hasPermission(): Boolean = granted(Manifest.permission.READ_SMS)
+
+    /// Being handed a message as it arrives. A different permission, and the one
+    /// the receiver needs: READ_SMS lets the app walk the inbox but does not
+    /// deliver SMS_RECEIVED, so a message that arrived while the app was closed
+    /// never reached the receiver at all. The app asked only for READ_SMS, so
+    /// the receiver was declared, installed, and never once fired.
+    private fun hasReceive(): Boolean = granted(Manifest.permission.RECEIVE_SMS)
 
     private fun requestPermission(result: MethodChannel.Result) {
         if (hasPermission()) {
@@ -600,13 +612,23 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         pendingResult = result
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_SMS), requestCode)
+        // Both, in one prompt: the sweep and the delivery of a message that
+        // arrives while the app is closed. Asking for READ_SMS alone left the
+        // receiver permanently deaf and the failure silent.
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS),
+            requestCode,
+        )
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != this.requestCode) return
-        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        val readAt = permissions.indexOf(Manifest.permission.READ_SMS)
+        val granted = readAt >= 0 &&
+            readAt < grantResults.size &&
+            grantResults[readAt] == PackageManager.PERMISSION_GRANTED
         pendingResult?.success(granted)
         pendingResult = null
     }

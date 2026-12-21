@@ -42,6 +42,12 @@ class AutoNotice {
   /// sweep of the inbox, not from something that just happened.
   static Duration live = const Duration(minutes: 15);
 
+  /// The same limit for a message the phone parked because the app was not
+  /// running. Its write happens when the app next opens, which may be hours
+  /// later: a message that arrived overnight is still news in the morning, and
+  /// saying nothing about it is how "it was recorded" went unseen.
+  static Duration parked = const Duration(hours: 6);
+
   static final List<Wrote> _pending = <Wrote>[];
   static Timer? _timer;
 

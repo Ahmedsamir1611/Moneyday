@@ -150,6 +150,44 @@ void main() {
     expect(said, isEmpty, reason: 'an import of old messages is not news');
   });
 
+  test('a parked message still speaks when it is written hours later', () async {
+    // The phone parks a message while the app is closed and the write happens
+    // when he next opens it, which may be the next morning. That is not an
+    // import of history: it arrived while he was not looking, and saying
+    // nothing about it is exactly the failure he reported.
+    final MoneyStore store = await _storeWithCib();
+
+    final SmsIngestReport report = await store.ingestSms(<SmsMessage>[
+      SmsMessage(
+        address: 'CIB',
+        body:
+            'CIB: Purchase of EGP 312.00 at METRO on card ending 4821. Available balance EGP 9,000.00',
+        date: DateTime.now().subtract(const Duration(hours: 3)),
+        isOtpOnly: false,
+      ),
+    ], parked: true);
+    AutoNotice.flush();
+    expect(report.written, 1);
+    expect(said.length, 1, reason: 'three hours old, still news: it was parked');
+    expect(said.single, contains('METRO'));
+  });
+
+  test('the same message swept from the inbox is still quiet', () async {
+    final MoneyStore store = await _storeWithCib();
+
+    await store.ingestSms(<SmsMessage>[
+      SmsMessage(
+        address: 'CIB',
+        body:
+            'CIB: Purchase of EGP 312.00 at METRO on card ending 4821. Available balance EGP 9,000.00',
+        date: DateTime.now().subtract(const Duration(hours: 3)),
+        isOtpOnly: false,
+      ),
+    ]);
+    AutoNotice.flush();
+    expect(said, isEmpty, reason: 'a sweep of the inbox is quiet about the past');
+  });
+
   test('a message with nowhere to go says nothing', () async {
     // No accounts at all: the only case that still holds a message rather than
     // recording it. A sender that is merely unknown is written and marked.

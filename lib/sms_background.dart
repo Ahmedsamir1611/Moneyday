@@ -13,13 +13,21 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'data/sms_inbox.dart';
 import 'data/store.dart';
 
 /// Runs in a headless engine started by [SmsService] (Kotlin).
 @pragma('vm:entry-point')
 Future<void> smsBackgroundMain() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final MoneyStore store = MoneyStore();
-  await store.load();
-  await store.drainSmsQueue(background: true);
+  try {
+    final MoneyStore store = MoneyStore();
+    await store.load();
+    await store.drainSmsQueue(background: true);
+  } finally {
+    // The phone is waiting on this: it reads what the write decided and puts it
+    // in the notification. Said even when the write failed, so the receiver
+    // stops waiting and the message stays on disk for the next open.
+    await SmsInbox.finished();
+  }
 }

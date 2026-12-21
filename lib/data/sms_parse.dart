@@ -354,6 +354,7 @@ SmsReading parseSms(String sender, String body, {DateTime? now}) {
     // is read by which word comes first, because that is the sentence's own
     // order of events.
     outgoing:
+        _signOf(text, amount) ??
         _directionOf(text) ??
         (out == 0
             ? false
@@ -463,41 +464,105 @@ int _firstOf(String text, List<RegExp> rules) {
 }
 
 class _Amount {
-  const _Amount(this.value, this.currency);
+  const _Amount(this.value, this.currency, [this.start = -1, this.end = -1]);
   final double value;
   final String currency;
+
+  /// Where the figure itself sits in the message, so the words around it - a
+  /// balance, a trailing sign - can be read against it.
+  final int start;
+  final int end;
 }
 
 /// The first number that is marked as money: a currency before or after it.
 /// A bare number is not enough - messages are full of dates, card digits and
 /// reference numbers, and guessing which one is the amount is how a ledger
 /// gets wrong numbers in it.
-_Amount? _amountOf(String text) {
+/// Every money figure in a message, in the order it is written.
+///
+/// A bank message often carries two: the transaction and the balance left after
+/// it. Returning the first one found was wrong for a message that names the
+/// balance first, and a figure glued to an account number was read as money:
+/// "Salary to 014-328***-001 EGP 23,923.00" gave an amount of 1.00, taken from
+/// the "001" on the end of the account.
+List<_Amount> _amountsIn(String text) {
+  final List<_Amount> found = <_Amount>[];
   for (final MapEntry<String, String> c in _currencyMarks.entries) {
     final String mark = RegExp.escape(c.key);
     // after: 450.00 EGP
     // The number is read whole or not at all: the pattern used to stop after
     // three digits, so 5000.00 was read as 500 and every fee on it was wrong.
+    // It may not be the tail of something longer: a figure that follows a
+    // hyphen, a star, a letter or another digit is part of a reference, not
+    // money.
     final RegExp after = RegExp(
-      '(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?!\\d)\\s*$mark',
+      '(?<![\\d.,*xX/-])(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?!\\d)\\s*$mark',
       caseSensitive: false,
     );
-    final Match? a = after.firstMatch(text);
-    if (a != null) {
-      final double? v = _toDouble(a.group(1)!);
-      if (v != null) return _Amount(v, c.value);
+    for (final Match m in after.allMatches(text)) {
+      final String num = m.group(1)!;
+      final double? v = _toDouble(num);
+      if (v != null) {
+        found.add(_Amount(v, c.value, m.start, m.start + num.length));
+      }
     }
     // before: EGP 450.00
     final RegExp before = RegExp(
       '$mark\\s*(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?!\\d)',
       caseSensitive: false,
     );
-    final Match? b = before.firstMatch(text);
-    if (b != null) {
-      final double? v = _toDouble(b.group(1)!);
-      if (v != null) return _Amount(v, c.value);
+    for (final Match m in before.allMatches(text)) {
+      final String num = m.group(1)!;
+      final double? v = _toDouble(num);
+      if (v != null) {
+        found.add(_Amount(v, c.value, m.end - num.length, m.end));
+      }
     }
   }
+  found.sort((_Amount a, _Amount b) => a.start.compareTo(b.start));
+  return found;
+}
+
+/// The words that make a figure a balance rather than the transaction.
+final RegExp _balanceWords = RegExp(
+  r'balance|bal\.|الرصيد|رصيد',
+  caseSensitive: false,
+);
+
+/// Whether [a] is the balance the message reports rather than what it moved.
+bool _isBalance(String text, _Amount a) {
+  final int from = a.start - 42 < 0 ? 0 : a.start - 42;
+  return _balanceWords.hasMatch(text.substring(from, a.start).toLowerCase());
+}
+
+/// The money the message actually moved.
+///
+/// A balance is not a transaction: "Your available balance is EGP 23,924.24"
+/// comes after the figure that moved, and taking it logs the wrong money. The
+/// balance is only used when it is the only figure there is, so a message that
+/// reports nothing else still reads instead of being dropped.
+_Amount? _amountOf(String text) {
+  final List<_Amount> all = _amountsIn(text);
+  if (all.isEmpty) return null;
+  for (final _Amount a in all) {
+    if (!_isBalance(text, a)) return a;
+  }
+  return all.first;
+}
+
+/// The sign written against the amount: "+" is money in, "-" is money out.
+///
+/// A bank that writes "EGP 23,923.00+" has said which way it went in one
+/// character, and it outranks any word in the sentence.
+bool? _signOf(String text, _Amount a) {
+  if (a.end < 0 || a.end >= text.length) return null;
+  int i = a.end;
+  while (i < text.length && (text[i] == ' ' || text[i] == '\t')) {
+    i++;
+  }
+  if (i >= text.length) return null;
+  if (text[i] == '+') return false;
+  if (text[i] == '-') return true;
   return null;
 }
 
@@ -617,6 +682,21 @@ String _merchantOf(String text) {
       return v;
     }
   }
+  // "Salary to 014-328***-001": what follows "to" is his own account, not a
+  // shop, so the party named is the word before it. Without this the row had
+  // no title at all on a message that says exactly what the money was.
+  final Match? own = RegExp(
+    r'(?<![A-Za-z0-9])([A-Za-z][A-Za-z&. ]{2,28}?)\s+(?:to|into)\s+\d{2,4}-\d{3}\*{2,}-\d{2,4}',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (own != null) {
+    final String v = own.group(1)!.trim();
+    if (v.isNotEmpty &&
+        !_notMerchants.contains(v.toLowerCase()) &&
+        _bankOfText(v).isEmpty) {
+      return v[0].toUpperCase() + v.substring(1);
+    }
+  }
   return '';
 }
 
@@ -684,6 +764,14 @@ bool _looksLikeAccount(String v) {
 }
 
 String _last4Of(String text) {
+  // 014-328***-001: an account written the way the bank writes it, with the
+  // middle hidden. Its last segment is the only key the message carries, so it
+  // is what a matching account is found by. Read before the card rules, which
+  // would find nothing here.
+  final Match? masked = RegExp(
+    r'\b\d{2,4}-\d{3}\*{2,}-(\d{2,4})\b',
+  ).firstMatch(text);
+  if (masked != null) return masked.group(1)!;
   final List<RegExp> rules = <RegExp>[
     RegExp(
       r'(?:card|acct|account|a/c|حساب|كارت|بطاقة)[^\d]{0,20}(\d{4})\b',
@@ -711,6 +799,37 @@ DateTime? _dateOf(String text, DateTime now) {
       caseSensitive: false,
     ),
   ];
+  // 22DEC26: the day, the month's name and the year, run together with no
+  // spaces. It matched none of the rules below, so a message that carries its
+  // own date was dated by the day it was read.
+  final Match? compact = RegExp(
+    r'\b(\d{1,2})(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(\d{2,4})\b',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (compact != null) {
+    const List<String> months = <String>[
+      'jan',
+      'feb',
+      'mar',
+      'apr',
+      'may',
+      'jun',
+      'jul',
+      'aug',
+      'sep',
+      'oct',
+      'nov',
+      'dec',
+    ];
+    final int m =
+        months.indexOf(compact.group(2)!.toLowerCase().substring(0, 3)) + 1;
+    final int raw = int.parse(compact.group(3)!);
+    return _date(
+      int.parse(compact.group(1)!),
+      m,
+      compact.group(3)!.length <= 2 ? 2000 + raw : raw,
+    );
+  }
   final Match? a = rules[0].firstMatch(text);
   if (a != null) {
     return _dateEither(

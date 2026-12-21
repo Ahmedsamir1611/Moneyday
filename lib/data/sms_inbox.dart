@@ -242,6 +242,18 @@ class SmsInbox {
     } catch (_) {}
   }
 
+  /// Tells the phone the background write has finished.
+  ///
+  /// The receiver starts a headless engine and used to read the outcome the
+  /// moment the entrypoint was scheduled, so it read an empty file and ended
+  /// the broadcast while the write was still running. It waits on this now.
+  static Future<void> finished() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('serviceFinished');
+    } catch (_) {}
+  }
+
   static Future<int> queueSize() async {
     if (kIsWeb) return 0;
     try {
