@@ -63,10 +63,24 @@ String toLatinDigits(String s) {
   return out.toString();
 }
 
+/// Every figure on screen is drawn through [formatMoney]. While the privacy
+/// toggle is on, the figure is replaced by [kMaskedFigure]: the numbers leave
+/// the screen and the layout does not move. Percentages, dates and progress
+/// bars are not money and stay.
+///
+/// Anything that has to *use* a number rather than show it - an editable field,
+/// a PDF, a spreadsheet - calls [formatMoneyRaw], so a hidden screen can never
+/// hand a mask to something that will act on it.
+bool kFiguresHidden = false;
+const String kMaskedFigure = '••••';
+
+String formatMoney(num value, {bool signed = false}) =>
+    kFiguresHidden ? kMaskedFigure : formatMoneyRaw(value, signed: signed);
+
 /// Number formatting for money, matching the web app's plain thousands
 /// grouping with tabular figures (no currency symbol: the app prints the
-/// currency code separately, in a smaller span).
-String formatMoney(num value, {bool signed = false}) {
+/// currency code separately, in a smaller span). Never masked.
+String formatMoneyRaw(num value, {bool signed = false}) {
   // Rounding happens on the decimal digits, not on the binary value. Adding
   // doubles lands a hair above or below the true number - a hundred 0.07 rows
   // come to 7.000000000000001, and 2.675 is stored as 2.67499999999999982 -

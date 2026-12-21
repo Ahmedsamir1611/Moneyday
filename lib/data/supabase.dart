@@ -43,6 +43,15 @@ String get supabaseUserId {
   }
 }
 
+/// The signed-in user's address, or empty when there is no session.
+String get supabaseUserEmail {
+  try {
+    return Supabase.instance.client.auth.currentUser?.email ?? '';
+  } catch (_) {
+    return '';
+  }
+}
+
 bool get hasSupabaseSession => supabaseUserId.isNotEmpty;
 
 /// The engine for the signed-in user, or null when nobody is signed in.

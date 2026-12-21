@@ -28,6 +28,9 @@ Future<void> showCategoryManage({
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     builder: (BuildContext ctx) => Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
       child: _panel(
@@ -127,6 +130,9 @@ Future<void> _renameSheet({
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     builder: (BuildContext ctx) => StatefulBuilder(
       builder: (BuildContext ctx, void Function(void Function()) setSheet) =>
           Padding(
@@ -481,6 +487,9 @@ Future<void> _moveSheet({
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     builder: (BuildContext ctx) => Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
       child: _panel(
@@ -616,6 +625,9 @@ Future<void> _deleteSheet({
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     builder: (BuildContext ctx) => StatefulBuilder(
       builder: (BuildContext ctx, void Function(void Function()) setSheet) {
         final bool empty = using.isEmpty;

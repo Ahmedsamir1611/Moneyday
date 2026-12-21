@@ -22,6 +22,9 @@ Future<void> showLockSetup(
     useSafeArea: true,
     context: context,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     backgroundColor: Colors.transparent,
     builder: (BuildContext c) => _LockSetupSheet(
       palette: palette,

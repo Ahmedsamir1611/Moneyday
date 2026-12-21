@@ -82,7 +82,7 @@ class ProfileHeaderBlock extends StatelessWidget {
               .map((String w) => w.characters.first)
               .join();
     final String address = store.signedIn || store.accountNeedsReauth
-        ? store.accountEmail
+        ? store.signedInEmail
         : t.accountNone;
 
     final Widget block = Column(
@@ -279,6 +279,9 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (BuildContext ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: Directionality(
@@ -447,7 +450,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ? reviewProfileName.trim()
         : store.data.settings.name.trim();
     final String address = store.signedIn || store.accountNeedsReauth
-        ? store.accountEmail
+        ? store.signedInEmail
         : t.accountNone;
 
     return Scaffold(

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,14 +37,28 @@ Future<void> showEntryPage(
   final MoneyScope scope = MoneyScope.of(context);
   return Navigator.of(context).push<void>(
     appPageRoute<void>(
-      EntryPage(
-        store: store,
-        type: type,
-        entry: entry,
-        now: now,
-        p: scope.palette,
-        t: scope.strings,
-      ),
+      kIsWeb
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: EntryPage(
+                  store: store,
+                  type: type,
+                  entry: entry,
+                  now: now,
+                  p: scope.palette,
+                  t: scope.strings,
+                ),
+              ),
+            )
+          : EntryPage(
+              store: store,
+              type: type,
+              entry: entry,
+              now: now,
+              p: scope.palette,
+              t: scope.strings,
+            ),
     ),
   );
 }
@@ -78,7 +93,7 @@ class _EntryPageState extends State<EntryPage> {
   late String _type = widget.entry?.type ?? widget.type;
   late String _amountText = widget.entry == null
       ? ''
-      : formatMoney(widget.entry!.amount);
+      : formatMoneyRaw(widget.entry!.amount);
   late final TextEditingController _merchant = TextEditingController(
     text: widget.entry?.merchant ?? '',
   );
@@ -1062,7 +1077,7 @@ class _EntryPageState extends State<EntryPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _receiptLine(p, t.receiptTotal, formatMoney(r.total)),
+                _receiptLine(p, t.receiptTotal, formatMoneyRaw(r.total)),
                 if (r.date.isNotEmpty)
                   _receiptLine(p, t.dateLabel, shortDate(r.date, ar: t.ar)),
                 if (r.merchant.isNotEmpty)
@@ -1440,7 +1455,7 @@ class _EntryPageState extends State<EntryPage> {
                 ),
               ),
             Text(
-              _amountText.isEmpty ? formatCount(0) : formatMoney(_amountValue),
+              _amountText.isEmpty ? formatCount(0) : formatMoneyRaw(_amountValue),
               textDirection: TextDirection.ltr,
               style: MoneyText.base(
                 p,

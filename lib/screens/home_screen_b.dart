@@ -262,6 +262,8 @@ class HomeScreenB extends StatelessWidget {
             children: staggerList(<Widget>[
               TopBar(
                 title: t.home,
+                // The eye is on the balance card on this screen.
+                showPrivacy: false,
                 // The demo note is on whenever the ledger in front of him is the
                 // seed rather than his own: the seed is loaded only by the review
                 // hook, so a real account never shows it, and a screen that is
@@ -409,6 +411,7 @@ class HomeScreenB extends StatelessWidget {
               if (d.accounts.isNotEmpty && !pending)
                 HeroCard(
                   key: const Key('home-hero'),
+                  corner: const PrivacyButton(onGradient: true),
                   // The hero is what he has, and what a day of the rest of the cycle can
                   // spend, the way the old card read it. The bad news - how far over the
                   // cycle is - sits below in small warning text, not in the big number:

@@ -613,6 +613,9 @@ class _AutomationPageState extends State<_AutomationPage>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       backgroundColor: Colors.transparent,
       sheetAnimationStyle: kSheetStyle,
       builder: (BuildContext ctx) => StatefulBuilder(
@@ -2091,6 +2094,9 @@ class _AutomationPageState extends State<_AutomationPage>
         useSafeArea: true,
         context: context,
         isScrollControlled: true,
+        // A sheet is a sheet on a desk too: it keeps a reading width and
+        // sits in the middle of the window instead of running edge to edge.
+        constraints: const BoxConstraints(maxWidth: 560),
         backgroundColor: Colors.transparent,
         builder: (BuildContext ctx) => Directionality(
           textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -2239,6 +2245,9 @@ class _AutomationPageState extends State<_AutomationPage>
       useSafeArea: true,
       context: context,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => Directionality(
         textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,

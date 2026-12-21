@@ -362,6 +362,9 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (BuildContext ctx) => Directionality(
         textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
         child: Container(
@@ -534,6 +537,9 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: (BuildContext ctx) => StatefulBuilder(
         builder: (BuildContext ctx, void Function(void Function()) setSheet) =>
             Padding(

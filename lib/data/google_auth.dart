@@ -14,11 +14,14 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'api.dart';
 import 'auth_supabase.dart';
+import 'store.dart';
 
 /// The project's Google web client. Empty means the entry is not offered at
 /// all, which is the state a build with no credentials must be in.
@@ -35,12 +38,46 @@ bool _started = false;
 /// screen can be opened again after a failure.
 Future<void> _ensureStarted() async {
   if (_started) return;
-  await GoogleSignIn.instance.initialize(serverClientId: kGoogleClientId);
+  if (kIsWeb) {
+    // A browser is not an app: Google Identity Services runs in the page, it
+    // wants the client id itself, and the plugin refuses a server client id
+    // there outright ("serverClientId is not supported on Web"). The Android
+    // path below is untouched - it is the one his phone signs in with.
+    await GoogleSignIn.instance.initialize(clientId: kGoogleClientId);
+  } else {
+    await GoogleSignIn.instance.initialize(serverClientId: kGoogleClientId);
+  }
   _started = true;
 }
 
+/// Where Supabase sends the browser back to. It has to be a URL the project's
+/// Auth redirect allowlist carries, and it has to be this app's own page: the
+/// session arrives on it.
+const String kWebAuthRedirect = 'https://moneyloops.pages.dev/app/';
+
+/// True once the browser has left for Google. The page is navigating away, so
+/// there is no result to show and no error to draw.
+const String kRedirecting = 'redirect';
+
 /// Show Google's own account picker and turn what comes back into a session.
 Future<SignInResult> supabaseSignInWithGoogle() async {
+  // On the web the plugin's `authenticate()` throws: "authenticate is not
+  // supported on the web. Instead, use renderButton to create a sign-in
+  // widget." The browser path is therefore the account's own OAuth redirect,
+  // which is the chain the project's Google client already authorises
+  // (Supabase's /auth/v1/callback is on its redirect list). The phone keeps
+  // its native picker below, unchanged.
+  if (kIsWeb) {
+    try {
+      await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kWebAuthRedirect,
+      );
+      return const SignInResult(message: kRedirecting);
+    } catch (e) {
+      return const SignInResult(message: 'failed');
+    }
+  }
   try {
     await _ensureStarted();
     final GoogleSignInAccount account = await GoogleSignIn.instance
@@ -88,5 +125,27 @@ Future<SignInResult> supabaseSignInWithGoogle() async {
     );
   } catch (e) {
     return SignInResult(message: 'offline', unreachable: true);
+  }
+}
+
+/// Takes the session the OAuth redirect left on the page and makes it the
+/// app's session. Web only: the phone never comes back through a URL.
+///
+/// Returns true when a session was adopted, which means the caller should stop
+/// showing the gate - the store has already told every screen it is signed in.
+Future<bool> adoptWebOAuthSession(MoneyStore store) async {
+  if (!kIsWeb) return false;
+  try {
+    final Session? session = Supabase.instance.client.auth.currentSession;
+    if (session == null) return false;
+    if (!store.atGate) return false;
+    store.accountToken = session.accessToken;
+    store.accountEmail = session.user.email ?? '';
+    store.accountVerified = (session.user.email ?? '').isNotEmpty;
+    await store.enterAccount();
+    await store.rememberSession();
+    return true;
+  } catch (_) {
+    return false;
   }
 }

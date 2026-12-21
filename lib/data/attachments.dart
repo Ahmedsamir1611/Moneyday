@@ -133,10 +133,15 @@ Future<Uint8List?> Function(String key)? readPictureForTests;
 Future<Uint8List?> readPicture(String key) async {
   final Future<Uint8List?> Function(String)? stand = readPictureForTests;
   if (stand != null) return stand(key);
-  if (key.isEmpty || kIsWeb) return null;
+  if (key.isEmpty) return null;
   // A field that holds a path on the account is read from memory while the app
   // is open and fetched from the account when it is not there. Nothing is
   // written to the disk: a closed app holds no picture at all.
+  //
+  // This branch is the whole of the web's picture reading: the bytes are on
+  // the account, and a browser has the session to fetch them with. It used to
+  // sit behind a `kIsWeb` early return, so every picture on the web - the
+  // profile's included - came back as nothing.
   if (isAccountPath(key)) {
     final Uint8List? held = cachedPicture(key);
     if (held != null && held.isNotEmpty) return held;
@@ -145,6 +150,10 @@ Future<Uint8List?> readPicture(String key) async {
     rememberPicture(key, bytes);
     return bytes;
   }
+  // A phone's own file store, which a browser does not have. A picture that is
+  // only on one device is not on the web, and that is said by returning null
+  // rather than by a plugin call that cannot work.
+  if (kIsWeb) return null;
   try {
     final Uint8List? bytes = await _files.invokeMethod<Uint8List>(
       'readAttachment',

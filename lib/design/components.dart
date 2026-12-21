@@ -12,6 +12,7 @@ import '../review.dart';
 import '../screens/settings_page.dart';
 import '../data/format.dart';
 import 'motion.dart';
+import 'privacy.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -58,10 +59,15 @@ class TopBar extends StatelessWidget {
     this.subtitle,
     this.actions = const <Widget>[],
     this.leading,
+    this.showPrivacy = true,
   });
   final String title;
   final String? subtitle;
   final List<Widget> actions;
+
+  /// Whether the eye sits in this header. Home carries it on its balance card
+  /// instead, because that is where the figures are.
+  final bool showPrivacy;
 
   /// The mark on the left. Defaults to the app's own; an account screen passes
   /// the bank's, so the header matches the row he tapped.
@@ -141,6 +147,13 @@ class TopBar extends StatelessWidget {
                 store: MoneyStore.active ?? MoneyScope.of(context).store,
               ),
               const SizedBox(width: 8),
+              // The eye sits next to the avatar on every screen, in both apps:
+              // it is the last thing before him, and the only control that
+              // changes what the whole page shows.
+              if (showPrivacy) ...<Widget>[
+                const PrivacyButton(),
+                const SizedBox(width: 8),
+              ],
               const ProfileButton(),
             ],
           ),
@@ -157,6 +170,69 @@ class TopBar extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The eye: takes every figure off the screen and puts it back. Same shape and
+/// size as the other round header actions, so it reads as one of them.
+class PrivacyButton extends StatelessWidget {
+  const PrivacyButton({super.key, this.onGradient = false});
+
+  /// On the hero's gradient the button is a quiet glass circle rather than a
+  /// surface-coloured one: it has to be findable without competing with the
+  /// balance it sits beside.
+  final bool onGradient;
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final MoneyStrings t = scope.strings;
+    return ValueListenableBuilder<bool>(
+      valueListenable: FiguresPrivacy.hidden,
+      builder: (BuildContext context, bool hidden, Widget? _) {
+        final String label = hidden ? t.showFigures : t.hideFigures;
+        return Semantics(
+          button: true,
+          toggled: hidden,
+          label: label,
+          child: Tooltip(
+            message: label,
+            child: GestureDetector(
+              onTap: FiguresPrivacy.toggle,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: onGradient ? 34 : 42,
+                height: onGradient ? 34 : 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: onGradient
+                      ? Colors.white.withValues(alpha: hidden ? 0.22 : 0.14)
+                      : (hidden ? p.accentWash : p.surface),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: onGradient
+                        ? Colors.white.withValues(alpha: hidden ? 0.55 : 0.30)
+                        : (hidden
+                              ? p.accentText.withValues(alpha: 0.75)
+                              : p.ring),
+                  ),
+                ),
+                child: Icon(
+                  hidden
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  size: onGradient ? 17 : 20,
+                  color: onGradient
+                      ? Colors.white
+                      : (hidden ? p.accentText : p.ink2),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -404,7 +480,13 @@ class HeroCard extends StatelessWidget {
     this.progress,
     this.warningLine,
     this.warningColor,
+    this.corner,
   });
+
+  /// A control in the corner opposite the label, on the gradient itself. Home
+  /// puts the eye there: the balance card is where the figures are, so that is
+  /// where hiding them belongs.
+  final Widget? corner;
 
   final String label;
   final String value;
@@ -468,7 +550,11 @@ class HeroCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
+      // The corner control is an overlay, not a row: the card keeps the
+      // height it had, so a screen's blocks do not move for a button.
+      child: Stack(
+        children: <Widget>[
+          Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
@@ -637,6 +723,10 @@ class HeroCard extends StatelessWidget {
               ],
             ),
           ],
+          ],
+        ),
+        if (corner != null)
+          PositionedDirectional(top: 0, end: 0, child: corner!),
         ],
       ),
     );
@@ -852,7 +942,7 @@ class GoalTile extends StatelessWidget {
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: Text(
-                  '· ${(pct * 100).round()}%',
+                  '· ${localizeDigits('${(pct * 100).round()}%')}',
                   style: MoneyText.base(
                     p,
                     size: 11.5,
@@ -962,6 +1052,9 @@ Future<int?> showPickerList(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     sheetAnimationStyle: kSheetStyle,
     builder: (BuildContext ctx) => MoneyScope(
       palette: p,
@@ -2202,7 +2295,7 @@ class CategoryShareRow extends StatelessWidget {
           Directionality(
             textDirection: TextDirection.ltr,
             child: Text(
-              '${(share * 100).round()}%',
+              localizeDigits('${(share * 100).round()}%'),
               style: MoneyText.base(
                 p,
                 size: 11.5,
@@ -2782,7 +2875,7 @@ class DayStrip extends StatelessWidget {
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: Text(
-              '${int.parse(day.split('-').last)}',
+              localizeDigits('${int.parse(day.split('-').last)}'),
               style: MoneyText.base(
                 p,
                 size: 11,

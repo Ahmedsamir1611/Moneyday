@@ -72,7 +72,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     for (final Category c in _cats) {
       final double v = widget.store.data.budgets[c.id] ?? 0;
       final TextEditingController ctl = TextEditingController(
-        text: v > 0 ? formatMoney(v) : '',
+        text: v > 0 ? formatMoneyRaw(v) : '',
       );
       // The header and the group heads follow his typing, not only the save:
       // stale totals while he types is exactly what he read as a bug.

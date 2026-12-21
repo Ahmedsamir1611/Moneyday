@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -21,6 +22,7 @@ import 'data/startup_trace.dart';
 import 'data/store.dart';
 import 'data/sync_engine.dart';
 import 'data/supabase.dart';
+import 'design/privacy.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'i18n/strings.dart';
@@ -32,6 +34,7 @@ import 'screens/reminder_ask.dart';
 import 'screens/signin_page.dart';
 import 'screens/verify_page.dart';
 import 'shell.dart';
+import 'web/web_shell.dart';
 
 Future<void> main() async {
   // One clock, started on the first line: every row below is measured from
@@ -315,6 +318,10 @@ class _MoneydayAppState extends State<MoneydayApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupMark('first frame');
     });
+    // The eye's stored state is read before the first frame, so a man who
+    // left the figures hidden opens the app to hidden figures rather than to
+    // one frame of his balances.
+    FiguresPrivacy.load();
     _store.uiLang = widget.lang;
     _store.lightTheme = widget.palette.bright;
     _store.accent = widget.accentId;
@@ -692,7 +699,11 @@ class _MoneydayAppState extends State<MoneydayApp>
     // The whole app listens to the store, so a theme or language change
     // repaints every route, including the page behind an open sheet.
     return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[_store, appLock]),
+      animation: Listenable.merge(<Listenable>[
+        _store,
+        appLock,
+        FiguresPrivacy.hidden,
+      ]),
       builder: (BuildContext context, Widget? _) => MaterialApp(
         navigatorKey: _navKey,
         title: 'Moneyday',
@@ -725,7 +736,10 @@ class _MoneydayAppState extends State<MoneydayApp>
             // Only an account holder has a passcode: guest mode has nothing
             // behind a lock, so a guest who backgrounds the app comes back to it
             // open rather than to a passcode screen he never set.
-            if (appLock.loaded &&
+            // The web build carries no app lock: the phone's lock is the
+            // device's biometrics, and there are none in a browser tab.
+            if (!kIsWeb &&
+                appLock.loaded &&
                 appLock.on &&
                 !appLock.unlocked &&
                 _store.session == 'account') {
@@ -744,7 +758,7 @@ class _MoneydayAppState extends State<MoneydayApp>
             }
             // The tour comes before the gate: a first run explains the app, then
             // asks him to sign in or try it as a guest. Never the other way round.
-            if (!_onboarded) {
+            if (!kIsWeb && !_onboarded) {
               final MoneyStrings t = MoneyStrings(_store.uiLang);
               return MoneyScope(
                 palette: _store.lightTheme ? Palette.light : Palette.dark,
@@ -787,12 +801,14 @@ class _MoneydayAppState extends State<MoneydayApp>
                 child: SignInPage(store: _store, gate: true),
               );
             }
-            Widget shell = Shell(
-              store: _store,
-              palette: _store.lightTheme ? Palette.light : Palette.dark,
-              strings: MoneyStrings(_store.uiLang),
-              initialTab: widget.initialTab,
-            );
+            Widget shell = kIsWeb
+                ? WebShell(store: _store, initialTab: widget.initialTab)
+                : Shell(
+                    store: _store,
+                    palette: _store.lightTheme ? Palette.light : Palette.dark,
+                    strings: MoneyStrings(_store.uiLang),
+                    initialTab: widget.initialTab,
+                  );
             shell = AnimatedBuilder(
               animation: _accentFade,
               builder: (BuildContext context, Widget? kid) {

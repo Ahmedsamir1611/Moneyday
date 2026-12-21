@@ -139,6 +139,11 @@ class MoneyStrings {
       : 'Nothing due in the next two weeks.';
   String get dueLabel => ar ? 'مستحق' : 'Due';
   String get dueToday => ar ? 'مستحق النهاردة' : 'Due today';
+  /// The web's bill list: the two actions on a row that is already paid or
+  /// still waiting, and the figure that is neither paid nor due yet.
+  String get undoPay => ar ? 'تراجع عن الدفع' : 'Undo payment';
+  String get remainingLabel => ar ? 'الباقي' : 'Left to pay';
+
   String get paid => ar ? 'مدفوع' : 'Paid';
   String get billsTitle =>
       ar ? 'الفواتير والاشتراكات' : 'Bills and subscriptions';
@@ -307,6 +312,11 @@ class MoneyStrings {
       : 'No bills yet. Add rent, internet or a subscription to see what is coming.';
 
   String get addEntry => ar ? 'أضف حركة' : 'Add entry';
+  /// The eye in the header. It says what the tap will do, not what the state
+  /// is: "hide the figures" while they are showing.
+  String get hideFigures => ar ? 'اخفي الأرقام' : 'Hide figures';
+  String get showFigures => ar ? 'إظهار الأرقام' : 'Show figures';
+
   String get addTitle => ar ? 'حركة جديدة' : 'New entry';
 
   /// What a screen reader says for the round back button, in both languages.
@@ -481,6 +491,10 @@ class MoneyStrings {
   String get reportsNote => ar
       ? 'التقرير بيطلع ومش بيغيّر أي حاجة في حسابك.'
       : 'A report goes out and changes nothing in your account.';
+  /// The header's export control on the web, where the two reports are one
+  /// button and a choice of format.
+  String get reportExport => ar ? 'تصدير' : 'Export';
+
   String get reportExcel => ar ? 'تقرير Excel' : 'Excel report';
   String get reportExcelBody => ar
       ? 'ملف واحد، ست شيتات: الحركات، الملخص، الحسابات، التصنيفات، الميزانيات، الفواتير.'

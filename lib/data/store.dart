@@ -15,6 +15,7 @@ import 'attachments.dart';
 import 'avatar_store.dart';
 import 'picture_cache.dart';
 import 'picture_store.dart';
+import 'supabase.dart';
 import 'ids.dart';
 import 'api.dart';
 import 'balance_rule.dart';
@@ -1544,6 +1545,46 @@ class MoneyStore extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(kToken, accountToken);
     await persistIdentity();
+  }
+
+  /// Re-reads the identity the session carries and repaints.
+  ///
+  /// A browser restores its session after the first frame, so the address and
+  /// the profile row arrive later than the screen that shows them. Writing
+  /// them without a notify is how the header drew initials and an empty email
+  /// over a page that had already fetched the picture: the values were there,
+  /// the widgets were never told.
+  void refreshIdentity() {
+    final String fromSession = supabaseUserEmail;
+    bool changed = false;
+    if (accountEmail.trim().isEmpty && fromSession.isNotEmpty) {
+      accountEmail = fromSession;
+      changed = true;
+    }
+    if (changed) unawaited(persistIdentity());
+    notifyListeners();
+    // The picture may have been waiting for the row rather than for the bytes:
+    // ask now, and once more a moment later, which is the window a cold load
+    // spends between the session and the profile row.
+    unawaited(ensureAvatarBytes());
+    Timer(const Duration(milliseconds: 1500), () {
+      unawaited(ensureAvatarBytes());
+    });
+  }
+
+  /// The address this session belongs to.
+  ///
+  /// The stored one is the phone's own record, written by the identity call.
+  /// A browser signs in through Supabase directly and that call never runs
+  /// there, so the session's own user is read when the record is empty -
+  /// otherwise the Profile screen shows a name with no address under it.
+  String get signedInEmail {
+    if (accountEmail.trim().isNotEmpty) return accountEmail.trim();
+    try {
+      return supabaseUserEmail;
+    } catch (_) {
+      return '';
+    }
   }
 
   /// Writes who this session belongs to, so a launch reads the same person

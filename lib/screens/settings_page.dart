@@ -4,6 +4,7 @@ import '../data/reminders.dart';
 import 'auto_added_sheet.dart';
 import '../design/motion.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,7 +44,17 @@ Future<void> showSettingsPage(
         strings: scope.strings,
         rtl: scope.rtl,
         store: store,
-        child: _SettingsPage(store: store),
+        // A settings page is a column, not a canvas: on the web it is held to
+        // a reading width in the middle of the window instead of stretching
+        // every row across the desk.
+        child: kIsWeb
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: _SettingsPage(store: store),
+                ),
+              )
+            : _SettingsPage(store: store),
       ),
     ),
   );
@@ -745,7 +756,9 @@ class _SettingsPageState extends State<_SettingsPage>
           const SizedBox(height: 22),
           // The lock sits with the other things about this phone, not above his
           // money and appearance settings.
-          if (store.signedIn) ...<Widget>[
+          // The lock is the device's biometrics. A browser tab has none, so
+          // the web build does not offer one rather than offering a dead one.
+          if (!kIsWeb && store.signedIn) ...<Widget>[
             Text(t.lockLabel.toUpperCase(), style: MoneyText.label(p)),
             const SizedBox(height: 10),
             _lockPanel(p, t),

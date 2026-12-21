@@ -39,6 +39,9 @@ Future<void> showAccountSheet(
     useSafeArea: true,
     context: context,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     sheetAnimationStyle: kSheetStyle,
     backgroundColor: Colors.transparent,
     builder: (BuildContext ctx) => _AccountSheet(
@@ -127,6 +130,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
       useSafeArea: true,
       context: context,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _GoalSheet(
@@ -874,12 +880,12 @@ class _AccountSheetState extends State<_AccountSheet> {
   late final TextEditingController _limit = TextEditingController(
     text: (widget.account?.limit ?? 0) == 0
         ? ''
-        : formatMoney(widget.account!.limit).replaceAll(',', ''),
+        : formatMoneyRaw(widget.account!.limit).replaceAll(',', ''),
   );
   late final TextEditingController _opening = TextEditingController(
     text: widget.account == null || widget.account!.opening == 0
         ? ''
-        : formatMoney(widget.account!.opening),
+        : formatMoneyRaw(widget.account!.opening),
   );
   late String _kind = widget.account?.kind ?? 'cash';
 
@@ -937,6 +943,9 @@ class _AccountSheetState extends State<_AccountSheet> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       sheetAnimationStyle: kSheetStyle,
       builder: (BuildContext ctx) => MoneyScope(
         palette: p,
@@ -2172,12 +2181,12 @@ class _GoalSheetState extends State<_GoalSheet> {
     text: widget.goal?.name ?? '',
   );
   late final TextEditingController _target = TextEditingController(
-    text: widget.goal == null ? '' : formatMoney(widget.goal!.target),
+    text: widget.goal == null ? '' : formatMoneyRaw(widget.goal!.target),
   );
   late final TextEditingController _saved = TextEditingController(
     text: widget.goal == null || widget.goal!.saved == 0
         ? ''
-        : formatMoney(widget.goal!.saved),
+        : formatMoneyRaw(widget.goal!.saved),
   );
   String _error = '';
   bool _confirmDelete = false;

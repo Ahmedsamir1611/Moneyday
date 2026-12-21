@@ -66,6 +66,9 @@ class _BillsScreenState extends State<BillsScreen> {
       useSafeArea: true,
       context: context,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _BillSheet(
@@ -84,6 +87,9 @@ class _BillsScreenState extends State<BillsScreen> {
       useSafeArea: true,
       context: context,
       isScrollControlled: true,
+      // A sheet is a sheet on a desk too: it keeps a reading width and
+      // sits in the middle of the window instead of running edge to edge.
+      constraints: const BoxConstraints(maxWidth: 560),
       sheetAnimationStyle: kSheetStyle,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) => _PaySheet(
@@ -714,6 +720,9 @@ Future<void> showBillNoticeCheck(
     useSafeArea: true,
     context: context,
     isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
     backgroundColor: Colors.transparent,
     builder: (BuildContext ctx) => Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -1671,7 +1680,7 @@ class _PaySheetState extends State<_PaySheet> {
   /// The amount the field opens with, grouped the way the row above groups it,
   /// so one screen never prints 6000 above 6,000. Parsing strips the commas.
   static String _plain(double v) =>
-      localizeDigits(v == v.roundToDouble() ? formatMoney(v) : v.toString());
+      localizeDigits(v == v.roundToDouble() ? formatMoneyRaw(v) : v.toString());
 
   /// Today, unless the month he is looking at is a different one, in which case
   /// the first of that month, so a payment never lands outside the month shown.
@@ -2127,4 +2136,63 @@ String parseDateInput(String raw) {
   final int? y = int.tryParse(pretty.group(3)!);
   if (d == null || y == null || d < 1 || d > 31) return '';
   return '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+}
+
+/// The bill sheet, opened from the web's own list. The sheet is the phone's,
+/// unchanged: one form for a bill in both apps, so the date picker and the
+/// fields he already knows are the same ones.
+Future<void> showBillSheet(
+  BuildContext context, {
+  required MoneyStore store,
+  required String month,
+  Bill? bill,
+}) async {
+  final MoneyScope scope = MoneyScope.of(context);
+  await showModalBottomSheet<void>(
+    useSafeArea: true,
+    context: context,
+    isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
+    sheetAnimationStyle: kSheetStyle,
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext ctx) => _BillSheet(
+      store: store,
+      month: month,
+      bill: bill,
+      p: scope.palette,
+      t: scope.strings,
+      ar: scope.strings.ar,
+    ),
+  );
+}
+
+/// Paying a bill, from the web's list: the same sheet, so the amount, the date
+/// and the account it comes out of are chosen the same way.
+Future<void> showBillPaySheet(
+  BuildContext context, {
+  required MoneyStore store,
+  required Bill bill,
+  required String month,
+}) async {
+  final MoneyScope scope = MoneyScope.of(context);
+  await showModalBottomSheet<void>(
+    useSafeArea: true,
+    context: context,
+    isScrollControlled: true,
+    // A sheet is a sheet on a desk too: it keeps a reading width and
+    // sits in the middle of the window instead of running edge to edge.
+    constraints: const BoxConstraints(maxWidth: 560),
+    sheetAnimationStyle: kSheetStyle,
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext ctx) => _PaySheet(
+      store: store,
+      bill: bill,
+      month: month,
+      p: scope.palette,
+      t: scope.strings,
+      ar: scope.strings.ar,
+    ),
+  );
 }

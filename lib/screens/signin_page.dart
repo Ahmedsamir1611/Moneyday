@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -67,6 +68,14 @@ class _SignInPageState extends State<SignInPage> {
     super.initState();
     if (!widget.gate) return;
     if ((Uri.base.queryParameters['auth'] ?? '') == 'up') _mode = 'up';
+    // A Google sign-in on the web leaves Google, comes back to this page with
+    // the session in the URL, and lands here because the store has none yet.
+    // Adopting it is what turns the redirect into a signed-in app.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final bool adopted = await adoptWebOAuthSession(widget.store);
+      if (adopted && mounted) await _openAccount();
+    });
   }
 
   @override
@@ -239,17 +248,65 @@ class _SignInPageState extends State<SignInPage> {
     return Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        // The canvas behind the card is the page, not a panel around it: on a
+        // short viewport the gradient has to reach every edge, and a
+        // transparent scaffold showed the browser's white under it.
+        backgroundColor: p.canvas,
         body: CanvasBackground(
           spec: p.canvasSpec,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              Space.page,
-              MediaQuery.of(context).padding.top + 40,
-              Space.page,
-              28 + bottomInset(context),
-            ),
-            children: <Widget>[
+          // On a window the form is a card in the middle of the page, not a
+          // phone's column stretched across a desk: 440 points of reading
+          // width, vertically centred, with the brand above it. On a phone it
+          // is exactly the screen it always was.
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints cons) {
+              final bool wide = cons.maxWidth >= 900;
+              return SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide
+                      ? math.max(Space.page, (cons.maxWidth - 440) / 2)
+                      : Space.page,
+                  vertical: wide ? 32 : 0,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: wide
+                        ? math.max(0, cons.maxHeight - 64)
+                        : cons.maxHeight,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Container(
+                        decoration: wide
+                            ? BoxDecoration(
+                                color: p.surface,
+                                borderRadius: BorderRadius.circular(Radii.card),
+                                border: Border.all(color: p.rim),
+                                boxShadow: <BoxShadow>[
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    blurRadius: 40,
+                                    offset: const Offset(0, 18),
+                                  ),
+                                ],
+                              )
+                            : null,
+                        padding: wide
+                            ? const EdgeInsets.fromLTRB(24, 24, 24, 24)
+                            : EdgeInsets.zero,
+                        child: ListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            0,
+                            wide
+                                ? 0
+                                : MediaQuery.of(context).padding.top + 40,
+                            0,
+                            wide ? 0 : 28 + bottomInset(context),
+                          ),
+                          children: <Widget>[
               const Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: BrandMark(size: 54),
@@ -482,7 +539,14 @@ class _SignInPageState extends State<SignInPage> {
                 _link(t.authHave, () {
                   if (!_busy) _switch('in');
                 }, p),
-            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -499,6 +563,9 @@ class _SignInPageState extends State<SignInPage> {
     final MoneyStrings t = _t;
     final SignInResult r = await supabaseSignInWithGoogle();
     if (!mounted) return;
+    // The browser is already on its way to Google: no spinner to stop and no
+    // error to draw, because nothing has failed and the page is leaving.
+    if (r.message == kRedirecting) return;
     if (!r.ok) {
       setState(() {
         _busy = false;
