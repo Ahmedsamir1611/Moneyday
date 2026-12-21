@@ -55,9 +55,33 @@ class _Server implements Remote {
     Row patch,
     int expectedRev,
   ) async {
-    written.add(patch);
-    final Row stored = <String, dynamic>{...patch, 'rev': expectedRev + 1};
-    (tables[table] ??= <String, Row>{})[rowKey(table, match)] = stored;
+    // A real update is a filter, then a merge: the row it matched keeps its
+    // other columns. Storing the patch on its own would lose the id, and a
+    // tombstone would read back as an empty row rather than as the row it
+    // hides.
+    final Map<String, Row> t = tables[table] ??= <String, Row>{};
+    final Row filter = match.isNotEmpty
+        ? match
+        : <String, dynamic>{if (patch['id'] != null) 'id': patch['id']};
+    String? at;
+    for (final MapEntry<String, Row> e in t.entries) {
+      bool same = filter.isNotEmpty;
+      for (final String k in filter.keys) {
+        if ('${e.value[k]}' != '${filter[k]}') same = false;
+      }
+      if (same) {
+        at = e.key;
+        break;
+      }
+    }
+    final Row base = at == null ? <String, dynamic>{} : t[at]!;
+    final Row stored = <String, dynamic>{
+      ...base,
+      ...patch,
+      'rev': expectedRev + 1,
+    };
+    written.add(stored);
+    t[at ?? rowKey(table, stored)] = stored;
     return stored;
   }
 
@@ -214,6 +238,86 @@ void main() {
     await s.afterSave;
     final MoneyStore again = await _relaunch(server);
     expect(again.data.goals.map((Goal g) => g.name), contains('Laptop'));
+  });
+
+  test('a new category survives a relaunch', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    final Category? made = await s.addCategory('Zebra test', parent: 'home');
+    expect(made, isNotNull);
+    await s.afterSave;
+    final MoneyStore again = await _relaunch(server);
+    expect(
+      again.data.categories.map((Category c) => c.en),
+      contains('Zebra test'),
+      reason: 'a category is a row now, not only part of the document',
+    );
+  });
+
+  test('a renamed category survives a relaunch', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    final Category? made = await s.addCategory('Zebra test', parent: 'home');
+    await s.afterSave;
+    expect(await s.renameCategory(made!.id, 'Zebra animals'), isTrue);
+    await s.afterSave;
+    final MoneyStore again = await _relaunch(server);
+    expect(
+      again.data.categories.map((Category c) => c.en),
+      contains('Zebra animals'),
+      reason: 'the rename reached the account',
+    );
+  });
+
+  test('a budget survives a relaunch', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    await s.saveBudgets(<String, double>{'home': 1500});
+    await s.afterSave;
+    final MoneyStore again = await _relaunch(server);
+    expect(
+      again.data.budgets[uuidOf('home')],
+      1500,
+      reason: 'a budget is a row keyed by its category, which the account '
+          'names by uuid',
+    );
+  });
+
+  test('a deleted category takes its entries with it, in that order', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _signedIn(server);
+    await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 5000));
+    final Category? pets = await s.addCategory('Zebra test', parent: 'home');
+    final Category? vet = await s.addCategory('Zebra vet', parent: 'home');
+    expect(vet, isNotNull);
+    await s.upsertEntry(
+      Entry(
+        id: 'e1',
+        date: '2026-12-20',
+        amount: 50,
+        type: 'out',
+        accountId: 'a1',
+        categoryId: pets!.id,
+      ),
+    );
+    await s.afterSave;
+    final int moved = await s.deleteCategory(pets.id, into: vet!.id);
+    expect(moved, 1);
+    await s.afterSave;
+
+    final MoneyStore again = await _relaunch(server);
+    expect(
+      again.data.categories.map((Category c) => c.en),
+      isNot(contains('Zebra test')),
+    );
+    final Entry back = again.data.entries.firstWhere(
+      (Entry e) => e.id == uuidOf('e1'),
+    );
+    expect(
+      back.categoryId,
+      isNotEmpty,
+      reason: 'the entry moved before the category was tombstoned',
+    );
   });
 
   test('a deleted movement stays deleted after a relaunch', () async {

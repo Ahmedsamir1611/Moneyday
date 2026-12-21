@@ -1324,6 +1324,7 @@ class MoneyStore extends ChangeNotifier {
       icon: icon.isNotEmpty ? icon : 'box',
     );
     data.categories.add(created);
+    noteNewRow('categories', created.id);
     await persist();
     return created;
   }
@@ -1347,6 +1348,7 @@ class MoneyStore extends ChangeNotifier {
     final String arName = ar ? clean : c.ar;
     if (en == c.en && arName == c.ar) return true;
     data.categories[i] = c.copyWith(en: en, ar: arName);
+    noteEdit('categories', id);
     await persist();
     return true;
   }
@@ -1386,6 +1388,7 @@ class MoneyStore extends ChangeNotifier {
       emoji: one,
       pic: c.pic,
     );
+    noteEdit('categories', id);
     await persist();
     return true;
   }
@@ -1408,6 +1411,7 @@ class MoneyStore extends ChangeNotifier {
       emoji: c.emoji,
       pic: key,
     );
+    noteEdit('categories', id);
     await persist();
     return true;
   }
@@ -1446,6 +1450,13 @@ class MoneyStore extends ChangeNotifier {
     data.categories
       ..clear()
       ..addAll(rest);
+    // The moved row, and the siblings whose place in the order it took.
+    noteEdit('categories', id);
+    for (final Category sibling in data.categories) {
+      if (!sibling.isMain && sibling.group == toGroup && sibling.id != id) {
+        noteEdit('categories', sibling.id);
+      }
+    }
     await persist();
     return true;
   }
@@ -1477,15 +1488,25 @@ class MoneyStore extends ChangeNotifier {
     for (int k = 0; k < data.entries.length; k++) {
       if (data.entries[k].categoryId != id) continue;
       data.entries[k] = data.entries[k].copyWith(categoryId: into);
+      // Each moved entry goes up carrying its new category, before the
+      // category it left is tombstoned.
+      noteEdit('entries', data.entries[k].id);
       moved++;
     }
     // A budget follows the entries, otherwise the money would stay attached to
     // a category that no longer exists.
     final double budget = data.budgets[id] ?? 0;
-    if (budget != 0) data.budgets[into] = (data.budgets[into] ?? 0) + budget;
+    if (budget != 0) {
+      noteRemoval('budgets', id);
+      data.budgets[into] = (data.budgets[into] ?? 0) + budget;
+      noteEdit('budgets', into);
+    }
     data.budgets.remove(id);
+    // Last: the category itself, after everything that pointed at it moved.
+    noteRemoval('categories', id);
     data.categories.removeAt(i);
     removedCategories.add(id);
+    categoriesDirty = true;
     await persist();
     return moved;
   }
@@ -1519,14 +1540,21 @@ class MoneyStore extends ChangeNotifier {
       final Entry e = data.entries[k];
       if (e.categoryId != id) continue;
       data.entries[k] = e.copyWith(categoryId: moves[e.id]!);
+      noteEdit('entries', data.entries[k].id);
     }
     final double budget = data.budgets[id] ?? 0;
     if (budget != 0 && using.isNotEmpty) {
       final String first = moves[using.first.id]!;
+      noteRemoval('budgets', id);
       data.budgets[first] = (data.budgets[first] ?? 0) + budget;
+      noteEdit('budgets', first);
     }
     data.budgets.remove(id);
+    // The category goes last, so no entry and no budget is ever left pointing
+    // at a row the account has already been told to remove.
+    noteRemoval('categories', id);
     data.categories.removeAt(i);
+    removedCategories.add(id);
     await persist();
     return using.length;
   }
@@ -2753,9 +2781,11 @@ class MoneyStore extends ChangeNotifier {
     return added;
   }
 
-  /// The row a screen-level change becomes, or null for a table this seam does
-  /// not carry yet (categories, bills' paid months, budgets - each has its own
-  /// write path and its own slice).
+  /// The row a screen-level change becomes.
+  ///
+  /// Every table the app writes has a row here: a budget's identity is the
+  /// category it belongs to, and a category's is its own id. They used to
+  /// travel only inside the document, and the document is what wrote over them.
   Row? _rowOf(String key, String id) {
     switch (key) {
       case 'entries':
@@ -2776,6 +2806,16 @@ class MoneyStore extends ChangeNotifier {
       case 'bills':
         for (final Bill b in data.bills) {
           if (b.id == id) return billRow(b);
+        }
+        return null;
+      case 'budgets':
+        final double? amount = data.budgets[id];
+        return amount == null ? null : budgetRow(id, amount);
+      case 'categories':
+        for (int i = 0; i < data.categories.length; i++) {
+          if (data.categories[i].id == id) {
+            return categoryRow(data.categories[i], sortOrder: i);
+          }
         }
         return null;
       default:
@@ -3088,13 +3128,21 @@ class MoneyStore extends ChangeNotifier {
 
   Future<void> saveBudgets(Map<String, double> next) async {
     for (final String id in data.budgets.keys) {
-      if (!next.containsKey(id)) budgetsRemoved.add(id);
+      if (!next.containsKey(id)) {
+        budgetsRemoved.add(id);
+        // The row is still in the model here, which is what the tombstone
+        // needs: after the clear below there is no row left to name.
+        noteRemoval('budgets', id);
+      }
     }
     for (final String id in next.keys) {
       budgetsRemoved.remove(id);
       final double? was = data.budgets[id];
-      if (was == null || (was - next[id]!).abs() > 0.0001)
+      if (was == null || (was - next[id]!).abs() > 0.0001) {
         budgetsTouched.add(id);
+        data.budgets[id] = next[id]!;
+        noteEdit('budgets', id);
+      }
     }
     data.budgets
       ..clear()
