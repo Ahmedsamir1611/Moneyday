@@ -16,6 +16,7 @@ import '../data/receipt.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../data/voice.dart';
+import '../data/voice_parse.dart';
 import '../design/theme.dart';
 import 'account_picker_sheet.dart';
 import 'category_picker_sheet.dart';
@@ -1003,21 +1004,44 @@ class _EntryPageState extends State<EntryPage> {
       });
       return;
     }
-    final VoiceFill fill = readSpokenEntry(r.text);
-    final VoiceEdit edit = voiceEditFor(
-      fill,
-      amountText: _amountText,
-      merchantText: _merchant.text,
+    // The web app's reader, ported: one pass over the sentence fills the amount,
+    // the type, the category and the account, in Arabic or English, whatever
+    // the screen is set to. The old path here read the amount only when a
+    // currency word or a money verb sat beside it, which is why speaking gave
+    // him a description and an empty amount.
+    final SpokenEntry said = spokenEntry(
+      r.text,
+      categoryIds: <String>[
+        for (final Category c in widget.store.data.categories) c.id,
+      ],
+      accountNames: <MapEntry<String, String>>[
+        for (final Account a in widget.store.data.accounts)
+          MapEntry<String, String>(a.id, a.name),
+      ],
     );
+    final VoiceFill fill = readSpokenEntry(r.text);
     setState(() {
-      _heard = fill.heard;
-      if (edit.amount != null) {
-        _amountText = edit.amount!;
+      _heard = r.text;
+      if (said.amount != null && _amountText.trim().isEmpty) {
+        final double v = said.amount!;
+        _amountText = v == v.roundToDouble()
+            ? v.toStringAsFixed(0)
+            : v.toStringAsFixed(2);
         _expr = '';
       }
-      if (edit.merchant != null) _merchant.text = edit.merchant!;
+      if (said.type == 'in' && _type == 'out') {
+        _type = 'in';
+        if (_categoryId.isEmpty) _categoryId = _firstCategory('in');
+      }
+      if (said.categoryId.isNotEmpty && _categoryId.isEmpty) {
+        _categoryId = said.categoryId;
+      }
+      if (said.accountId.isNotEmpty) _accountId = said.accountId;
+      if (fill.merchant.isNotEmpty && _merchant.text.trim().isEmpty) {
+        _merchant.text = fill.merchant;
+      }
     });
-    widget.store.showToast(t.voiceHeard(fill.heard));
+    widget.store.showToast(t.voiceHeard(r.text));
   }
 
   /// A receipt read, offered as a button and shown before it changes anything.
