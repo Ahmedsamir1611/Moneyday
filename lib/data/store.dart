@@ -1688,8 +1688,13 @@ class MoneyStore extends ChangeNotifier {
         return;
       }
       await _pushProfile();
-      if (_picturesInFlight == null) await _sendLocalPictures();
+      // The row goes first. A picture that is slow to upload used to stand in
+      // front of it, and an entry with a photo on a weak connection stayed on
+      // the phone while the file crawled - which read as "it did not save".
+      // The row now goes up without a picture, and the pass below patches the
+      // path in once the bytes are on the account.
       await _syncEngine();
+      if (_picturesInFlight == null) await _sendLocalPictures();
       return;
     }
     _schedulePush();
@@ -1709,9 +1714,10 @@ class MoneyStore extends ChangeNotifier {
   /// queued and goes up when the network is back.
   Future<void> _pushAfterSave() async {
     await _pushProfile();
-    if (_picturesInFlight == null) await _sendLocalPictures();
-    // One insert, and no month pulled behind it.
+    // One insert, and no month pulled behind it. The row goes before the
+    // picture for the reason in persist(): a slow file must not hold the entry.
     await _syncEngine(pull: false);
+    if (_picturesInFlight == null) await _sendLocalPictures();
     final SyncEngine? e = engine;
     if (e == null || offline) return;
     final List<SyncOp> parked = <SyncOp>[
@@ -2135,7 +2141,13 @@ class MoneyStore extends ChangeNotifier {
     final Uint8List? bytes = await readPicture(localKey);
     if (bytes == null || bytes.isEmpty) return null;
     try {
-      final String done = await uploadPictureAt(path, bytes);
+      // A file that never finishes must not hold the pass or the next save:
+      // after this the phone's copy stays where it is and the next save asks
+      // again.
+      final String done = await uploadPictureAt(
+        path,
+        bytes,
+      ).timeout(const Duration(seconds: 20));
       rememberPicture(done, bytes);
       return done;
     } catch (e) {
@@ -2789,15 +2801,23 @@ class MoneyStore extends ChangeNotifier {
       // The profile is a row on the account like any other, and it is what the
       // next device reads. It goes out on the same save, before the engine.
       unawaited(_pushProfile());
-      // Pictures whose row now exists go up before the rows are written, so a
-      // row never reaches the account pointing at a file it cannot see.
-      unawaited(_sendLocalPictures());
-      if (engine == null) return;
+      // The row is written first, without a picture it cannot see yet, and the
+      // pictures follow it: a file that is slow or refused must never keep an
+      // entry off the account.
+      if (engine == null) {
+        unawaited(_sendLocalPictures());
+        return;
+      }
       // The save goes out at once: the window between what he typed and what
       // the account holds is the one place a lost phone costs him a row. The
       // timer that follows only catches a change that arrived while the first
       // write was still in flight.
-      unawaited(_syncEngine().whenComplete(notifyListeners));
+      unawaited(
+        _syncEngine().whenComplete(() {
+          notifyListeners();
+          unawaited(_sendLocalPictures());
+        }),
+      );
       _pushTimer?.cancel();
       _pushTimer = Timer(const Duration(seconds: 2), () async {
         await _syncEngine();

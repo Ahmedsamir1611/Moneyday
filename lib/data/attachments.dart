@@ -165,6 +165,29 @@ Future<Uint8List?> readPicture(String key) async {
   }
 }
 
+/// Stands in for the phone's gallery when a test opens a picture and saves it.
+Future<String?> Function(Uint8List bytes)? savePictureForTests;
+
+/// Puts a copy of a picture in the phone's own pictures.
+///
+/// Returns the sentence to show when it could not be saved, and null when it
+/// was. A browser has no pictures folder, so it says so instead of pretending.
+Future<String?> savePictureToDevice(Uint8List bytes) async {
+  final Future<String?> Function(Uint8List)? stand = savePictureForTests;
+  if (stand != null) return stand(bytes);
+  if (kIsWeb) return 'This build cannot save to the device.';
+  if (bytes.isEmpty) return 'The picture is empty.';
+  try {
+    final String? error = await _files.invokeMethod<String>(
+      'saveImage',
+      <String, Object?>{'bytes': bytes},
+    );
+    return error == null || error.isEmpty ? null : error;
+  } catch (e) {
+    return '$e';
+  }
+}
+
 /// Forgets a picture. Returns whether the file is gone, so a screen can say so
 /// rather than showing a removal that did not happen.
 Future<bool> deletePicture(String key) async {

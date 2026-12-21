@@ -50,7 +50,7 @@ Future<String> uploadPictureAt(String path, Uint8List bytes) async {
           path,
           bytes,
           fileOptions: const FileOptions(
-            contentType: 'image/jpeg',
+            contentType: 'image/webp',
             upsert: true,
           ),
         );

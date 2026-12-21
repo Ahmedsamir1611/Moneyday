@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../design/components.dart';
 import '../design/date_picker.dart';
 import '../design/motion.dart';
+import '../design/picture_view.dart';
 import '../design/refusal.dart';
 import '../data/attachments.dart';
 import '../data/format.dart';
@@ -1305,7 +1306,18 @@ class _EntryPageState extends State<EntryPage> {
                     builder: (BuildContext c, AsyncSnapshot<Uint8List?> shot) =>
                         shot.data == null
                         ? Container(color: p.surface2)
-                        : Image.memory(
+                        : GestureDetector(
+                            // The tile is 56px: enough to know a picture is
+                            // there, not enough to read a receipt. Tapping it
+                            // opens the whole picture, with Save and Cancel.
+                            onTap: () => showPictureView(
+                              c,
+                              bytes: shot.data!,
+                              p: p,
+                              t: t,
+                              title: _merchant.text.trim(),
+                            ),
+                            child: Image.memory(
                             shot.data!,
                             fit: BoxFit.cover,
                             // A stored file that will not decode is a picture
@@ -1316,6 +1328,7 @@ class _EntryPageState extends State<EntryPage> {
                               Object e,
                               StackTrace? s,
                             ) => Container(color: p.surface2),
+                          ),
                           ),
                   ),
                 ),

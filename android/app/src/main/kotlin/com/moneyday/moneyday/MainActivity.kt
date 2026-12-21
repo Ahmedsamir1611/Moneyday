@@ -132,6 +132,9 @@ class MainActivity : FlutterFragmentActivity() {
                     val key = call.argument<String>("key") ?: ""
                     result.success(deleteAttachment(key, safeScope(call.argument<String>("scope"))))
                 }
+                // A picture opened over the page, saved into his own pictures.
+                // Null means it landed; a sentence means the phone refused it.
+                "saveImage" -> result.success(saveImage(call.argument<ByteArray>("bytes")))
                 else -> result.notImplemented()
             }
         }
@@ -239,24 +242,34 @@ class MainActivity : FlutterFragmentActivity() {
         return key
     }
 
+    /// A picture is stored as WebP now and as JPEG by every build before it.
+    /// Both are read, in that order, so a picture he already has keeps opening.
+    private val kPictureExts = listOf("webp", "jpg")
+
+    private fun pictureIn(dir: java.io.File, k: String): java.io.File? {
+        for (ext in kPictureExts) {
+            val f = java.io.File(dir, "$k.$ext")
+            if (f.exists()) return f
+        }
+        return null
+    }
+
     private fun readAttachment(key: String, scope: String): Any? {
         val k = safeKey(key) ?: return null
         return try {
-            val own = java.io.File(attachmentsDir(scope), "$k.jpg")
-            if (own.exists()) return own.readBytes()
+            val ownDir = attachmentsDir(scope)
+            val own = pictureIn(ownDir, k)
+            if (own != null) return own.readBytes()
             // A picture taken before the store was split by account, or one
             // added before this phone signed in. It is copied into this
             // account's folder and read from there, so a picture he already
             // has never disappears on him.
-            for (f in listOf(
-                java.io.File(attachmentsRoot(), "$k.jpg"),
-                java.io.File(attachmentsDir("local"), "$k.jpg"),
-            )) {
-                if (f.exists() && f.canonicalPath != own.canonicalPath) {
-                    val bytes = f.readBytes()
-                    own.writeBytes(bytes)
-                    return bytes
-                }
+            for (dir in listOf(attachmentsRoot(), attachmentsDir("local"))) {
+                val f = pictureIn(dir, k) ?: continue
+                if (f.canonicalPath == java.io.File(ownDir, f.name).canonicalPath) continue
+                val bytes = f.readBytes()
+                java.io.File(ownDir, f.name).writeBytes(bytes)
+                return bytes
             }
             null
         } catch (e: Throwable) {
@@ -270,16 +283,60 @@ class MainActivity : FlutterFragmentActivity() {
     private fun deleteAttachment(key: String, scope: String): Boolean {
         val k = safeKey(key) ?: return false
         return try {
-            var gone = java.io.File(attachmentsDir(scope), "$k.jpg").delete()
-            for (f in listOf(
-                java.io.File(attachmentsRoot(), "$k.jpg"),
-                java.io.File(attachmentsDir("local"), "$k.jpg"),
-            )) {
-                if (f.exists()) gone = f.delete() || gone
+            var gone = false
+            for (dir in listOf(attachmentsDir(scope), attachmentsRoot(), attachmentsDir("local"))) {
+                for (ext in kPictureExts) {
+                    val f = java.io.File(dir, "$k.$ext")
+                    if (f.exists()) gone = f.delete() || gone
+                }
             }
             gone
         } catch (e: Throwable) {
             false
+        }
+    }
+
+    /// Writes a picture into the phone's own pictures folder and returns null,
+    /// or the reason it could not. On Android 10 and later the file goes in
+    /// through MediaStore, so no storage permission is asked for and the
+    /// picture shows up in the gallery like any other.
+    private fun saveImage(bytes: ByteArray?): String? {
+        if (bytes == null || bytes.isEmpty()) return "The picture is empty."
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+            .format(java.util.Date())
+        val name = "moneyday-$stamp.webp"
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/webp")
+                    put(
+                        android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_PICTURES + "/Moneyday",
+                    )
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    values,
+                ) ?: return "The pictures folder refused the file."
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: return "The picture could not be written."
+                values.clear()
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+                null
+            } else {
+                val dir = java.io.File(
+                    getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),
+                    "Moneyday",
+                )
+                dir.mkdirs()
+                java.io.File(dir, name).writeBytes(bytes)
+                null
+            }
+        } catch (e: Throwable) {
+            e.javaClass.simpleName + ": " + (e.message ?: "")
         }
     }
 
@@ -345,14 +402,24 @@ class MainActivity : FlutterFragmentActivity() {
             try {
                 val raw = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("The picture could not be opened.")
-                val bmp = decodeScaled(raw, 1200)
+                // A receipt is read at a glance, not printed: 1400 on the long
+                // side is more than the row ever draws. WebP at 80 is roughly a
+                // third of the JPEG this used to write, which is the difference
+                // between an upload that finishes and one that crawls.
+                val bmp = decodeScaled(raw, 1400)
                     ?: return pending.success(mapOf("error" to "That file is not a picture the app can read."))
                 val out = java.io.ByteArrayOutputStream()
-                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, out)
-                val jpeg = out.toByteArray()
+                val webp = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.graphics.Bitmap.CompressFormat.WEBP
+                }
+                bmp.compress(webp, 80, out)
+                val bytes = out.toByteArray()
                 val key = "p" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
-                java.io.File(attachmentsDir(pendingImageScope), "$key.jpg").writeBytes(jpeg)
-                pending.success(mapOf("key" to key, "w" to bmp.width, "h" to bmp.height, "bytes" to jpeg.size))
+                java.io.File(attachmentsDir(pendingImageScope), "$key.webp").writeBytes(bytes)
+                pending.success(mapOf("key" to key, "w" to bmp.width, "h" to bmp.height, "bytes" to bytes.size))
             } catch (e: Throwable) {
                 pending.success(mapOf("error" to (e.javaClass.simpleName + ": " + (e.message ?: ""))))
             }

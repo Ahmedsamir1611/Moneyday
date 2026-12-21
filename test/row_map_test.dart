@@ -111,7 +111,7 @@ void main() {
       limit: 25000,
       graceDays: 55,
       keys: const <String>['4412', 'cib visa'],
-      pic: 'bank-cib',
+      pic: 'accounts/u-1/acc-1.webp',
     );
     final Account back = accountFromRow(accountRow(a));
     expect(back.id, uuidOf(a.id));
@@ -126,6 +126,21 @@ void main() {
     expect(back.pic, a.pic);
   });
 
+  test('a picture still on the phone is not written to the account', () {
+    // A key on the device is not a path the account can read: sending it would
+    // put a name in the row that no file answers to. The row goes up without a
+    // picture and the path is patched in when the upload lands.
+    final Account a = Account(
+      id: 'acc-1',
+      name: 'CIB Visa',
+      pic: 'pabc123def456',
+    );
+    expect(accountRow(a).containsKey('picture_path'), isTrue);
+    expect(accountRow(a)['picture_path'], isNull);
+    final Category c = Category(id: 'cat-1', en: 'Food', ar: 'أكل', pic: 'pabc123');
+    expect(categoryRow(c)['picture_path'], isNull);
+  });
+
   test('a category keeps its parent, its two names and its picture', () {
     final Category c = Category(
       id: 'cat-1',
@@ -134,7 +149,7 @@ void main() {
       group: 'life',
       icon: 'cart',
       emoji: '🛒',
-      pic: 'pic-groceries',
+      pic: 'categories/u-1/cat-1.webp',
     );
     final Category back = categoryFromRow(
       categoryRow(c, sortOrder: 7, legacyId: 'groceries'),

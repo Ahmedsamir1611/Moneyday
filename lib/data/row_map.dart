@@ -15,6 +15,7 @@
 ///   one per month, because that is what can be un-paid one month at a time.
 library;
 
+import 'picture_store.dart';
 import 'coerce.dart' as coerce;
 import 'ids.dart';
 import 'ledger.dart';
@@ -66,7 +67,13 @@ Row entryRow(Entry e) => <String, dynamic>{
   // column arrives with a migration, and a build that names a column the
   // database does not have yet cannot save a single entry. An entry with no
   // picture therefore saves on both sides of that migration.
-  if (e.pic.isNotEmpty) 'photo_key': e.pic,
+  //
+  // Only a path on the account is written. A picture picked a moment ago is a
+  // key on this phone and nothing else: sending it would put a name on the
+  // account that no file answers to, and waiting for the upload before the row
+  // went up is what kept an entry on the phone while a picture crawled. The
+  // row goes first without it, and the picture is patched in when it lands.
+  if (isAccountPath(e.pic)) 'photo_key': e.pic,
 };
 
 /// An entry read from the `entries` table.
@@ -106,7 +113,9 @@ Row accountRow(Account a) => <String, dynamic>{
   'credit_limit': a.limit,
   'grace_days': a.graceDays,
   'icon': a.icon,
-  'picture_path': _orNull(a.pic),
+  // A device key is not a path the account can read; see the note on the
+  // entry's `photo_key`.
+  'picture_path': isAccountPath(a.pic) ? a.pic : null,
   'match_keys': a.keys,
   // The InstaPay fee switch. It was in the model and in the phone's own
   // document, and missing from this row: the editor saved it, the row dropped
@@ -140,7 +149,7 @@ Row categoryRow(Category c, {int sortOrder = 0, String legacyId = ''}) =>
       'name_ar': c.ar,
       'icon': c.icon,
       'emoji': c.emoji,
-      'picture_path': _orNull(c.pic),
+      'picture_path': isAccountPath(c.pic) ? c.pic : null,
       'sort_order': sortOrder,
       if (legacyId.isNotEmpty) 'legacy_id': legacyId,
     };

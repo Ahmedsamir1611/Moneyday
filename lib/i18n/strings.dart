@@ -437,6 +437,13 @@ class MoneyStrings {
   String get entryPhotoAdd => ar ? 'ضيف صورة' : 'Add a picture';
   String get entryPhotoChange => ar ? 'غيّر' : 'Change';
   String get entryPhotoRemove => ar ? 'شيل' : 'Remove';
+
+  /// The picture opened over the page: what the two buttons say, and what
+  /// happens when the phone takes it or refuses it.
+  String get photoViewTitle => ar ? 'الصورة' : 'Picture';
+  String get photoSaved => ar ? 'اتحفظت في صور الجهاز' : 'Saved to your pictures';
+  String get photoSaveFailed =>
+      ar ? 'مقدرتش أحفظها على الجهاز' : 'Could not save it to the device';
   String get tagHint => ar ? 'ضيف وسوم' : 'Add a tag';
 
   // One subtitle per tab, under the tab's own name in the header.
