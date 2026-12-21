@@ -92,6 +92,11 @@ class HomeScreenB extends StatelessWidget {
       otherLabel: t.otherLabel,
       max: 5,
     );
+    // One colour per slice, resolved against the others in this bar: the bar
+    // and the rows under it read from this one map.
+    final Map<String, Color> ringColors = categoryColors(
+      ring.map((MapEntry<String, double> e) => e.key),
+    );
     final double ringTotal = ring.fold<double>(
       0,
       (double a, MapEntry<String, double> e) => a + e.value,
@@ -535,7 +540,7 @@ class HomeScreenB extends StatelessWidget {
                           total: ringTotal,
                           colors: <Color>[
                             for (final MapEntry<String, double> e in ring)
-                              categoryColor(e.key),
+                              ringColors[e.key]!,
                           ],
                         ),
                         const SizedBox(height: 14),
@@ -548,7 +553,7 @@ class HomeScreenB extends StatelessWidget {
                             share: ringTotal <= 0
                                 ? 0
                                 : ring[i].value / ringTotal,
-                            color: categoryColor(ring[i].key),
+                            color: ringColors[ring[i].key]!,
                             icon: categoryIcon(
                               d.categoryOf(ring[i].key)?.icon ?? ring[i].key,
                               categoryId: ring[i].key,

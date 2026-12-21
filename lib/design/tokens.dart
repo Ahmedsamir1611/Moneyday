@@ -3,6 +3,7 @@ import 'dart:ui' show Offset;
 import 'package:flutter/material.dart';
 
 import '../data/icon_set.dart';
+import '../data/ids.dart';
 import '../data/taxonomy.dart';
 
 /// Moneyday design tokens.
@@ -569,22 +570,58 @@ const List<Color> kCategoryPalette = <Color>[
   Color(0xFFB85CA8), // plum       income
 ];
 
-/// A category's own colour, fixed by where it sits in the tree. A main
-/// category takes its place in the list; a sub-category takes a stable slot
-/// from its id, so the colour does not change when the ranking does.
-Color categoryColor(String id) {
-  if (id.isEmpty) return kCategoryPalette[0];
+/// The palette slot a category owns, before anything has to be resolved
+/// against the other categories in the same bar.
+///
+/// A main category takes its place in the tree. It is matched by its own id and
+/// by the uuid that id becomes on the account - a pulled row carries the uuid,
+/// and matching only the seed id sent every main category to the hash below,
+/// where two of them landed on the same colour.
+int _categorySlot(String id) {
+  if (id.isEmpty) return 0;
   int mainIndex = 0;
   for (final CatSeed c in kCategoryTree) {
-    if (c.isMain) {
-      if (c.id == id)
-        return kCategoryPalette[mainIndex % kCategoryPalette.length];
-      mainIndex++;
+    if (!c.isMain) continue;
+    if (c.id == id || uuidOf(c.id) == id) {
+      return mainIndex % kCategoryPalette.length;
     }
+    mainIndex++;
   }
   int hash = 0;
   for (final int unit in id.codeUnits) {
     hash = (hash * 31 + unit) & 0x7fffffff;
   }
-  return kCategoryPalette[hash % kCategoryPalette.length];
+  return hash % kCategoryPalette.length;
+}
+
+/// A category's own colour, fixed by where it sits in the tree: the same
+/// category is the same colour on Home, on Analysis, on the category screen and
+/// in both themes.
+Color categoryColor(String id) => kCategoryPalette[_categorySlot(id)];
+
+/// The colours for the categories drawn together in one bar.
+///
+/// Two categories can want the same slot - a sub-category is placed by its id,
+/// and the "other" bucket by an empty one - and two identical slices read as one
+/// colour split in two. The first keeps its own slot; the next takes the first
+/// free one after it. The result is stable for the same set, and the bar and the
+/// rows under it are drawn from this one map, so they always agree.
+Map<String, Color> categoryColors(Iterable<String> ids) {
+  final Map<String, Color> out = <String, Color>{};
+  final Set<int> taken = <int>{};
+  for (final String id in ids) {
+    if (out.containsKey(id)) continue;
+    final int want = _categorySlot(id);
+    int slot = want;
+    for (int step = 0; step < kCategoryPalette.length; step++) {
+      final int at = (want + step) % kCategoryPalette.length;
+      if (!taken.contains(at)) {
+        slot = at;
+        break;
+      }
+    }
+    taken.add(slot);
+    out[id] = kCategoryPalette[slot];
+  }
+  return out;
 }

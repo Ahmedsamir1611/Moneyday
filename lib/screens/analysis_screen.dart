@@ -377,6 +377,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       catRows.add(MapEntry<String, double>(t.uncategorised, modeTotal));
       catIds.add('');
     }
+    // One colour per slice, resolved against the others in this bar, so two
+    // categories never share a colour in the same chart.
+    final Map<String, Color> rowColors = categoryColors(catIds);
+
     final double catTotal = catRows.fold<double>(
       0,
       (double a, MapEntry<String, double> e) => a + e.value,
@@ -640,7 +644,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                           .toList(),
                       total: catTotal,
                       colors: <Color>[
-                        for (final String id in catIds) categoryColor(id),
+                        for (final String id in catIds) rowColors[id]!,
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -649,7 +653,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         name: catRows[i].key,
                         value: catRows[i].value,
                         share: catTotal <= 0 ? 0 : catRows[i].value / catTotal,
-                        color: categoryColor(catIds[i]),
+                        color: rowColors[catIds[i]]!,
                         icon: catIds[i].isEmpty
                             ? Icons.more_horiz_rounded
                             : categoryIcon(
@@ -729,7 +733,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     for (int i = 0; i < catRows.length; i++)
                       _TrendRow(
                         name: catRows[i].key,
-                        color: categoryColor(catIds[i]),
+                        color: rowColors[catIds[i]]!,
                         icon: catIds[i].isEmpty
                             ? Icons.more_horiz_rounded
                             : categoryIcon(
