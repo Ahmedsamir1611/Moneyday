@@ -156,16 +156,24 @@ class _BudgetScreenState extends State<BudgetScreen> {
         if (main != null) {
           double limit = 0;
           double spent = 0;
+          int carrying = 0;
           for (final Category k in list) {
             if (k.group != c.group) continue;
-            limit += _limitOf(k.id);
+            final double l = _limitOf(k.id);
+            if (l > 0) carrying++;
+            limit += l;
             spent += _spentFor(k.id);
           }
+          // A group whose only limited child carries the whole amount would
+          // print that child's own figures a second time above it - the same
+          // number twice on one screen. The heading then names the group and
+          // the money is said once, on the row.
+          final bool repeats = carrying <= 1;
           rows.add(
             _GroupHead(
               main: main,
-              spent: spent,
-              limit: limit,
+              spent: repeats ? 0 : spent,
+              limit: repeats ? 0 : limit,
               p: p,
               t: t,
               ar: ar,
