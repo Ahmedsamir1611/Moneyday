@@ -216,7 +216,7 @@ class HomeScreenB extends StatelessWidget {
     final List<Bill> upcoming =
         d.bills.where((Bill b) => !b.paused && b.skippedMonth != d.month).where(
           (Bill b) {
-            final String due = b.nextDue(todayKey);
+            final String due = b.nextDue(todayKey, startDay: d.settings.monthStart);
             // A bill outside its own window is not coming up: not before it
             // starts, and not after it ends.
             if (due.isEmpty) return false;
@@ -224,10 +224,10 @@ class HomeScreenB extends StatelessWidget {
           },
         ).toList()..sort(
           (Bill a, Bill b) =>
-              a.nextDue(todayKey).compareTo(b.nextDue(todayKey)),
+              a.nextDue(todayKey, startDay: d.settings.monthStart).compareTo(b.nextDue(todayKey, startDay: d.settings.monthStart)),
         );
     final Set<String> dueDays = <String>{
-      for (final Bill b in upcoming) b.nextDue(todayKey),
+      for (final Bill b in upcoming) b.nextDue(todayKey, startDay: d.settings.monthStart),
     };
 
     return ListView(
@@ -613,9 +613,9 @@ class HomeScreenB extends StatelessWidget {
                         for (int i = 0; i < math.min(3, upcoming.length); i++)
                           _BillRow(
                             bill: upcoming[i],
-                            due: upcoming[i].nextDue(todayKey),
+                            due: upcoming[i].nextDue(todayKey, startDay: d.settings.monthStart),
                             paid: upcoming[i].isPaidFor(
-                              upcoming[i].nextDue(todayKey).substring(0, 7),
+                              upcoming[i].nextDue(todayKey, startDay: d.settings.monthStart).substring(0, 7),
                             ),
                             todayKey: todayKey,
                             ar: ar,

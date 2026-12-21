@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/components.dart';
+import '../design/date_picker.dart';
 import '../design/motion.dart';
 import '../design/refusal.dart';
 import '../data/attachments.dart';
@@ -218,93 +219,10 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Future<void> _pickDate(Palette p, MoneyStrings t) async {
-    final DateTime now = DateTime.now();
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _when,
-      firstDate: DateTime(2015),
-      lastDate: DateTime(now.year + 1, 12, 31),
-      // The ring on today comes from the clock, not from the entry's date.
-      currentDate: now,
-      builder: (BuildContext c, Widget? child) => Theme(
-        data: Theme.of(c).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: kAccent,
-            brightness: p.bright ? Brightness.light : Brightness.dark,
-          ),
-          datePickerTheme: DatePickerThemeData(
-            backgroundColor: p.surface,
-            headerBackgroundColor: p.surface2,
-            headerForegroundColor: p.ink,
-            // The newer Material 3 proportions: a large date, quiet labels,
-            // roomier cells and a 28 corner, rather than the tighter older
-            // dialog.
-            headerHeadlineStyle: MoneyText.base(
-              p,
-              size: 32,
-              w: FontWeight.w700,
-              height: 1.1,
-              tracking: -0.02,
-            ),
-            headerHelpStyle: MoneyText.base(
-              p,
-              size: 12,
-              w: FontWeight.w600,
-              color: p.ink3,
-              height: 1.2,
-              tracking: 0.02,
-            ),
-            weekdayStyle: MoneyText.base(
-              p,
-              size: 12.5,
-              w: FontWeight.w600,
-              color: p.ink3,
-              height: 1.2,
-              tracking: 0,
-            ),
-            dayStyle: MoneyText.base(
-              p,
-              size: 14.5,
-              w: FontWeight.w500,
-              height: 1.2,
-              tracking: 0,
-            ),
-            yearStyle: MoneyText.base(
-              p,
-              size: 14.5,
-              w: FontWeight.w600,
-              height: 1.2,
-              tracking: 0,
-            ),
-            todayBorder: BorderSide(color: p.ink3, width: 1),
-            todayForegroundColor: WidgetStatePropertyAll<Color>(p.ink2),
-            dayForegroundColor: WidgetStateProperty.resolveWith<Color?>(
-              (Set<WidgetState> st) =>
-                  st.contains(WidgetState.selected) ? Colors.white : p.ink,
-            ),
-            dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>(
-              (Set<WidgetState> st) =>
-                  st.contains(WidgetState.selected) ? kAccent : null,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-            ),
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(
-              foregroundColor: p.accentText,
-              textStyle: MoneyText.base(
-                p,
-                size: 14,
-                w: FontWeight.w600,
-                height: 1.2,
-                tracking: 0,
-              ),
-            ),
-          ),
-        ),
-        child: child ?? const SizedBox.shrink(),
-      ),
+    final DateTime? picked = await showMoneyDatePicker(
+      context,
+      p: p,
+      initial: _when,
     );
     if (picked == null) return;
     setState(

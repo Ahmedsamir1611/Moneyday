@@ -1,7 +1,7 @@
 // Generated from pubspec.yaml by tools/version.sh. Do not edit by hand.
 
 /// The version this build carries, as pubspec states it.
-const String kAppVersion = '0.3.27+139';
+const String kAppVersion = '0.3.28+140';
 
 /// The same version without the build number: what a screen prints.
-const String kAppVersionLabel = '0.3.27';
+const String kAppVersionLabel = '0.3.28';

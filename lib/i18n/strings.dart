@@ -161,6 +161,11 @@ class MoneyStrings {
       ar ? 'اختار تصنيف الأول' : 'Choose a category first';
 
   String get overdue => ar ? 'متأخرة' : 'Overdue';
+
+  /// The other side of the same fact: the due date has not come yet. A bill in
+  /// a period that has begun can still be upcoming, and saying Overdue for it
+  /// was wrong.
+  String get upcoming => ar ? 'قادمة' : 'Upcoming';
   String get budgetsHint => ar
       ? 'ميزانية كل تصنيف بتفضل شغالة في كل الشهور لحد ما تغيرها.'
       : 'A budget per category carries to every month until you change it.';

@@ -640,35 +640,45 @@ class Bill {
     endMonth: endMonth ?? this.endMonth,
   );
 
-  /// The due date inside [month], never past the end of a short month.
-  String dueIn(String month) {
-    final List<String> p = month.split('-');
-    final int y = int.tryParse(p.first) ?? 2000;
-    final int m = p.length > 1 ? (int.tryParse(p[1]) ?? 1) : 1;
-    final int last = DateTime(y, m + 1, 0).day;
-    final int d = day.clamp(1, last);
-    return '$month-${d.toString().padLeft(2, '0')}';
+  /// The due date inside the period named [month], never past the end of a
+  /// short month.
+  ///
+  /// The day is counted inside the PERIOD, not inside the calendar month that
+  /// names it: with a month that starts on the 25th, the period named 2026-11
+  /// runs from 25 Nov to 24 Dec, so a bill due on the 1st falls on 1 Dec - and
+  /// not on 1 Nov, a date the period does not even contain. That was a bill in
+  /// the period after the one it was due in reading Overdue.
+  String dueIn(String month, {int startDay = 1}) {
+    final DateTime start = periodStartOf(month, startDay);
+    int y = start.year;
+    int m = start.month;
+    int d = day.clamp(1, DateTime(y, m + 1, 0).day);
+    DateTime at = DateTime(y, m, d);
+    if (at.isBefore(start)) {
+      final DateTime next = DateTime(y, m + 1, 1);
+      y = next.year;
+      m = next.month;
+      d = day.clamp(1, DateTime(y, m + 1, 0).day);
+      at = DateTime(y, m, d);
+    }
+    return '${at.year.toString().padLeft(4, '0')}-'
+        '${at.month.toString().padLeft(2, '0')}-'
+        '${at.day.toString().padLeft(2, '0')}';
   }
 
   /// The next time this bill falls due, on or after [today] (`yyyy-MM-dd`).
   /// Empty when its window has closed or has not opened yet.
-  String nextDue(String today) {
-    String month = today.substring(0, 7);
+  String nextDue(String today, {int startDay = 1}) {
+    String month = periodKeyOfDate(today, startDay);
+    if (month.isEmpty) month = periodKeyOf(DateTime.now(), startDay);
     if (startMonth.isNotEmpty && month.compareTo(startMonth) < 0) {
       month = startMonth;
     }
     for (int guard = 0; guard < 240; guard++) {
       if (!activeIn(month)) return '';
-      final String here = dueIn(month);
+      final String here = dueIn(month, startDay: startDay);
       if (here.compareTo(today) >= 0) return here;
-      final List<String> p = month.split('-');
-      int y = int.parse(p.first);
-      int m = int.parse(p.last) + 1;
-      if (m > 12) {
-        m = 1;
-        y += 1;
-      }
-      month = '$y-${m.toString().padLeft(2, '0')}';
+      month = shiftPeriodKey(month, 1);
     }
     return '';
   }

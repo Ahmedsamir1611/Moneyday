@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'format.dart';
 import 'models.dart';
+import 'period.dart';
 
 /// The daily logging nudge. Three fires inside his waking window, eleven in the
 /// morning, three in the afternoon and seven in the evening: four hours apart,
@@ -242,18 +243,21 @@ class Reminders {
     List<Bill> bills,
     DateTime now, {
     String lang = 'en',
+    int monthStart = 1,
   }) {
     final bool ar = lang == 'ar';
     final String today =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final String month = today.substring(0, 7);
+    // The period today falls in, not its calendar month: with a month that
+    // starts on the 25th, 21 December belongs to the period named November.
+    final String month = periodKeyOfDate(today, monthStart);
     final List<BillNotice> out = <BillNotice>[];
     int slot = 0;
     for (final Bill b in bills) {
       if (b.paused || b.skippedMonth == month || b.isPaidFor(month)) continue;
       // A bill that has not started, or has ended, says nothing at all.
       if (!b.activeIn(month)) continue;
-      final String due = b.dueIn(month);
+      final String due = b.dueIn(month, startDay: monthStart);
       final DateTime dueDay = DateTime(
         int.parse(due.substring(0, 4)),
         int.parse(due.substring(5, 7)),
@@ -304,7 +308,11 @@ class Reminders {
 
   /// Schedules what [billNotices] says, replacing whatever was there. Safe to
   /// call on every bill change: the old slots are cancelled first.
-  static Future<void> syncBills(List<Bill> bills, {String lang = 'en'}) async {
+  static Future<void> syncBills(
+    List<Bill> bills, {
+    String lang = 'en',
+    int monthStart = 1,
+  }) async {
     if (kIsWeb) return;
     // The guard comes first: cancelling before knowing whether anything can be
     // scheduled left every bill silent with no error recorded.
@@ -315,7 +323,12 @@ class Reminders {
         billCancels++;
       } catch (_) {}
     }
-    for (final BillNotice n in billNotices(bills, DateTime.now(), lang: lang)) {
+    for (final BillNotice n in billNotices(
+      bills,
+      DateTime.now(),
+      lang: lang,
+      monthStart: monthStart,
+    )) {
       final tz.TZDateTime when = tz.TZDateTime(
         tz.local,
         n.when.year,

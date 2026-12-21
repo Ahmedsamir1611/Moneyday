@@ -3108,15 +3108,25 @@ class MoneyStore extends ChangeNotifier {
   /// after anything that changes a bill, so a paid or paused bill stops
   /// speaking and a new one starts.
   Future<void> syncBillReminders() async {
-    await Reminders.syncBills(data.bills, lang: uiLang);
+    await Reminders.syncBills(
+      data.bills,
+      lang: uiLang,
+      monthStart: data.settings.monthStart,
+    );
   }
 
   Future<void> upsertBill(Bill bill) async {
     final int i = data.bills.indexWhere((Bill b) => b.id == bill.id);
     if (i >= 0) {
       data.bills[i] = bill;
+      // A bill was the one row that never reached the account: it was written
+      // into the phone's document and nothing else, so the next pull replaced
+      // the model with the account's own list and the bill was gone. Every
+      // other mutation says which row it touched; this one now says it too.
+      noteEdit('bills', bill.id);
     } else {
       data.bills.add(bill);
+      noteNewRow('bills', bill.id);
     }
     notifyListeners();
     await persist();

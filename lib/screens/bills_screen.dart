@@ -13,6 +13,8 @@ import '../design/components.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../review.dart';
+import '../data/period.dart';
+import '../design/date_picker.dart';
 import 'account_picker_sheet.dart';
 import 'category_picker_sheet.dart';
 
@@ -145,8 +147,12 @@ class _BillsScreenState extends State<BillsScreen> {
 
     bool off(Bill b) => b.paused || b.skippedMonth == _month;
 
-    final List<Bill> sorted = List<Bill>.of(d.bills)
-      ..sort((Bill a, Bill b) => a.day.compareTo(b.day));
+    // Only the bills whose own range covers the period on screen: one that
+    // starts in March is not due in February, and one that ended in September
+    // is not due in October. It used to list every bill in every period.
+    final List<Bill> sorted =
+        d.bills.where((Bill b) => b.activeIn(_month)).toList()
+          ..sort((Bill a, Bill b) => a.day.compareTo(b.day));
     final List<Bill> active = sorted.where((Bill b) => !off(b)).toList();
     // One currency at a time. A bill takes the currency of the account it is
     // filed against, so a list can hold two - and the two are never added: the
@@ -290,6 +296,7 @@ class _BillsScreenState extends State<BillsScreen> {
                   _BillLine(
                     bill: b,
                     month: _month,
+                    startDay: d.settings.monthStart,
                     today: today,
                     off: off(b),
                     paid: widget.store.isBillPaid(b, _month),
@@ -471,6 +478,7 @@ class _BillLine extends StatelessWidget {
   const _BillLine({
     required this.bill,
     required this.month,
+    required this.startDay,
     required this.today,
     required this.off,
     required this.paid,
@@ -487,6 +495,7 @@ class _BillLine extends StatelessWidget {
 
   final Bill bill;
   final String month;
+  final int startDay;
   final String today;
   final bool off;
   final bool paid;
@@ -505,8 +514,12 @@ class _BillLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String due = bill.dueIn(month);
+    final String due = bill.dueIn(month, startDay: startDay);
+    // Overdue is a date that has gone by, not a period that has begun: a bill
+    // due on 1 January read Overdue on 21 December because the period it was
+    // shown in had started.
     final bool late = !paid && !off && due.compareTo(today) < 0;
+    final bool soon = !paid && !off && due.compareTo(today) > 0;
     final List<String> meta = <String>[
       off
           ? (bill.paused ? t.pausedTag : t.skippedTag)
@@ -562,20 +575,20 @@ class _BillLine extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          if (late) ...<Widget>[
+          if (late || soon) ...<Widget>[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: p.neg.withValues(alpha: 0.14),
+                color: (late ? p.neg : p.ink3).withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                t.overdue,
+                late ? t.overdue : t.upcoming,
                 style: MoneyText.base(
                   p,
                   size: 10.5,
                   w: FontWeight.w700,
-                  color: p.neg,
+                  color: late ? p.neg : p.ink2,
                   height: 1.1,
                   tracking: 0,
                 ),
@@ -983,42 +996,29 @@ class _BillSheetState extends State<_BillSheet> {
     );
   }
 
-  Future<void> _pickMonth(
+  /// The period the date he picks falls in.
+  ///
+  /// A bill's range is counted in periods, so the calendar picks a date and the
+  /// date names its period. It is the same calendar the entry page opens - a
+  /// month list asked a different question and looked like a different app.
+  Future<void> _pickPeriod(
     Palette p,
-    MoneyStrings t,
+    String label,
     String current,
     ValueChanged<String> onPick,
   ) async {
-    final DateTime now = DateTime.now();
-    final List<String> months = <String>[];
-    for (int i = -12; i <= 12; i++) {
-      int y = now.year;
-      int m = now.month + i;
-      while (m < 1) {
-        m += 12;
-        y -= 1;
-      }
-      while (m > 12) {
-        m -= 12;
-        y += 1;
-      }
-      months.add('$y-${m.toString().padLeft(2, '0')}');
-    }
-    final List<String> labels = <String>[
-      for (final String m in months) periodLabel(m, 1, ar: t.ar),
-    ];
-    final int? at = await showPickerList(
+    final int startDay = widget.store.data.settings.monthStart;
+    final DateTime? picked = await showMoneyDatePicker(
       context,
-      title: t.startsLabel,
-      options: labels,
-      selected: months.indexOf(current),
       p: p,
-      t: t,
-      ar: t.ar,
-      store: widget.store,
+      initial: current.isEmpty
+          ? DateTime.now()
+          : periodStartOf(current, startDay),
+      helpText: label,
     );
-    if (at == null || at < 0 || at >= months.length) return;
-    onPick(months[at]);
+    if (picked == null) return;
+    final String period = periodKeyOf(picked, startDay);
+    if (period.isNotEmpty) onPick(period);
   }
 
   Future<void> _save() async {
@@ -1271,9 +1271,9 @@ class _BillSheetState extends State<_BillSheet> {
                     ? t.startsAlways
                     : periodLabel(_startMonth, 1, ar: t.ar),
                 icon: Icons.event_rounded,
-                onTap: () => _pickMonth(
+                onTap: () => _pickPeriod(
                   p,
-                  t,
+                  t.startsLabel,
                   _startMonth,
                   (String m) => setState(() {
                     _startMonth = m;
@@ -1348,9 +1348,9 @@ class _BillSheetState extends State<_BillSheet> {
                     ar: t.ar,
                   ),
                   icon: Icons.event_available_rounded,
-                  onTap: () => _pickMonth(
+                  onTap: () => _pickPeriod(
                     p,
-                    t,
+                    t.endsLabel,
                     _endOn.isEmpty ? _startMonth : _endOn,
                     (String m) => setState(() => _endOn = m),
                   ),
