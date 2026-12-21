@@ -2507,7 +2507,8 @@ class MoneyStore extends ChangeNotifier {
       accountId: accountId,
       source: e.source.replaceFirst('sms|review|', 'sms|'),
     );
-    noteNewRow('entries', entryId);
+    // An edit of a row the account already holds, not a new one.
+    noteEdit('entries', entryId);
     await persist(wait: true);
   }
 
@@ -4962,20 +4963,16 @@ class MoneyStore extends ChangeNotifier {
   }) async {
     final int i = data.bills.indexWhere((Bill b) => b.id == id);
     if (i < 0) return;
-    final Bill cur = data.bills[i];
-    data.bills[i] = Bill(
-      id: cur.id,
-      name: cur.name,
-      amount: cur.amount,
-      sub: cur.sub,
-      day: cur.day,
-      paidMonths: cur.paidMonths,
-      skippedMonth: skippedMonth,
+    // copyWith, not a rebuilt Bill: the rebuild dropped the bill's own range
+    // and category, so pausing a bill quietly ended its window.
+    data.bills[i] = data.bills[i].copyWith(
       paused: paused,
-      accountId: cur.accountId,
+      skippedMonth: skippedMonth,
     );
+    noteEdit('bills', id);
     notifyListeners();
     await persist();
+    await syncBillReminders();
   }
 
   String nextBillId() => newId();
