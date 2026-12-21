@@ -94,6 +94,11 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
                 "takeQueue" -> result.success(SmsQueue.take(this))
+                "peekQueue" -> result.success(SmsQueue.peek(this))
+                "clearQueue" -> {
+                    SmsQueue.clear(this)
+                    result.success(true)
+                }
                 "queueSize" -> result.success(SmsQueue.size(this))
                 // No service and no notification: the receiver writes the
                 // message with the broadcast's own window, and the app writes

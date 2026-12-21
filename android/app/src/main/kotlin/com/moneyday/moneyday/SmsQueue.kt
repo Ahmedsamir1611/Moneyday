@@ -34,6 +34,20 @@ object SmsQueue {
         prefs.edit().putString(KEY, current.toString()).apply()
     }
 
+    /** What is waiting, without taking it. */
+    @Synchronized
+    fun peek(context: Context): String {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        return read(prefs).toString()
+    }
+
+    /** Drops what was waiting, after it has been written. */
+    @Synchronized
+    fun clear(context: Context) {
+        context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .edit().putString(KEY, "[]").apply()
+    }
+
     @Synchronized
     fun take(context: Context): String {
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)

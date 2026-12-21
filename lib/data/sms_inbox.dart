@@ -219,6 +219,47 @@ class SmsInbox {
 
   /// Messages the phone parked while the app was closed, as the phone stored
   /// them. Taking the queue empties it, so a message is written once.
+  /// What the phone is holding, without taking it.
+  ///
+  /// The queue used to be emptied as it was read, so a write that failed after
+  /// that point lost the message: the phone showed "handed over 2 messages" and
+  /// the ledger showed nothing, because the two were taken and then dropped.
+  static Future<List<SmsMessage>> peekQueue() async {
+    if (kIsWeb) return const <SmsMessage>[];
+    try {
+      final dynamic raw = await _channel.invokeMethod<dynamic>('peekQueue');
+      return _parseQueue(raw);
+    } catch (_) {
+      return const <SmsMessage>[];
+    }
+  }
+
+  /// Drops what was waiting, called once it has been written.
+  static Future<void> clearQueue() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<bool>('clearQueue');
+    } catch (_) {}
+  }
+
+  static List<SmsMessage> _parseQueue(dynamic raw) {
+    if (raw is! String || raw.isEmpty || raw == '[]') return const <SmsMessage>[];
+    final dynamic decoded = jsonDecode(raw);
+    if (decoded is! List) return const <SmsMessage>[];
+    return <SmsMessage>[
+      for (final dynamic item in decoded)
+        if (item is Map)
+          SmsMessage(
+            address: '${item['address'] ?? ''}',
+            body: '${item['body'] ?? ''}',
+            date: DateTime.fromMillisecondsSinceEpoch(
+              (item['date'] as num?)?.toInt() ?? 0,
+            ),
+            isOtpOnly: false,
+          ),
+    ];
+  }
+
   static Future<List<SmsMessage>> takeQueue() async {
     if (kIsWeb) return const <SmsMessage>[];
     try {

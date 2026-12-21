@@ -48,18 +48,14 @@ class SmsReceiver : BroadcastReceiver() {
         // He sees it in the same second it arrived: posted from here, before
         // Flutter has started. The same notification is updated when the row is
         // written, and taken away a few seconds later.
-        val first = byKey.entries.first()
-        val amount = Regex("(?:EGP|USD|EUR|SAR|AED)\\s*([0-9][0-9,.]*)")
-            .find(first.value)?.groupValues?.getOrNull(1)
+        // No amount here on purpose. Two messages arrive as two broadcasts and
+        // update the same notification, so naming one amount made a batch look
+        // like a single transaction of that size; the amount belongs in the
+        // line that knows how many were written.
         SmsNotice.show(
             context,
             if (SmsNotice.arabicFor(context)) "رسالة بنك" else "Bank message",
-            when {
-                amount != null && SmsNotice.arabicFor(context) -> "بيتسجل · $amount"
-                amount != null -> "Recording · $amount"
-                SmsNotice.arabicFor(context) -> "بيتسجل دلوقتي"
-                else -> "Recording now"
-            },
+            if (SmsNotice.arabicFor(context)) "بيتسجل دلوقتي" else "Recording now",
         )
         // The broadcast's own window, used properly: the write happens on a
         // background thread and the receiver reports back when it is done. No

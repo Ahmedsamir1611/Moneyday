@@ -85,7 +85,11 @@ void main() {
       expect(said, isEmpty, reason: 'nothing is said until the batch is whole');
       AutoNotice.flush();
       expect(said.single.split('|').first, 'اتسجلت 3 حركات');
-      expect(said.single.split('|').last, 'SHOP 0 10 · SHOP 1 11 · SHOP 2 12');
+      // Each one on its own line with its account, not joined by dots.
+      expect(
+        said.single.split('|').last,
+        'SHOP 0 10 EGP · CIB\nSHOP 1 11 EGP · CIB\nSHOP 2 12 EGP · CIB',
+      );
 
       AutoNotice.queue(
         const Wrote(merchant: 'A', amount: 1, currency: 'EGP', account: 'CIB'),
@@ -100,7 +104,7 @@ void main() {
     },
   );
 
-  test('a long batch says the first three and counts the rest', () {
+  test('a long batch counts them in the title and lists every one', () {
     for (int i = 0; i < 12; i++) {
       AutoNotice.queue(
         Wrote(merchant: 'S$i', amount: 5, currency: 'EGP', account: 'CIB'),
@@ -109,7 +113,14 @@ void main() {
     }
     AutoNotice.flush();
     expect(said.single, contains('12 movements recorded'));
-    expect(said.single, contains('and 9 more'));
+    // Nothing summarised away: every one of the twelve is named with its
+    // account, because a count with the rest missing read as though the rest
+    // had been dropped.
+    for (int i = 0; i < 12; i++) {
+      expect(said.single, contains('S$i'));
+    }
+    expect(said.single, isNot(contains('and 9 more')));
+    expect(said.single.split('\n').length, 12);
   });
 
   test('the ingest speaks for a message that just arrived', () async {

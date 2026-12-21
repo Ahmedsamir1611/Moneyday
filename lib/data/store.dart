@@ -3691,9 +3691,17 @@ class MoneyStore extends ChangeNotifier {
   /// losing them: they are drained here, on the next open, so a kill does not
   /// leave a hole in his spending. Returns how many became entries.
   Future<int> drainSmsQueue({bool background = false}) async {
-    final List<SmsMessage> parked = await SmsInbox.takeQueue();
+    // Read, then write, then clear. The queue used to be emptied on the read,
+    // so anything that failed afterwards - a missing session in the background
+    // engine, most of all - lost the message for good.
+    final List<SmsMessage> parked = await SmsInbox.peekQueue();
     if (parked.isEmpty) return 0;
+    final int before = data.entries.length;
     final SmsIngestReport report = await ingestSms(parked, fromInbox: true, parked: true);
+    final List<Entry> fresh = data.entries.length > before
+        ? data.entries.sublist(before)
+        : <Entry>[];
+    await SmsInbox.clearQueue();
     // Who wrote it matters more than how many: a message written by the reader
     // while the app was closed proves the reader works, and one written when he
     // opened the app proves only that the queue was drained. They are kept
@@ -3711,16 +3719,42 @@ class MoneyStore extends ChangeNotifier {
     // One line for the phone's own notification, which is the only thing he
     // sees until the app opens: what was written, or that it needs him.
     final bool ar = uiLang == 'ar';
-    final Entry? last = report.written > 0 && data.entries.isNotEmpty
-        ? data.entries.last
-        : null;
-    lastReaderLine = last != null
-        ? (ar
-              ? 'اتسجلت: ${last.merchant.isEmpty ? 'حركة' : last.merchant} ${formatMoney(last.amount)}'
-              : 'Recorded: ${last.merchant.isEmpty ? 'an entry' : last.merchant} ${formatMoney(last.amount)}')
-        : (report.held > 0
-              ? (ar ? 'محتاجة منك' : 'Needs you')
-              : (ar ? 'مفيش حاجة جديدة' : 'Nothing new'));
+    final MoneyStrings strings = MoneyStrings(ar ? 'ar' : 'en');
+    // A batch has to say it is a batch. Two messages became two entries and the
+    // notice named one of them, so it read as though the other had been
+    // ignored: the count comes first, then the amounts it covers.
+    String line;
+    if (fresh.isEmpty) {
+      line = report.held > 0
+          ? (ar ? 'محتاجة منك' : 'Needs you')
+          : (ar ? 'مفيش حاجة جديدة' : 'Nothing new');
+    } else {
+      // His spec, as he wrote it: the amount, the account it went into, and
+      // every transaction when there is more than one. Nothing summarised
+      // away, and the count says how many lines follow.
+      final StringBuffer b = StringBuffer();
+      b.write(
+        fresh.length == 1
+            ? (ar ? 'اتسجلت حركة' : 'Recorded 1')
+            : strings.autoWroteMany(fresh.length),
+      );
+      for (final Entry e in fresh) {
+        String account = '';
+        for (final Account a in data.accounts) {
+          if (a.id == e.accountId) {
+            account = a.name;
+            break;
+          }
+        }
+        final String sign = e.type == 'in' ? '+' : '-';
+        final String money = formatMoney(e.amount);
+        b.write('\n$sign$money');
+        if (account.isNotEmpty) b.write(' · $account');
+        if (e.merchant.isNotEmpty && fresh.length == 1) b.write(' · ${e.merchant}');
+      }
+      line = b.toString();
+    }
+    lastReaderLine = line;
     await SmsInbox.setOutcome(lastReaderLine);
     notifyListeners();
     return report.written;

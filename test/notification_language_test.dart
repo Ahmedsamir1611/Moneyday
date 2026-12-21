@@ -56,7 +56,14 @@ void main() {
           account: 'Test Bank',
         ),
     ];
-    expect(_hasArabic(AutoNotice.bodyFor(many, true)), isTrue);
-    expect(_hasArabic(AutoNotice.bodyFor(many, false)), isFalse);
+    // The count is the title, and it is the part that carries the language.
+    // The body is now one line per transaction: the shop, the amount and the
+    // account, and those are names he chose, so they are not translated.
+    expect(_hasArabic(AutoNotice.titleFor(many, true)), isTrue);
+    expect(_hasArabic(AutoNotice.titleFor(many, false)), isFalse);
+    final String body = AutoNotice.bodyFor(many, false);
+    expect(body.split('\n').length, 5);
+    expect(body, contains('Test Bank'));
+    expect(AutoNotice.bodyFor(many, true).split('\n').length, 5);
   });
 }

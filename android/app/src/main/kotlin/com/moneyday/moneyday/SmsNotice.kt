@@ -69,6 +69,9 @@ object SmsNotice {
             )
             .setContentTitle(title)
             .setContentText(text)
+            // A batch is several lines: one per transaction, amount and
+            // account. Collapsed into one line it read as a single amount.
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setColor(0xFF3F68E8.toInt())
             .setColorized(false)
             .setOnlyAlertOnce(true)

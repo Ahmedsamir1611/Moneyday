@@ -62,6 +62,11 @@ object SmsDrainer {
                     .setMethodCallHandler { call, result ->
                         when (call.method) {
                             "takeQueue" -> result.success(SmsQueue.take(app))
+                            "peekQueue" -> result.success(SmsQueue.peek(app))
+                            "clearQueue" -> {
+                                SmsQueue.clear(app)
+                                result.success(true)
+                            }
                             "queueSize" -> result.success(SmsQueue.size(app))
                             "setOutcome" -> {
                                 val text = call.argument<String>("text") ?: ""

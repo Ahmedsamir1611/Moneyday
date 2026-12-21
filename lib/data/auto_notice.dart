@@ -95,12 +95,17 @@ class AutoNotice {
       final Wrote w = said.first;
       return t.autoWroteInto(money(w.amount), w.currency, w.account);
     }
-    final List<String> head = <String>[
-      for (final Wrote w in said.take(3)) '${w.merchant} ${money(w.amount)}',
-    ];
-    final String line = head.join(' · ');
-    if (said.length <= 3) return line;
-    return '$line ${t.autoWroteMore(said.length - 3)}';
+    // Every one of them, each with the account it went into. The notice used to
+    // name the first three and count the rest, which read as though the rest
+    // had not been recorded: the count belongs in the title, and the body lists
+    // what it covers.
+    return said
+        .map(
+          (Wrote w) =>
+              '${w.merchant.isEmpty ? money(w.amount) : '${w.merchant} ${money(w.amount)}'}'
+              ' ${w.currency} · ${w.account}',
+        )
+        .join('\n');
   }
 
   /// 1234.5 -> "1,234.50", the same way the screens print it: one formatter
