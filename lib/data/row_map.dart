@@ -108,6 +108,10 @@ Row accountRow(Account a) => <String, dynamic>{
   'icon': a.icon,
   'picture_path': _orNull(a.pic),
   'match_keys': a.keys,
+  // The InstaPay fee switch. It was in the model and in the phone's own
+  // document, and missing from this row: the editor saved it, the row dropped
+  // it, and the next launch read the account back without it.
+  'add_instapay_fee': a.addInstapayFee,
 };
 
 Account accountFromRow(Row r) => Account(
@@ -123,6 +127,7 @@ Account accountFromRow(Row r) => Account(
       : int.tryParse('${r['grace_days'] ?? ''}') ?? 0,
   keys: coerce.tags(r['match_keys']),
   pic: coerce.text(r['picture_path']),
+  addInstapayFee: r['add_instapay_fee'] == true,
 );
 
 // --------------------------------------------------------------- categories --
