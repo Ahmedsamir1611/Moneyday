@@ -95,6 +95,20 @@ MoneyData _year() {
         merchant: 'Salary',
       ),
     );
+    // Money that arrived with no source named, which is how a plain transfer
+    // lands: it must read as income, not as a category.
+    if (back % 6 == 0) {
+      rows.add(
+        Entry(
+          id: 'in${n++}',
+          date: dateAtPeriodDay(key, 25, 12),
+          amount: 2000,
+          type: 'in',
+          categoryId: '',
+          accountId: 'a1',
+        ),
+      );
+    }
     if (back % 3 == 1) {
       rows.add(
         Entry(

@@ -97,14 +97,18 @@ void main() {
     await _pump(tester, store);
     final MoneyStrings t = MoneyStrings('en');
 
-    // The switch to income, then the sections that were lying.
-    await tester.tap(find.text(t.incomes));
+    // The switch to income, then the sections that were lying. The tab is the
+    // first match: the breakdown now names uncategorised income "Income" too.
+    await tester.tap(find.text(t.incomes).first);
     for (int i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 60));
     }
     expect(find.text(t.anEmpty), findsNothing,
         reason: 'there is a 70 income row on this screen');
-    expect(find.textContaining(t.otherLabel), findsWidgets);
+    // Money with no source named is income, not a category: the row says so.
+    expect(find.text(t.incomeOne), findsWidgets);
+    expect(find.textContaining(t.otherLabel), findsNothing,
+        reason: 'this section is about where money came from, not categories');
   });
 
   testWidgets('expenses with no category are counted too', (

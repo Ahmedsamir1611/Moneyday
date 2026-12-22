@@ -232,7 +232,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   String _rowName(MoneyData d, String key, bool ar, MoneyStrings t) {
     if (key.startsWith(_srcPrefix)) {
       final String m = key.substring(_srcPrefix.length);
-      return m.isEmpty ? t.otherLabel : m;
+      // Money with no source named is still income, not a category: "Other
+      // categories" is a sentence about a tree this section is not about.
+      return m.isEmpty ? t.incomeOne : m;
     }
     return d.categoryOf(key)?.name(ar) ?? t.otherLabel;
   }
@@ -917,9 +919,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 for (int i = 0; i < biggestTop.length; i++)
                   MoneyRow(
                     title: d.categoryOf(biggestTop[i].categoryId)?.name(ar) ??
-                        (biggestTop[i].merchant.trim().isEmpty
-                            ? t.otherLabel
-                            : biggestTop[i].merchant.trim()),
+                        (biggestTop[i].merchant.trim().isNotEmpty
+                            ? biggestTop[i].merchant.trim()
+                            : (biggestTop[i].type == 'in'
+                                  ? t.incomeOne
+                                  : t.otherLabel)),
                     // The note is skipped when it just repeats the category
                     // ("Salary" under Salary), which demo data does a lot.
                     sub: <String>[
