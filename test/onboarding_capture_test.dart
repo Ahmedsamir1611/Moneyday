@@ -81,6 +81,15 @@ Future<void> _pump(WidgetTester tester, String lang) async {
       ),
     ),
   );
+  // The brand mark is an image, and a golden taken before it decodes shows an
+  // empty tile: the header looked like a missing asset on a screen that has
+  // one. Decoded here, the way the app has it by the first frame.
+  await tester.runAsync(() async {
+    await precacheImage(
+      const AssetImage('assets/brand/app_icon.png'),
+      tester.element(find.byType(OnboardingPage)),
+    );
+  });
   await tester.pump(const Duration(milliseconds: 500));
 }
 
