@@ -266,4 +266,76 @@ void main() {
     expect(await s.automationLanded(s.data.entries), isTrue);
     expect(server.tables['entries']?.length, 2);
   });
+
+  test('every transfer of the day gets its own fee, not just the first', () async {
+    // His three transfers on 22 December: 1:16 (-2), 1:20 (-3) and 1:39 (-1).
+    // Only the 1:39 one got a fee. The guard read "a fee on this day, on this
+    // account, for this amount" and every small transfer costs the 0.50 floor,
+    // so the first fee of the day swallowed the rest.
+    MoneyStore.instapayFeeRate = 0.001;
+    final MoneyStore s = await _signedIn(_Server());
+    // His own case: the toggle is on for QNB, and every transfer out of it
+    // should carry the fee.
+    await s.saveAccount(
+      Account(
+        id: 'qnb',
+        name: 'QNB',
+        currency: 'EGP',
+        kind: 'bank',
+        opening: 100000,
+        addInstapayFee: true,
+      ),
+    );
+    final AutoBank qnb = s.auto.ensure('qnb', en: 'QNB');
+    qnb.accountId = 'qnb';
+    qnb.sms = true;
+    qnb.senders.add('QNB');
+    s.sms.sources.add(SmsSource(sender: 'qnb', accountId: 'qnb', name: 'QNB'));
+    s.sms.armedAt = DateTime(2026, 12, 1);
+    final List<DateTime> at = <DateTime>[
+      DateTime(2026, 12, 22, 1, 16),
+      DateTime(2026, 12, 22, 1, 20),
+      DateTime(2026, 12, 22, 1, 39),
+    ];
+    final List<double> amounts = <double>[2, 3, 1];
+    for (int i = 0; i < at.length; i++) {
+      await s.ingestSms(<SmsMessage>[
+        SmsMessage(
+          address: 'QNB',
+          body: 'IPN transfer sent with amount of EGP '
+              '${amounts[i].toStringAsFixed(2)} on 22-12-2026 '
+              'at ${at[i].hour}:${at[i].minute} to 0155 with reference '
+              'r${i}00aa.',
+          date: at[i],
+          isOtpOnly: false,
+        ),
+      ], fromInbox: true);
+    }
+    final List<Entry> fees = s.data.entries
+        .where((Entry e) => e.merchant == 'InstaPay fee')
+        .toList();
+    expect(fees.length, 3, reason: 'one fee for each transfer that paid one');
+    for (final Entry fee in fees) {
+      expect(fee.amount, 0.5, reason: 'the floor on a small transfer');
+    }
+    expect(
+      fees.map((Entry e) => e.time).toSet().length,
+      3,
+      reason: 'each fee sits at the time of its own transfer',
+    );
+    // And a second read of the same message does not add a fourth.
+    await s.ingestSms(<SmsMessage>[
+      SmsMessage(
+        address: 'QNB',
+        body: 'IPN transfer sent with amount of EGP 2.00 on 22-12-2026 at 1:16 '
+            'to 0155 with reference r000aa.',
+        date: at[0],
+        isOtpOnly: false,
+      ),
+    ], fromInbox: true);
+    expect(
+      s.data.entries.where((Entry e) => e.merchant == 'InstaPay fee').length,
+      3,
+    );
+  });
 }

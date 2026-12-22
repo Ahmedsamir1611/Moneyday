@@ -1838,6 +1838,62 @@ class MoneyStore extends ChangeNotifier {
     return null;
   }
 
+  /// A copy of a row with a new kind and category, everything else untouched.
+  Entry _withKind(Entry e, String type, String categoryId) => Entry(
+    id: e.id,
+    date: e.date,
+    amount: e.amount,
+    type: type,
+    categoryId: categoryId,
+    accountId: e.accountId,
+    toAccountId: type == 'xfer' ? e.toAccountId : '',
+    merchant: e.merchant,
+    description: e.description,
+    month: e.month,
+    time: e.time,
+    tags: e.tags,
+    billId: e.billId,
+    source: e.source,
+    pic: e.pic,
+  );
+
+  /// Re-files the rows the automation wrote with a decision this build no
+  /// longer makes.
+  ///
+  /// Two of them, both from the build that called every IPN a transfer: a row
+  /// written as a transfer with no account at the other end (which the table
+  /// refuses outright), and money spent filed under the Transfer category
+  /// (which made the word "Transfer" sit over an expense on every screen). The
+  /// decision is made in one place, so it is made again here, for the rows it
+  /// was wrong about - and only for rows the automation wrote.
+  Future<int> refileAutomationRows() async {
+    int changed = 0;
+    for (int i = 0; i < data.entries.length; i++) {
+      final Entry e = data.entries[i];
+      if (!e.source.startsWith('sms')) continue;
+      final bool dangling = e.type == 'xfer' && e.toAccountId.isEmpty;
+      if (!dangling) continue;
+      final String category = smsCategoryFor(
+        e.merchant,
+        transfer: false,
+        income: false,
+        text: e.description,
+      );
+      data.entries[i] = _withKind(
+        e,
+        'out',
+        category.isEmpty ? e.categoryId : category,
+      );
+      noteEdit('entries', e.id);
+      changed++;
+    }
+    if (changed > 0) {
+      notifyListeners();
+      await persist();
+    }
+    return changed;
+  }
+
   /// Replaces a parked operation's payload with the row as it stands, and
   /// returns how many were rebuilt.
   int refreshParkedRows() {
@@ -2681,11 +2737,13 @@ class MoneyStore extends ChangeNotifier {
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
-    // A row an earlier build wrote was refused for a payload this build no
-    // longer sends. The rows are still here, marked "not on the account": the
-    // ones whose row has changed since are asked for once more, so a fix
-    // reaches the rows it was written for instead of waiting for him to tap
-    // "Try again" over twenty-one rows he did not make.
+    // The rows the old rules wrote are re-filed before anything is sent: a
+    // transfer the table cannot take, and money spent wearing the Transfer
+    // category. Then a row an earlier build left refused is asked for again
+    // with the row as it stands, so the fix reaches the rows it was written
+    // for instead of waiting for him to tap "Try again" over rows he did not
+    // make.
+    await refileAutomationRows();
     if (refreshParkedRows() > 0) {
       await _syncEngine(announce: false);
       _clearSettledRefusals();
@@ -5281,16 +5339,22 @@ class MoneyStore extends ChangeNotifier {
     if (fee <= 0) return null;
     final String feeSource =
         'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId';
-    // The bank sometimes sends the fee as its own message. Then the row exists
-    // already, and adding a second one would charge him twice.
-    final bool already = data.entries.any(
-      (Entry e) =>
-          (e.source == feeSource ||
-              (e.source.startsWith('sms|fee|') &&
-                  e.date == dateStr &&
-                  e.accountId == accountId &&
-                  (e.amount - fee).abs() < 0.01)),
-    );
+    // The guard used to be "a fee row on the same day, on the same account, for
+    // the same amount", and every small transfer costs the floor - so the first
+    // 0.50 fee of the day swallowed the fee of every later transfer: three
+    // transfers, one fee. A fee belongs to the message that carried it, and the
+    // message is in the row's own description.
+    final bool already = data.entries.any((Entry e) {
+      if (e.date != dateStr || e.accountId != accountId) return false;
+      if ((e.amount - fee).abs() >= 0.01) return false;
+      // This very message's fee, written a moment ago.
+      if (e.description.trim() == body.trim()) return true;
+      // Or the bank's own fee message for it, which names what it is for.
+      return RegExp(
+        r'\b(?:fee|fees|charge|charges|commission)\b|رسوم|عمولة',
+        caseSensitive: false,
+      ).hasMatch(e.description);
+    });
     if (already) return null;
     final Entry feeRow = Entry(
       id: nextEntryId(),
