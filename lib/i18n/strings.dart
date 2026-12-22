@@ -366,6 +366,11 @@ class MoneyStrings {
       ? 'ده بيمسح الحساب وكل اللي فيه، ومش ممكن ترجع بعده. متأكد؟'
       : 'This deletes the account and everything in it, and it cannot be undone. Are you sure?';
   String get selectAll => ar ? 'اختر الكل' : 'Select all';
+
+  /// The row menu's way into selection: it selects the row he held, not the
+  /// month. It said "Select all" and selected one, which is a label promising
+  /// something the tap does not do.
+  String get selectRow => ar ? 'تحديد' : 'Select';
   String selectedCount(int n) =>
       localizeDigits(ar ? '$n متحددين' : '$n selected');
   String get editEntryLabel => ar ? 'عدّل الحركة' : 'Edit entry';

@@ -608,7 +608,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ListTile(
               leading: Icon(Icons.checklist_rounded, color: p.ink2),
               title: Text(
-                t.selectAll,
+                t.selectRow,
                 style: MoneyText.base(
                   p,
                   size: 14,

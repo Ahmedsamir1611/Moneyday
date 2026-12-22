@@ -216,4 +216,101 @@ void main() {
     // does not end with one pending.
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('selecting several rows and deleting them at once keeps the rest', (
+    WidgetTester tester,
+  ) async {
+    final MoneyStore s = await _signedIn(_Server());
+    await _fill(s);
+    s.data.month = '2026-12';
+    tester.view.physicalSize = const Size(420, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          color: Colors.black,
+          child: AnimatedBuilder(
+            animation: s,
+            builder: (BuildContext c, Widget? _) => MoneyScope(
+              palette: Palette.dark,
+              strings: MoneyStrings('en'),
+              rtl: false,
+              store: s,
+              child: ActivityScreen(store: s),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final MoneyStrings t = MoneyStrings('en');
+    // Into selection: long press a row, choose Select, then tick two more.
+    await tester.longPress(find.byType(MoneyRow).at(2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.selectRow).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MoneyRow).at(5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MoneyRow).at(6));
+    await tester.pumpAndSettle();
+    // The docked bar's trash.
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    final int left = s.data.entries.length;
+    expect(left, lessThan(12), reason: 'the selected rows went');
+    expect(
+      tester.widgetList(find.byType(MoneyRow)).length,
+      left,
+      reason: 'every remaining row of the month is still drawn',
+    );
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('select all and delete leaves an empty month, not a partial one', (
+    WidgetTester tester,
+  ) async {
+    final MoneyStore s = await _signedIn(_Server());
+    await _fill(s);
+    s.data.month = '2026-12';
+    tester.view.physicalSize = const Size(420, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          color: Colors.black,
+          child: AnimatedBuilder(
+            animation: s,
+            builder: (BuildContext c, Widget? _) => MoneyScope(
+              palette: Palette.dark,
+              strings: MoneyStrings('en'),
+              rtl: false,
+              store: s,
+              child: ActivityScreen(store: s),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final MoneyStrings t = MoneyStrings('en');
+    await tester.longPress(find.byType(MoneyRow).at(1));
+    await tester.pumpAndSettle();
+    // The menu's item enters selection; the bar's own "select all" is only on
+    // screen once the menu has closed.
+    await tester.tap(find.text(t.selectRow).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.selectAll));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(s.data.entries, isEmpty, reason: 'every row was selected');
+    expect(tester.widgetList(find.byType(MoneyRow)).length, 0);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
