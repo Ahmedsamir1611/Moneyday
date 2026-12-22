@@ -1734,6 +1734,9 @@ class _PaySheetState extends State<_PaySheet> {
       accountId: _accountId,
       amount: amount,
       date: date,
+      // The period this page is showing: paying early settles the bill he is
+      // looking at, not the cycle the money happens to move in.
+      month: widget.month,
     );
     if (!mounted) return;
     // A refusal is said on the sheet that caused it, and the sheet stays open so

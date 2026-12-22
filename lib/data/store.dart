@@ -5036,15 +5036,17 @@ class MoneyStore extends ChangeNotifier {
     final String name = bill.name.trim().toLowerCase();
     final int start = data.settings.monthStart;
     return data.entries.where((Entry e) {
+      if (e.type != 'out') return false;
       // The period a payment belongs to is the period its DATE falls in, not
       // the calendar month it is dated. With a month that starts on the 25th,
       // a payment on 1 December belongs to 25 Nov - 24 Dec, and reading its
       // calendar month credited it to 25 Dec - 24 Jan: the bill then showed
       // unpaid in the cycle it was paid in and paid in the next one.
-      if (e.type != 'out' || periodKeyOfDate(e.date, start) != month) {
-        return false;
-      }
+      if (periodKeyOfDate(e.date, start) != month) return false;
       if (e.billId.isNotEmpty) return e.billId == bill.id;
+      // A payment that came back from the web app with our id stripped is
+      // matched by its date, which is all it has left.
+      if (periodKeyOfDate(e.date, start) != month) return false;
       // The fallback, for a payment that came back from the web app with our
       // id stripped: it has to agree on the name, the money and the account.
       // A manual expense at a shop that happens to share a bill's name is
@@ -5069,8 +5071,17 @@ class MoneyStore extends ChangeNotifier {
   /// A bill is paid for a month when a transaction paid it. There is no second
   /// answer, which is why the paid list on the bill is written from this and
   /// never read for it.
-  bool isBillPaid(Bill bill, String month) =>
-      billPayments(bill, month).isNotEmpty;
+  bool isBillPaid(Bill bill, String month) {
+    // A transaction is the first answer, and the period it settles is the one
+    // its date falls in. A bill paid EARLY is the case that answer misses: he
+    // paid January's rent on 22 December from the page showing 25 Dec - 24 Jan,
+    // the money moved in the November cycle, and the page he paid from kept
+    // saying "Upcoming" over a transaction that was already in Activity. So a
+    // payment also settles the period the row says it settled - written when he
+    // pays - and that mark is kept only while the payment behind it exists.
+    if (billPayments(bill, month).isNotEmpty) return true;
+    return bill.paidMonths.contains(month);
+  }
 
   /// Payments that name a bill which no longer exists, so the screen can name
   /// them instead of letting them disappear.
@@ -5507,6 +5518,7 @@ class MoneyStore extends ChangeNotifier {
     required String accountId,
     required double amount,
     required String date,
+    String month = '',
   }) async {
     // A bill's amount is a number with no currency of its own: the account it
     // is filed against is what makes it pounds or dollars. Paying it from an
@@ -5556,7 +5568,14 @@ class MoneyStore extends ChangeNotifier {
       categoryId: cat,
       accountId: accountId,
       merchant: merchant,
-      month: paidOn.length >= 7 ? paidOn.substring(0, 7) : '',
+      // The period this payment settles: the one he was looking at when he
+      // paid, or - for a caller that names none - the period the money moved
+      // in. Not the calendar month: with a cycle that starts on the 25th a
+      // payment on 22 December belongs to 25 Nov - 24 Dec, and writing "2026-12"
+      // put it in a period the bill was not due in.
+      month: month.isNotEmpty
+          ? month
+          : periodKeyOfDate(paidOn, data.settings.monthStart),
       time:
           '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}',
       billId: bill.id,
