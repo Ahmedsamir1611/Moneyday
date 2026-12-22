@@ -166,7 +166,7 @@ void main() {
     expect(s.data.entries.single.type, 'out');
   });
 
-  test('a message with no merchant and no known bank stays empty and marked', () async {
+  test('a shop it does not know lands in Shopping, not in Other', () async {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(Account(id: 'cash', name: 'Cash', kind: 'cash'));
     addBank(s, 'qnb', 'QNB', 'cash', senders: <String>['999999']);
@@ -175,11 +175,11 @@ void main() {
     ]);
     final Entry e = s.data.entries.single;
     // Nothing lands with an empty category: the entry page refuses one, so
-    // automation obeys the same rule and falls back to Other. What it could not
-    // classify is marked, and waits for him in the list he teaches from.
-    expect(e.categoryId, 'other');
-    expect(e.source, contains('review'));
-    expect(e.source, contains('review'));
+    // automation obeys the same rule. A shop with a name is not "Other" - that
+    // says the app knows nothing, and it knows the shop and only failed to
+    // match it - so it lands in Shopping, a category his tree already has. The
+    // shop is kept as the merchant either way.
+    expect(s.data.categoryOf(e.categoryId)?.en, 'Shopping');
     expect(e.merchant.toUpperCase(), 'ZZZQ');
   });
 

@@ -4740,6 +4740,7 @@ class MoneyStore extends ChangeNotifier {
         transfer: r.isTransfer || ownEnd,
         income: !outgoing && !r.isTransfer && !ownEnd,
         text: m.body,
+        namedShop: r.merchant.isNotEmpty,
       );
       // A category that came from the fallback rather than from anything the
       // message said is a guess: the row is written so no money is lost, and
@@ -5313,6 +5314,10 @@ class MoneyStore extends ChangeNotifier {
     bool transfer = false,
     bool income = false,
     String text = '',
+    // Whether the message named a shop. The merchant field falls back to the
+    // bank's name when the reader found none, and a bank is not a shop: that
+    // fallback would have filed every unnamed message under Shopping.
+    bool namedShop = false,
   }) {
     // A transfer is a transfer whatever the message also mentions: "IPN
     // transfer" names the kind of movement, and a merchant read out of the same
@@ -5370,6 +5375,15 @@ class MoneyStore extends ChangeNotifier {
         if (isIncomeId(c.group)) return c.id;
       }
       return '';
+    }
+    // A shop with a name is not "Other". "Other" says the app knows nothing
+    // about where the money went, and here it knows the shop and only failed to
+    // match it - Shopping is the honest bucket for that, and it is a category
+    // his tree already has. Applies to a row being written now: nothing already
+    // in his ledger is reclassified.
+    if (namedShop) {
+      final String shopping = categoryForName('Shopping');
+      if (shopping.isNotEmpty) return shopping;
     }
     return _categoryIdNamed('other', 'Other');
   }
