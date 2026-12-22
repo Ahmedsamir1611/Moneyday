@@ -772,6 +772,15 @@ String _last4Of(String text) {
     r'\b\d{2,4}-\d{3}\*{2,}-(\d{2,4})\b',
   ).firstMatch(text);
   if (masked != null) return masked.group(1)!;
+  // "IPN transfer sent ... from 1153": the wallet prints the account the money
+  // left as a bare number after "from", and never the one it went to. That
+  // number is the only key the message carries, and without it an outgoing
+  // transfer from his own account has no account to be filed on.
+  final Match? source = RegExp(
+    r'\bfrom\s+(\d{3,4})\b',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (source != null) return source.group(1)!;
   final List<RegExp> rules = <RegExp>[
     RegExp(
       r'(?:card|acct|account|a/c|حساب|كارت|بطاقة)[^\d]{0,20}(\d{4})\b',

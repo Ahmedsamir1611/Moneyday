@@ -1909,6 +1909,22 @@ class _AutomationPageState extends State<_AutomationPage>
                       ],
                     ),
                   ),
+                  // Clearing a row he does not want is his, not ours: a row
+                  // that sits here forever is a nag with no way out.
+                  GestureDetector(
+                    onTap: () => _dismissReview(e),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: p.ink2,
+                      ),
+                    ),
+                  ),
                   GestureDetector(
                     onTap: () => _pickAccount(e, context, p, t),
                     behavior: HitTestBehavior.opaque,
@@ -1939,6 +1955,16 @@ class _AutomationPageState extends State<_AutomationPage>
           ],
         ],
       ),
+    );
+  }
+
+  /// He cleared the row. The message it came from is remembered as dismissed,
+  /// so the next read does not put it back.
+  Future<void> _dismissReview(Entry e) async {
+    final String? error = await widget.store.dismissReviewRow(e.id);
+    if (!mounted || error == null || error.isEmpty) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(error)),
     );
   }
 

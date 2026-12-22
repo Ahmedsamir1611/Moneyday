@@ -2579,13 +2579,61 @@ class MoneyStore extends ChangeNotifier {
   /// The rows a message wrote without a confirmed account, or on a word two
   /// banks share. They carry the review mark in their source and wait for him
   /// to say where they belong. Nothing here changes them on its own.
+  /// The review list is the rows that need an account, and only those.
+  ///
+  /// It used to be every row the automation marked, and the mark is set for
+  /// more than one reason: a guessed category, a transfer whose other end it
+  /// could not name, a message that named no account. A row that already sits
+  /// on an account has moved money - there is nothing here for him to do with
+  /// it, and the card's own sentence ("no balance moved, pick one") was false
+  /// about it. That is the row he photographed: a transfer already recorded,
+  /// still asking to be placed.
   List<Entry> get smsNeedsReview => data.entries
       .where(
         (Entry e) =>
-            e.source.startsWith('sms|review|') || sms.review.contains(e.id),
+            (e.source.startsWith('sms|review|') || sms.review.contains(e.id)) &&
+            !_hasAccount(e),
       )
       .toList()
     ..sort((Entry a, Entry b) => b.date.compareTo(a.date));
+
+  /// A row is placed when its account is one of his and still here. An account
+  /// he deleted leaves the row asking again, which is the truth.
+  bool _hasAccount(Entry e) =>
+      e.accountId.isNotEmpty && data.accountOf(e.accountId) != null;
+
+  /// He cleared a row off the review list himself.
+  ///
+  /// Deleting the row alone would not hold: the message is still in the inbox,
+  /// and the next read would write it again as a brand-new row. So the message
+  /// is remembered as dismissed by its transaction key, the mark of what it
+  /// wrote goes with it, and the reader leaves it alone from then on.
+  Future<String?> dismissReviewRow(String entryId) async {
+    final List<String> keys = <String>[
+      for (final MapEntry<String, String> w in sms.written.entries)
+        if (w.value == entryId) w.key,
+    ];
+    // The dismissal and the removal are one act: the row goes from this phone
+    // and the message is not written again. The account's copy follows, and if
+    // it cannot be reached the tombstone above already keeps it from coming
+    // back on the next read - the row he cleared stays cleared either way.
+    for (final String k in keys) {
+      sms.dismissed.add(k);
+      sms.written.remove(k);
+      sms.collapsed.remove(k);
+    }
+    sms.review.remove(entryId);
+    settingsChanged.add('automation');
+    noteRemoval('entries', entryId);
+    for (final Entry e in data.entries) {
+      if (e.id == entryId) _dropPicture(e.pic);
+    }
+    data.entries.removeWhere((Entry e) => e.id == entryId);
+    notifyListeners();
+    await persist(wait: true);
+    if (accountToken.isEmpty) return null;
+    return removeFromAccount('entries', entryId);
+  }
 
   /// He picked the account for a row the automation could not place. The row
   /// moves to that account and leaves the review list; nothing else about it
@@ -3737,6 +3785,9 @@ class MoneyStore extends ChangeNotifier {
       final String date =
           '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
       final String dk = smsTxKey(r);
+      // He took this one off the list already: offering it again would be the
+      // same nag in another place.
+      if (sms.dismissed.contains(dk)) continue;
       if (r.merchant.isNotEmpty) {
         final String tx =
             '$date|${r.amount.toStringAsFixed(2)}|${r.outgoing ? 'out' : 'in'}|${r.merchant.toLowerCase()}';
@@ -4347,6 +4398,7 @@ class MoneyStore extends ChangeNotifier {
     final List<Wrote> justNow = <Wrote>[];
     int collapsed = 0;
     int held = 0;
+    int dismissedSeen = 0;
     // A message he never taught does not wait forever: after 30 days it drops
     // off the list, so the queue stays a thing he can clear.
     final DateTime cutoff = DateTime.now().subtract(const Duration(days: 30));
@@ -4544,6 +4596,14 @@ class MoneyStore extends ChangeNotifier {
       // The same transaction twice - the bank's SMS and the wallet's - is one
       // entry, and the count says how many messages it came from.
       final String dk = smsTxKey(r);
+      // He cleared this message off the review list himself. Writing it again
+      // would put the row he removed back on the screen, so the dismissal is
+      // the last word - and it is counted, so a message that keeps arriving
+      // and never lands is visible instead of silent.
+      if (sms.dismissed.contains(dk)) {
+        dismissedSeen++;
+        continue;
+      }
       final String? existingId = sms.written[dk];
       if (existingId != null &&
           data.entries.any((Entry e) => e.id == existingId)) {
@@ -4692,18 +4752,21 @@ class MoneyStore extends ChangeNotifier {
         time:
             '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
         categoryId: rowCategory,
+        // A transfer with no other end of his is money out, and a message that
+        // named no shop is still an expense. Marking either one for review is
+        // asking him a question the app can answer itself: his rule is that an
+        // unnamed beneficiary is spending, not a transfer to be placed.
         source:
             feeOnly
                 ? 'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId'
-                : 'sms|${forReview || unlinked || merchant.isEmpty || rowCategory.isEmpty || categoryGuessed || r.isTransfer ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
+                : 'sms|${forReview || unlinked || rowCategory.isEmpty || categoryGuessed ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
       );
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
       // The flag travels in the rules, not in the row: the table's `source`
       // column takes only '' or 'sms', and a row whose source was refused is a
       // row that never reached the account at all.
-      if (forReview || unlinked || merchant.isEmpty || rowCategory.isEmpty ||
-          categoryGuessed || r.isTransfer) {
+      if (forReview || unlinked || rowCategory.isEmpty || categoryGuessed) {
         sms.review.add(entry.id);
         settingsChanged.add('automation');
       }
@@ -4771,6 +4834,7 @@ class MoneyStore extends ChangeNotifier {
       written: written,
       collapsed: collapsed,
       held: held,
+      dismissed: dismissedSeen,
       newAccounts: newAccounts,
       renamed: renamed,
     );

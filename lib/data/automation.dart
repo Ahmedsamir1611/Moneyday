@@ -84,8 +84,24 @@ class AutoBank {
 
   bool accepts(String sender) {
     final String s = _norm(sender);
+    final String raw = sender.toLowerCase();
     for (final String k in senders) {
-      if (_norm(k) == s) return true;
+      final String n = _norm(k);
+      if (n == s) return true;
+      // "QNB EGYPT" is the bank "QNB" with the country after it. The phone
+      // names the sender in full and the bank was saved short, so the message
+      // was not claimed by any bank at all - and a message no bank claims has
+      // no account to go to, which is how an outgoing transfer with a clear
+      // amount ended up asking him a question instead of being recorded.
+      // Matched as a whole word, never as a piece of another name.
+      if (n.length >= 3 &&
+          RegExp(
+            '(^|[^a-z0-9\u0600-\u06FF])'
+            '${RegExp.escape(k.toLowerCase())}'
+            r'($|[^a-z0-9؀-ۿ])',
+          ).hasMatch(raw)) {
+        return true;
+      }
     }
     return false;
   }

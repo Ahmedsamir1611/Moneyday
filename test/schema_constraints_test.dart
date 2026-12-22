@@ -314,9 +314,17 @@ void main() {
     // plain source the column allowed.
     s.data.entries[0] = e.copyWith(source: 'sms');
     expect(
-      s.smsNeedsReview.map((Entry x) => x.id),
+      s.sms.review,
       contains(e.id),
       reason: 'the review list still knows about it',
+    );
+    // The section on the page is the rows that need an ACCOUNT. This row is on
+    // his account, so it is not there: a row that already moved money is not a
+    // question, and the card's own sentence would be false about it.
+    expect(
+      s.smsNeedsReview.map((Entry x) => x.id),
+      isNot(contains(e.id)),
+      reason: 'a row with an account does not wait to be placed',
     );
     await s.setEntryAccount(e.id, 'a2');
     expect(s.sms.review, isNot(contains(e.id)));

@@ -185,6 +185,16 @@ class SmsLedger {
   /// reload and needs no change to the table.
   final Set<String> review = <String>{};
 
+  /// Messages he cleared off the review list himself, by their transaction key.
+  ///
+  /// Deleting the row is not enough on its own: the message is still in the
+  /// inbox, and the next read would write it again as a new row - which is
+  /// exactly what he saw, a row that kept coming back after he removed it. A
+  /// dismissal is his decision about the message, so it is remembered here,
+  /// beside the marks of what was written, and it travels with the rest of the
+  /// rules in the profile.
+  final Set<String> dismissed = <String>{};
+
   SmsSource? forSender(String address) {
     final String k = senderKey(address);
     for (final SmsSource s in sources) {
@@ -213,6 +223,7 @@ class SmsLedger {
     if (refs.isNotEmpty) 'refs': refs,
     if (refOf.isNotEmpty) 'refOf': refOf,
     if (review.isNotEmpty) 'review': review.toList(),
+    if (dismissed.isNotEmpty) 'dismissed': dismissed.toList(),
   };
 
   void load(Map<String, dynamic> j) {
@@ -224,6 +235,11 @@ class SmsLedger {
     refs.clear();
     refOf.clear();
     review.clear();
+    dismissed.clear();
+    final dynamic dsm = j['dismissed'];
+    if (dsm is List) {
+      dismissed.addAll(<String>[for (final dynamic k in dsm) '$k']);
+    }
     final dynamic rv = j['review'];
     if (rv is List) {
       review.addAll(<String>[for (final dynamic id in rv) '$id']);
@@ -321,6 +337,7 @@ class SmsIngestReport {
     this.written = 0,
     this.collapsed = 0,
     this.held = 0,
+    this.dismissed = 0,
     this.newAccounts = const <String>[],
     this.renamed = const <String>[],
   });
@@ -334,11 +351,14 @@ class SmsIngestReport {
   /// Messages that could not be read and now wait to be taught.
   final int held;
 
+  /// Messages he cleared off the review list, seen again and left alone.
+  final int dismissed;
+
   /// Accounts made because a sender was new, by the name read from the message.
   final List<String> newAccounts;
 
   /// Accounts whose name a later message improved before he corrected it.
   final List<String> renamed;
 
-  int get total => written + collapsed + held;
+  int get total => written + collapsed + held + dismissed;
 }
