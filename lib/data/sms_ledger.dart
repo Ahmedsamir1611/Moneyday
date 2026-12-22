@@ -174,6 +174,17 @@ class SmsLedger {
   /// different reference is never mistaken for the same purchase.
   final Map<String, String> refOf = <String, String>{};
 
+  /// Rows that landed without a confirmed account and wait for him to say
+  /// where they belong.
+  ///
+  /// The row used to carry this in its `source` column, and the table allows
+  /// only `''` or `'sms'` there: the detail was refused with the whole row, and
+  /// once the source was cut down to what the column takes, the flag would be
+  /// gone the next time the row was read from the account. It lives here
+  /// instead, in the same jsonb the rules already travel in, so it survives a
+  /// reload and needs no change to the table.
+  final Set<String> review = <String>{};
+
   SmsSource? forSender(String address) {
     final String k = senderKey(address);
     for (final SmsSource s in sources) {
@@ -201,6 +212,7 @@ class SmsLedger {
     if (armedAt != null) 'armed': armedAt!.toIso8601String(),
     if (refs.isNotEmpty) 'refs': refs,
     if (refOf.isNotEmpty) 'refOf': refOf,
+    if (review.isNotEmpty) 'review': review.toList(),
   };
 
   void load(Map<String, dynamic> j) {
@@ -211,6 +223,11 @@ class SmsLedger {
     armedAt = DateTime.tryParse('${j['armed'] ?? ''}');
     refs.clear();
     refOf.clear();
+    review.clear();
+    final dynamic rv = j['review'];
+    if (rv is List) {
+      review.addAll(<String>[for (final dynamic id in rv) '$id']);
+    }
     final dynamic ro = j['refOf'];
     if (ro is Map) {
       for (final MapEntry<dynamic, dynamic> e in ro.entries) {

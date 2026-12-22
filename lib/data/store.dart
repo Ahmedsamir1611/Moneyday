@@ -2524,7 +2524,10 @@ class MoneyStore extends ChangeNotifier {
   /// banks share. They carry the review mark in their source and wait for him
   /// to say where they belong. Nothing here changes them on its own.
   List<Entry> get smsNeedsReview => data.entries
-      .where((Entry e) => e.source.startsWith('sms|review|'))
+      .where(
+        (Entry e) =>
+            e.source.startsWith('sms|review|') || sms.review.contains(e.id),
+      )
       .toList()
     ..sort((Entry a, Entry b) => b.date.compareTo(a.date));
 
@@ -2540,6 +2543,7 @@ class MoneyStore extends ChangeNotifier {
       accountId: accountId,
       source: e.source.replaceFirst('sms|review|', 'sms|'),
     );
+    if (sms.review.remove(entryId)) settingsChanged.add('automation');
     // An edit of a row the account already holds, not a new one.
     noteEdit('entries', entryId);
     await persist(wait: true);
@@ -3275,6 +3279,7 @@ class MoneyStore extends ChangeNotifier {
     if (at < 0) return null;
     noteRemoval('entries', '$id');
     final Entry removed = data.entries.removeAt(at);
+    sms.review.remove(id);
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
@@ -3340,6 +3345,9 @@ class MoneyStore extends ChangeNotifier {
       noteRemoval('entries', id);
     }
     data.entries.removeWhere((Entry e) => going.contains(e.id));
+    for (final String id in going) {
+      sms.review.remove(id);
+    }
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
@@ -4633,6 +4641,14 @@ class MoneyStore extends ChangeNotifier {
       );
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
+      // The flag travels in the rules, not in the row: the table's `source`
+      // column takes only '' or 'sms', and a row whose source was refused is a
+      // row that never reached the account at all.
+      if (forReview || unlinked || merchant.isEmpty || rowCategory.isEmpty ||
+          categoryGuessed || r.isTransfer) {
+        sms.review.add(entry.id);
+        settingsChanged.add('automation');
+      }
       sms.written[dk] = entry.id;
       if (ref.isNotEmpty) {
         sms.refs[ref] = entry.id;

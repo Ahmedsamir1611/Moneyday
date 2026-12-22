@@ -287,4 +287,39 @@ void main() {
       reason: 'the payload is the row as it stands, not the refused copy',
     );
   });
+
+  test('the review flag lives in the rules, and survives a reload', () async {
+    // `source` takes only '' or 'sms', so the flag that says "this row needs
+    // him" cannot travel in the row. It travels in the automation object the
+    // profile already holds, which is a column that exists: no change to the
+    // table, and the flag is still there after the row is read back.
+    final MoneyStore s = await _signedIn(_Server());
+    await s.ingestSms(<SmsMessage>[
+      SmsMessage(
+        address: 'HSBC',
+        body: _outward,
+        date: DateTime(2026, 12, 22, 9, 7),
+        isOtpOnly: false,
+      ),
+    ], fromInbox: true);
+    final Entry e = s.data.entries.first;
+    expect(entryRow(e)['source'], 'sms', reason: 'the column takes one value');
+    expect(s.sms.review, contains(e.id), reason: 'the flag is in the rules');
+    expect(
+      (s.sms.toJson()['review'] as List<dynamic>).map((dynamic v) => '$v'),
+      contains(e.id),
+      reason: 'and it is in what the profile holds',
+    );
+    // What a reload from the account looks like: the row comes back with the
+    // plain source the column allowed.
+    s.data.entries[0] = e.copyWith(source: 'sms');
+    expect(
+      s.smsNeedsReview.map((Entry x) => x.id),
+      contains(e.id),
+      reason: 'the review list still knows about it',
+    );
+    await s.setEntryAccount(e.id, 'a2');
+    expect(s.sms.review, isNot(contains(e.id)));
+    expect(s.smsNeedsReview, isEmpty);
+  });
 }
