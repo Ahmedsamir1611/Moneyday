@@ -87,6 +87,7 @@ class MoneyStore extends ChangeNotifier {
   /// empty value from the server.
   static const String kProfile = 'money-tracker.profile.v1';
 
+
   static const String kEmail = 'money-tracker.account-email.v1';
 
   /// Whether the currency on this device is his choice or still the country's
@@ -909,6 +910,11 @@ class MoneyStore extends ChangeNotifier {
           ...LocalCache.allKeys,
           kProfile,
         ]) {
+          // The settings stay: a language, a theme and an accent are
+          // preferences, not his ledger. Deleting them here is why a launch
+          // drew English and the blue accent until the account answered, and
+          // why the two reverted together.
+          if (key == kSettings) continue;
           await live.remove(key);
         }
       } else {
@@ -918,6 +924,16 @@ class MoneyStore extends ChangeNotifier {
         unawaited(_clearLegacyDocument());
       }
       data = emptyData();
+      // What this phone last drew with, back on the first frame.
+      final String? mineRaw = p.getString(kSettings);
+      if (mineRaw != null && mineRaw.isNotEmpty) {
+        try {
+          final dynamic j = jsonDecode(mineRaw);
+          if (j is Map<String, dynamic>) data.settings = Settings.fromJson(j);
+        } catch (_) {
+          // A blob this build cannot read leaves the defaults.
+        }
+      }
       usingDemoData = false;
       demoCleared = false;
       // The SMS rules an earlier build kept on this phone move to the account:
@@ -3187,6 +3203,7 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
+    await _persistSettings();
     // The mirror does NOT run here. It used to, which meant every save of
     // anything - a category, a budget - could rewrite the bills and mark them
     // dirty: saving a category wrote his bills. It runs where a bill or a
@@ -4218,6 +4235,22 @@ class MoneyStore extends ChangeNotifier {
   int catchUpCount = 0;
 
   static const String kSmsReader = 'money-tracker.smsReader.v1';
+
+  /// The settings, on the device, for the first frame of the next launch.
+  ///
+  /// Written before the database-mode return in `_persist`, because that return
+  /// is what kept them off the device: on an account launch nothing was stored
+  /// locally, so every cold start drew the defaults - English and the blue
+  /// accent - until the profile arrived. He watched his Arabic and his teal
+  /// disappear every time he opened the app.
+  Future<void> _persistSettings() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kSettings, jsonEncode(data.settings.toJson()));
+    } catch (_) {
+      // A preference that cannot be written is not worth failing a save over.
+    }
+  }
 
   Future<void> _persistSmsReader() async {
     try {
