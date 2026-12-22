@@ -143,9 +143,6 @@ class TopBar extends StatelessWidget {
               // One actions row on every screen, in the same order: automation,
               // settings, profile. Screens used to pass their own set, so Home had
               // the automation button and every other header did not.
-              AutomationButton(
-                store: MoneyStore.active ?? MoneyScope.of(context).store,
-              ),
               const SizedBox(width: 8),
               // The eye sits next to the avatar on every screen, in both apps:
               // it is the last thing before him, and the only control that

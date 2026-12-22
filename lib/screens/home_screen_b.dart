@@ -15,7 +15,6 @@ import '../design/motion.dart';
 import '../design/tokens.dart';
 import 'accounts_screen.dart';
 import 'entry_page.dart';
-import 'automation_page.dart';
 import 'settings_page.dart';
 import 'category_manage.dart';
 import 'verify_page.dart';
@@ -23,8 +22,6 @@ import '../review.dart';
 
 bool _settingsFired = false;
 bool _catFired = false;
-
-bool _automationFired = false;
 
 bool _verifyFired = false;
 
@@ -108,12 +105,6 @@ class HomeScreenB extends StatelessWidget {
       () => showEntryPage(context, store: store, type: 'xfer'),
       () => onSelectTab(4),
     ];
-    if (reviewAutomation && !_automationFired) {
-      _automationFired = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        showAutomationPage(context, store: store);
-      });
-    }
     if (reviewVerifyOpen && !_verifyFired) {
       _verifyFired = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -270,7 +261,6 @@ class HomeScreenB extends StatelessWidget {
                 // showing made-up numbers says so.
                 subtitle: store.usingDemoData ? t.demoNote : t.balance,
                 actions: <Widget>[
-                  AutomationButton(store: store),
                   const ProfileButton(),
                 ],
               ),

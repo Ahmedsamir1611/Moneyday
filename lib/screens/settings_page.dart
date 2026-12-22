@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import '../data/reminders.dart';
-import 'auto_added_sheet.dart';
 import '../design/motion.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -21,7 +20,6 @@ import '../data/store.dart';
 import '../data/version.dart';
 import '../design/account_state.dart';
 import '../design/components.dart';
-import 'automation_page.dart';
 import 'profile_page.dart';
 import 'category_tree_page.dart';
 import '../design/theme.dart';
@@ -71,22 +69,6 @@ class SettingsButton extends StatelessWidget {
       icon: Icons.settings_rounded,
       semanticLabel: MoneyStrings(store.uiLang).optionsTitle,
       onTap: () => showSettingsPage(context, store: store),
-    );
-  }
-}
-
-/// The automation glyph that sits beside the gear on Home: the page that
-/// records entries from bank messages has its own door.
-class AutomationButton extends StatelessWidget {
-  const AutomationButton({super.key, required this.store});
-  final MoneyStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    return PillButton(
-      icon: Icons.bolt_rounded,
-      semanticLabel: MoneyStrings(store.uiLang).autoTitle,
-      onTap: () => showAutomationPage(context, store: store),
     );
   }
 }
@@ -566,47 +548,6 @@ class _SettingsPageState extends State<_SettingsPage>
           // here it doubled with the section gap below whenever that block was
           // absent, which is what made the band before LANGUAGE twice the band
           // before APPEARANCE.
-          if (store.autoWrittenEntries.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 22),
-            Text(
-              t.autoAddedTitle(store.autoWrittenEntries.length).toUpperCase(),
-              style: MoneyText.label(p),
-            ),
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () => showAutoAddedSheet(context, store),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  borderRadius: BorderRadius.circular(Radii.control),
-                  border: Border.all(color: p.ring),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        t.autoAddedBody,
-                        style: MoneyText.base(
-                          p,
-                          size: 12,
-                          color: p.ink2,
-                          height: 1.35,
-                          tracking: 0,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Icon(Icons.chevron_right_rounded, size: 18, color: p.ink3),
-                  ],
-                ),
-              ),
-            ),
-          ],
           Text(t.languageLabel.toUpperCase(), style: MoneyText.label(p)),
           const SizedBox(height: 10),
           Container(

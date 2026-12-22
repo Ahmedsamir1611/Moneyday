@@ -29,7 +29,6 @@ import 'i18n/strings.dart';
 import 'review.dart';
 import 'screens/lock_page.dart';
 import 'screens/onboarding_page.dart';
-import 'screens/auto_added_sheet.dart';
 import 'screens/reminder_ask.dart';
 import 'screens/signin_page.dart';
 import 'screens/verify_page.dart';
@@ -471,7 +470,6 @@ class _MoneydayAppState extends State<MoneydayApp>
           final BuildContext? c = _navKey.currentContext;
           if (c == null) return;
           await _store.markAutoCleanupSeen();
-          if (c.mounted) showAutoAddedSheet(c, _store);
         });
       }
       // Review hook: ?document=/file.json draws an account document that was

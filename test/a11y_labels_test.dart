@@ -26,7 +26,7 @@ Widget _wrap(MoneyStore store, String lang, Widget child) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the gear and the bolt announce what they do', (
+  testWidgets('the gear announces what it does', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -40,7 +40,6 @@ void main() {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            AutomationButton(store: store),
             SettingsButton(store: store),
           ],
         ),
@@ -48,7 +47,11 @@ void main() {
     );
     await tester.pump();
     expect(find.bySemanticsLabel('Settings'), findsOneWidget);
-    expect(find.bySemanticsLabel('Automation'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Automation'),
+      findsNothing,
+      reason: 'the automation door is gone from the app',
+    );
     handle.dispose();
   });
 
