@@ -7,6 +7,7 @@ import '../data/store.dart';
 import '../design/account_state.dart';
 import '../design/components.dart';
 import '../design/motion.dart';
+import '../design/trend_chart.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 
@@ -97,6 +98,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       if (d.inPeriod(m, e)) return true;
     }
     return false;
+  }
+
+  /// The same length of time just before the period on screen: one month back
+  /// for a month, three for three. The comparison under the total has to be
+  /// against the stretch he would otherwise be looking at, not against a
+  /// calendar month that happens to end on the same day.
+  double _previousTotal(MoneyData d, List<String> months) {
+    final List<String> prev = <String>[
+      for (int i = months.length; i >= 1; i--)
+        shiftPeriodKey(months.first, -i),
+    ];
+    double total = 0;
+    for (final Entry e in d.entries) {
+      // The same rule the period itself is summed with, so the comparison is
+      // like for like: a move between his own accounts is in neither.
+      if (_inRange(d, e, prev)) total += e.amount;
+    }
+    return total;
   }
 
   /// Everything of one type in one month.
@@ -250,6 +269,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   String _money(String amount) =>
       '$amount ${currencyLabel(widget.store.data.moneyCurrency, MoneyStrings(widget.store.uiLang).ar)}';
 
+  /// A number on the chart's scale, short enough to sit beside the plot: the
+  /// scale is a ruler, not a figure he reads to the piastre.
+  static String _tickText(double v) {
+    String cut(double n) {
+      final String s = n.toStringAsFixed(n == n.roundToDouble() ? 0 : 1);
+      return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+    }
+
+    if (v.abs() >= 1000000) return '${cut(v / 1000000)}m';
+    if (v.abs() >= 1000) return '${cut(v / 1000)}k';
+    return cut(v);
+  }
+
   /// One figure in its own card: the shape direction B gives the numbers.
   Widget _figure(Palette p, Widget child) => Container(
     padding: const EdgeInsets.all(14),
@@ -349,22 +381,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     } else {
       allLabels = <String>[for (final String m in months) _monthName(m, ar)];
     }
-    // The whole period, quiet buckets included: the total and the average come
-    // from these, so the figure on the card is the same money the bars draw.
+    // The whole period, quiet buckets included: the total and the line come
+    // from the same buckets, so the figure on the card is the money the chart
+    // draws.
     final List<double> allIn = barsFor('in');
     final List<double> allOut = barsFor('out');
-    List<double> kept(List<double> all) => <double>[
-      for (final double v in all)
-        if (v > 0) v,
-    ];
-    List<String> keptLabels(List<double> all) => <String>[
-      for (int i = 0; i < all.length; i++)
-        if (all[i] > 0) allLabels[i],
-    ];
-    final List<double> barsIn = kept(allIn);
-    final List<double> barsOut = kept(allOut);
-    final List<String> labelsIn = keptLabels(allIn);
-    final List<String> labelsOut = keptLabels(allOut);
     final double income = allIn.fold<double>(0, (double a, double b) => a + b);
     final double spent = allOut.fold<double>(0, (double a, double b) => a + b);
     final double net = income - spent;
@@ -373,6 +394,30 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final double modeTotal = _incomeMode ? income : spent;
     final bool empty = modeTotal <= 0;
     final Color seriesColor = kAccent;
+
+    // The line is the period's own buckets, quiet ones included: a curve that
+    // skipped the empty days would draw a stretch of time that never happened.
+    final List<double> series = _incomeMode ? allIn : allOut;
+    int peakAt = 0;
+    for (int i = 1; i < series.length; i++) {
+      if (series[i] > series[peakAt]) peakAt = i;
+    }
+    final double peakValue = series.isEmpty ? 0 : series[peakAt];
+    final String peakLabel = allLabels.isEmpty ||
+            peakAt >= allLabels.length
+        ? ''
+        : allLabels[peakAt];
+
+    // Against the previous stretch of the same length. Null when there was
+    // nothing there to compare with: a percentage against zero is not a change,
+    // it is a division by nothing.
+    final double previous = _previousTotal(d, months);
+    final double? deltaPct = previous <= 0
+        ? null
+        : (modeTotal - previous) / previous * 100;
+    final bool deltaGood = deltaPct == null
+        ? true
+        : (_incomeMode ? deltaPct >= 0 : deltaPct <= 0);
 
     // Top five categories, the rest folded into one "other" row.
     final List<MapEntry<String, double>> sorted = _categoryRows(
@@ -515,22 +560,74 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  (_incomeMode ? t.income : t.spent).toUpperCase(),
-                  style: MoneyText.label(p),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        (_incomeMode ? t.income : t.spent).toUpperCase(),
+                        style: MoneyText.label(p),
+                      ),
+                    ),
+                    // The period the figure describes, on the card itself: the
+                    // same label the arrows above carry, so a screenshot of the
+                    // number always says what stretch of time it is.
+                    Text(
+                      periodLabel(d.month, d.settings.monthStart, ar: ar),
+                      style: MoneyText.base(
+                        p,
+                        size: 10.5,
+                        w: FontWeight.w500,
+                        color: p.ink3,
+                        height: 1.2,
+                        tracking: 0,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   _money(formatMoney(modeTotal)),
                   style: MoneyText.base(
                     p,
-                    size: 24,
+                    size: 26,
                     w: FontWeight.w800,
                     height: 1.1,
                     tracking: 0,
                   ),
                 ),
-                const SizedBox(height: 10),
+                // Against the same length of time just before it. A rise in
+                // spending is not good news, so the colour follows the meaning
+                // and only the arrow follows the direction.
+                if (deltaPct != null) ...<Widget>[
+                  const SizedBox(height: 5),
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        deltaPct >= 0
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
+                        size: 14,
+                        color: deltaGood ? p.pos : p.neg,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        t.anVsPrevious(
+                          '${deltaPct >= 0 ? '+' : ''}${formatMoney(deltaPct.abs())}%',
+                          months.length,
+                        ),
+                        style: MoneyText.base(
+                          p,
+                          size: 11,
+                          w: FontWeight.w600,
+                          color: deltaGood ? p.pos : p.neg,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 8),
                 if (empty)
                   Text(
                     t.anEmpty,
@@ -543,24 +640,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     ),
                   )
                 else
-                  DailyBars(
-                    values: _incomeMode ? barsIn : barsOut,
-                    // The average of the period, quiet days included - the same
-                    // figure the daily-average tile prints, so the line and the
-                    // tile can never tell him two different averages.
-                    average: modeTotal /
-                        (_range == 1
-                            ? coveredDays
-                            : (_incomeMode ? allIn : allOut).length),
+                  TrendChart(
+                    values: series,
+                    labels: allLabels,
                     color: seriesColor,
-                    height: 168,
-                    labels: _incomeMode ? labelsIn : labelsOut,
-                    scaleLabel: formatMoney(
-                      (_incomeMode ? barsIn : barsOut).fold<double>(
-                        0,
-                        (double a, double b) => b > a ? b : a,
-                      ),
-                    ),
+                    rtl: ar,
+                    height: 138,
+                    tickLabel: (double v) => ar
+                        ? localizeDigits(_tickText(v))
+                        : _tickText(v),
+                    tooltipValue: _money(formatMoney(peakValue)),
+                    tooltipLabel: peakLabel,
                   ),
               ],
             ),
@@ -580,9 +670,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     child: _figure(
                       p,
                       _Stat(
-                        label: t.income,
-                        value: _money(formatMoney(income)),
-                        color: p.pos,
+                        // The tab he is on decides what leads. On Income the
+                        // hero is the income, so the tile that answers "and
+                        // what went out" is the spending.
+                        label: _incomeMode ? t.spent : t.income,
+                        value: _money(
+                          formatMoney(_incomeMode ? spent : income),
+                        ),
+                        color: _incomeMode ? p.ink : p.pos,
+                        icon: _incomeMode
+                            ? Icons.trending_down_rounded
+                            : Icons.trending_up_rounded,
+                        iconColor: _incomeMode ? p.neg : p.pos,
                         lead: true,
                       ),
                     ),
@@ -595,6 +694,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         label: t.anNet,
                         value: _money(formatMoney(net)),
                         color: net < 0 ? p.neg : p.pos,
+                        icon: Icons.arrow_forward_rounded,
+                        iconColor: net < 0 ? p.neg : p.pos,
                       ),
                     ),
                   ),
@@ -745,9 +846,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     // ("Salary" under Salary), which demo data does a lot.
                     sub: <String>[
                       _dayLabel(biggestTop[i].date, ar),
-                      _sameAsCategory(d, biggestTop[i])
-                          ? ''
-                          : biggestTop[i].merchant,
+                      // The account the row touched, which is what his own
+                      // design puts under the name. A row with no account keeps
+                      // the merchant rather than an empty half-line.
+                      d.accountOf(biggestTop[i].accountId)?.name ??
+                          (_sameAsCategory(d, biggestTop[i])
+                              ? ''
+                              : biggestTop[i].merchant),
                     ].where((String s) => s.isNotEmpty).join(' · '),
                     amount: _money(formatMoney(biggestTop[i].amount)),
                     isIncome: _incomeMode,
@@ -822,11 +927,18 @@ class _Stat extends StatelessWidget {
     this.color,
     this.sub,
     this.lead = false,
+    this.icon,
+    this.iconColor,
   });
   final String label;
   final String value;
   final Color? color;
   final String? sub;
+
+  /// The small arrow beside the label: in for money that came in, out for
+  /// money that left, a plain forward arrow for the figure that is neither.
+  final IconData? icon;
+  final Color? iconColor;
 
   /// The one figure that leads the grid: larger, heavier, and the only one that
   /// does, so the eye has somewhere to land.
@@ -840,7 +952,22 @@ class _Stat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label.toUpperCase(), style: MoneyText.label(p)),
+          Row(
+            children: <Widget>[
+              if (icon != null) ...<Widget>[
+                Icon(icon, size: 13, color: iconColor ?? p.ink3),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.label(p),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,

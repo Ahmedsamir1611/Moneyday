@@ -85,7 +85,10 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('25 Nov - 24 Dec'), findsOneWidget);
+    // Twice on purpose, and both times the same words: the bar above the
+    // screen and the label inside the total's own card, so a screenshot of the
+    // figure always says which stretch of time it is.
+    expect(find.text('25 Nov - 24 Dec'), findsNWidgets(2));
     expect(find.text('November 2026'), findsNothing);
 
     final MonthBar bar = tester.widget<MonthBar>(find.byType(MonthBar));
@@ -95,7 +98,7 @@ void main() {
     bar.onNext!();
     await tester.pump(const Duration(milliseconds: 300));
     expect(store.data.month, '2026-12');
-    expect(find.text('25 Dec - 24 Jan'), findsOneWidget);
+    expect(find.text('25 Dec - 24 Jan'), findsNWidgets(2));
 
     bar.onPrev!();
     await tester.pump(const Duration(milliseconds: 300));

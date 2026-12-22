@@ -15,7 +15,7 @@ import 'package:moneyday/data/format.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/period.dart';
 import 'package:moneyday/data/store.dart';
-import 'package:moneyday/design/components.dart';
+import 'package:moneyday/design/trend_chart.dart';
 import 'package:moneyday/design/theme.dart';
 import 'package:moneyday/design/tokens.dart';
 import 'package:moneyday/i18n/strings.dart';
@@ -154,10 +154,10 @@ void main() {
         }
         final String type = income ? 'in' : 'out';
         final double want = _expected(data, range, type);
-        final DailyBars bars = tester.widget<DailyBars>(
-          find.byType(DailyBars),
+        final TrendChart chart = tester.widget<TrendChart>(
+          find.byType(TrendChart),
         );
-        final double sum = bars.values.fold<double>(
+        final double sum = chart.values.fold<double>(
           0,
           (double a, double b) => a + b,
         );
@@ -165,30 +165,27 @@ void main() {
           sum,
           closeTo(want, 0.01),
           reason:
-              'range $range ${income ? 'income' : 'spent'}: buckets add to '
+              'range $range ${income ? 'income' : 'spent'}: the line adds to '
               '$sum, the period holds $want',
         );
-        // Only the buckets that hold money are drawn, and nothing else: no
-        // invisible zero bar takes a slot, and every bar carries a date.
+        // One value per bucket of the period, quiet ones included: a line that
+        // skipped the empty days would draw a stretch of time that never
+        // happened.
         expect(
-          bars.values.every((double v) => v > 0),
-          isTrue,
-          reason: 'range $range drew an empty bar: ${bars.values}',
+          chart.labels.length,
+          chart.values.length,
+          reason: 'range $range has ${chart.labels.length} dates for '
+              '${chart.values.length} points',
         );
+        // The one number the chart states is the peak, and it is that bucket's
+        // own value, never the total under another name.
+        final double peak = chart.values.reduce((double a, double b) => a > b ? a : b);
         expect(
-          bars.labels.length,
-          bars.values.length,
-          reason: 'range $range has ${bars.labels.length} dates for '
-              '${bars.values.length} bars',
+          chart.tooltipValue,
+          contains(formatMoney(peak)),
+          reason: 'range $range: the bubble says ${chart.tooltipValue}, the '
+              'peak is ${formatMoney(peak)}',
         );
-        if (range == 1) {
-          // Four spending days, one income day: four bars, not thirty-one.
-          expect(
-            bars.values.length,
-            income ? 1 : 4,
-            reason: 'range 1 should draw only the days that hold money',
-          );
-        }
         // The figure on the card is the same number the bars add up to.
         final String printed = formatMoney(want);
         expect(

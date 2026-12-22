@@ -99,6 +99,13 @@ class MoneyStrings {
   String get anNet => ar ? 'الصافي' : 'Net';
   String get anSavings => ar ? 'نسبة التوفير' : 'Savings rate';
   String get anOfIncome => ar ? 'من الدخل' : 'of income';
+
+  /// The comparison under the total, against the same length of time just
+  /// before it. One month says "last month"; three says "the previous 3
+  /// months", because "last month" would be a different comparison.
+  String anVsPrevious(String pct, int months) => ar
+      ? '$pct عن ${months == 1 ? 'الشهر اللي فات' : 'الـ${localizeDigits('$months')} شهور اللي فاتوا'}'
+      : '$pct vs ${months == 1 ? 'last month' : 'previous $months months'}';
   String get anByCategory => ar ? 'فلوسك رايحة فين' : 'Where it goes';
   String get anCompare => ar ? 'شهر بشهر' : 'Month by month';
   String get anTrends => ar ? 'اتجاه التصنيفات' : 'Category trends';

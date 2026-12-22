@@ -217,15 +217,19 @@ void _slowCases() {
       contains('e9'),
       reason: 'the row is in the list on the frame he saved',
     );
+    // The proof is the state, not the stopwatch: the row was on screen while
+    // the server still had not been answered. A time bound alone read as a
+    // failure whenever the machine was busy running the rest of the suite.
     expect(
-      watch.elapsedMilliseconds,
-      lessThan(50),
-      reason: 'a server that takes 400ms cannot make the save take 400ms',
+      server.tables['entries']?.keys.any((String k) => k.contains('e9')) ??
+          false,
+      isFalse,
+      reason: 'the save waited for the server to answer',
     );
     expect(
       watch.elapsedMilliseconds,
-      lessThan(server.delay.inMilliseconds ~/ 4),
-      reason: 'nothing on the save path waited for the network',
+      lessThan(server.delay.inMilliseconds ~/ 2),
+      reason: 'a server that takes 400ms cannot make the save take 400ms',
     );
     await pumpEventQueue();
   });

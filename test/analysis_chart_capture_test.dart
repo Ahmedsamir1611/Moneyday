@@ -145,6 +145,9 @@ Future<void> _pump(
     );
   });
   await tester.pump(const Duration(milliseconds: 400));
+  // The chart draws its peak bubble when it has finished arriving; a capture
+  // taken mid-animation would show a chart with no marker and read as a bug.
+  await tester.pump(const Duration(milliseconds: 700));
 }
 
 /// A month that looks like a month: small spending most days, a bigger shop
@@ -192,6 +195,10 @@ MoneyData _few() {
     <Object>[27, 412.0, 'out', 'groceries', 'Carrefour'],
     <Object>[6, 900.0, 'in', '', ''],
     <Object>[24, 300.0, 'in', '', ''],
+    // The month before: what the "+x% vs last month" line compares against.
+    <Object>[-32, 300.0, 'out', 'groceries', 'Metro'],
+    <Object>[-26, 200.0, 'out', 'food', 'Koshary'],
+    <Object>[-27, 640.0, 'in', '', ''],
   ];
   return MoneyData(
     settings: Settings(monthStart: 25),
@@ -208,7 +215,13 @@ MoneyData _few() {
       for (int i = 0; i < rows.length; i++)
         Entry(
           id: 'f$i',
-          date: dateAtPeriodDay('2026-11', 25, rows[i][0] as int),
+          date: (rows[i][0] as int) > 0
+              ? dateAtPeriodDay('2026-11', 25, rows[i][0] as int)
+              : dateAtPeriodDay(
+                  '2026-10',
+                  25,
+                  -(rows[i][0] as int),
+                ),
           amount: rows[i][1] as double,
           type: rows[i][2] as String,
           categoryId: rows[i][3] as String,
