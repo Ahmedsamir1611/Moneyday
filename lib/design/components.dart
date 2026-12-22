@@ -2643,7 +2643,7 @@ class _LinePainter extends CustomPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: <Color>[
-              color.withValues(alpha: 0.35),
+              color.withValues(alpha: 0.45),
               color.withValues(alpha: 0),
             ],
           ).createShader(Rect.fromLTWH(0, 0, size.width, chartH)),
@@ -2653,7 +2653,7 @@ class _LinePainter extends CustomPainter {
         Paint()
           ..color = color
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
+          ..strokeWidth = 3
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );
@@ -2665,6 +2665,18 @@ class _LinePainter extends CustomPainter {
     // One dot, on the last day. A dot on every day turned a month of small
     // spending into a string of beads and hid the shape of the line.
     if (progress >= 0.999) {
+      // A dot where there was money, and nowhere else: a month of small
+      // spending was a string of beads when every day carried one, and the
+      // zeros are already on the line as the baseline itself.
+      for (int i = 0; i < pts.length; i++) {
+        if (points[i].b <= 0) continue;
+        canvas.drawCircle(
+          pts[i],
+          5.5,
+          Paint()..color = color.withValues(alpha: 0.18),
+        );
+        canvas.drawCircle(pts[i], 2.8, Paint()..color = color);
+      }
       final Offset last = pts.last;
       canvas.drawCircle(last, 6, Paint()..color = color.withValues(alpha: 0.22));
       canvas.drawCircle(last, 3.2, Paint()..color = color);
@@ -2715,20 +2727,55 @@ class _LinePainter extends CustomPainter {
     }
 
     if (scaleLabel.isNotEmpty) {
-      final TextPainter tp = TextPainter(
-        text: TextSpan(
-          text: scaleLabel,
-          style: TextStyle(
-            fontFamily: kFont,
-            fontFamilyFallback: kFontFallback,
-            fontSize: 9.5,
-            color: tickColor,
+      // Two labels, the top of the scale and the middle of it, so a height can
+      // be read off the chart instead of guessed at. The top one sits at the
+      // highest point the curve reaches, the middle one halfway down.
+      void label(String text, double y) {
+        final TextPainter tp = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: TextStyle(
+              fontFamily: kFont,
+              fontFamilyFallback: kFontFallback,
+              fontSize: 9.5,
+              color: tickColor.withValues(alpha: 0.85),
+            ),
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(rtl ? size.width - tp.width : 0, 0));
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(
+          canvas,
+          Offset(rtl ? size.width - tp.width - 2 : 2, y),
+        );
+      }
+
+      label(scaleLabel, top);
+      final double mid = (chartH - top - band) / 2;
+      label(_halfLabel(scaleLabel), top + mid);
     }
+  }
+
+  /// Half of the scale's top value, written the way the top one is written.
+  String _halfLabel(String top) {
+    final String digits = top.replaceAll(RegExp(r'[^0-9.]'), '');
+    final double? value = double.tryParse(digits);
+    if (value == null || value <= 0) return '';
+    final int dot = digits.indexOf('.');
+    final int decimals = dot < 0 ? 0 : digits.length - dot - 1;
+    final String plain = (value / 2).toStringAsFixed(decimals);
+    // The thousands separator the top label carries, kept: the two labels must
+    // read as one scale.
+    final bool grouped = top.contains(',');
+    if (!grouped) return plain;
+    final int at = plain.indexOf('.');
+    final String whole = at < 0 ? plain : plain.substring(0, at);
+    final String rest = at < 0 ? '' : plain.substring(at);
+    final StringBuffer out = StringBuffer();
+    for (int i = 0; i < whole.length; i++) {
+      if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
+      out.write(whole[i]);
+    }
+    return '$out$rest';
   }
 
   /// A monotone cubic through [pts].

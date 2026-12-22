@@ -98,8 +98,10 @@ MoneyData _data({bool empty = false}) => MoneyData(
 Future<void> _pump(
   WidgetTester tester,
   MoneyData data,
-  String lang,
-) async {
+  String lang, {
+  bool light = false,
+}) async {
+  final Palette p = light ? Palette.light : Palette.dark;
   tester.view.physicalSize = const Size(364, 1500);
   tester.view.devicePixelRatio = 1;
   tester.view.padding = const FakeViewPadding(bottom: 34);
@@ -116,7 +118,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(
       home: MoneyScope(
-        palette: Palette.dark,
+        palette: p,
         strings: t,
         rtl: t.ar,
         store: store,
@@ -125,7 +127,7 @@ Future<void> _pump(
           builder: (BuildContext c, Widget? _) => Scaffold(
             // The app paints its own background behind every page; a bare
             // Scaffold here would put the dark text on white.
-            backgroundColor: Palette.dark.canvas,
+            backgroundColor: p.canvas,
             body: AnalysisScreen(store: store),
           ),
         ),
@@ -139,6 +141,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(_fonts);
+
+  for (final bool light in <bool>[false, true]) {
+    final String mode = light ? 'light' : 'dark';
+    testWidgets(
+      'the analysis chart, one month, $mode',
+      skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+      (WidgetTester tester) async {
+        await _pump(tester, _data(), 'en', light: light);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/analysis_1m_${mode}_en.png'),
+        );
+        await tester.tap(find.text('12 months').first);
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/analysis_12m_${mode}_en.png'),
+        );
+      },
+    );
+  }
 
   for (final String lang in <String>['en', 'ar']) {
     final MoneyStrings t = MoneyStrings(lang);
