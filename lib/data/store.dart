@@ -4487,6 +4487,12 @@ class MoneyStore extends ChangeNotifier {
             merchant: r.merchant,
           ),
         );
+        // The queue is part of the rules the profile carries. Without this
+        // mark the patch is built from what changed, the new held message is
+        // not in it, and the queue the phone wrote while the app was closed
+        // dies with the process that read it - which is the "3 waiting, 0
+        // recorded" line he photographed.
+        settingsChanged.add('automation');
         held++;
         continue;
       }
@@ -4513,6 +4519,9 @@ class MoneyStore extends ChangeNotifier {
               merchant: r.merchant,
             ),
           );
+          // The queue lives in the rules the profile carries: without this
+          // mark the held message never reaches it and dies with the process.
+          settingsChanged.add('automation');
           held++;
         }
         continue;
@@ -4584,6 +4593,9 @@ class MoneyStore extends ChangeNotifier {
               merchant: r.merchant,
             ),
           );
+          // The queue lives in the rules the profile carries: without this
+          // mark the held message never reaches it and dies with the process.
+          settingsChanged.add('automation');
           held++;
         }
         continue;
