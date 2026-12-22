@@ -2817,7 +2817,20 @@ class _ImportSheetState extends State<_ImportSheet> {
         .where((ImportCandidate c) => !c.dup && c.noAccount)
         .length;
     final int wrote = await widget.store.commitImport(picked);
+    // The dialog speaks after the account has answered, not after the write.
+    // It used to count rows it had just put in memory, and ten of them were
+    // refused and taken off the list while it said "Added 10 entries".
+    await widget.store.afterSave;
     if (!mounted) return;
+    // What the account holds, not what the loop wrote. A row it refused is
+    // still on the list and marked; the dialog says so in the database's own
+    // words instead of calling it added.
+    final int landed = widget.store.lastImportLanded;
+    final int refused = wrote - landed;
+    final String said = refused > 0
+        ? '${widget.t.importResult(landed, already, bad)}\n\n'
+              '${widget.t.importRefused(refused)}\n${widget.store.syncNotice}'
+        : widget.t.importResult(landed, already, bad);
     await showDialog<void>(
       context: context,
       builder: (BuildContext ctx) => Directionality(
@@ -2825,7 +2838,7 @@ class _ImportSheetState extends State<_ImportSheet> {
         child: AlertDialog(
           backgroundColor: widget.p.sheet,
           title: Text(
-            widget.t.importDone(wrote),
+            widget.t.importDone(landed),
             style: MoneyText.base(
               widget.p,
               size: 16,
@@ -2835,7 +2848,7 @@ class _ImportSheetState extends State<_ImportSheet> {
             ),
           ),
           content: Text(
-            widget.t.importResult(wrote, already, bad),
+            said,
             style: MoneyText.base(
               widget.p,
               size: 12.5,

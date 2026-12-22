@@ -32,6 +32,12 @@ Future<void> smsBackgroundMain() async {
     await startSupabase();
     final MoneyStore store = MoneyStore();
     await store.load();
+    // The engine is what carries a row to the account, and it is built here
+    // and nowhere else on this path: `main()` sets it for the screens, and this
+    // entrypoint never runs `main()`. Without it the store loaded in account
+    // mode with nothing to write to, so the row lived in memory, the queue was
+    // emptied, and the process ended.
+    store.engineFactory = buildEngine;
     await store.drainSmsQueue(background: true);
   } catch (e) {
     // The engine could not get as far as the write at all. That used to look

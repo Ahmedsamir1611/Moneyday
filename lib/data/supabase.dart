@@ -8,6 +8,7 @@ library;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'ledger.dart';
+import 'remote.dart';
 import 'supabase_remote.dart';
 import 'sync_engine.dart';
 
@@ -59,7 +60,17 @@ bool get hasSupabaseSession => supabaseUserId.isNotEmpty;
 /// Null is the guest path and the whole point of returning it rather than
 /// throwing: a guest's data never leaves the device, so there is nothing for an
 /// engine to sync.
+/// A test's stand-in for the account's database.
+///
+/// The background writer runs in a headless engine with no signed-in session,
+/// and the path that has to be proved is the one that carries a row to the
+/// account. Setting this makes that path testable without a session and
+/// without a network. Nothing in the app sets it.
+Remote? remoteForTest;
+
 SyncEngine? buildEngine(Ledger ledger) {
+  final Remote? test = remoteForTest;
+  if (test != null) return SyncEngine(ledger: ledger, remote: test);
   if (!hasSupabaseSession) return null;
   try {
     return SyncEngine(

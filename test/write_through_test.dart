@@ -219,14 +219,22 @@ void main() {
         ),
       );
 
-      // The row appears at once, and the account's refusal takes it back off
-      // the list rather than leaving it there looking saved.
+      // The row appears at once. The account's refusal does not delete it: it
+      // stays, marked as not on the account, with the reason beside it. A row
+      // that disappears is a row he cannot fix, and the money is still at the
+      // bank.
       expect(ok, isTrue, reason: 'the phone took the row');
       await pumpEventQueue();
       expect(
         s.data.entries.map((Entry e) => e.id),
-        isNot(contains('e2')),
-        reason: 'a row the account refused is not on the screen as saved',
+        contains('e2'),
+        reason: 'a refused row is his row: it stays where he can see it',
+      );
+      expect(s.rowRefused('entries', 'e2'), isTrue);
+      expect(
+        s.entryPending('e2'),
+        isFalse,
+        reason: 'and nothing is pushing it as if it were on its way',
       );
       expect(s.lastSyncError, isNotEmpty, reason: 'and it says why');
       expect(
@@ -259,9 +267,10 @@ void main() {
       expect(s.lastSyncError, contains('A required field is missing.'));
       expect(
         s.data.accounts.map((Account a) => a.id),
-        isNot(contains('a9')),
-        reason: 'a row the account refused is not on the screen as saved',
+        contains('a9'),
+        reason: 'a refused account stays, marked, rather than disappearing',
       );
+      expect(s.rowRefused('accounts', 'a9'), isTrue);
       expect(
         server.tables['accounts'] ?? <String, Row>{},
         isEmpty,

@@ -1084,8 +1084,25 @@ class MoneyStrings {
         ? 'اتضاف $added · كان موجود $already · مش عارفينه $bad'
         : 'Added $added · already here $already · could not place $bad',
   );
+  /// Under a row the account refused: it is on this phone, not on the account,
+  /// and it stays here until he fixes it.
+  String get notOnAccount =>
+      ar ? 'مش على الحساب' : 'Not on the account';
+
   String get importNothingPicked =>
       ar ? 'مفيش حاجة مختارة' : 'Nothing selected';
+
+  /// The rows the account would not take. Said in the dialog that would
+  /// otherwise have called them added: the count above is what the ledger
+  /// holds, and this is what it does not, with the database's own sentence
+  /// under it.
+  String importRefused(int n) => localizeDigits(
+    ar
+        ? '$n من الصفوف الحساب رفضها، وهي في الليستة ومعلّمة:'
+        : (n == 1
+              ? 'The account refused 1 row. It is on the list, marked:'
+              : 'The account refused $n rows. They are on the list, marked:'),
+  );
 
   // ---- The notice the automation posts when it records something ----
   /// One recording: the merchant is the headline, the money and the account

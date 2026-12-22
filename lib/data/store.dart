@@ -1712,7 +1712,17 @@ class MoneyStore extends ChangeNotifier {
   /// not a row that will go up later, so it comes off the list and the toast
   /// carries the database's sentence; a row that could not be reached stays
   /// queued and goes up when the network is back.
+  /// How many rows the last save took off the list because the account refused
+  /// them.
+  ///
+  /// The dialog that opens over a write reads this. It used to count the rows
+  /// it had just put in memory and say "Added 10 entries" over ten rows the
+  /// account never took: the count has to be the ledger's, and this is the only
+  /// place that knows what the account said.
+  int lastRefusedRows = 0;
+
   Future<void> _pushAfterSave() async {
+    lastRefusedRows = 0;
     await _pushProfile();
     // One insert, and no month pulled behind it. The row goes before the
     // picture for the reason in persist(): a slow file must not hold the entry.
@@ -1726,29 +1736,35 @@ class MoneyStore extends ChangeNotifier {
           op,
     ];
     if (parked.isEmpty) return;
+    // A refused row stays on the list, marked, with the account's own sentence.
+    // Taking it off is how ten imported rows and a 4,004 transfer were written,
+    // refused, and then disappeared while the dialog over them still said they
+    // were added: the ledger looked untouched and the money was at the bank.
+    // The row is not saved - it says so, and nothing pushes it as saved - but
+    // it is his row and it does not leave the screen behind his back.
+    final Set<String> refusedIds = <String>{
+      for (final SyncOp op in parked) op.rowId,
+    };
+    refusedRows.removeWhere((String id) => !refusedIds.contains(uuidOf(id)));
+    refusedAccounts.removeWhere((String id) => !refusedIds.contains(uuidOf(id)));
     for (final SyncOp op in parked) {
       if (op.table == 'entries') {
         final int i = data.entries.indexWhere(
           (Entry en) => uuidOf(en.id) == op.rowId,
         );
         if (i >= 0) {
-          final String id = data.entries[i].id;
-          data.entries.removeAt(i);
-          newRows['entries']?.remove(id);
-          editedRows['entries']?.remove(id);
+          refusedRows.add(data.entries[i].id);
+          lastRefusedRows++;
         }
-      } else {
+      } else if (op.table == 'accounts') {
         final int i = data.accounts.indexWhere(
           (Account a) => uuidOf(a.id) == op.rowId,
         );
         if (i >= 0) {
-          final String id = data.accounts[i].id;
-          data.accounts.removeAt(i);
-          newRows['accounts']?.remove(id);
-          editedRows['accounts']?.remove(id);
+          refusedAccounts.add(data.accounts[i].id);
+          lastRefusedRows++;
         }
       }
-      e.forget(op.table, op.rowId);
     }
     notifyListeners();
     await _persist();
@@ -1883,10 +1899,20 @@ class MoneyStore extends ChangeNotifier {
     if (!databaseMode || l == null || usingDemoData) return false;
     final String key = uuidOf(id);
     for (final SyncOp op in l.outbox) {
-      if (op.table == table && op.rowId == key && !op.parked) return true;
+      if (op.table == table && op.rowId == key) return true;
     }
     return false;
   }
+
+  /// Rows the account refused. They stay on the list, marked, and the sentence
+  /// the account gave is on [syncNotice] for the screen to print.
+  final Set<String> refusedRows = <String>{};
+  final Set<String> refusedAccounts = <String>{};
+
+  /// True when the account refused this row. The row is still in the ledger.
+  bool rowRefused(String table, String id) => table == 'accounts'
+      ? refusedAccounts.contains(id)
+      : refusedRows.contains(id);
 
   /// How many writes are waiting in all.
   /// True when the last sync could not reach the account at all. It is what
@@ -3631,6 +3657,7 @@ class MoneyStore extends ChangeNotifier {
   /// uses, so a later message from the same sender collapses instead of doubling.
   Future<int> commitImport(List<ImportCandidate> picked) async {
     int written = 0;
+    final List<Entry> made = <Entry>[];
     for (final ImportCandidate c in picked) {
       if (c.dup || c.noAccount || c.accountId.isEmpty) continue;
       // The kind, the category and the fee all come from the reader, not from
@@ -3682,6 +3709,7 @@ class MoneyStore extends ChangeNotifier {
             'sms|${c.message.address}|${c.message.date.toIso8601String()}',
       );
       data.entries.add(entry);
+      made.add(entry);
       // A row this device made has to say so, or the save path reads it as a
       // leftover of an old copy and never sends it: the import would show rows
       // that his account never hears about.
@@ -3700,10 +3728,26 @@ class MoneyStore extends ChangeNotifier {
       );
       written++;
     }
+    lastImportRows = made;
     notifyListeners();
     if (written > 0) await persist();
     return written;
   }
+
+  /// What the last import wrote. The dialog counts the rows the account holds
+  /// from this list, not the number the loop wrote.
+  List<Entry> lastImportRows = <Entry>[];
+
+  /// How many of the last import's rows the account actually has: on the list,
+  /// not waiting, not refused.
+  int get lastImportLanded => lastImportRows
+      .where(
+        (Entry e) =>
+            data.entries.any((Entry x) => x.id == e.id) &&
+            !rowRefused('entries', e.id) &&
+            !entryPending(e.id),
+      )
+      .length;
 
   /// Reads the phone's messages into the ledger.
   ///
@@ -3722,6 +3766,40 @@ class MoneyStore extends ChangeNotifier {
   /// the moment a message he received while the app was closed can become an
   /// entry. It is the same ingest the manual import uses, so nothing can be
   /// written here that the review screen would not have written.
+  /// Connects the account before the automation writes.
+  ///
+  /// The account is the store, so a write with no engine has nowhere to go. The
+  /// headless engine the phone's receiver starts loaded the store and wrote
+  /// without ever connecting it: the row lived in memory, the phone's queue was
+  /// emptied, and the process ended - the message was gone and the notification
+  /// said it had been recorded. Connecting is what gives the write a way to the
+  /// account, and a failure here is kept so the page can say why.
+  Future<void> ensureAccountEngine() async {
+    if (!databaseMode || engine != null || usingDemoData) return;
+    try {
+      await connectAccount();
+    } catch (e) {
+      lastWriteError = '${e.runtimeType}: $e';
+    }
+  }
+
+  /// Whether every row a write made is on the account.
+  ///
+  /// The push the write scheduled is awaited here first: the phone's queue is
+  /// thrown away on the strength of this answer, and the process that asked can
+  /// be stopped the moment it returns. A row still waiting, or one the account
+  /// refused, is not on the account, and the message that produced it stays on
+  /// the phone for the next open.
+  Future<bool> automationLanded(List<Entry> fresh) async {
+    await afterSave;
+    return fresh.every(
+      (Entry e) =>
+          data.entries.any((Entry x) => x.id == e.id) &&
+          !rowRefused('entries', e.id) &&
+          !entryPending(e.id),
+    );
+  }
+
   /// Writes what the phone parked while the app was closed, and arms the
   /// reader again.
   ///
@@ -3735,6 +3813,7 @@ class MoneyStore extends ChangeNotifier {
     final List<SmsMessage> parked = await SmsInbox.peekQueue();
     lastQueueSeen = parked.length;
     lastWriteAt = DateTime.now();
+    await ensureAccountEngine();
     lastWriteHadSession = supabaseUserId.isNotEmpty;
     if (parked.isEmpty) {
       await _persistSmsReader();
@@ -3763,6 +3842,23 @@ class MoneyStore extends ChangeNotifier {
         ? data.entries.sublist(before)
         : <Entry>[];
     lastWriteWrote = fresh.length;
+    // The phone's copy is thrown away only once the account has the rows. The
+    // write above schedules its own push; the phone is waiting on this call and
+    // stops the engine the moment it returns, so the push is awaited here. A
+    // row that has not reached the account keeps its message on the queue and
+    // says so, instead of being reported as recorded and then dying with the
+    // process.
+    final bool landed = await automationLanded(fresh);
+    if (!landed) {
+      lastWriteError = 'not on the account yet';
+      lastReaderLine = uiLang == 'ar'
+          ? 'لسه متسجلتش: هتتسجل لما تفتح التطبيق'
+          : 'Not saved yet: it will be saved when the app opens';
+      await SmsInbox.setOutcome(lastReaderLine);
+      await _persistSmsReader();
+      notifyListeners();
+      return 0;
+    }
     await SmsInbox.clearQueue();
     // Who wrote it matters more than how many: a message written by the reader
     // while the app was closed proves the reader works, and one written when he
@@ -4440,7 +4536,7 @@ class MoneyStore extends ChangeNotifier {
       // bank that prints the fee inside the amount (HSBC does) would otherwise
       // be charged for it twice. The message guard sits before the switch,
       // because a message that already names a fee has it in the amount.
-      _addInstapayFeeRow(
+      final Entry? feeRow = _addInstapayFeeRow(
         dateStr: dateStr,
         when: when,
         amount: amount,
@@ -4459,6 +4555,18 @@ class MoneyStore extends ChangeNotifier {
             account: wroteInto.name,
           ),
         );
+        // The fee is a row too. A notice that counted only the transfer said
+        // "Recorded 1" over two rows, and he read the missing one as lost.
+        if (feeRow != null) {
+          justNow.add(
+            Wrote(
+              merchant: feeRow.merchant,
+              amount: feeRow.amount,
+              currency: wroteInto.currency,
+              account: wroteInto.name,
+            ),
+          );
+        }
       }
       if (src != null) {
         src.written = src.written + 1;
@@ -4854,8 +4962,12 @@ class MoneyStore extends ChangeNotifier {
     // instapay itself need not appear.
     final String ipn = RegExp.escape('ipn');
     final String transfer = RegExp.escape('transfer');
+    // The word between the two is the bank's: HSBC writes "IPN outward
+    // transfer" and "IPN inward transfer", and the two-words-in-a-row rule
+    // read those as something else, so the transfer landed and its fee did
+    // not. Up to two words between them, in either direction.
     if (RegExp(
-      '(^|[^\\p{L}\\p{N}])$ipn\\s+$transfer([^\\p{L}\\p{N}]|\$)',
+      '(^|[^\\p{L}\\p{N}])$ipn\\s+(?:[\\p{L}]+\\s+){0,2}$transfer([^\\p{L}\\p{N}]|\$)',
       unicode: true,
       caseSensitive: false,
     ).hasMatch(body)) {
@@ -4980,7 +5092,7 @@ class MoneyStore extends ChangeNotifier {
   /// One function, called by the reader and by the import, because a second
   /// copy of this rule is how an imported transfer landed without the fee that
   /// the same message gets when it arrives on its own.
-  void _addInstapayFeeRow({
+  Entry? _addInstapayFeeRow({
     required String dateStr,
     required DateTime when,
     required double amount,
@@ -4991,19 +5103,19 @@ class MoneyStore extends ChangeNotifier {
   }) {
     // A fee is charged for sending, never for receiving: money that arrived did
     // not cost him anything.
-    if (!outgoing) return;
-    if (!isTransfer) return;
+    if (!outgoing) return null;
+    if (!isTransfer) return null;
     final int at = data.accounts.indexWhere(
       (Account a) => a.id == accountId,
     );
-    if (at < 0) return;
-    if (!data.accounts[at].addInstapayFee) return;
+    if (at < 0) return null;
+    if (!data.accounts[at].addInstapayFee) return null;
     // A message that already names a fee has it inside the amount: charging
     // again would take the money twice.
-    if (MoneyStore.messageCarriesFee(body, amount)) return;
-    if (!MoneyStore.isInstaPayMessage(body)) return;
+    if (MoneyStore.messageCarriesFee(body, amount)) return null;
+    if (!MoneyStore.isInstaPayMessage(body)) return null;
     final double fee = MoneyStore.instapayFee(amount);
-    if (fee <= 0) return;
+    if (fee <= 0) return null;
     final String feeSource =
         'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId';
     // The bank sometimes sends the fee as its own message. Then the row exists
@@ -5016,7 +5128,7 @@ class MoneyStore extends ChangeNotifier {
                   e.accountId == accountId &&
                   (e.amount - fee).abs() < 0.01)),
     );
-    if (already) return;
+    if (already) return null;
     final Entry feeRow = Entry(
       id: nextEntryId(),
       date: dateStr,
@@ -5037,6 +5149,7 @@ class MoneyStore extends ChangeNotifier {
     data.entries.add(feeRow);
     noteNewRow('entries', '${feeRow.id}');
     sms.written['fee|${feeRow.id}'] = feeRow.id;
+    return feeRow;
   }
 
   /// The category a bank fee belongs in: his own if the tree has it, otherwise
