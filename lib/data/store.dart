@@ -5092,6 +5092,7 @@ class MoneyStore extends ChangeNotifier {
     // payment also settles the period the row says it settled - written when he
     // pays - and that mark is kept only while the payment behind it exists.
     if (billPayments(bill, month).isNotEmpty) return true;
+    if (bill.paidMonths.contains('$month$handMark')) return true;
     return bill.paidMonths.contains(month);
   }
 
@@ -5596,9 +5597,38 @@ class MoneyStore extends ChangeNotifier {
     return entry;
   }
 
+  /// Pay marks the bill paid for the period he is looking at, and writes no
+  /// transaction: the automation records the bank's own message, and a second
+  /// row from this button recorded the same rent twice.
+  Future<void> markBillPaid(Bill bill, String month) async {
+    final int i = data.bills.indexWhere((Bill b) => b.id == bill.id);
+    if (i < 0 || month.isEmpty) return;
+    final String mark = '$month$handMark';
+    final List<String> marks = <String>[
+      for (final String m in data.bills[i].paidMonths)
+        if (m != month && m != mark) m,
+      mark,
+    ];
+    data.bills[i] = data.bills[i].copyWith(paidMonths: marks);
+    notifyListeners();
+    await persist();
+    await syncBillReminders();
+  }
+
   /// Un-paying is deleting the transaction, so the screen asks first and names
   /// the entry it is about to remove.
   Future<void> unpayBill(Bill bill, String month) async {
+    // His own mark goes with it, or the bill would stay paid with nothing
+    // behind it and no way back.
+    final int at = data.bills.indexWhere((Bill b) => b.id == bill.id);
+    if (at >= 0 && data.bills[at].paidMonths.contains('$month$handMark')) {
+      data.bills[at] = data.bills[at].copyWith(
+        paidMonths: <String>[
+          for (final String m in data.bills[at].paidMonths)
+            if (m != '$month$handMark') m,
+        ],
+      );
+    }
     final Set<String> ids = billPayments(
       bill,
       month,
@@ -5613,10 +5643,19 @@ class MoneyStore extends ChangeNotifier {
     await syncBillReminders();
   }
 
+  /// A period he marked paid himself, with no transaction behind it.
+  ///
+  /// Pay no longer writes a transaction: the bank message does, and a second
+  /// row for the same rent was two records of one payment. But a bill paid in
+  /// cash has no bank message at all, so his word has to be storable on its own
+  /// - and it has to be distinguishable from a stale flag, which the mirror
+  /// below drops. The suffix is that difference, and it costs no column.
+  static const String handMark = '#hand';
+
   /// The paid list on each bill is a mirror of the entries, recomputed on every
-  /// save so the web app never reads a stale flag, and this client never reads
-  /// the flag at all. A month marked paid with no payment behind it is dropped;
-  /// the count is kept so the screen can say how many went.
+  /// save so the web app never reads a stale flag. A month marked paid with no
+  /// payment behind it is dropped - unless he marked it himself, which is his
+  /// word and not a stale flag.
   void _mirrorPaidMarks() {
     int cleared = 0;
     for (int i = 0; i < data.bills.length; i++) {
@@ -5625,15 +5664,47 @@ class MoneyStore extends ChangeNotifier {
       final Set<String> backed = <String>{};
       for (final Entry e in data.entries) {
         if (e.type != 'out') continue;
+        // The period a payment settles is the period its DATE falls in: the
+        // column beside it was written as a calendar month by older builds and
+        // by the entry form, and trusting it put a payment in a cycle the bill
+        // was not even due in.
+        final String period = periodKeyOfDate(
+          e.date,
+          data.settings.monthStart,
+        );
         if (e.billId.isNotEmpty) {
-          if (e.billId == b.id && e.month.isNotEmpty) backed.add(e.month);
+          if (e.billId == b.id && period.isNotEmpty) backed.add(period);
         } else if (name.isNotEmpty &&
             e.merchant.trim().toLowerCase() == name &&
-            e.month.isNotEmpty) {
-          backed.add(e.month);
+            period.isNotEmpty) {
+          backed.add(period);
         }
       }
-      final List<String> next = backed.toList()..sort();
+      // The reader's row for the rent is what marks the bill paid, so the two
+      // mechanisms agree instead of competing: an outgoing row that names the
+      // bill, carries its amount and sits on its account is the payment of it,
+      // and it gets the bill's id so the link is explicit from then on.
+      for (int j = 0; j < data.entries.length; j++) {
+        final Entry e = data.entries[j];
+        if (e.type != 'out' || e.billId.isNotEmpty || name.isEmpty) continue;
+        if (e.merchant.trim().toLowerCase() != name) continue;
+        if ((e.amount - b.amount).abs() > 0.005) continue;
+        if (b.accountId.isNotEmpty &&
+            e.accountId.isNotEmpty &&
+            e.accountId != b.accountId) {
+          continue;
+        }
+        data.entries[j] = e.copyWith(billId: b.id);
+        noteEdit('entries', e.id);
+        backed.add(periodKeyOfDate(e.date, data.settings.monthStart));
+      }
+      final List<String> next = <String>{
+        ...backed,
+        // His own marks survive the mirror: a bill he paid in cash never had a
+        // transaction and never will.
+        for (final String m in b.paidMonths)
+          if (m.endsWith(handMark)) m,
+      }.toList()..sort();
       final bool same =
           next.length == b.paidMonths.length &&
           next.every(b.paidMonths.contains);

@@ -14,6 +14,7 @@ import '../data/attachments.dart';
 import '../data/format.dart';
 import '../data/receipt.dart';
 import '../data/models.dart';
+import '../data/period.dart';
 import '../data/store.dart';
 import '../data/voice.dart';
 import '../data/voice_parse.dart';
@@ -525,7 +526,10 @@ class _EntryPageState extends State<EntryPage> {
       toAccountId: _type == 'xfer' ? _toAccountId : '',
       merchant: _merchant.text.trim(),
       description: _description.text.trim(),
-      month: date.substring(0, 7),
+      // The PERIOD the row falls in, not the calendar month: with a cycle that
+      // starts on the 25th, a row dated 22 December belongs to 25 Nov - 24 Dec,
+      // and writing "2026-12" put it in a period the screens never looked at.
+      month: periodKeyOfDate(date, widget.store.data.settings.monthStart),
       time: _timeStr(),
       tags: _tags,
       pic: _pic,

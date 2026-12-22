@@ -3061,7 +3061,7 @@ class ToastPill extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.78,
+                maxWidth: MediaQuery.of(context).size.width * 0.88,
               ),
               child: Semantics(
                 liveRegion: true,
@@ -3072,7 +3072,10 @@ class ToastPill extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: p.surface2,
-                    borderRadius: BorderRadius.circular(999),
+                    // A rounded block, not a capsule: a message that has to
+                    // wrap two or three lines was being cut at the first one,
+                    // so the half that said what went wrong never reached him.
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: p.ring),
                     boxShadow: <BoxShadow>[
                       BoxShadow(
@@ -3103,7 +3106,9 @@ class ToastPill extends StatelessWidget {
                       Flexible(
                         child: Text(
                           message,
-                          maxLines: 1,
+                          // Three lines, and it wraps: every message in the app
+                          // is read in full at 364pt, not ellipsised.
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: MoneyText.base(
                             p,

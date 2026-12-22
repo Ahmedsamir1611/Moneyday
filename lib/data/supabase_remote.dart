@@ -36,16 +36,22 @@ class SupabaseRemote implements Remote {
     // group of rows sharing one `updated_at` - an import writes hundreds in
     // one statement - must resume inside that group, not past it, or the rest
     // of the group is skipped and the watermark never comes back for it.
-    final filter = sinceId == null
+    // The tie-break needs a column that exists on the table. `budgets` is
+    // keyed by its category and `bill_periods` by (bill, period): neither has
+    // an `id`, and ordering by one there is an error, not a tie-break. Those
+    // two are read past the stamp alone, as before, and they are small enough
+    // (one row per category, one per bill per month) that a page boundary
+    // inside one timestamp is not a case they can reach.
+    final bool byId = sinceId != null;
+    final filter = !byId
         ? client.from(table).select().gt('updated_at', sinceIso)
         : client.from(table).select().or(
             'updated_at.gt.$sinceIso,'
             'and(updated_at.eq.$sinceIso,id.gt.$sinceId)',
           );
-    final List<Map<String, dynamic>> rows = await filter
-        .order('updated_at', ascending: true)
-        .order('id', ascending: true)
-        .limit(limit);
+    var query = filter.order('updated_at', ascending: true);
+    if (byId) query = query.order('id', ascending: true);
+    final List<Map<String, dynamic>> rows = await query.limit(limit);
     return <Row>[for (final Map<String, dynamic> r in rows) Row.from(r)];
   }
 

@@ -1729,30 +1729,13 @@ class _PaySheetState extends State<_PaySheet> {
       setState(() => _error = widget.t.errAccount);
       return;
     }
-    final Entry? paid = await widget.store.payBill(
-      widget.bill,
-      accountId: _accountId,
-      amount: amount,
-      date: date,
-      // The period this page is showing: paying early settles the bill he is
-      // looking at, not the cycle the money happens to move in.
-      month: widget.month,
-    );
+    // Pay marks the bill paid and writes no transaction. The rent reaches the
+    // ledger from the bank's own message, and a row from this button made the
+    // same rent two records of one payment. The period is the one this page is
+    // showing, so paying early settles the cycle he is looking at.
+    await widget.store.markBillPaid(widget.bill, widget.month);
     if (!mounted) return;
-    // A refusal is said on the sheet that caused it, and the sheet stays open so
-    // he can pick another account. Closing it would look like the payment went.
-    if (paid == null) {
-      setState(
-        () => _error = widget.t.payCurrencyMismatch(
-          currencyLabel(
-            widget.store.data.currencyOfBill(widget.bill),
-            widget.t.ar,
-          ),
-        ),
-      );
-      return;
-    }
-    widget.store.showToast(widget.t.paymentRecorded);
+    widget.store.showToast(widget.t.billMarkedPaid);
     Navigator.of(context).pop();
   }
 
@@ -1773,7 +1756,10 @@ class _PaySheetState extends State<_PaySheet> {
     final MoneyStrings t = widget.t;
     final bool ar = widget.ar;
     final List<Entry> payments = _payments;
-    final bool paid = payments.isNotEmpty;
+    // One answer, the store's: a bill he marked paid has no payment behind it
+    // and is still paid.
+    final bool paid = widget.store.isBillPaid(widget.bill, widget.month);
+    final bool markedOnly = paid && payments.isEmpty;
     final double bottom = MediaQuery.of(context).viewInsets.bottom;
 
     return Directionality(
@@ -1825,6 +1811,38 @@ class _PaySheetState extends State<_PaySheet> {
               ),
               const SizedBox(height: 16),
               if (paid) ...<Widget>[
+                // He marked it paid and no transaction exists - a cash payment
+                // never has one. Said here, in his own reading, so the gap in
+                // the ledger is a stated fact rather than a silent hole.
+                if (markedOnly) ...<Widget>[
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: p.surface2,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.ring),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.check_circle_rounded, size: 16, color: p.pos),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            t.billPaidByHand,
+                            style: MoneyText.base(
+                              p,
+                              size: 12,
+                              color: p.ink2,
+                              height: 1.35,
+                              tracking: 0,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 for (final Entry e in payments) ...<Widget>[
                   Container(
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),

@@ -1439,6 +1439,19 @@ class MoneyStrings {
   String get payDateLabel => ar ? 'التاريخ' : 'Date';
   String get recordPayment => ar ? 'سجّل الدفع' : 'Record payment';
   String get paymentRecorded => ar ? 'الدفع اتسجل' : 'Payment recorded';
+
+  /// Pay marks the bill, it does not write a transaction: the bank's message
+  /// does that. Saying "payment recorded" over a mark that wrote no row was the
+  /// sentence that made the duplicate look right.
+  String get billMarkedPaid =>
+      ar ? 'الفاتورة اتعلّمت مدفوعة' : 'Bill marked paid';
+
+  /// The line a bill carries when he marked it paid himself and no transaction
+  /// exists: a cash payment never has one, and the gap has to be said out loud
+  /// rather than left as a silent hole in the ledger.
+  String get billPaidByHand => ar
+      ? 'علّمتها مدفوعة بنفسك، ومفيش حركة مسجّلة ليها.'
+      : 'You marked this paid yourself, and no transaction is recorded for it.';
   String get deletePayment => ar ? 'امسح الدفع' : 'Delete payment';
   String get paymentDeleted => ar ? 'الدفع اتمسح' : 'Payment deleted';
   String get gotIt => ar ? 'تمام' : 'Got it';
