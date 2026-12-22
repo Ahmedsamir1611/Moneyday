@@ -929,7 +929,9 @@ class MoneyStore extends ChangeNotifier {
       if (mineRaw != null && mineRaw.isNotEmpty) {
         try {
           final dynamic j = jsonDecode(mineRaw);
-          if (j is Map<String, dynamic>) data.settings = Settings.fromJson(j);
+          if (j is Map<String, dynamic>) {
+            data.settings = Settings.fromJson(j).copyWith(avatar: '');
+          }
         } catch (_) {
           // A blob this build cannot read leaves the defaults.
         }
@@ -4246,7 +4248,11 @@ class MoneyStore extends ChangeNotifier {
   Future<void> _persistSettings() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.setString(kSettings, jsonEncode(data.settings.toJson()));
+      // The picture is the account's, not a preference: its path belongs on
+      // the row and the bytes are a cache the launch fills again. Only what he
+      // chose about the interface is written here.
+      final Map<String, dynamic> mine = data.settings.toJson()..remove('avatar');
+      await prefs.setString(kSettings, jsonEncode(mine));
     } catch (_) {
       // A preference that cannot be written is not worth failing a save over.
     }

@@ -12,8 +12,12 @@ import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// What must not stay on the phone after an account launch. The settings are
+/// not here on purpose: a language, a theme and an accent are preferences, not
+/// his ledger, and deleting them made every cold start open on the defaults -
+/// English and the blue accent - until the account answered. What the blob may
+/// hold is asserted separately, so a row cannot ride along inside it.
 const List<String> kUserKeys = <String>[
-  MoneyStore.kSettings,
   MoneyStore.kEntries,
   MoneyStore.kAccounts,
   MoneyStore.kCategories,
@@ -80,6 +84,15 @@ void main() {
       expect(prefs.get(key), isNull, reason: '$key is cleared at the launch');
     }
     expect(prefs.get(LocalCache.keyOf('entries')), isNull);
+    // The one thing kept: the settings he chose, and only settings.
+    final String kept = prefs.getString(MoneyStore.kSettings) ?? '';
+    expect(kept, isNot(contains('entries')));
+    expect(kept, isNot(contains('amount')));
+    expect(
+      s.data.settings.lang,
+      'ar',
+      reason: 'the language he chose is on the first frame',
+    );
     expect(s.data.entries, isEmpty, reason: 'the rows come from the account');
     expect(s.loaded, isTrue, reason: 'the app is open, waiting on the account');
     expect(prefs.getString(MoneyStore.kToken), 'token');
