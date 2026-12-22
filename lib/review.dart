@@ -99,12 +99,6 @@ bool reviewVerifyOpen = false;
 /// stand-in answer so a capture can look at it without sending mail.
 bool reviewVerifyCode = false;
 
-/// Runs a set of stand-in messages through the real automation pipeline at
-/// startup, so its page can be captured on a browser that has no SMS access.
-/// Nothing about it is a special path: it calls the same store call the phone
-/// does.
-bool reviewSmsSim = false;
-
 /// Opens the entry sheet with this type ('out', 'in', 'xfer'), or '' for none.
 String reviewEntrySheet = '';
 

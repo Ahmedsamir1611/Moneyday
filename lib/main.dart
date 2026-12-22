@@ -15,9 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/applock.dart';
 import 'data/models.dart';
-import 'data/auto_notice.dart';
 import 'data/reminders.dart';
-import 'data/sms_inbox.dart';
 import 'data/startup_trace.dart';
 import 'data/store.dart';
 import 'data/sync_engine.dart';
@@ -107,7 +105,6 @@ Future<void> main() async {
   reviewSenders = q['senders'] != null;
   reviewSendersOpen = q['senders'] ?? '';
   reviewQueue = q['queue'] == '1';
-  reviewSmsSim = q['smssim'] == '1';
   reviewVerifyCode = q['verify'] == 'code';
   reviewOnboard = q['onboard'] == '1';
   reviewNoTour = q['notour'] == '1';
@@ -253,14 +250,6 @@ class _MoneydayAppState extends State<MoneydayApp>
     // grace period and it asks again, a glance at another app and it does not.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)
       appLock.onPaused();
-    // Coming back to the front is when a bank message that arrived while the
-    // app was closed can become an entry: there is no background reader.
-    if (state == AppLifecycleState.resumed) {
-      // Catch up on what arrived while the app was closed, then arm the reader
-      // again: a phone that killed the service recovers here instead of going
-      // quiet and looking like it is still working.
-      _store.resumeReader();
-    }
   }
 
   /// The first frame that carries the real content rather than a shape.
@@ -316,12 +305,6 @@ class _MoneydayAppState extends State<MoneydayApp>
     // frame is marked separately, as 'content ready'.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupMark('first frame');
-      // A bank message that arrived while the app was closed is on the phone's
-      // disk, not in the ledger, and a cold start never fires the lifecycle
-      // event that used to be the only thing that drained it. Without this the
-      // message waited for the next time he backgrounded and returned, which
-      // reads as the app never having seen it.
-      unawaited(_store.resumeReader());
     });
     // The eye's stored state is read before the first frame, so a man who
     // left the figures hidden opens the app to hidden figures rather than to
@@ -339,8 +322,6 @@ class _MoneydayAppState extends State<MoneydayApp>
     final bool askedLang = q.containsKey('lang');
     final bool askedTheme = q.containsKey('theme');
     Reminders.init(lang: _store.uiLang);
-    // The automation's own notice goes out on the same permission.
-    AutoNotice.sink = Reminders.postAuto;
     SharedPreferences.getInstance().then((SharedPreferences prefs) {
       // A stored value of the wrong type throws out of getBool, and a throw
       // here escapes as an uncaught error on the launch path. A launch reads
@@ -462,16 +443,6 @@ class _MoneydayAppState extends State<MoneydayApp>
         // theme is applied for this launch and not written to his document.
         _store.previewTheme(rq['theme'] == 'light');
       }
-      // A build before this one wrote bank messages into the ledger on its own.
-      // The list of what it wrote is offered once, on the first launch that can
-      // show it, so he does not have to hunt for rows he recognises.
-      if (_store.pendingAutoCleanup) {
-        WidgetsBinding.instance.addPostFrameCallback((_) async {
-          final BuildContext? c = _navKey.currentContext;
-          if (c == null) return;
-          await _store.markAutoCleanupSeen();
-        });
-      }
       // Review hook: ?document=/file.json draws an account document that was
       // read elsewhere, so the read can be checked against real rows.
       final String docPath = rq['document'] ?? '';
@@ -579,74 +550,6 @@ class _MoneydayAppState extends State<MoneydayApp>
         _store.data.settings = _store.data.settings.copyWith(
           email: 'you@example.com',
         );
-      }
-      if (reviewSmsSim) {
-        // Stand-in messages, written the way banks and wallets write them, run
-        // through the same ingest the phone feeds. Two of them are shapes the
-        // reader cannot finish, so the held list is real too.
-        final DateTime now = DateTime.now();
-        await _store.ingestSms(<SmsMessage>[
-          SmsMessage(
-            address: 'CIB',
-            body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10',
-            date: now.subtract(const Duration(minutes: 42)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'CIB',
-            body: 'CIB: Purchase of EGP 486.50 at CARREFOUR on card ending 4821. Available balance EGP 12,340.10',
-            date: now.subtract(const Duration(minutes: 42)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'NBE',
-            body: 'National Bank of Egypt: you transferred EGP 1,200.00 to VODAFONE on 15/12/2026',
-            date: now.subtract(const Duration(hours: 3)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'Banque Misr',
-            body: 'بنك مصر: تم خصم مبلغ 250.00 ج.م من حسابك المنتهي 4417 لدى طلبات',
-            date: now.subtract(const Duration(hours: 5)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'QNB',
-            body: 'QNB Alahli: salary EGP 12,500.00 credited to your account ending 9021',
-            date: now.subtract(const Duration(hours: 8)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'Telda',
-            body: 'Telda: EGP 75.50 at UBER',
-            date: now.subtract(const Duration(hours: 26)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'BDC',
-            body: 'تم خصم مبلغ 240.00 ج.م من حسابك المنتهي 4417',
-            date: now.subtract(const Duration(hours: 9)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'AAIB',
-            body: 'AAIB: your account 3312 was debited 5,000.00 EGP',
-            date: now.subtract(const Duration(hours: 30)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'HSBC',
-            body: 'HSBC: you received EGP 200.00 from SALMA on 14/12/2026',
-            date: now.subtract(const Duration(hours: 34)),
-            isOtpOnly: false,
-          ),
-          SmsMessage(
-            address: 'BDC',
-            body: 'BDC: transaction of EGP 240.00 ref 8891',
-            date: now.subtract(const Duration(hours: 12)),
-            isOtpOnly: false,
-          ),
-        ]);
       }
       if (reviewMonthStart > 0) {
         await _store.setMonthStart(reviewMonthStart);
