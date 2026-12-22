@@ -3010,6 +3010,38 @@ class MoneyStore extends ChangeNotifier {
   /// insert; one it holds is an update carrying its revision. A failure here
   /// never breaks the save that caused it: the document is still written, and
   /// the next sync reads the ledger.
+  /// One bill period as a row on the account.
+  ///
+  /// A paid month is a row in `bill_periods`, not a column on the bill. A
+  /// payment that came from a transaction is written by the entry; a month he
+  /// marked paid himself has no transaction behind it, so nothing else would
+  /// ever write it - and the next launch read the bill as unpaid again, which
+  /// is the mark that would not stay.
+  void _engineWritePeriod(String billId, String month, {required bool removed}) {
+    if (month.isEmpty || billId.isEmpty) return;
+    final Row row = periodRow(billId, month);
+    final SyncEngine? e = engine;
+    if (e == null || usingDemoData) {
+      if (!usingDemoData && !removed) _held.add(_HeldWrite('bill_periods', row));
+      return;
+    }
+    try {
+      final String k = rowKey('bill_periods', row);
+      if (removed) {
+        if (e.ledger.byId('bill_periods', k) != null) e.remove('bill_periods', k);
+        return;
+      }
+      if (e.ledger.byId('bill_periods', k) == null) {
+        e.insert('bill_periods', row);
+      } else {
+        e.update('bill_periods', k, row);
+      }
+    } catch (_) {
+      // The save already landed on the phone; a row that cannot be queued is
+      // reported by the engine's own notices.
+    }
+  }
+
   void _engineWrite(String key, String id, {required bool removed}) {
     final SyncEngine? e = engine;
     if (e == null || usingDemoData) {
@@ -5481,6 +5513,7 @@ class MoneyStore extends ChangeNotifier {
     ];
     data.bills[i] = data.bills[i].copyWith(paidMonths: marks);
     _mirrorPaidMarks();
+    _engineWritePeriod(bill.id, month, removed: false);
     notifyListeners();
     await persist();
     await syncBillReminders();
@@ -5499,6 +5532,7 @@ class MoneyStore extends ChangeNotifier {
             if (m != '$month$handMark') m,
         ],
       );
+      _engineWritePeriod(bill.id, month, removed: true);
     }
     final Set<String> ids = billPayments(
       bill,
