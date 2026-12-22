@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/automation.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/sms_inbox.dart';
+import 'package:moneyday/data/sms_ledger.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,5 +100,40 @@ void main() {
     final Entry row = store.data.entries.last;
     expect(row.description, _salary);
     expect(row.merchant.toLowerCase(), 'salary');
+  });
+
+  test('a message the phone parked is written even with the line at now',
+      () async {
+    // The failure he photographed: one message waiting, none recorded, and no
+    // error. The history gate compares the message's date with the moment
+    // automation was armed, and a fresh process arms it to *now* - so the
+    // message that had just arrived was a few seconds older than the line and
+    // was skipped in silence.
+    final MoneyStore store = await _store();
+    store.sms.armedAt = null;
+    final SmsIngestReport report = await store.ingestSms(<SmsMessage>[
+      SmsMessage(
+        address: 'HSBC',
+        body: _salary,
+        date: DateTime.now().subtract(const Duration(seconds: 5)),
+        isOtpOnly: false,
+      ),
+    ], fromInbox: true, parked: true);
+    expect(report.written, 1);
+    expect(store.data.entries.length, 1);
+  });
+
+  test('the same message swept from the inbox is still history', () async {
+    final MoneyStore store = await _store();
+    store.sms.armedAt = null;
+    final SmsIngestReport report = await store.ingestSms(<SmsMessage>[
+      SmsMessage(
+        address: 'HSBC',
+        body: _salary,
+        date: DateTime.now().subtract(const Duration(seconds: 5)),
+        isOtpOnly: false,
+      ),
+    ], fromInbox: true);
+    expect(report.written, 0, reason: 'a sweep is quiet about the past');
   });
 }

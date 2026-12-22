@@ -4008,7 +4008,15 @@ class MoneyStore extends ChangeNotifier {
       for (final SmsSource s in sms.sources)
         if (!s.ignored) s.sender,
     };
-    if (senders.isEmpty) return 0;
+    if (senders.isEmpty) {
+      // Nothing to ask the phone for is still a check that happened: the page
+      // said "Not checked yet" for a reader that had run, because this returned
+      // before the time was written.
+      lastAutoRead = DateTime.now();
+      await _persistSmsReader();
+      notifyListeners();
+      return 0;
+    }
     final List<SmsMessage> got = await SmsInbox.readNow(
       senders: senders.toList(),
       since: sms.armedAt,
@@ -4263,7 +4271,14 @@ class MoneyStore extends ChangeNotifier {
       // armed, read in a bulk pass over the inbox, is his import list's
       // business and is never written on its own. A message the phone hands
       // over as it arrives is news by definition and is not gated.
-      if (fromInbox && when.isBefore(sms.armedAt!)) continue;
+      // The gate is for a bulk read of the inbox, and only for that. A parked
+      // message is one the phone handed over as it arrived, and it is news by
+      // definition - but the guard did not know that, and because `armedAt` is
+      // set to *now* on the first ingest of a fresh process, the message that
+      // had just arrived was dated a few seconds before that line and dropped
+      // without an error. That is the signature he photographed: one waiting,
+      // none recorded, nothing red.
+      if (fromInbox && !parked && when.isBefore(sms.armedAt!)) continue;
       final String dateStr =
           '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
       // The ledger is the authority on what is already there, whatever shape
