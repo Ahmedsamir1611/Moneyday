@@ -180,11 +180,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   /// A month's name on the axis, spaced so the labels never run into each
-  /// other: three months all say their name, six say every other one, twelve
-  /// every third. Counted from the newest, so the month he is in always carries
-  /// one - a twelve-month axis labelled from the oldest would end unlabelled.
+  /// other: six months and fewer all say their name, twelve every third.
+  /// Counted from the newest, so the month he is in always carries one - a
+  /// twelve-month axis labelled from the oldest would end unlabelled.
   String _monthTick(int i, int n, String month, bool ar) {
-    final int every = n <= 3 ? 1 : (n <= 6 ? 2 : 3);
+    final int every = n <= 6 ? 1 : 3;
     if ((n - 1 - i) % every != 0) return '';
     final int m = int.tryParse(month.split('-').last) ?? 1;
     final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
@@ -266,7 +266,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   String _money(String amount) =>
       '$amount ${currencyLabel(widget.store.data.moneyCurrency, MoneyStrings(widget.store.uiLang).ar)}';
 
-  @override
   /// One figure in its own card: the shape direction B gives the numbers.
   Widget _figure(Palette p, Widget child) => Container(
     padding: const EdgeInsets.all(14),
@@ -302,73 +301,84 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       for (int i = 1; i <= seriesDays; i++)
         _totalOn(d, seriesMonth, i, 'in'),
     ];
-    final double income = _range == 1
-        ? daysIn.fold<double>(0, (double a, double b) => a + b)
-        : months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'in'));
-    final double spent = _range == 1
-        ? daysOut.fold<double>(0, (double a, double b) => a + b)
-        : months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'out'));
+    // One shape at every period, and one total for both: the bars are the
+    // only source. Days for a month, weeks for three, months for six and
+    // twelve. The line chart is gone from this screen - switching the period
+    // used to change the language of the picture as well as its range.
+    final DateTime spanStart = periodStartOf(
+      months.first,
+      d.settings.monthStart,
+    );
+    final DateTime spanEnd = periodEndOf(months.last, d.settings.monthStart);
+    final int spanDays = spanEnd.difference(spanStart).inDays + 1;
+    List<String> barLabels;
+    List<double> barsFor(String type) {
+      if (_range == 1) {
+        return type == 'in' ? daysIn : daysOut;
+      }
+      if (_range == 3) {
+        // Weeks from the period's own first day, not from a calendar Monday:
+        // the buckets have to cover exactly the stretch the total covers.
+        final int weeks = (spanDays / 7).ceil();
+        final List<double> out = List<double>.filled(weeks, 0);
+        for (final Entry e in d.entries) {
+          if (e.type != type || !_counts(d, e)) continue;
+          final DateTime? at = DateTime.tryParse(e.date);
+          if (at == null) continue;
+          final int off = DateTime(
+            at.year,
+            at.month,
+            at.day,
+          ).difference(spanStart).inDays;
+          if (off < 0 || off >= spanDays) continue;
+          out[off ~/ 7] += e.amount;
+        }
+        return out;
+      }
+      return <double>[for (final String m in months) _totalIn(d, m, type)];
+    }
+
+    if (_range == 1) {
+      barLabels = <String>[
+        for (int i = 1; i <= seriesDays; i++)
+          _dayTick(i, seriesDays, seriesMonth, d.monthStart, ar),
+      ];
+    } else if (_range == 3) {
+      final int weeks = (spanDays / 7).ceil();
+      barLabels = <String>[
+        for (int i = 0; i < weeks; i++)
+          // Every third week, counted from the newest so the week he is in
+          // always carries a date: seven date labels on a 364pt axis ran into
+          // each other in Arabic, where the month is a word and not three
+          // letters.
+          (weeks - 1 - i) % 3 == 0
+              ? shortDate(
+                  () {
+                    final DateTime w = spanStart.add(Duration(days: i * 7));
+                    return '${w.year.toString().padLeft(4, '0')}-'
+                        '${w.month.toString().padLeft(2, '0')}-'
+                        '${w.day.toString().padLeft(2, '0')}';
+                  }(),
+                  ar: ar,
+                )
+              : '',
+      ];
+    } else {
+      barLabels = <String>[
+        for (int i = 0; i < months.length; i++)
+          _monthTick(i, months.length, months[i], ar),
+      ];
+    }
+    final List<double> barsIn = barsFor('in');
+    final List<double> barsOut = barsFor('out');
+    final double income = barsIn.fold<double>(0, (double a, double b) => a + b);
+    final double spent = barsOut.fold<double>(0, (double a, double b) => a + b);
     final double net = income - spent;
     final int? rate = income > 0 ? (net / income * 100).round() : null;
 
     final double modeTotal = _incomeMode ? income : spent;
     final bool empty = modeTotal <= 0;
     final Color seriesColor = kAccent;
-
-    final List<ChartPoint> points;
-    double? todayAt;
-    if (_range == 1) {
-      final String m = months.last;
-      final int days = periodLength(m, d.monthStart);
-      // One point per day of the period, zero included, up to the last day that
-      // has happened. It used to stop at the last day that had any money on it,
-      // which turned a single entry on day 27 into "zeros, then a climb" drawn
-      // across the whole width - the same shape in both tabs, because the shape
-      // was never the month.
-      // Every day of the period is drawn, so the zeros he can see are the days
-      // he did not spend on rather than days the line skipped. The stretch
-      // after today is drawn empty and marked, so the line and the tile cover
-      // the same days.
-      final int reached = days;
-      double running = 0;
-      // A day number on the axis read as a day of the calendar month: "1" over
-      // a period that starts on 25 November looked like the first of November.
-      // The axis now names the date each label stands on, once a week.
-      points = <ChartPoint>[
-        for (int i = 1; i <= reached; i++)
-          ChartPoint(
-            a: 0,
-            // The line is the day's own spending: it rises and falls with the
-            // days. A running total only ever climbs and then lies flat, which
-            // is what he read as the chart being stuck. `cumulativeChart` is
-            // here only so a capture can show him both shapes side by side.
-            b: AnalysisScreen.cumulativeChart
-                ? (running += _totalOn(d, m, i, _type))
-                : _totalOn(d, m, i, _type),
-            // Its own day of the period across the whole period, so the line
-            // ends at today and not at the right edge.
-            at: days <= 1 ? 0 : (i - 1) / (days - 1),
-            // A date a week, and always the last day the line reaches - the
-            // day he is on. A weekly label that would sit on top of it is
-            // dropped instead of drawn twice.
-            tick: _dayTick(i, reached, m, d.monthStart, ar),
-          ),
-      ];
-      // Only the period he is in has a today inside it.
-      final int elapsed = d.month == m ? d.daysElapsed : days;
-      if (d.month == m && elapsed > 0 && days > 1) {
-        todayAt = (elapsed - 1) / (days - 1);
-      }
-    } else {
-      points = <ChartPoint>[
-        for (int i = 0; i < months.length; i++)
-          ChartPoint(
-            a: 0,
-            b: _totalIn(d, months[i], _type),
-            tick: _monthTick(i, months.length, months[i], ar),
-          ),
-      ];
-    }
 
     // Top five categories, the rest folded into one "other" row.
     final List<MapEntry<String, double>> sorted = _categoryRows(
@@ -538,29 +548,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       tracking: 0,
                     ),
                   )
-                else if (_range == 1)
+                else
                   DailyBars(
-                    values: _incomeMode ? daysIn : daysOut,
-                    average: modeTotal / coveredDays,
+                    values: _incomeMode ? barsIn : barsOut,
+                    average: modeTotal / (_range == 1 ? coveredDays : (_incomeMode ? barsIn : barsOut).length),
                     color: seriesColor,
-                    height: 150,
+                    height: 168,
+                    labels: barLabels,
                     scaleLabel: formatMoney(
-                      (_incomeMode ? daysIn : daysOut).fold<double>(
+                      (_incomeMode ? barsIn : barsOut).fold<double>(
                         0,
                         (double a, double b) => b > a ? b : a,
-                      ),
-                    ),
-                  )
-                else
-                  LineChart(
-                    points: points,
-                    todayAt: todayAt,
-                    color: seriesColor,
-                    height: 148,
-                    scaleLabel: formatMoney(
-                      points.fold<double>(
-                        0,
-                        (double a, ChartPoint c) => c.b > a ? c.b : a,
                       ),
                     ),
                   ),

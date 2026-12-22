@@ -248,12 +248,14 @@ void main() {
       skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
       (WidgetTester tester) async {
         await _pump(tester, _data(), lang);
-        await tester.tap(find.text(t.rangeLabel(12)).first);
-        await tester.pumpAndSettle();
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/analysis_12m_$lang.png'),
-        );
+        for (final int n in <int>[3, 6, 12]) {
+          await tester.tap(find.text(t.rangeLabel(n)).first);
+          await tester.pumpAndSettle();
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/analysis_${n}m_$lang.png'),
+          );
+        }
       },
     );
   }

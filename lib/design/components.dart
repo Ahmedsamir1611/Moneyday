@@ -2571,12 +2571,17 @@ class DailyBars extends StatelessWidget {
     required this.color,
     this.height = 150,
     this.scaleLabel = '',
+    this.labels = const <String>[],
   });
 
   final List<double> values;
   final double average;
   final Color color;
   final double height;
+
+  /// What each bar stands for, written under it. Empty strings are skipped, so
+  /// the caller decides the spacing and the axis never crowds.
+  final List<String> labels;
 
   /// The top of the scale, written over the tallest bar.
   final String scaleLabel;
@@ -2598,6 +2603,7 @@ class DailyBars extends StatelessWidget {
         ink: p.ink3,
         rtl: scope.rtl,
         scaleLabel: scaleLabel,
+        labels: labels,
       ),
     );
     return SizedBox(
@@ -2622,6 +2628,7 @@ class DailyBars extends StatelessWidget {
                   ink: p.ink3,
                   rtl: scope.rtl,
                   scaleLabel: scaleLabel,
+                  labels: labels,
                   progress: t,
                 ),
               ),
@@ -2639,6 +2646,7 @@ class _DailyBarsPainter extends CustomPainter {
     required this.ink,
     required this.rtl,
     required this.scaleLabel,
+    this.labels = const <String>[],
     this.progress = 1,
   });
 
@@ -2649,12 +2657,13 @@ class _DailyBarsPainter extends CustomPainter {
   final Color ink;
   final bool rtl;
   final String scaleLabel;
+  final List<String> labels;
   final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty || size.width <= 1 || size.height <= 1) return;
-    const double axis = 16;
+    final double axis = labels.isEmpty ? 16 : 30;
     final double h = size.height - axis;
     double maxV = 0;
     for (final double v in values) {
@@ -2701,6 +2710,27 @@ class _DailyBarsPainter extends CustomPainter {
         );
       }
     }
+    // The axis: whatever the caller put under each bar, and nothing else.
+    for (int i = 0; i < labels.length && i < values.length; i++) {
+      final String text = labels[i];
+      if (text.isEmpty) continue;
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: kFont,
+            fontFamilyFallback: kFontFallback,
+            fontSize: 9.5,
+            color: ink,
+          ),
+        ),
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      )..layout();
+      final double cx = i * slot + slot / 2;
+      final double left = (cx - tp.width / 2).clamp(0.0, size.width - tp.width);
+      tp.paint(canvas, Offset(left, h + 6));
+    }
+
     // The value on the tallest bar, and nowhere else. Never clipped: the label
     // is kept inside the width and above the bar it belongs to.
     if (scaleLabel.isNotEmpty && progress >= 0.999) {
