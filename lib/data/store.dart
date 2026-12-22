@@ -3588,8 +3588,10 @@ class MoneyStore extends ChangeNotifier {
             (Entry e) =>
                 e.date == date &&
                 (e.amount - r.amount).abs() < 0.005 &&
-                e.type == (r.outgoing ? 'out' : 'in') &&
-                (accountId.isEmpty || e.accountId == accountId) &&
+                // A transfer is already here whether the row that wrote it
+                // says so or, from an older build, calls it an expense.
+                (e.type == (r.outgoing ? 'out' : 'in') ||
+                    (r.isTransfer && e.type == (r.outgoing ? 'xfer' : 'in'))) &&
                 // Two purchases of the same amount on the same day at the same
                 // card are still two purchases when the merchant differs. Only
                 // the same transaction is a duplicate.
@@ -3602,6 +3604,7 @@ class MoneyStore extends ChangeNotifier {
           message: m,
           amount: r.amount,
           outgoing: r.outgoing,
+          transfer: r.isTransfer,
           when: when,
           date: date,
           accountId: accountId,
@@ -3630,6 +3633,13 @@ class MoneyStore extends ChangeNotifier {
     int written = 0;
     for (final ImportCandidate c in picked) {
       if (c.dup || c.noAccount || c.accountId.isEmpty) continue;
+      // The kind, the category and the fee all come from the reader, not from
+      // this loop. The import used to build the row by hand, so it had no
+      // category, no transfer and no fee: an IPN transfer imported by hand
+      // landed as a bare expense that the account was never charged for.
+      final String kind = c.transfer
+          ? (c.outgoing ? 'xfer' : 'in')
+          : (c.outgoing ? 'out' : 'in');
       final bool already = data.entries.any(
         (Entry e) =>
             e.date == c.date &&
@@ -3637,34 +3647,39 @@ class MoneyStore extends ChangeNotifier {
                 e.merchant.trim().toLowerCase() ==
                     c.merchant.trim().toLowerCase()) &&
             (e.amount - c.amount).abs() < 0.005 &&
-            e.type == (c.outgoing ? 'out' : 'in') &&
+            // A row written before this build carries the transfer as an
+            // expense: it is still the same movement, and the message must not
+            // be written twice.
+            (e.type == kind || (c.transfer && e.type == 'out')) &&
             e.accountId == c.accountId,
       );
       if (already) continue;
+      final String category = smsCategoryFor(
+        c.merchant,
+        transfer: c.transfer,
+        income: !c.outgoing && !c.transfer,
+        text: c.message.body,
+      );
       final Entry entry = Entry(
         id: nextEntryId(),
         date: c.date,
         amount: c.amount,
-        type: c.outgoing ? 'out' : 'in',
+        type: kind,
         accountId: c.accountId,
         merchant: c.merchant,
         description: c.message.body.trim(),
-        month: c.date.substring(0, 7),
+        // The period the row falls in, the way the reader files one: with a
+        // cycle that starts on the 25th, a purchase on 20 December belongs to
+        // the period named November.
+        month: periodKeyOfDate(c.date, data.settings.monthStart),
         time:
             '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
         // The same classification a live message gets, from the message's own
         // words. The import built this row by hand and left the category empty,
         // which the entry page would never allow.
-        categoryId: smsCategoryFor(
-          c.merchant,
-          transfer: parseSms(
-            c.message.address,
-            c.message.body,
-            now: c.when,
-          ).isTransfer,
-          income: !c.outgoing,
-          text: c.message.body,
-        ),
+        categoryId: category,
+        source:
+            'sms|${c.message.address}|${c.message.date.toIso8601String()}',
       );
       data.entries.add(entry);
       // A row this device made has to say so, or the save path reads it as a
@@ -3679,7 +3694,8 @@ class MoneyStore extends ChangeNotifier {
         when: c.when,
         amount: c.amount,
         accountId: c.accountId,
-        isTransfer: MoneyStore.isInstaPayMessage(c.message.body),
+        isTransfer: c.transfer,
+        outgoing: c.outgoing,
         body: c.message.body,
       );
       written++;
@@ -4430,6 +4446,7 @@ class MoneyStore extends ChangeNotifier {
         amount: amount,
         accountId: accountId,
         isTransfer: r.isTransfer,
+        outgoing: outgoing,
         body: m.body,
       );
       if (DateTime.now().difference(m.date) <= fresh) {
@@ -4969,8 +4986,12 @@ class MoneyStore extends ChangeNotifier {
     required double amount,
     required String accountId,
     required bool isTransfer,
+    required bool outgoing,
     required String body,
   }) {
+    // A fee is charged for sending, never for receiving: money that arrived did
+    // not cost him anything.
+    if (!outgoing) return;
     if (!isTransfer) return;
     final int at = data.accounts.indexWhere(
       (Account a) => a.id == accountId,

@@ -273,11 +273,18 @@ class ImportCandidate {
     required this.dedupeKey,
     required this.dup,
     required this.noAccount,
+    this.transfer = false,
   });
 
   final SmsMessage message;
   final double amount;
   final bool outgoing;
+
+  /// The reader read this message as a movement between accounts rather than a
+  /// purchase. It is carried here because the write has to know it too: an
+  /// import that wrote every outgoing message as an expense turned an IPN
+  /// transfer into money he had spent.
+  final bool transfer;
   final DateTime when;
   final String date;
   final String accountId;

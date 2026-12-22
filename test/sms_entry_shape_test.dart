@@ -137,16 +137,21 @@ void main() {
     expect(report.written, 0, reason: 'a sweep is quiet about the past');
   });
 
-  test('an imported InstaPay transfer gets the fee a live one gets', () async {
-    // The import used to be a second writer: it built the row itself, so the
-    // fee rule he taught never ran on an imported message and the row landed
-    // without a category. It goes through the reader's own ingest now.
+  test('an imported IPN transfer lands as a transfer, with its fee', () async {
+    // Three things the import used to get wrong, all of them because it was a
+    // second writer that built the row by hand: it wrote a transfer as an
+    // expense, it wrote it with no category, and it never ran the fee rule. It
+    // reads through the reader now, and this is the message he photographed.
     addTearDown(() => MoneyStore.instapayFeeRate = 0.001);
     MoneyStore.instapayFeeRate = 0.001;
     final MoneyStore store = await _store();
+    store.data.categories.addAll(<Category>[
+      Category(id: 'transfer', en: 'Transfer', ar: 'تحويل', group: 'life'),
+      Category(id: 'fees', en: 'Fees', ar: 'رسوم', group: 'life'),
+    ]);
     store.data.accounts[0] = Account(
       id: 'acc-hsbc',
-      name: 'HSBC',
+      name: 'QNB',
       currency: 'EGP',
       kind: 'bank',
       addInstapayFee: true,
@@ -165,28 +170,53 @@ void main() {
       date: DateTime(2026, 12, 22, 1, 12),
       isOtpOnly: false,
     );
-    final int written = await store.commitImport(<ImportCandidate>[
-      ImportCandidate(
-        message: msg,
-        amount: 1,
-        outgoing: true,
-        when: DateTime(2026, 12, 22, 1, 12),
-        date: '2026-12-22',
-        accountId: 'acc-hsbc',
-        merchant: '',
-        bankName: 'QNB',
-        dedupeKey: 'k',
-        dup: false,
-        noAccount: false,
-      ),
-    ]);
-    expect(written, 1);
+    // The import list itself, so the reader - not this test - decides what kind
+    // of message this is.
+    final List<ImportCandidate> list = store.scanImport(<SmsMessage>[msg]);
+    expect(list.length, 1);
+    final ImportCandidate c = list.single;
+    expect(c.transfer, isTrue, reason: 'the reader read it as a movement');
+    expect(c.dup, isFalse);
+    expect(c.merchant, contains('QNB'));
+
+    expect(await store.commitImport(<ImportCandidate>[c]), 1);
     expect(store.data.entries.length, 2, reason: 'the transfer and its fee');
+    final Entry xfer = store.data.entries.first;
+    expect(xfer.type, 'xfer', reason: 'money moved; it was not spent');
+    expect(xfer.categoryId, isNotEmpty);
+    expect(xfer.merchant, contains('QNB'));
+    expect(xfer.description, body, reason: 'the bank words stay in the note');
     final Entry fee = store.data.entries.last;
     expect(fee.merchant, 'InstaPay fee');
+    expect(fee.amount, 0.5);
+    expect(fee.type, 'out');
     expect(fee.source, startsWith('sms|fee|'));
+    expect(fee.categoryId, isNotEmpty, reason: 'a fee is filed under Fees');
     for (final Entry e in store.data.entries) {
       expect(e.categoryId, isNotEmpty, reason: 'no row lands uncategorised');
     }
+    // The same message offered again writes nothing: one transaction, one row.
+    expect(await store.commitImport(<ImportCandidate>[c]), 0);
+    expect(store.data.entries.length, 2);
+  });
+
+  test('an imported salary keeps the period the cycle gives it', () async {
+    final MoneyStore store = await _store();
+    store.data.settings = store.data.settings.copyWith(monthStart: 25);
+    final List<ImportCandidate> list = store.scanImport(<SmsMessage>[
+      SmsMessage(
+        address: 'HSBC',
+        body: _salary,
+        date: DateTime(2026, 12, 22, 9, 0),
+        isOtpOnly: false,
+      ),
+    ]);
+    expect(list.length, 1);
+    expect(await store.commitImport(list), 1);
+    final Entry e = store.data.entries.single;
+    // 22 December under a cycle that starts on the 25th is the period named
+    // November. Writing "2026-12" put the row in a period Analysis never read.
+    expect(e.month, '2026-11');
+    expect(e.categoryId, isNotEmpty);
   });
 }
