@@ -905,11 +905,7 @@ class MoneyStore extends ChangeNotifier {
     if (session == 'account') {
       final PrefsView p = view;
       if (live != null) {
-        for (final String key in <String>[
-          ...allKeys,
-          ...LocalCache.allKeys,
-          kProfile,
-        ]) {
+        for (final String key in <String>[...allKeys, kProfile]) {
           // The settings stay: a language, a theme and an accent are
           // preferences, not his ledger. Deleting them here is why a launch
           // drew English and the blue accent until the account answered, and
@@ -917,6 +913,10 @@ class MoneyStore extends ChangeNotifier {
           if (key == kSettings) continue;
           await live.remove(key);
         }
+        // The ledger is not deleted: it carries the rows the account has not
+        // taken yet, outbox included, and it is the only durable copy of a
+        // write a refused sync left behind. Whose it is lives in kDocOwner,
+        // and scopeDocumentToAccount sets it aside when the account differs.
       } else {
         // The same cleanup, on the phone's own copy of the file and after the
         // first frame: on a phone that has been signed in since an earlier
@@ -2774,6 +2774,15 @@ class MoneyStore extends ChangeNotifier {
   /// Ask the account again after a read that did not finish.
   Future<bool> reloadAccount() => connectAccount();
 
+  /// Send what the account has not taken yet: the rows a refused or unfinished
+  /// sync left on the phone. Called when the app comes back to the front, so a
+  /// phone that lost its connection while he was typing catches up without him
+  /// closing and opening the app.
+  Future<void> retryPendingSync() async {
+    if (!databaseMode || engine == null || usingDemoData) return;
+    await _syncEngine();
+  }
+
   Future<bool> _connectAccount() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     // Before anything is read: a phone that holds another account's rows sets
@@ -3242,13 +3251,27 @@ class MoneyStore extends ChangeNotifier {
     // anything - a category, a budget - could rewrite the bills and mark them
     // dirty: saving a category wrote his bills. It runs where a bill or a
     // payment actually changes, below.
-    // On the account, the account IS the store. Nothing he wrote is kept on
-    // this phone: no document, no row cache, no profile copy. A closed app
-    // leaves no user data behind at all, and the next launch reads the account.
-    // The session is the one thing that stays on the device, and it is written
-    // by persistIdentity rather than here.
+    //
+    // On the account the document is not written: the rows are the account's,
+    // and a copy of them in the guest document is a copy that can be read as
+    // somebody else's on the next launch. The LEDGER is written, and it is what
+    // makes a save durable: a row the account has not taken yet, and the outbox
+    // that will retry it, live in that file. Without it every write lived in
+    // memory until the server took it, and a refused or unfinished sync died
+    // with the process - which is what he hit: rows that disappeared.
     if (databaseMode) {
       _paidMarksReported = true;
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (!usingDemoData) {
+        final Ledger cached = ledgerCache ?? Ledger();
+        seedLedger(cached, data);
+        await LocalCache.save(prefs, cached);
+      }
+      // Whose ledger this is. Without the stamp the next launch cannot tell its
+      // own rows from another account's, and the guard would set aside the
+      // phone's own data.
+      final String owner = accountEmail.trim().toLowerCase();
+      if (owner.isNotEmpty) await prefs.setString(kDocOwner, owner);
       syncState = 'on the account';
       return;
     }

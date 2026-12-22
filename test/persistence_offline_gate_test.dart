@@ -134,14 +134,10 @@ Bill _rent() => Bill(
 );
 
 
-/// These four reproduce what Ahmed hit on 0.3.55 and they are RED on this
-/// build: in account mode nothing durable is written, so a write the account
-/// refused dies with the process. They are skipped rather than deleted, and
-/// rather than made green by weakening the case, until the durability change
-/// lands: local first, sync after, retry on launch and on resume.
-const String _blocked =
-    'blocked on account-mode durability: the local copy and its outbox';
-
+/// These four reproduce what Ahmed hit on 0.3.55: a write the account refused
+/// died with the process, because the local copy was never written in account
+/// mode. They were red on that build and they are the gate for the fix - local
+/// first, sync after, retry on launch and on resume.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -164,7 +160,7 @@ void main() {
       contains(uuidOf('e1')),
       reason: 'a write the account refused is still his row on the next launch',
     );
-  }, skip: _blocked);
+  });
 
   test('an edit made while the account refuses is there after a cold start', () async {
     final _Server server = _Server();
@@ -182,7 +178,7 @@ void main() {
       orElse: () => _coffee(amount: -1),
     );
     expect(back.amount, 75, reason: 'the edit is not lost because the sync failed');
-  }, skip: _blocked);
+  });
 
   test('a bill marked paid while the account refuses is paid after a cold start', () async {
     final _Server server = _Server();
@@ -198,7 +194,7 @@ void main() {
     final Bill back = again.data.bills.firstWhere((Bill b) => b.name == 'Rent');
     expect(again.isBillPaid(back, '2026-12'), isTrue,
         reason: 'the paid mark is not lost because the sync failed');
-  }, skip: _blocked);
+  });
 
   test('when the account comes back, the rows go up once and not twice', () async {
     final _Server server = _Server()..fail = true;
@@ -215,5 +211,5 @@ void main() {
       1,
       reason: 'one row, not a second copy made by the retry',
     );
-  }, skip: _blocked);
+  });
 }

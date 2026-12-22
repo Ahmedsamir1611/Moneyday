@@ -250,6 +250,11 @@ class _MoneydayAppState extends State<MoneydayApp>
     // grace period and it asks again, a glance at another app and it does not.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)
       appLock.onPaused();
+    // Coming back to the front is when a row the account refused, or a sync
+    // that never finished, gets another go without him closing the app.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_store.retryPendingSync());
+    }
   }
 
   /// The first frame that carries the real content rather than a shape.

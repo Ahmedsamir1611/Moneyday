@@ -91,9 +91,18 @@ void main() {
     final MoneyStore store = MoneyStore();
     await store.load();
     expect(store.data.entries, isEmpty);
-    // And nothing of the first account's is left on the phone to be read again:
-    // the account is the only copy.
-    expect(prefs.getString(LocalCache.keyOf('entries')), isNull);
+    // The ledger on the phone is now the durable copy of what the account has
+    // not taken yet, so it is kept rather than cleared - but it is kept under
+    // the account that wrote it, and the account opening here is not that one.
+    expect(prefs.getString(kDocOwner), 'a@example.com');
+    store.accountEmail = 'b@example.com';
+    await store.connectAccount();
+    expect(
+      prefs.getString(LocalCache.keyOf('entries')),
+      isNull,
+      reason: "another account's rows are set aside, not shown and not pushed",
+    );
+    expect(store.data.entries, isEmpty);
   });
 
   test(
@@ -162,9 +171,11 @@ void main() {
     store.accountEmail = 'a@example.com';
     await store.connectAccount();
 
-    // The rows come from the account: the phone holds none of them, so a
-    // launch starts from what the account answers, not from the disk.
-    expect(prefs.getString(LocalCache.keyOf('entries')), isNull);
+    // The phone keeps the ledger it wrote: that copy is what makes a save
+    // durable when the account refuses it, and the owner stamp is what stops
+    // another account from reading it.
+    expect(prefs.getString(LocalCache.keyOf('entries')), isNotNull);
+    expect(prefs.getString(kDocOwner), 'a@example.com');
     expect(store.loaded, isTrue);
   });
 }

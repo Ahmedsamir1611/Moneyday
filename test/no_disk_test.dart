@@ -1,11 +1,15 @@
-/// Nothing he wrote stays on the phone.
+/// What an account launch leaves on the phone, and what it must not.
 ///
-/// The account is the store. A save on the account writes no document, no row
-/// cache and no profile copy to the device, and a launch on the account reads
-/// the account instead of whatever an earlier build left behind. The session is
-/// the one thing that stays, because without it every launch would ask for a
-/// password again.
+/// It used to be nothing: the account was the only copy, and a save wrote no
+/// document, no cache and no profile to the device. That is what lost his rows -
+/// a write lived in memory until the server took it, and a refused or
+/// unfinished sync died with the process. The rule now: the LEDGER is written,
+/// under the account that wrote it, and it is the durable copy of anything the
+/// account has not taken yet. The guest document is still not written, so a
+/// second account can never open on the first one's rows, and the session still
+/// stays because without it every launch would ask for a password again.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/account_scope.dart';
 import 'package:moneyday/data/local_cache.dart';
 import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/models.dart';
@@ -58,9 +62,14 @@ void main() {
     for (final String key in kUserKeys) {
       expect(prefs.get(key), isNull, reason: '$key must not be on the phone');
     }
-    for (final String key in LocalCache.allKeys) {
-      expect(prefs.get(key), isNull, reason: 'no row cache: $key');
-    }
+    // The ledger is the durable copy now, and it carries the rows the account
+    // has not taken yet. It is stamped with the account that wrote it.
+    expect(
+      prefs.getString(LocalCache.keyOf('entries')),
+      isNotNull,
+      reason: 'a save on the account is on the phone before it is on the server',
+    );
+    expect(prefs.getString(kDocOwner), 'ahmed@example.com');
     // The session stays: it is a credential, not his data.
     expect(prefs.getString(MoneyStore.kToken), 'token');
     expect(prefs.getString(MoneyStore.kEmail), 'ahmed@example.com');
@@ -83,7 +92,10 @@ void main() {
     for (final String key in kUserKeys) {
       expect(prefs.get(key), isNull, reason: '$key is cleared at the launch');
     }
-    expect(prefs.get(LocalCache.keyOf('entries')), isNull);
+    // The ledger left by an earlier build stays until the account opens: it is
+    // what a refused write retries from, and the owner stamp decides who may
+    // read it.
+    expect(prefs.get(LocalCache.keyOf('entries')), isNotNull);
     // The one thing kept: the settings he chose, and only settings.
     final String kept = prefs.getString(MoneyStore.kSettings) ?? '';
     expect(kept, isNot(contains('entries')));
