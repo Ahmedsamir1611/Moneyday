@@ -700,7 +700,6 @@ class HomeScreenB extends StatelessWidget {
                     t: t,
                     ar: ar,
                     onOpen: () => onSelectTab(5),
-                    bankOf: store.bankIdOfAccount,
                     dark: !store.lightTheme,
                   ),
                 ),
@@ -1299,7 +1298,6 @@ class _BalancesBlock extends StatefulWidget {
     required this.t,
     required this.ar,
     required this.onOpen,
-    required this.bankOf,
     required this.dark,
   });
 
@@ -1308,7 +1306,6 @@ class _BalancesBlock extends StatefulWidget {
   final MoneyStrings t;
   final bool ar;
   final VoidCallback onOpen;
-  final String Function(String accountId) bankOf;
   final bool dark;
 
   @override
@@ -1417,7 +1414,7 @@ class _BalancesBlockState extends State<_BalancesBlock>
     final Map<String, Color> tint = <String, Color>{
       for (int i = 0; i < accounts.length; i++)
         accounts[i].id: accountTint(
-          widget.bankOf(accounts[i].id),
+          accounts[i].kind == 'cash' ? '' : accounts[i].id,
           i,
           dark: widget.dark,
         ),

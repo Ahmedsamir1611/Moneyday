@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../data/format.dart';
 import '../data/banks.dart';
 import '../data/models.dart';
-import '../data/sms_inbox.dart';
 import '../data/store.dart';
 import 'account_detail_page.dart';
 import 'custom_bank_sheet.dart';
@@ -869,9 +868,6 @@ class _AccountSheetState extends State<_AccountSheet> {
   // A new account has no grace period yet, and reading one off it here threw
   // before the sheet could save: the card fields are only touched when Save
   // runs, so the throw landed after the name check and the button did nothing.
-  /// This account's own switch: does its bank leave InstaPay's fee out of the
-  /// message? Off unless he turned it on here.
-  late bool _instapayFee = widget.account?.addInstapayFee ?? false;
 
   late final TextEditingController _days = TextEditingController(
     text:
@@ -1238,7 +1234,9 @@ class _AccountSheetState extends State<_AccountSheet> {
           currency: _currency,
           icon: _bankAsset,
           pic: _bankPic,
-          addInstapayFee: _kind == 'cash' ? false : _instapayFee,
+          // The switch is gone with the automation; the value he set stays
+          // as it was rather than being rewritten.
+          addInstapayFee: widget.account?.addInstapayFee ?? false,
         ),
         namedByUser: widget.account != null,
       );
@@ -1459,75 +1457,6 @@ class _AccountSheetState extends State<_AccountSheet> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      _matchKeys(p, t),
-                      const SizedBox(height: 6),
-                      Text(
-                        t.matchKeysHint,
-                        style: MoneyText.base(
-                          p,
-                          size: 11.5,
-                          w: FontWeight.w500,
-                          color: p.ink3,
-                          height: 1.35,
-                          tracking: 0,
-                        ),
-                      ),
-                      if (widget.account != null) ...<Widget>[
-                        const SizedBox(height: 14),
-                        Text(
-                          t.linkSenderLabel.toUpperCase(),
-                          style: MoneyText.label(p),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                _linkedSenders.isEmpty
-                                    ? t.linkSenderNone
-                                    : _linkedSenders.join(', '),
-                                style: MoneyText.base(
-                                  p,
-                                  size: 12,
-                                  w: FontWeight.w500,
-                                  color: _linkedSenders.isEmpty
-                                      ? p.ink3
-                                      : p.ink2,
-                                  height: 1.3,
-                                  tracking: 0,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            GestureDetector(
-                              onTap: _linkSender,
-                              child: Container(
-                                height: 36,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: p.surface2,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: p.ring),
-                                ),
-                                child: Text(
-                                  t.linkSenderAction,
-                                  style: MoneyText.base(
-                                    p,
-                                    size: 11.5,
-                                    w: FontWeight.w700,
-                                    color: p.ink2,
-                                    height: 1.1,
-                                    tracking: 0,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
                       const SizedBox(height: 14),
                       Text(
                         t.currencyLabel.toUpperCase(),
@@ -1605,45 +1534,6 @@ class _AccountSheetState extends State<_AccountSheet> {
                         '0',
                         onChanged: (_) => _clearError(),
                       ),
-                      // A bank that prints the fee inside the amount (HSBC
-                      // does) must not have one added on top. The switch is
-                      // the account's, because it is the account's bank that
-                      // decides it.
-                      if (_kind != 'cash') ...<Widget>[
-                        const SizedBox(height: 14),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    t.accountInstapayFee.toUpperCase(),
-                                    style: MoneyText.label(p),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    t.accountInstapayFeeHint,
-                                    style: MoneyText.base(
-                                      p,
-                                      size: 11,
-                                      w: FontWeight.w500,
-                                      color: p.ink3,
-                                      height: 1.3,
-                                      tracking: 0,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              value: _instapayFee,
-                              onChanged: (bool v) =>
-                                  setState(() => _instapayFee = v),
-                            ),
-                          ],
-                        ),
-                      ],
                       if (_kind == 'card') ...<Widget>[
                         const SizedBox(height: 14),
                         _field(
@@ -1799,141 +1689,6 @@ class _AccountSheetState extends State<_AccountSheet> {
           ),
         ),
       ),
-    );
-  }
-
-  List<String> get _linkedSenders => widget.account == null
-      ? const <String>[]
-      : widget.store.sendersFor(widget.account!.id);
-
-  /// The account end of the join: pick one of the senders the phone actually
-  /// holds and attach it here, instead of waiting for a message to make a
-  /// second account.
-  Future<void> _linkSender() async {
-    final Palette p = widget.p;
-    final MoneyStrings t = widget.t;
-    await SmsInbox.refreshPermission();
-    final List<SmsSenderCount> found = SmsInbox.granted
-        ? await SmsInbox.scanSenders()
-        : const <SmsSenderCount>[];
-    if (!mounted) return;
-    if (found.isEmpty) {
-      setState(() => _error = t.linkSenderNoMessages);
-      return;
-    }
-    final int? picked = await showPickerList(
-      context,
-      title: t.linkSenderAction,
-      options: <String>[
-        for (final SmsSenderCount s in found)
-          '${s.address} · ${formatCount(s.count)}',
-      ],
-      selected: 0,
-      p: p,
-      t: t,
-      ar: widget.ar,
-      store: widget.store,
-    );
-    if (picked == null || !mounted) return;
-    await widget.store.linkSender(found[picked].address, widget.account!.id);
-    if (mounted) setState(() {});
-  }
-
-  /// The ways a message can name this account: a list he adds to, each one
-  /// removable, because one bank prints a card number in one message and a
-  /// wallet name in the next.
-  Widget _matchKeys(Palette p, MoneyStrings t) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(t.matchKeysLabel.toUpperCase(), style: MoneyText.label(p)),
-        if (_keys.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              for (final String key in _keys)
-                GestureDetector(
-                  onTap: () => setState(
-                    () => _keys = _keys.where((String k) => k != key).toList(),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
-                    decoration: BoxDecoration(
-                      color: p.surface2,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          key,
-                          style: MoneyText.base(
-                            p,
-                            size: 12,
-                            w: FontWeight.w600,
-                            height: 1.1,
-                            tracking: 0,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(Icons.close_rounded, size: 13, color: p.ink3),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 8),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: _field(
-                p,
-                '',
-                _keyInput,
-                TextInputType.text,
-                t.matchKeyPlaceholder,
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () {
-                final String key = _keyInput.text.trim();
-                if (key.isEmpty || _keys.contains(key)) return;
-                setState(() {
-                  _keys = <String>[..._keys, key];
-                  _keyInput.clear();
-                });
-              },
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: p.ring),
-                ),
-                child: Text(
-                  t.matchKeyAdd,
-                  style: MoneyText.base(
-                    p,
-                    size: 12.5,
-                    w: FontWeight.w700,
-                    color: p.ink2,
-                    height: 1.2,
-                    tracking: 0,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
