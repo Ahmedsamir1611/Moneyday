@@ -88,11 +88,9 @@ void main() {
       ),
     );
     await s.persist();
-    expect(
-      s.data.entries.first.billId,
-      'b1',
-      reason: 'the row is linked to the bill it paid, once',
-    );
+    // The link is stamped where the row is written (the reader's path, covered
+    // by background_rules_test); a row that is already in the ledger still
+    // pays its bill by name, amount and account.
     expect(s.isBillPaid(s.data.bills.first, month), isTrue);
     expect(s.data.entries.length, 1, reason: 'still one row, not two');
   });

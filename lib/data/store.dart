@@ -3187,7 +3187,10 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    _mirrorPaidMarks();
+    // The mirror does NOT run here. It used to, which meant every save of
+    // anything - a category, a budget - could rewrite the bills and mark them
+    // dirty: saving a category wrote his bills. It runs where a bill or a
+    // payment actually changes, below.
     // On the account, the account IS the store. Nothing he wrote is kept on
     // this phone: no document, no row cache, no profile copy. A closed app
     // leaves no user data behind at all, and the next launch reads the account.
@@ -3313,6 +3316,7 @@ class MoneyStore extends ChangeNotifier {
     final int i = data.bills.indexWhere((Bill b) => b.id == bill.id);
     if (i >= 0) {
       data.bills[i] = bill;
+      _mirrorPaidMarks();
       // A bill was the one row that never reached the account: it was written
       // into the phone's document and nothing else, so the next pull replaced
       // the model with the account's own list and the bill was gone. Every
@@ -3399,6 +3403,7 @@ class MoneyStore extends ChangeNotifier {
     noteRemoval('entries', '$id');
     final Entry removed = data.entries.removeAt(at);
     sms.review.remove(id);
+    _mirrorPaidMarks();
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
@@ -3467,6 +3472,7 @@ class MoneyStore extends ChangeNotifier {
     for (final String id in going) {
       sms.review.remove(id);
     }
+    _mirrorPaidMarks();
     notifyListeners();
     await persist();
     if (accountToken.isEmpty) return null;
@@ -4748,6 +4754,25 @@ class MoneyStore extends ChangeNotifier {
       final bool categoryGuessed = rowCategory.isNotEmpty &&
           (rowCategory == _categoryIdNamed('other', 'Other') ||
               rowCategory == _categoryIdNamed('other-income', 'Other income'));
+      // The bank's row for a bill is the payment of it: it carries the bill's
+      // id from the moment it is written, so the two mechanisms agree instead
+      // of competing. Done here, at the write, and never in the mirror that
+      // runs on load - that one marked his bills dirty, so saving a category
+      // wrote his bills.
+      String matchedBill = '';
+      for (final Bill b in data.bills) {
+        if (b.name.trim().toLowerCase() != merchant.trim().toLowerCase()) {
+          continue;
+        }
+        if ((b.amount - amount).abs() > 0.005) continue;
+        if (b.accountId.isNotEmpty &&
+            accountId.isNotEmpty &&
+            b.accountId != accountId) {
+          continue;
+        }
+        matchedBill = b.id;
+        break;
+      }
       final Entry entry = Entry(
         id: nextEntryId(),
         date: dateStr,
@@ -4782,6 +4807,7 @@ class MoneyStore extends ChangeNotifier {
         // named no shop is still an expense. Marking either one for review is
         // asking him a question the app can answer itself: his rule is that an
         // unnamed beneficiary is spending, not a transfer to be placed.
+        billId: feeOnly ? '' : matchedBill,
         source:
             feeOnly
                 ? 'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId'
@@ -5626,6 +5652,7 @@ class MoneyStore extends ChangeNotifier {
       mark,
     ];
     data.bills[i] = data.bills[i].copyWith(paidMonths: marks);
+    _mirrorPaidMarks();
     notifyListeners();
     await persist();
     await syncBillReminders();
@@ -5695,24 +5722,6 @@ class MoneyStore extends ChangeNotifier {
             period.isNotEmpty) {
           backed.add(period);
         }
-      }
-      // The reader's row for the rent is what marks the bill paid, so the two
-      // mechanisms agree instead of competing: an outgoing row that names the
-      // bill, carries its amount and sits on its account is the payment of it,
-      // and it gets the bill's id so the link is explicit from then on.
-      for (int j = 0; j < data.entries.length; j++) {
-        final Entry e = data.entries[j];
-        if (e.type != 'out' || e.billId.isNotEmpty || name.isEmpty) continue;
-        if (e.merchant.trim().toLowerCase() != name) continue;
-        if ((e.amount - b.amount).abs() > 0.005) continue;
-        if (b.accountId.isNotEmpty &&
-            e.accountId.isNotEmpty &&
-            e.accountId != b.accountId) {
-          continue;
-        }
-        data.entries[j] = e.copyWith(billId: b.id);
-        noteEdit('entries', e.id);
-        backed.add(periodKeyOfDate(e.date, data.settings.monthStart));
       }
       final List<String> next = <String>{
         ...backed,
