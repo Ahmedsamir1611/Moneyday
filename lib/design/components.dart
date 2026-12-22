@@ -2307,19 +2307,28 @@ class CategoryShareRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
+          // A six-figure amount (109,208.60) used to wrap onto a second line in
+          // this column, so the row read as two numbers. The column is wider now
+          // and the figure shrinks to fit rather than breaking.
           SizedBox(
-            width: 66,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                formatMoney(value),
-                textAlign: TextAlign.end,
-                style: MoneyText.base(
-                  p,
-                  size: 13,
-                  w: FontWeight.w600,
-                  height: 1.2,
-                  tracking: 0,
+            width: 74,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  formatMoney(value),
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.end,
+                  style: MoneyText.base(
+                    p,
+                    size: 13,
+                    w: FontWeight.w600,
+                    height: 1.2,
+                    tracking: 0,
+                  ),
                 ),
               ),
             ),
