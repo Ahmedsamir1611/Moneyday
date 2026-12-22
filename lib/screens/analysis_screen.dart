@@ -166,26 +166,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return ((now - before) / before * 100).round();
   }
 
-  /// The date a day of the period carries on the axis, or empty.
-  ///
-  /// Once a week, plus the last day the line reaches: without it the axis of a
-  /// period that is still running ended on a date that was not today.
-  String _dayTick(int day, int last, String month, int startDay, bool ar) {
-    final bool weekly = (day - 1) % 7 == 0;
-    final bool finalDay = day == last;
-    // A weekly label within three days of the last one would collide with it.
-    final bool crowded = last - day < 3 && last - day > 0;
-    if (!finalDay && (!weekly || crowded)) return '';
-    return shortDate(dateAtPeriodDay(month, startDay, day), ar: ar);
-  }
-
-  /// A month's name on the axis, spaced so the labels never run into each
-  /// other: six months and fewer all say their name, twelve every third.
-  /// Counted from the newest, so the month he is in always carries one - a
-  /// twelve-month axis labelled from the oldest would end unlabelled.
-  String _monthTick(int i, int n, String month, bool ar) {
-    final int every = n <= 6 ? 1 : 3;
-    if ((n - 1 - i) % every != 0) return '';
+  /// A month's name, for the bar that month owns. Nothing is skipped here: the
+  /// bars are only the months that hold money, so there are few enough of them
+  /// to name, and the painter drops a name only when it would sit on another.
+  String _monthName(String month, bool ar) {
     final int m = int.tryParse(month.split('-').last) ?? 1;
     final String name = (ar ? kMonthNamesAr : kMonthNames)[(m - 1).clamp(0, 11)];
     return ar ? name : name.substring(0, 3);
@@ -311,7 +295,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
     final DateTime spanEnd = periodEndOf(months.last, d.settings.monthStart);
     final int spanDays = spanEnd.difference(spanStart).inDays + 1;
-    List<String> barLabels;
     List<double> barsFor(String type) {
       if (_range == 1) {
         return type == 'in' ? daysIn : daysOut;
@@ -338,41 +321,52 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       return <double>[for (final String m in months) _totalIn(d, m, type)];
     }
 
+    // A date under each bar. The bars are only the days, weeks or months that
+    // hold money, laid side by side at equal width, so a month with five
+    // spending days shows five bars he can compare instead of one tall bar and
+    // twenty-nine invisible ones. The painter drops a date that would sit on
+    // the one before it, so a busy month keeps as many dates as fit.
+    final List<String> allLabels;
     if (_range == 1) {
-      barLabels = <String>[
+      allLabels = <String>[
         for (int i = 1; i <= seriesDays; i++)
-          _dayTick(i, seriesDays, seriesMonth, d.monthStart, ar),
+          shortDate(dateAtPeriodDay(seriesMonth, d.monthStart, i), ar: ar),
       ];
     } else if (_range == 3) {
       final int weeks = (spanDays / 7).ceil();
-      barLabels = <String>[
+      allLabels = <String>[
         for (int i = 0; i < weeks; i++)
-          // Every third week, counted from the newest so the week he is in
-          // always carries a date: seven date labels on a 364pt axis ran into
-          // each other in Arabic, where the month is a word and not three
-          // letters.
-          (weeks - 1 - i) % 3 == 0
-              ? shortDate(
-                  () {
-                    final DateTime w = spanStart.add(Duration(days: i * 7));
-                    return '${w.year.toString().padLeft(4, '0')}-'
-                        '${w.month.toString().padLeft(2, '0')}-'
-                        '${w.day.toString().padLeft(2, '0')}';
-                  }(),
-                  ar: ar,
-                )
-              : '',
+          shortDate(
+            () {
+              final DateTime w = spanStart.add(Duration(days: i * 7));
+              return '${w.year.toString().padLeft(4, '0')}-'
+                  '${w.month.toString().padLeft(2, '0')}-'
+                  '${w.day.toString().padLeft(2, '0')}';
+            }(),
+            ar: ar,
+          ),
       ];
     } else {
-      barLabels = <String>[
-        for (int i = 0; i < months.length; i++)
-          _monthTick(i, months.length, months[i], ar),
-      ];
+      allLabels = <String>[for (final String m in months) _monthName(m, ar)];
     }
-    final List<double> barsIn = barsFor('in');
-    final List<double> barsOut = barsFor('out');
-    final double income = barsIn.fold<double>(0, (double a, double b) => a + b);
-    final double spent = barsOut.fold<double>(0, (double a, double b) => a + b);
+    // The whole period, quiet buckets included: the total and the average come
+    // from these, so the figure on the card is the same money the bars draw.
+    final List<double> allIn = barsFor('in');
+    final List<double> allOut = barsFor('out');
+    List<double> kept(List<double> all) => <double>[
+      for (final double v in all)
+        if (v > 0) v,
+    ];
+    List<String> keptLabels(List<double> all) => <String>[
+      for (int i = 0; i < all.length; i++)
+        if (all[i] > 0) allLabels[i],
+    ];
+    final List<double> barsIn = kept(allIn);
+    final List<double> barsOut = kept(allOut);
+    final List<String> labelsIn = keptLabels(allIn);
+    final List<String> labelsOut = keptLabels(allOut);
+    final double income = allIn.fold<double>(0, (double a, double b) => a + b);
+    final double spent = allOut.fold<double>(0, (double a, double b) => a + b);
     final double net = income - spent;
     final int? rate = income > 0 ? (net / income * 100).round() : null;
 
@@ -551,10 +545,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 else
                   DailyBars(
                     values: _incomeMode ? barsIn : barsOut,
-                    average: modeTotal / (_range == 1 ? coveredDays : (_incomeMode ? barsIn : barsOut).length),
+                    // The average of the period, quiet days included - the same
+                    // figure the daily-average tile prints, so the line and the
+                    // tile can never tell him two different averages.
+                    average: modeTotal /
+                        (_range == 1
+                            ? coveredDays
+                            : (_incomeMode ? allIn : allOut).length),
                     color: seriesColor,
                     height: 168,
-                    labels: barLabels,
+                    labels: _incomeMode ? labelsIn : labelsOut,
                     scaleLabel: formatMoney(
                       (_incomeMode ? barsIn : barsOut).fold<double>(
                         0,

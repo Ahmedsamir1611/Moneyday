@@ -1303,9 +1303,19 @@ class MoneyStrings {
   String get voiceAudio =>
       ar ? 'المايك مش متاح دلوقتي.' : 'Microphone unavailable now.';
 
+  /// The last resort: listening stopped and the phone named no reason we can
+  /// act on. It must not blame the microphone - the microphone was fine the
+  /// night he reported this, and the message sent him looking in the wrong
+  /// place.
   String get voiceFailed => ar
-      ? 'التسجيل ما اشتغلش. الميكروفون مش متاح أو مش مسموح.'
-      : 'Listening did not work. The microphone is unavailable or not allowed.';
+      ? 'التسجيل وقف قبل ما يبدأ. جرّب تاني.'
+      : 'Listening stopped before it started. Try again.';
+
+  /// The phone has a recogniser but Android is not letting this app see it.
+  /// Nothing he can fix in the phone's settings; typing works meanwhile.
+  String get voiceHidden => ar
+      ? 'الجهاز فيه تعرّف كلام بس التطبيق مش قادر يوصله. اكتب الحركة دلوقتي.'
+      : 'The phone has speech recognition but this app cannot reach it. Type the entry for now.';
 
   /// The three reasons listening never starts, each with the one thing he can
   /// do about it. A generic "did not work" left him with a button that blinked.

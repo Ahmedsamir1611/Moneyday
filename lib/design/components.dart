@@ -2660,6 +2660,12 @@ class _DailyBarsPainter extends CustomPainter {
   final List<String> labels;
   final double progress;
 
+  /// The middle of bar [i]. The bars are mirrored in Arabic - the oldest at the
+  /// right - and everything written under or over a bar has to land on the same
+  /// x as the bar itself.
+  double _center(int i, double slot, double width, bool rtl) =>
+      rtl ? width - i * slot - slot / 2 : i * slot + slot / 2;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty || size.width <= 1 || size.height <= 1) return;
@@ -2671,7 +2677,10 @@ class _DailyBarsPainter extends CustomPainter {
     }
     if (maxV <= 0) maxV = 1;
     final double slot = size.width / values.length;
-    final double barW = math.max(3.0, slot * 0.52);
+    // A bar keeps its own width when there are only a few of them: one bar
+    // stretched across the whole card rounded itself into a circle, which is
+    // not a bar and not a number he can compare with anything.
+    final double barW = math.max(3.0, math.min(slot * 0.52, 34.0));
     canvas.drawLine(
       Offset(0, h),
       Offset(size.width, h),
@@ -2710,7 +2719,15 @@ class _DailyBarsPainter extends CustomPainter {
         );
       }
     }
-    // The axis: whatever the caller put under each bar, and nothing else.
+    // The axis: whatever the caller put under each bar, and nothing else. The
+    // label sits on its own bar's x - in Arabic the newest bar is at the left,
+    // so its date is too; the labels used to be laid left to right while the
+    // bars were mirrored, and the date under a bar belonged to another month.
+    // A date that would sit on the one before it is dropped rather than drawn
+    // over it, so the axis stays readable whether he spent on five days or
+    // thirty.
+    double prevLeft = double.nan;
+    double prevRight = double.nan;
     for (int i = 0; i < labels.length && i < values.length; i++) {
       final String text = labels[i];
       if (text.isEmpty) continue;
@@ -2726,9 +2743,15 @@ class _DailyBarsPainter extends CustomPainter {
         ),
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       )..layout();
-      final double cx = i * slot + slot / 2;
-      final double left = (cx - tp.width / 2).clamp(0.0, size.width - tp.width);
+      final double left = (_center(i, slot, size.width, rtl) - tp.width / 2)
+          .clamp(0.0, size.width - tp.width);
+      final bool clashes = !prevLeft.isNaN &&
+          left < prevRight + 4 &&
+          left + tp.width > prevLeft - 4;
+      if (clashes) continue;
       tp.paint(canvas, Offset(left, h + 6));
+      prevLeft = left;
+      prevRight = left + tp.width;
     }
 
     // The value on the tallest bar, and nowhere else. Never clipped: the label
@@ -2748,8 +2771,9 @@ class _DailyBarsPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final double cx = peak * slot + slot / 2;
-      final double left = (cx - tp.width / 2).clamp(0.0, size.width - tp.width);
+      final double left =
+          (_center(peak, slot, size.width, rtl) - tp.width / 2)
+              .clamp(0.0, size.width - tp.width);
       tp.paint(canvas, Offset(left, 0));
     }
   }

@@ -181,10 +181,62 @@ MoneyData _busy() {
   );
 }
 
+/// His real shape: a month where money moved on five days, not thirty. The
+/// bars are only those five days, so they can be compared side by side.
+MoneyData _few() {
+  const List<List<Object>> rows = <List<Object>>[
+    <Object>[3, 240.0, 'out', 'groceries', 'Metro'],
+    <Object>[9, 65.5, 'out', 'food', 'Koshary'],
+    <Object>[14, 130.0, 'out', 'food', 'Delivery'],
+    <Object>[21, 18.0, 'out', 'groceries', 'Bakery'],
+    <Object>[27, 412.0, 'out', 'groceries', 'Carrefour'],
+    <Object>[6, 900.0, 'in', '', ''],
+    <Object>[24, 300.0, 'in', '', ''],
+  ];
+  return MoneyData(
+    settings: Settings(monthStart: 25),
+    month: '2026-11',
+    accounts: <Account>[Account(id: 'a1', name: 'CIB', currency: 'EGP')],
+    categories: <Category>[
+      Category(id: 'food', en: 'Food', ar: 'الأكل'),
+      Category(id: 'groceries', en: 'Groceries', ar: 'بقالة', group: 'food'),
+    ],
+    budgets: <String, double>{},
+    goals: <Goal>[],
+    bills: <Bill>[],
+    entries: <Entry>[
+      for (int i = 0; i < rows.length; i++)
+        Entry(
+          id: 'f$i',
+          date: dateAtPeriodDay('2026-11', 25, rows[i][0] as int),
+          amount: rows[i][1] as double,
+          type: rows[i][2] as String,
+          categoryId: rows[i][3] as String,
+          accountId: 'a1',
+          merchant: rows[i][4] as String,
+        ),
+    ],
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(_fonts);
+
+  testWidgets(
+    'a month with five spending days',
+    skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+    (WidgetTester tester) async {
+      for (final String lang in <String>['en', 'ar']) {
+        await _pump(tester, _few(), lang);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/analysis_few_$lang.png'),
+        );
+      }
+    },
+  );
 
   testWidgets(
     'the analysis chart, a busy month',

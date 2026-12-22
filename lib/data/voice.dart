@@ -13,6 +13,7 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
 import '../i18n/latin_digits.dart';
+import '../i18n/strings.dart';
 
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -105,10 +106,8 @@ class VoiceInput {
   /// The recogniser's own words for why it stopped, kept for the caller.
   static String _why = '';
 
-  /// What the plugin says when the phone has no recogniser installed, or the
-  /// language he is speaking is not one of the ones it has.
-  static bool _isPermission(String e) =>
-      e.contains('permission') || e.contains('denied');
+  /// What the plugin says when the language he is speaking is not one of the
+  /// ones the phone has.
   static bool _isLanguage(String e) =>
       e.contains('language') || e.contains('not supported');
 
@@ -118,19 +117,77 @@ class VoiceInput {
   /// online half of the transcription. Each is a different thing to tell him,
   /// and none of them is "the microphone is unavailable", which is what the one
   /// message said for all of them.
+  /// The reason a recogniser's own words stand for. Public so a test can hold
+  /// every string the plugin can send to its own cause.
+  static String codeFor(String e) => _codeOf(e);
+
   static String _codeOf(String e) {
     final String w = e.toLowerCase();
     if (w.contains('busy') || w.contains('working')) return 'busy';
     if (w.contains('network')) return 'network';
-    if (w.contains('audio') || w.contains('microphone') || w.contains('client')) {
-      return 'audio';
+    // The phone saying it has no recogniser is not the microphone. The plugin
+    // reports it as "recognizerNotAvailable" when neither the online nor the
+    // on-device recogniser answers, and that string used to fall through to the
+    // generic message that blames the microphone.
+    if (w.contains('recognizer') || w.contains('recognition')) {
+      return 'no-recognizer';
     }
+    if (w.contains('audio') || w.contains('microphone')) return 'audio';
     if (w.contains('insufficient') || w.contains('permission')) {
       return 'permission';
     }
     if (_isLanguage(w)) return 'no-language';
     return 'failed';
   }
+
+  /// The phone's own answer about why listening cannot start: the permission it
+  /// actually holds, whether the system offers us a recogniser, whether one is
+  /// installed and visible at all, and whether an on-device one exists.
+  ///
+  /// Every failure used to be read off the plugin's error string, so a missing
+  /// recogniser, a recogniser hidden by Android 11 package visibility and a
+  /// refused microphone all came out as "the microphone is unavailable or not
+  /// allowed". This asks the OS instead of reading tea leaves.
+  static Future<Map<String, Object?>> Function()? testState;
+
+  static Future<String> diagnose() async {
+    if (kIsWeb) return 'no-recognizer';
+    Map<String, Object?> raw;
+    try {
+      raw = testState != null
+          ? await testState!()
+          : (await _settings.invokeMapMethod<String, Object?>('voiceState') ??
+                <String, Object?>{});
+    } catch (_) {
+      return 'unknown';
+    }
+    final bool permission = raw['permission'] == true;
+    final bool available = raw['available'] == true;
+    final bool onDevice = raw['onDevice'] == true;
+    final int services = (raw['services'] as num?)?.toInt() ?? 0;
+    if (!permission) return 'permission';
+    if (available || onDevice) return 'ready';
+    // A service is installed but the system will not offer it to this app: on
+    // Android 11 and later that is package visibility, and it is this build's
+    // problem, not his phone's and not the microphone's.
+    if (services > 0) return 'hidden';
+    return 'no-recognizer';
+  }
+
+  /// The sentence for each reason, in the app's own language and in one place,
+  /// so a cause can never quietly borrow another cause's words. Each one is
+  /// different because each one is fixed differently.
+  static String message(String code, MoneyStrings t) => switch (code) {
+    'permission' => t.voiceNoMic,
+    'no-recognizer' => t.voiceNoRecognizer,
+    'hidden' => t.voiceHidden,
+    'no-language' => t.voiceNoLanguage,
+    'busy' => t.voiceBusy,
+    'network' => t.voiceNetwork,
+    'audio' => t.voiceAudio,
+    '' => t.voiceNothing,
+    _ => t.voiceFailed,
+  };
 
   static const MethodChannel _settings = MethodChannel('moneyday/notify');
 
@@ -209,8 +266,15 @@ class VoiceInput {
         onError: (SpeechRecognitionError e) => _why = e.errorMsg,
       );
       if (!ok) {
-        if (_isPermission(_why)) return const VoiceResult(error: 'permission');
-        return const VoiceResult(error: 'no-recognizer');
+        // Never guess the cause here. The OS is asked, and its answer is what
+        // he reads: a permission this app does not hold, a phone with no
+        // recogniser, a recogniser the system keeps out of this app's sight, or
+        // a recogniser that is there and simply refused to start.
+        final String why = await diagnose();
+        if (why == 'ready' || why == 'unknown') {
+          return const VoiceResult(error: 'failed');
+        }
+        return VoiceResult(error: why);
       }
       final String use = await _localeFor(locale);
       if (use.isEmpty) return const VoiceResult(error: 'no-language');
@@ -244,7 +308,14 @@ class VoiceInput {
         final bool quiet =
             _why.contains('no_match') || _why.contains('speech_timeout');
         if (heard.trim().isEmpty && !quiet) {
-          return VoiceResult(error: _codeOf(_why));
+          final String code = _codeOf(_why);
+          // A refused microphone is a fact the OS can confirm, whatever the
+          // recogniser chose to call it. Ask before naming it.
+          if (code == 'audio' || code == 'failed') {
+            final String why = await diagnose();
+            if (why == 'permission') return const VoiceResult(error: 'permission');
+          }
+          return VoiceResult(error: code);
         }
       }
       if (heard.trim().isEmpty) {

@@ -168,27 +168,27 @@ void main() {
               'range $range ${income ? 'income' : 'spent'}: buckets add to '
               '$sum, the period holds $want',
         );
-        // One bucket per unit of the period, and the buckets cover it exactly.
-        final int expectBuckets = range == 1
-            ? periodLength(_month, _start)
-            : range == 3
-            ? ((periodEndOf(_month, _start)
-                              .difference(
-                                periodStartOf(
-                                  shiftPeriodKey(_month, -2),
-                                  _start,
-                                ),
-                              )
-                              .inDays +
-                          1) /
-                      7)
-                  .ceil()
-            : range;
+        // Only the buckets that hold money are drawn, and nothing else: no
+        // invisible zero bar takes a slot, and every bar carries a date.
         expect(
-          bars.values.length,
-          expectBuckets,
-          reason: 'range $range drew ${bars.values.length} buckets',
+          bars.values.every((double v) => v > 0),
+          isTrue,
+          reason: 'range $range drew an empty bar: ${bars.values}',
         );
+        expect(
+          bars.labels.length,
+          bars.values.length,
+          reason: 'range $range has ${bars.labels.length} dates for '
+              '${bars.values.length} bars',
+        );
+        if (range == 1) {
+          // Four spending days, one income day: four bars, not thirty-one.
+          expect(
+            bars.values.length,
+            income ? 1 : 4,
+            reason: 'range 1 should draw only the days that hold money',
+          );
+        }
         // The figure on the card is the same number the bars add up to.
         final String printed = formatMoney(want);
         expect(
