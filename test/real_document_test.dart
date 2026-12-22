@@ -15,8 +15,41 @@ import 'package:moneyday/data/store.dart';
 import 'package:moneyday/data/sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String _defaultDoc =
-    '/downloads/moneyday-account-document-20261217-1425-bc3a0e17.json';
+/// The document to run against, or null when there is none.
+///
+/// `DOC` wins when it names a file that exists. Otherwise the newest snapshot
+/// in the usual places is used, because the name carries a timestamp and a hash
+/// that belong to one machine: a hardcoded name failed on someone else's box
+/// and reported as two failures rather than as a missing fixture. Nothing here
+/// is a failure - a snapshot that is not there is a test that cannot run.
+String? _findDoc() {
+  final String fromEnv = Platform.environment['DOC'] ?? '';
+  if (fromEnv.isNotEmpty) {
+    return File(fromEnv).existsSync() ? fromEnv : null;
+  }
+  final List<File> found = <File>[];
+  for (final String dir in <String>['/downloads', '.']) {
+    final Directory d = Directory(dir);
+    if (!d.existsSync()) continue;
+    try {
+      for (final FileSystemEntity e in d.listSync()) {
+        if (e is! File) continue;
+        final String name = e.uri.pathSegments.last;
+        if (name.startsWith('moneyday-account-document-') &&
+            name.endsWith('.json')) {
+          found.add(e);
+        }
+      }
+    } catch (_) {
+      // A directory that cannot be read holds no snapshot.
+    }
+  }
+  if (found.isEmpty) return null;
+  found.sort(
+    (File a, File b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
+  );
+  return found.first.path;
+}
 
 Map<String, dynamic> loadRaw(String path) {
   final dynamic j = jsonDecode(File(path).readAsStringSync());
@@ -42,12 +75,15 @@ Future<MoneyStore> storeFor(Map<String, dynamic> raw) async {
 String _serverKey(String short) => kServerKeys[short] ?? short;
 
 void main() {
-  final String path = Platform.environment['DOC'] ?? _defaultDoc;
-  final bool have = File(path).existsSync();
+  final String? doc = _findDoc();
+  final bool have = doc != null;
+  final String path = doc ?? '';
+  final String missing =
+      'no moneyday-account-document snapshot: set DOC or put one in /downloads';
 
   test('the document file is there', () {
-    expect(have, isTrue, reason: 'no document at $path');
-  }, skip: have ? false : 'no document at $path');
+    expect(have, isTrue, reason: missing);
+  }, skip: have ? false : missing);
 
   test('a save that changes nothing sends every key back byte-identical', () async {
     final Map<String, dynamic> raw = loadRaw(path);
@@ -80,7 +116,7 @@ void main() {
       reason:
           'a save that changes nothing must not change anything: ${diffs.join(', ')}',
     );
-  });
+  }, skip: have ? false : missing);
 
   test('changing one category cell moves exactly that cell', () async {
     final Map<String, dynamic> raw = loadRaw(path);
@@ -150,5 +186,5 @@ void main() {
     expect(differingRows, 1, reason: 'exactly the one row he changed');
     expect(differingCells, 1, reason: 'exactly the one cell: the category');
     expect(after.length, before.length, reason: 'no row added or lost');
-  });
+  }, skip: have ? false : missing);
 }
