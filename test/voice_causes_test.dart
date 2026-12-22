@@ -139,6 +139,23 @@ void main() {
       }),
       'ready',
     );
+    // A native call that fails must still end in a cause he can act on, never
+    // in the generic sentence.
+    expect(VoiceInput.startFailure('unknown'), 'no-recognizer');
+    expect(VoiceInput.startFailure('no-recognizer'), 'no-recognizer');
+    expect(VoiceInput.startFailure('hidden'), 'hidden');
+    expect(VoiceInput.startFailure('permission'), 'permission');
+    expect(VoiceInput.startFailure('ready'), 'failed');
+    expect(
+      VoiceInput.message(VoiceInput.startFailure('unknown'), en),
+      en.voiceNoRecognizer,
+      reason: 'a failed native call must not fall back to the generic sentence',
+    );
+    // And the recogniser message says what to do, in one line.
+    expect(en.voiceNoRecognizer.toLowerCase(), contains('add it'));
+    expect(en.voiceNoRecognizer.toLowerCase(), contains('type the entry'));
+    expect(ar.voiceNoRecognizer, contains('اكتب الحركة'));
+
     // The channel missing or throwing is its own answer, not a microphone.
     VoiceInput.testState = () async => throw StateError('no channel');
     expect(await VoiceInput.diagnose(), 'unknown');

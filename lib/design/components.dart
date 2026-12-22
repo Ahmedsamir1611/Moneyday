@@ -96,11 +96,15 @@ class TopBar extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              // The header mark is a mark, not a button: tapping the logo did
-              // nothing anyone could see except open a page they had not asked
-              // for. The profile control sits in the actions row instead.
-              leading ?? const BrandMark(),
-              const SizedBox(width: 10),
+              // No app icon in the header: he asked for the page title only,
+              // with the eye and the avatar on the trailing edge. The slot is
+              // still here for a screen that carries something of its own - the
+              // account page passes the bank's mark - but nothing is drawn by
+              // default, and the title starts where the page starts.
+              if (leading != null) ...<Widget>[
+                leading!,
+                const SizedBox(width: 10),
+              ],
               // The title block takes the room that is left rather than the room it
               // wants. A long subtitle used to widen the row past the screen and
               // push the three actions off the right edge, which is what made Bills

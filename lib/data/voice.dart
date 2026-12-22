@@ -174,6 +174,17 @@ class VoiceInput {
     return 'no-recognizer';
   }
 
+  /// The reason to show when the recogniser would not start, from the OS's own
+  /// answer. Only a phone that says a recogniser is there and allowed gets the
+  /// generic sentence; a phone that cannot be asked at all is still a phone
+  /// where the recogniser did not start, and the cause he can act on is the
+  /// recogniser, not the microphone.
+  static String startFailure(String diagnosis) {
+    if (diagnosis == 'ready') return 'failed';
+    if (diagnosis == 'unknown') return 'no-recognizer';
+    return diagnosis;
+  }
+
   /// The sentence for each reason, in the app's own language and in one place,
   /// so a cause can never quietly borrow another cause's words. Each one is
   /// different because each one is fixed differently.
@@ -270,11 +281,7 @@ class VoiceInput {
         // he reads: a permission this app does not hold, a phone with no
         // recogniser, a recogniser the system keeps out of this app's sight, or
         // a recogniser that is there and simply refused to start.
-        final String why = await diagnose();
-        if (why == 'ready' || why == 'unknown') {
-          return const VoiceResult(error: 'failed');
-        }
-        return VoiceResult(error: why);
+        return VoiceResult(error: startFailure(await diagnose()));
       }
       final String use = await _localeFor(locale);
       if (use.isEmpty) return const VoiceResult(error: 'no-language');
