@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/period.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:moneyday/design/theme.dart';
 import 'package:moneyday/design/tokens.dart';
@@ -117,6 +118,7 @@ Future<void> _pump(
 
   await tester.pumpWidget(
     MaterialApp(
+      debugShowCheckedModeBanner: false,
       home: MoneyScope(
         palette: p,
         strings: t,
@@ -137,10 +139,56 @@ Future<void> _pump(
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+/// A month that looks like a month: small spending most days, a bigger shop
+/// now and then, one spike. The one-spike fixture says nothing about whether
+/// the fill swallows the line on real data.
+MoneyData _busy() {
+  final List<Entry> rows = <Entry>[];
+  final List<double> shape = <double>[
+    35, 0, 62, 18, 0, 140, 22, 48, 0, 30, 12, 88, 0, 0, 55, 26, 34, 0, 71, 19,
+    240, 0, 44, 16, 0, 58, 27, 33, 0, 1500,
+  ];
+  for (int i = 0; i < shape.length; i++) {
+    if (shape[i] <= 0) continue;
+    rows.add(
+      Entry(
+        id: 'b$i',
+        date: dateAtPeriodDay('2026-12', 25, i + 1),
+        amount: shape[i],
+        type: 'out',
+        accountId: 'a1',
+        categoryId: 'food',
+        merchant: 'Shop $i',
+      ),
+    );
+  }
+  return MoneyData(
+    settings: Settings(lang: 'en'),
+    accounts: <Account>[Account(id: 'a1', name: 'Cash', opening: 0)],
+    categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+    budgets: <String, double>{},
+    goals: <Goal>[],
+    bills: <Bill>[],
+    entries: rows,
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(_fonts);
+
+  testWidgets(
+    'the analysis chart, a busy month',
+    skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+    (WidgetTester tester) async {
+      await _pump(tester, _busy(), 'en');
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/analysis_busy_en.png'),
+      );
+    },
+  );
 
   for (final bool light in <bool>[false, true]) {
     final String mode = light ? 'light' : 'dark';
