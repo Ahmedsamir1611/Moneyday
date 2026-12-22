@@ -654,6 +654,17 @@ String _merchantOf(String text) {
   // Each marker is matched on its own and the words after it are read from
   // there, so a candidate that turns out to be his account does not hide the
   // merchant further along the same message.
+  // "PAYMOBS*AGORA Ven Purchase": the card processor's name, a star, then the
+  // shop. Egyptian card messages carry the shop that way and nowhere else, so
+  // the merchant markers below found nothing and the row was filed with no shop
+  // at all - titled "Other", which told him nothing about where the money went.
+  final Match? star = RegExp(
+    r'\b[A-Z][A-Z0-9]{2,}\*([A-Za-z][A-Za-z0-9&.\-]{1,20})',
+  ).firstMatch(text);
+  if (star != null) {
+    final String shop = star.group(1)!;
+    if (!_notMerchants.contains(shop.toLowerCase())) return shop;
+  }
   final List<RegExp> markers = <RegExp>[
     RegExp(r'(?:لدى|عند)\s+'),
     RegExp(r'\bat\s+', caseSensitive: false),

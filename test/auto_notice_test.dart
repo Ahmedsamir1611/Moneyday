@@ -65,7 +65,7 @@ void main() {
       ar: false,
     );
     AutoNotice.flush();
-    expect(said.single, 'Recorded: CARREFOUR|486.50 EGP into CIB');
+    expect(said.single, 'Recorded: CARREFOUR|486.50 EGP from CIB');
   });
 
   test(
@@ -88,7 +88,7 @@ void main() {
       // Each one on its own line with its account, not joined by dots.
       expect(
         said.single.split('|').last,
-        'SHOP 0 10 EGP · CIB\nSHOP 1 11 EGP · CIB\nSHOP 2 12 EGP · CIB',
+        '-SHOP 0 10 EGP · CIB\n-SHOP 1 11 EGP · CIB\n-SHOP 2 12 EGP · CIB',
       );
 
       AutoNotice.queue(

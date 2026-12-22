@@ -45,6 +45,12 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
             </intent-filter>
         </receiver>
+        <!-- The retry for a write that did not fit inside the broadcast's ten
+             seconds. Needs no permission of its own and no notification. -->
+        <service
+            android:name=".SmsDrainJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

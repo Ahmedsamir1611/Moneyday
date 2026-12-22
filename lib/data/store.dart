@@ -4825,6 +4825,7 @@ class MoneyStore extends ChangeNotifier {
             amount: entry.amount,
             currency: wroteInto.currency,
             account: wroteInto.name,
+            outgoing: entry.type != 'in',
           ),
         );
         // The fee is a row too. A notice that counted only the transfer said
@@ -4836,6 +4837,7 @@ class MoneyStore extends ChangeNotifier {
               amount: feeRow.amount,
               currency: wroteInto.currency,
               account: wroteInto.name,
+              outgoing: feeRow.type != 'in',
             ),
           );
         }

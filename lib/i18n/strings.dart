@@ -1112,8 +1112,17 @@ class MoneyStrings {
   // ---- The notice the automation posts when it records something ----
   /// One recording: the merchant is the headline, the money and the account
   /// are the line under it.
-  String autoWroteOne(String merchant) =>
-      localizeDigits(ar ? 'اتسجل: $merchant' : 'Recorded: $merchant');
+  /// The headline of one recording. A message that named no shop still has to
+  /// say something: "Recorded:" with nothing after it was the title over a
+  /// purchase, and it read as a mistake.
+  String autoWroteOne(String merchant, {bool outgoing = true}) {
+    final String what = merchant.trim().isNotEmpty
+        ? merchant
+        : (outgoing
+              ? (ar ? 'مصروف' : 'money spent')
+              : (ar ? 'دخل' : 'money in'));
+    return localizeDigits(ar ? 'اتسجل: $what' : 'Recorded: $what');
+  }
 
   /// Several recordings in one go, counted the way Arabic counts them.
   String autoWroteMany(int n) {
@@ -1127,12 +1136,22 @@ class MoneyStrings {
     );
   }
 
-  String autoWroteInto(String amount, String currency, String account) =>
-      localizeDigits(
-        ar
-            ? '$amount $currency في $account'
-            : '$amount $currency into $account',
-      );
+  /// Which way the money went is part of the sentence, not something he has to
+  /// infer from a sign: "into" for money arriving, "from" for money leaving.
+  String autoWroteInto(
+    String amount,
+    String currency,
+    String account, {
+    bool outgoing = true,
+  }) => localizeDigits(
+    ar
+        ? (outgoing
+              ? '$amount $currency من $account'
+              : '$amount $currency في $account')
+        : (outgoing
+              ? '$amount $currency from $account'
+              : '$amount $currency into $account'),
+  );
 
   String autoWroteMore(int n) =>
       localizeDigits(ar ? 'و$n كمان' : 'and $n more');

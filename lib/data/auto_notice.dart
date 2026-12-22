@@ -18,12 +18,17 @@ class Wrote {
     required this.amount,
     required this.currency,
     required this.account,
+    this.outgoing = true,
   });
 
   final String merchant;
   final double amount;
   final String currency;
   final String account;
+
+  /// Which way the money went. A debit announced as "into HSBC" reads as money
+  /// arriving, and he read it that way on his own phone.
+  final bool outgoing;
 }
 
 class AutoNotice {
@@ -85,7 +90,12 @@ class AutoNotice {
 
   static String titleFor(List<Wrote> said, bool ar) {
     final MoneyStrings t = MoneyStrings(ar ? 'ar' : 'en');
-    if (said.length == 1) return t.autoWroteOne(said.first.merchant);
+    if (said.length == 1) {
+      return t.autoWroteOne(
+        said.first.merchant,
+        outgoing: said.first.outgoing,
+      );
+    }
     return t.autoWroteMany(said.length);
   }
 
@@ -93,7 +103,12 @@ class AutoNotice {
     final MoneyStrings t = MoneyStrings(ar ? 'ar' : 'en');
     if (said.length == 1) {
       final Wrote w = said.first;
-      return t.autoWroteInto(money(w.amount), w.currency, w.account);
+      return t.autoWroteInto(
+        money(w.amount),
+        w.currency,
+        w.account,
+        outgoing: w.outgoing,
+      );
     }
     // Every one of them, each with the account it went into. The notice used to
     // name the first three and count the rest, which read as though the rest
@@ -102,7 +117,7 @@ class AutoNotice {
     return said
         .map(
           (Wrote w) =>
-              '${w.merchant.isEmpty ? money(w.amount) : '${w.merchant} ${money(w.amount)}'}'
+              '${w.outgoing ? '-' : '+'}${w.merchant.isEmpty ? money(w.amount) : '${w.merchant} ${money(w.amount)}'}'
               ' ${w.currency} · ${w.account}',
         )
         .join('\n');

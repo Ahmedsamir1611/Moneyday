@@ -38,6 +38,19 @@ Future<void> smsBackgroundMain() async {
     // mode with nothing to write to, so the row lived in memory, the queue was
     // emptied, and the process ended.
     store.engineFactory = buildEngine;
+    // The rules live on the account, not on the phone: `_persist` writes no
+    // local copy in database mode, so a store that only ran `load()` has no
+    // banks, no linked senders and no automation settings at all. A message
+    // read with no rules finds no account for itself, is held as "needs you",
+    // and the row is written only when the app opens and pulls the profile -
+    // which is exactly the sequence he photographed: "needs you" at once, the
+    // row two minutes later on open, and "nothing read with the app closed yet"
+    // because a read that only held messages returns before the counters.
+    try {
+      await store.pullProfile();
+    } catch (e) {
+      await _recordFailure(e);
+    }
     await store.drainSmsQueue(background: true);
   } catch (e) {
     // The engine could not get as far as the write at all. That used to look

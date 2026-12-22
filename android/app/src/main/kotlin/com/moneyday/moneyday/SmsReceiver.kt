@@ -60,6 +60,9 @@ class SmsReceiver : BroadcastReceiver() {
         // The broadcast's own window, used properly: the write happens on a
         // background thread and the receiver reports back when it is done. No
         // service, no notification, nothing left running afterwards.
+        // The retry is scheduled before the fast path is tried, so a phone that
+        // kills this receiver mid-write still has a job that finishes it.
+        SmsDrainJob.schedule(context)
         val pending = goAsync()
         Thread {
             var outcome = ""
