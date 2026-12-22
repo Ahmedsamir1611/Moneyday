@@ -137,7 +137,7 @@ void main() {
     expect(report.written, 0, reason: 'a sweep is quiet about the past');
   });
 
-  test('an imported IPN transfer lands as a transfer, with its fee', () async {
+  test('an imported IPN transfer to a wallet is money spent, with its fee', () async {
     // Three things the import used to get wrong, all of them because it was a
     // second writer that built the row by hand: it wrote a transfer as an
     // expense, it wrote it with no category, and it never ran the fee rule. It
@@ -182,9 +182,13 @@ void main() {
     expect(await store.commitImport(<ImportCandidate>[c]), 1);
     expect(store.data.entries.length, 2, reason: 'the transfer and its fee');
     final Entry xfer = store.data.entries.first;
-    expect(xfer.type, 'xfer', reason: 'money moved; it was not spent');
+    // The other end is a wallet number, not one of his accounts, so the money
+    // was spent. It is still filed under Transfer and it counts as spending.
+    expect(xfer.type, 'out', reason: 'a wallet number is not an account of his');
     expect(xfer.categoryId, isNotEmpty);
-    expect(xfer.merchant, contains('QNB'));
+    // The message named no merchant, and a row does not invent one: the bank
+    // it came from is the account line, not the merchant.
+    expect(xfer.merchant, isEmpty);
     expect(xfer.description, body, reason: 'the bank words stay in the note');
     final Entry fee = store.data.entries.last;
     expect(fee.merchant, 'InstaPay fee');

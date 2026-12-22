@@ -1767,6 +1767,7 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     notifyListeners();
+    _clearSettledRefusals();
     await _persist();
   }
 
@@ -1816,17 +1817,87 @@ class MoneyStore extends ChangeNotifier {
     return l.outbox.where((SyncOp o) => o.parked).length;
   }
 
+  /// The row a parked operation should send now, built from the ledger rather
+  /// than from the copy it was first refused with.
+  ///
+  /// A refused row's payload was built by the build that wrote it. When the
+  /// build was the thing at fault - every automation row carried a `source` the
+  /// table does not allow - asking again with the same bytes asks the same
+  /// question and gets the same refusal. The row in the ledger is the truth.
+  Row? _rowForOp(SyncOp op) {
+    switch (op.table) {
+      case 'entries':
+        for (final Entry e in data.entries) {
+          if (uuidOf(e.id) == op.rowId) return entryRow(e);
+        }
+      case 'accounts':
+        for (final Account a in data.accounts) {
+          if (uuidOf(a.id) == op.rowId) return accountRow(a);
+        }
+    }
+    return null;
+  }
+
+  /// Replaces a parked operation's payload with the row as it stands, and
+  /// returns how many were rebuilt.
+  int refreshParkedRows() {
+    final Ledger? l = ledgerCache;
+    if (l == null) return 0;
+    int changed = 0;
+    for (int i = 0; i < l.outbox.length; i++) {
+      final SyncOp op = l.outbox[i];
+      if (!op.parked || op.kind != TableOp.insert) continue;
+      final Row? fresh = _rowForOp(op);
+      if (fresh == null) continue;
+      bool same = fresh.length == op.row.length;
+      if (same) {
+        for (final String k in fresh.keys) {
+          if ('${fresh[k]}' != '${op.row[k]}') {
+            same = false;
+            break;
+          }
+        }
+      }
+      if (same) continue;
+      l.outbox[i] = SyncOp(
+        id: op.id,
+        table: op.table,
+        kind: op.kind,
+        row: fresh,
+        match: op.match,
+        onConflict: op.onConflict,
+      );
+      changed++;
+    }
+    return changed;
+  }
+
   /// Ask again for the writes the server refused, after he has seen why.
   Future<void> retryParked() async {
     final Ledger? l = ledgerCache;
     if (l == null) return;
+    refreshParkedRows();
     for (final SyncOp op in l.outbox) {
       op.parked = false;
       op.nextAttempt = null;
     }
     syncNotice = '';
     await _syncEngine();
+    _clearSettledRefusals();
     notifyListeners();
+  }
+
+  /// A row that is no longer refused is no longer marked. Called after every
+  /// push that could have taken one.
+  void _clearSettledRefusals() {
+    final Ledger? l = ledgerCache;
+    if (l == null) return;
+    final Set<String> still = <String>{
+      for (final SyncOp op in l.outbox)
+        if (op.parked) op.rowId,
+    };
+    refusedRows.removeWhere((String id) => !still.contains(uuidOf(id)));
+    refusedAccounts.removeWhere((String id) => !still.contains(uuidOf(id)));
   }
 
   /// Entries whose write is still in the outbox: on the phone, not yet taken by
@@ -2606,6 +2677,15 @@ class MoneyStore extends ChangeNotifier {
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
+    // A row an earlier build wrote was refused for a payload this build no
+    // longer sends. The rows are still here, marked "not on the account": the
+    // ones whose row has changed since are asked for once more, so a fix
+    // reaches the rows it was written for instead of waiting for him to tap
+    // "Try again" over twenty-one rows he did not make.
+    if (refreshParkedRows() > 0) {
+      await _syncEngine(announce: false);
+      _clearSettledRefusals();
+    }
     // His names and his picture's key are on the account's own row,
     // so they come back on any phone. Read after the rows, because the profile
     // row is one of them.
@@ -3622,6 +3702,7 @@ class MoneyStore extends ChangeNotifier {
                 // card are still two purchases when the merchant differs. Only
                 // the same transaction is a duplicate.
                 (r.merchant.isEmpty ||
+                    e.merchant.trim().isEmpty ||
                     e.merchant.trim().toLowerCase() ==
                         r.merchant.trim().toLowerCase()),
           );
@@ -3663,14 +3744,35 @@ class MoneyStore extends ChangeNotifier {
       // The kind, the category and the fee all come from the reader, not from
       // this loop. The import used to build the row by hand, so it had no
       // category, no transfer and no fee: an IPN transfer imported by hand
-      // landed as a bare expense that the account was never charged for.
-      final String kind = c.transfer
-          ? (c.outgoing ? 'xfer' : 'in')
-          : (c.outgoing ? 'out' : 'in');
+      // landed as a bare expense that the account was never charged for. The
+      // kind is out/in, never a transfer with one end: the table requires a
+      // transfer to name the account it went to, and a bank message names none
+      // of his.
+      final String? ownEndId = c.transfer
+          ? ownAccountNamed(c.message.body, c.accountId)
+          : null;
+      // The merchant the message named, not the bank it came from: the import
+      // list shows the bank to help him tick the right messages, and a row
+      // written with the bank's name as its merchant is a merchant the message
+      // never named. The live reader leaves it empty, and the two paths have to
+      // write the same row.
+      final SmsReading reading = parseSms(
+        c.message.address,
+        c.message.body,
+        now: c.when,
+      );
+      final bool ownEnd = ownEndId != null && ownEndId != c.accountId;
+      final String kind = ownEnd ? 'xfer' : (c.outgoing ? 'out' : 'in');
       final bool already = data.entries.any(
         (Entry e) =>
             e.date == c.date &&
+            // Two rows are the same purchase when their merchants are
+            // compatible: equal, or one of them empty. The import list shows
+            // the bank where the message named no merchant, and the row it
+            // writes carries the message's own merchant - so an empty one on
+            // either side is the same transaction, not a new one.
             (c.merchant.isEmpty ||
+                e.merchant.trim().isEmpty ||
                 e.merchant.trim().toLowerCase() ==
                     c.merchant.trim().toLowerCase()) &&
             (e.amount - c.amount).abs() < 0.005 &&
@@ -3683,8 +3785,8 @@ class MoneyStore extends ChangeNotifier {
       if (already) continue;
       final String category = smsCategoryFor(
         c.merchant,
-        transfer: c.transfer,
-        income: !c.outgoing && !c.transfer,
+        transfer: c.transfer || ownEnd,
+        income: !c.outgoing && !c.transfer && !ownEnd,
         text: c.message.body,
       );
       final Entry entry = Entry(
@@ -3693,7 +3795,8 @@ class MoneyStore extends ChangeNotifier {
         amount: c.amount,
         type: kind,
         accountId: c.accountId,
-        merchant: c.merchant,
+        toAccountId: ownEnd ? ownEndId : '',
+        merchant: reading.merchant,
         description: c.message.body.trim(),
         // The period the row falls in, the way the reader files one: with a
         // cycle that starts on the 25th, a purchase on 20 December belongs to
@@ -3722,7 +3825,6 @@ class MoneyStore extends ChangeNotifier {
         when: c.when,
         amount: c.amount,
         accountId: c.accountId,
-        isTransfer: c.transfer,
         outgoing: c.outgoing,
         body: c.message.body,
       );
@@ -4476,10 +4578,16 @@ class MoneyStore extends ChangeNotifier {
             r'\b(?:fee|fees|commission)\b|رسوم|عمولة',
             caseSensitive: false,
           ).hasMatch(m.body);
+      // The other end of the movement, when it is one of his own accounts. A
+      // beneficiary name or a wallet number is not: that is money spent.
+      final String? ownEndId = r.isTransfer
+          ? ownAccountNamed(m.body, accountId)
+          : null;
+      final bool ownEnd = ownEndId != null && ownEndId != accountId;
       final String rowCategory = smsCategoryFor(
         merchant,
-        transfer: r.isTransfer,
-        income: !outgoing && !r.isTransfer,
+        transfer: r.isTransfer || ownEnd,
+        income: !outgoing && !r.isTransfer && !ownEnd,
         text: m.body,
       );
       // A category that came from the fallback rather than from anything the
@@ -4492,12 +4600,15 @@ class MoneyStore extends ChangeNotifier {
         id: nextEntryId(),
         date: dateStr,
         amount: amount,
-        // A transfer is not an expense. Sent money leaves the account either
-        // way, but the row has to say it was moved rather than spent; money
-        // that came in is income with the Transfer category on it.
-        type: r.isTransfer
-            ? (outgoing ? 'xfer' : 'in')
+        // A transfer only when the money landed in another account of his;
+        // anything else is money out or money in. The table agrees: it holds
+        // `(kind = 'xfer') = (to_account_id is not null)`, so a transfer with
+        // one end is refused outright - which is how a 4,004 debit to a wallet
+        // produced no row at all.
+        type: ownEnd
+            ? 'xfer'
             : (outgoing ? 'out' : 'in'),
+        toAccountId: ownEnd ? ownEndId : '',
         accountId: accountId,
         merchant: merchant,
         // The message itself, so he can open the row and see where it came
@@ -4541,7 +4652,6 @@ class MoneyStore extends ChangeNotifier {
         when: when,
         amount: amount,
         accountId: accountId,
-        isTransfer: r.isTransfer,
         outgoing: outgoing,
         body: m.body,
       );
@@ -5087,6 +5197,44 @@ class MoneyStore extends ChangeNotifier {
     return _categoryIdNamed('other', 'Other');
   }
 
+  /// The account of his that a message names as the other end, or null.
+  ///
+  /// A movement is only a transfer when the money lands in another account he
+  /// owns. An "IPN outward transfer" to a wallet number, or to a person's name,
+  /// is money spent: it has to be an expense, or it never appears in his
+  /// spending at all. The bank's message names the other end, so the other end
+  /// is matched against his own accounts three ways:
+  ///
+  ///  * the account's name, as a whole word: "to QNB", "CIB 4821";
+  ///  * the last digits of its number, from the keys he keeps on it: "to 4821";
+  ///  * nothing else. A beneficiary name is not one of his accounts even when
+  ///    it is his own name written out - a name on a message says who was
+  ///    paid, and the app would have to guess which account received it, which
+  ///    is how a row labelled "HSBC to HSBC" was born.
+  ///
+  /// Null - the case for every message whose other end is a person or a wallet
+  /// number - means expense. The caller decides nothing on its own.
+  String? ownAccountNamed(String body, String fromAccountId) {
+    final String text = body.toLowerCase();
+    final List<String> digits = RegExp(r'\d{4,}')
+        .allMatches(text)
+        .map((RegExpMatch m) => m.group(0)!)
+        .toList();
+    for (final Account a in data.accounts) {
+      if (a.id == fromAccountId) continue;
+      final String name = a.name.trim().toLowerCase();
+      if (name.length >= 2 && _wholeWord(text, name)) return a.id;
+      for (final String key in a.keys) {
+        final String k = key.trim();
+        if (k.length < 4) continue;
+        if (digits.any((String d) => d.endsWith(k) || k.endsWith(d))) {
+          return a.id;
+        }
+      }
+    }
+    return null;
+  }
+
   /// The fee row an InstaPay transfer carries, when the account wants one.
   ///
   /// One function, called by the reader and by the import, because a second
@@ -5097,14 +5245,13 @@ class MoneyStore extends ChangeNotifier {
     required DateTime when,
     required double amount,
     required String accountId,
-    required bool isTransfer,
     required bool outgoing,
     required String body,
   }) {
-    // A fee is charged for sending, never for receiving: money that arrived did
-    // not cost him anything.
+    // A fee is charged for sending, and for sending anywhere: whether the money
+    // went to another account of his or to someone else's, the bank took it.
+    // Money that arrived cost him nothing.
     if (!outgoing) return null;
-    if (!isTransfer) return null;
     final int at = data.accounts.indexWhere(
       (Account a) => a.id == accountId,
     );

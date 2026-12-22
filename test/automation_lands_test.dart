@@ -122,9 +122,18 @@ void main() {
     final SmsIngestReport report = await _ingest(s);
     expect(report.written, 1);
     expect(s.data.entries.length, 2, reason: 'the transfer and its fee');
-    final Entry xfer = s.data.entries.first;
-    expect(xfer.type, 'xfer');
-    expect(xfer.amount, 4004);
+    final Entry spent = s.data.entries.first;
+    expect(
+      spent.type,
+      'out',
+      reason: 'the other end is a wallet number, not an account of his',
+    );
+    expect(spent.amount, 4004);
+    expect(
+      s.data.categoryOf(spent.categoryId)?.en,
+      'Transfer',
+      reason: 'it reads as a movement, and it counts as spending',
+    );
     final Entry fee = s.data.entries.last;
     expect(fee.merchant, 'InstaPay fee');
     expect(fee.amount, 4);
@@ -209,7 +218,7 @@ void main() {
       await _hsbc(s);
       await _ingest(s);
       expect(s.data.entries.length, 2);
-      expect(s.data.entries.first.type, 'xfer');
+      expect(s.data.entries.first.type, 'out');
       expect(s.data.entries.first.amount, 4004);
       expect(s.data.entries.last.merchant, 'InstaPay fee');
       expect(s.data.entries.last.amount, 4);

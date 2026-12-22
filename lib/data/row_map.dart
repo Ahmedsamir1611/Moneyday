@@ -34,6 +34,16 @@ String? _uuidOr(String v) => v.trim().isEmpty ? null : uuidOf(v);
 /// that refusal is how a row looked saved and was never there.
 String _required(String v) => v.trim();
 
+/// The `source` column's own vocabulary.
+///
+/// The table holds `check (source in ('','sms'))`, and nothing else. The app
+/// keeps more in its own copy - which sender, which message, whether the row
+/// came from the fee rule - because the screens use it: the review list and the
+/// fee's own guard. Sending that detail is what made every row the automation
+/// wrote refused with 23514 "entries_source_known", on every build, while a
+/// typed row went through: a typed row's source is empty.
+String sourceColumn(String v) => v.trim().isEmpty ? '' : 'sms';
+
 /// The date and the time an entry happened.
 String entryPeriodOf(Row row) {
   final String day = coerce.day(row['occurred_on']) ?? '';
@@ -61,8 +71,9 @@ Row entryRow(Entry e) => <String, dynamic>{
   // Required by the table, with '' as its default. Sent as null, one movement
   // refused the whole row with 23502 and nothing reached the account; every
   // row already there holds '', so an empty source is written as '' rather
-  // than given a second spelling.
-  'source': _required(e.source),
+  // than given a second spelling. Only the two values the check allows travel;
+  // the app's own detail stays on the phone.
+  'source': sourceColumn(e.source),
   // Left out entirely when there is no picture, not written as null: the
   // column arrives with a migration, and a build that names a column the
   // database does not have yet cannot save a single entry. An entry with no

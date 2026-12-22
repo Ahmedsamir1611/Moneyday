@@ -73,7 +73,8 @@ void main() {
     expect(s.data.balanceOfAccount(s.data.accounts.single), -70);
   });
 
-  test('IPN transfer sent is a Transfer out, and never an expense', () async {
+  test('an IPN sent to a beneficiary who is not his account is money spent',
+      () async {
     final MoneyStore s = await freshStore();
     s.data.accounts.add(Account(id: 'qnb', name: 'QNB', kind: 'bank'));
     addBank(s, 'qnb', 'QNB', 'qnb', senders: <String>['qnbegypt']);
@@ -81,8 +82,13 @@ void main() {
       msg('qnbegypt', 'IPN transfer sent with amount of EGP 70.00'),
     ]);
 
-    final Entry e = s.data.entries.firstWhere((Entry x) => x.type == 'xfer');
-    expect(e.type, 'xfer');
+    // The message names no account of his, so the money was spent. It is still
+    // filed under Transfer, and it counts in his spending - a row labelled a
+    // transfer never appeared in his totals at all.
+    final Entry e = s.data.entries.firstWhere(
+      (Entry x) => x.merchant != 'InstaPay fee',
+    );
+    expect(e.type, 'out');
     expect(e.categoryId, s.categoryForName('Transfer'));
     expect(e.merchant, '', reason: 'the bank is not a merchant');
     expect(e.source, contains('review'));
@@ -191,7 +197,7 @@ void main() {
     ]);
 
     final Entry main = s.data.entries.firstWhere(
-      (Entry e) => e.type == 'xfer',
+      (Entry e) => e.merchant != 'InstaPay fee',
     );
     final Entry fee = s.data.entries.firstWhere(
       (Entry e) => e.merchant == 'InstaPay fee',
