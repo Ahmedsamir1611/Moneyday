@@ -3652,6 +3652,19 @@ class MoneyStore extends ChangeNotifier {
         month: c.date.substring(0, 7),
         time:
             '${c.when.hour.toString().padLeft(2, '0')}:${c.when.minute.toString().padLeft(2, '0')}',
+        // The same classification a live message gets, from the message's own
+        // words. The import built this row by hand and left the category empty,
+        // which the entry page would never allow.
+        categoryId: smsCategoryFor(
+          c.merchant,
+          transfer: parseSms(
+            c.message.address,
+            c.message.body,
+            now: c.when,
+          ).isTransfer,
+          income: !c.outgoing,
+          text: c.message.body,
+        ),
       );
       data.entries.add(entry);
       // A row this device made has to say so, or the save path reads it as a
@@ -3660,6 +3673,15 @@ class MoneyStore extends ChangeNotifier {
       noteNewRow('entries', '${entry.id}');
       sms.written[c.dedupeKey] = entry.id;
       sms.collapsed[c.dedupeKey] = sms.collapsed[c.dedupeKey] ?? 1;
+      // The fee rule he taught, on an imported message too.
+      _addInstapayFeeRow(
+        dateStr: c.date,
+        when: c.when,
+        amount: c.amount,
+        accountId: c.accountId,
+        isTransfer: MoneyStore.isInstaPayMessage(c.message.body),
+        body: c.message.body,
+      );
       written++;
     }
     notifyListeners();
@@ -4031,6 +4053,7 @@ class MoneyStore extends ChangeNotifier {
     List<SmsMessage> messages, {
     bool fromInbox = false,
     bool parked = false,
+    bool chosen = false,
   }) async {
     // What counts as news. A sweep of the inbox is quiet about anything older
     // than a few minutes, because it is reading history. A message the phone
@@ -4278,7 +4301,8 @@ class MoneyStore extends ChangeNotifier {
       // had just arrived was dated a few seconds before that line and dropped
       // without an error. That is the signature he photographed: one waiting,
       // none recorded, nothing red.
-      if (fromInbox && !parked && when.isBefore(sms.armedAt!)) continue;
+      if (fromInbox && !parked && !chosen && when.isBefore(sms.armedAt!))
+        continue;
       final String dateStr =
           '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}';
       // The ledger is the authority on what is already there, whatever shape
@@ -4400,45 +4424,14 @@ class MoneyStore extends ChangeNotifier {
       // bank that prints the fee inside the amount (HSBC does) would otherwise
       // be charged for it twice. The message guard sits before the switch,
       // because a message that already names a fee has it in the amount.
-      final bool feeWanted = data.accounts[at].addInstapayFee &&
-          !MoneyStore.messageCarriesFee(m.body, amount);
-      if (r.isTransfer && feeWanted && MoneyStore.isInstaPayMessage(m.body)) {
-        final double fee = MoneyStore.instapayFee(amount);
-        final String feeSource =
-            'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId';
-        // The bank sometimes sends the fee as its own message. Then the row
-        // exists already, and adding a second one would charge him twice.
-        final bool already = data.entries.any(
-          (Entry e) =>
-              (e.source == feeSource ||
-                  (e.source.startsWith('sms|fee|') &&
-                      e.date == dateStr &&
-                      e.accountId == accountId &&
-                      (e.amount - fee).abs() < 0.01)),
-        );
-        if (fee > 0 && !already) {
-          final Entry feeRow = Entry(
-            id: nextEntryId(),
-            date: dateStr,
-            amount: fee,
-            type: 'out',
-            accountId: accountId,
-            merchant: 'InstaPay fee',
-            description: m.body.trim(),
-            month: periodKeyOfDate(
-              '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}',
-              data.settings.monthStart,
-            ),
-            time:
-                '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
-            categoryId: categoryForName('fees'),
-            source: feeSource,
-          );
-          data.entries.add(feeRow);
-          noteNewRow('entries', '${feeRow.id}');
-          sms.written['fee|${feeRow.id}'] = feeRow.id;
-        }
-      }
+      _addInstapayFeeRow(
+        dateStr: dateStr,
+        when: when,
+        amount: amount,
+        accountId: accountId,
+        isTransfer: r.isTransfer,
+        body: m.body,
+      );
       if (DateTime.now().difference(m.date) <= fresh) {
         final Account wroteInto = data.accounts[at];
         justNow.add(
@@ -4911,6 +4904,8 @@ class MoneyStore extends ChangeNotifier {
     if (transfer) {
       final String t = categoryForName('Transfer');
       if (t.isNotEmpty) return t;
+      // A tree without a Transfer category is still a tree: fall through to the
+      // defaults rather than hand back an empty one and write a naked row.
     }
     final String fromHistory = categoryFromHistory(merchant);
     if (fromHistory.isNotEmpty) return fromHistory;
@@ -4960,6 +4955,76 @@ class MoneyStore extends ChangeNotifier {
       }
       return '';
     }
+    return _categoryIdNamed('other', 'Other');
+  }
+
+  /// The fee row an InstaPay transfer carries, when the account wants one.
+  ///
+  /// One function, called by the reader and by the import, because a second
+  /// copy of this rule is how an imported transfer landed without the fee that
+  /// the same message gets when it arrives on its own.
+  void _addInstapayFeeRow({
+    required String dateStr,
+    required DateTime when,
+    required double amount,
+    required String accountId,
+    required bool isTransfer,
+    required String body,
+  }) {
+    if (!isTransfer) return;
+    final int at = data.accounts.indexWhere(
+      (Account a) => a.id == accountId,
+    );
+    if (at < 0) return;
+    if (!data.accounts[at].addInstapayFee) return;
+    // A message that already names a fee has it inside the amount: charging
+    // again would take the money twice.
+    if (MoneyStore.messageCarriesFee(body, amount)) return;
+    if (!MoneyStore.isInstaPayMessage(body)) return;
+    final double fee = MoneyStore.instapayFee(amount);
+    if (fee <= 0) return;
+    final String feeSource =
+        'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId';
+    // The bank sometimes sends the fee as its own message. Then the row exists
+    // already, and adding a second one would charge him twice.
+    final bool already = data.entries.any(
+      (Entry e) =>
+          (e.source == feeSource ||
+              (e.source.startsWith('sms|fee|') &&
+                  e.date == dateStr &&
+                  e.accountId == accountId &&
+                  (e.amount - fee).abs() < 0.01)),
+    );
+    if (already) return;
+    final Entry feeRow = Entry(
+      id: nextEntryId(),
+      date: dateStr,
+      amount: fee,
+      type: 'out',
+      accountId: accountId,
+      merchant: 'InstaPay fee',
+      description: body.trim(),
+      month: periodKeyOfDate(
+        '${when.year.toString().padLeft(4, '0')}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')}',
+        data.settings.monthStart,
+      ),
+      time:
+          '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+      categoryId: _feeCategory(),
+      source: feeSource,
+    );
+    data.entries.add(feeRow);
+    noteNewRow('entries', '${feeRow.id}');
+    sms.written['fee|${feeRow.id}'] = feeRow.id;
+  }
+
+  /// The category a bank fee belongs in: his own if the tree has it, otherwise
+  /// the same fallback every other automation row uses.
+  String _feeCategory() {
+    final String fees = categoryForName('fees');
+    if (fees.isNotEmpty) return fees;
+    final String other = categoryForName('Fees');
+    if (other.isNotEmpty) return other;
     return _categoryIdNamed('other', 'Other');
   }
 

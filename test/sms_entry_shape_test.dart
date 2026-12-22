@@ -136,4 +136,57 @@ void main() {
     ], fromInbox: true);
     expect(report.written, 0, reason: 'a sweep is quiet about the past');
   });
+
+  test('an imported InstaPay transfer gets the fee a live one gets', () async {
+    // The import used to be a second writer: it built the row itself, so the
+    // fee rule he taught never ran on an imported message and the row landed
+    // without a category. It goes through the reader's own ingest now.
+    addTearDown(() => MoneyStore.instapayFeeRate = 0.001);
+    MoneyStore.instapayFeeRate = 0.001;
+    final MoneyStore store = await _store();
+    store.data.accounts[0] = Account(
+      id: 'acc-hsbc',
+      name: 'HSBC',
+      currency: 'EGP',
+      kind: 'bank',
+      addInstapayFee: true,
+    );
+    final AutoBank bank = store.auto.ensure('qnb', en: 'QNB');
+    bank.accountId = 'acc-hsbc';
+    bank.sms = true;
+    bank.senders.add('QNB');
+
+    const String body =
+        'IPN transfer sent with amount of EGP 1.00 from 1153 on 22/12 at '
+        '01:12 AM. Ref# 0d873ea8.';
+    final SmsMessage msg = SmsMessage(
+      address: 'QNB',
+      body: body,
+      date: DateTime(2026, 12, 22, 1, 12),
+      isOtpOnly: false,
+    );
+    final int written = await store.commitImport(<ImportCandidate>[
+      ImportCandidate(
+        message: msg,
+        amount: 1,
+        outgoing: true,
+        when: DateTime(2026, 12, 22, 1, 12),
+        date: '2026-12-22',
+        accountId: 'acc-hsbc',
+        merchant: '',
+        bankName: 'QNB',
+        dedupeKey: 'k',
+        dup: false,
+        noAccount: false,
+      ),
+    ]);
+    expect(written, 1);
+    expect(store.data.entries.length, 2, reason: 'the transfer and its fee');
+    final Entry fee = store.data.entries.last;
+    expect(fee.merchant, 'InstaPay fee');
+    expect(fee.source, startsWith('sms|fee|'));
+    for (final Entry e in store.data.entries) {
+      expect(e.categoryId, isNotEmpty, reason: 'no row lands uncategorised');
+    }
+  });
 }
