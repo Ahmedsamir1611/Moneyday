@@ -275,14 +275,28 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final bool ar = t.ar;
 
     final List<String> months = _monthsBack(d.month, _range);
-    final double income = months.fold<double>(
-      0,
-      (double a, String m) => a + _totalIn(d, m, 'in'),
-    );
-    final double spent = months.fold<double>(
-      0,
-      (double a, String m) => a + _totalIn(d, m, 'out'),
-    );
+    // One series, one total. The tiles used to be summed from the period while
+    // the line was summed from the days it drew, so a day outside the drawn
+    // stretch - a row dated later in the period than today - counted in SPENT
+    // and appeared nowhere on the chart: 10,656.77 under a line that topped out
+    // at 10,386.27. The days are the only source now, and the tiles read their
+    // sum.
+    final String seriesMonth = months.last;
+    final int seriesDays = periodLength(seriesMonth, d.monthStart);
+    final List<double> daysOut = <double>[
+      for (int i = 1; i <= seriesDays; i++)
+        _totalOn(d, seriesMonth, i, 'out'),
+    ];
+    final List<double> daysIn = <double>[
+      for (int i = 1; i <= seriesDays; i++)
+        _totalOn(d, seriesMonth, i, 'in'),
+    ];
+    final double income = _range == 1
+        ? daysIn.fold<double>(0, (double a, double b) => a + b)
+        : months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'in'));
+    final double spent = _range == 1
+        ? daysOut.fold<double>(0, (double a, double b) => a + b)
+        : months.fold<double>(0, (double a, String m) => a + _totalIn(d, m, 'out'));
     final double net = income - spent;
     final int? rate = income > 0 ? (net / income * 100).round() : null;
 
@@ -300,7 +314,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       // which turned a single entry on day 27 into "zeros, then a climb" drawn
       // across the whole width - the same shape in both tabs, because the shape
       // was never the month.
-      final int reached = d.month == m ? d.daysElapsed : days;
+      // Every day of the period is drawn, so the zeros he can see are the days
+      // he did not spend on rather than days the line skipped. The stretch
+      // after today is drawn empty and marked, so the line and the tile cover
+      // the same days.
+      final int reached = days;
       double running = 0;
       // A day number on the axis read as a day of the calendar month: "1" over
       // a period that starts on 25 November looked like the first of November.
@@ -326,8 +344,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
       ];
       // Only the period he is in has a today inside it.
-      if (d.month == m && reached > 0 && days > 1) {
-        todayAt = (reached - 1) / (days - 1);
+      final int elapsed = d.month == m ? d.daysElapsed : days;
+      if (d.month == m && elapsed > 0 && days > 1) {
+        todayAt = (elapsed - 1) / (days - 1);
       }
     } else {
       points = <ChartPoint>[
