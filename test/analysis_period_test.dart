@@ -98,7 +98,9 @@ void main() {
     bar.onNext!();
     await tester.pump(const Duration(milliseconds: 300));
     expect(store.data.month, '2026-12');
-    expect(find.text('25 Dec - 24 Jan'), findsNWidgets(2));
+    // A stretch that crosses a year names both years, so "25 Dec - 24 Jan"
+    // can never be read as the wrong winter.
+    expect(find.text('25 Dec 2026 - 24 Jan 2027'), findsNWidgets(2));
 
     bar.onPrev!();
     await tester.pump(const Duration(milliseconds: 300));

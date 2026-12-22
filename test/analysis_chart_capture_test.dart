@@ -326,6 +326,31 @@ void main() {
   }
 
   testWidgets(
+    'income at twelve months, and the light theme in Arabic',
+    skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
+    (WidgetTester tester) async {
+      // Income over a year: the tile under the hero becomes the spending, and
+      // the sections have to read "where the money came from".
+      await _pump(tester, _few(), 'en');
+      await tester.tap(find.text(MoneyStrings('en').incomes).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(MoneyStrings('en').rangeLabel(12)).first);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/analysis_inc12_en.png'),
+      );
+      // The light theme, in Arabic: the chart's scale, its dates and the bubble
+      // on the peak were built on the dark canvas.
+      await _pump(tester, _few(), 'ar', light: true);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/analysis_light_ar.png'),
+      );
+    },
+  );
+
+  testWidgets(
     'the analysis chart, an empty period',
     skip: Platform.environment['ANALYSIS_CAPTURE'] != '1',
     (WidgetTester tester) async {

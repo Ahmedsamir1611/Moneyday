@@ -103,17 +103,29 @@ class MoneyStrings {
   /// The comparison under the total, against the same length of time just
   /// before it. One month says "last month"; three says "the previous 3
   /// months", because "last month" would be a different comparison.
-  String anVsPrevious(String pct, int months) => ar
-      ? '$pct عن ${months == 1 ? 'الشهر اللي فات' : 'الـ${localizeDigits('$months')} شهور اللي فاتوا'}'
-      : '$pct vs ${months == 1 ? 'last month' : 'previous $months months'}';
+  /// The comparison when the stretch before this one held nothing: the line
+  /// still appears, because a figure with no comparison at all reads as a
+  /// screen that forgot to draw it.
+  String anNoPrevious(int months) => ar
+      ? 'مفيش حاجة في ${months == 1 ? 'الشهر اللي فات' : 'الـ${localizeDigits('$months')} شهور اللي فاتوا'}'
+      : 'nothing in the ${months == 1 ? 'previous month' : 'previous $months months'}';
+
+  /// The percentage is measured against the period on screen, not against the
+  /// one before it, so the line also names what it is compared with: a reader
+  /// who divides the other way round still sees the number it came from.
+  String anVsPrevious(String pct, int months, {String? previous}) => ar
+      ? '$pct عن ${months == 1 ? 'الشهر اللي فات' : 'الـ${localizeDigits('$months')} شهور اللي فاتوا'}${previous == null ? '' : ' (كان $previous)'}'
+      : '$pct vs ${months == 1 ? 'last month' : 'previous $months months'}${previous == null ? '' : ' (was $previous)'}';
   String get anByCategory => ar ? 'فلوسك رايحة فين' : 'Where it goes';
   String get anCompare => ar ? 'شهر بشهر' : 'Month by month';
   String get anTrends => ar ? 'اتجاه التصنيفات' : 'Category trends';
   String get anAvgDay => ar ? 'في اليوم' : 'A day';
   String get anAvgMonth => ar ? 'في الشهر' : 'A month';
   String get anMonthsShort => ar ? 'شهور' : 'months';
+  /// Income is not filed under the spending categories: the section says
+  /// where the money came from, in the same words and the same rows.
   String get anByCategoryIncome =>
-      ar ? 'الداخل حسب التصنيف' : 'Income by category';
+      ar ? 'الدخل جاي من فين' : 'Where the income comes from';
   String get anByAccount => ar ? 'حسب الحساب' : 'By account';
   String get anByAccountIncome =>
       ar ? 'الداخل حسب الحساب' : 'Income by account';

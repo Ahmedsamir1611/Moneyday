@@ -26,6 +26,7 @@ class TrendChart extends StatelessWidget {
     this.tooltipLabel = '',
     this.height = 132,
     this.rtl = false,
+    this.endLabel = '',
   });
 
   /// One value per bucket of the period, quiet buckets included: a line that
@@ -45,6 +46,10 @@ class TrendChart extends StatelessWidget {
   final double height;
   final bool rtl;
 
+  /// The last day the range covers, written at the trailing edge of the axis so
+  /// the picture says where it ends as well as where it starts.
+  final String endLabel;
+
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
@@ -62,6 +67,7 @@ class TrendChart extends StatelessWidget {
         tooltipValue: tooltipValue,
         tooltipLabel: tooltipLabel,
         rtl: rtl,
+        endLabel: endLabel,
         progress: t,
       ),
     );
@@ -95,6 +101,7 @@ class _TrendPainter extends CustomPainter {
     required this.tooltipValue,
     required this.tooltipLabel,
     required this.rtl,
+    required this.endLabel,
     required this.progress,
   });
 
@@ -108,6 +115,7 @@ class _TrendPainter extends CustomPainter {
   final String tooltipValue;
   final String tooltipLabel;
   final bool rtl;
+  final String endLabel;
   final double progress;
 
   static const double _axis = 16; // room under the plot for the dates
@@ -195,6 +203,10 @@ class _TrendPainter extends CustomPainter {
       ..lineTo(pts.first.dx, _top + h)
       ..close();
 
+    double topY = pts.first.dy;
+    for (final Offset q in pts) {
+      if (q.dy < topY) topY = q.dy;
+    }
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, w * progress.clamp(0.0, 1.0), size.height));
     canvas.drawPath(
@@ -203,11 +215,19 @@ class _TrendPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
+          // A wash he can see at a glance, fading to nothing at the baseline:
+          // at 0.46 it measured (27, 34, 60) on a (16, 16, 20) card and read as
+          // no fill at all on a phone.
           colors: <Color>[
-            color.withValues(alpha: 0.34),
-            color.withValues(alpha: 0.02),
+            color.withValues(alpha: 0.85),
+            color.withValues(alpha: 0.30),
+            color.withValues(alpha: 0.0),
           ],
-        ).createShader(Rect.fromLTWH(0, _top, w, h)),
+          stops: const <double>[0.0, 0.55, 1.0],
+        // Anchored to the curve's own highest point, not to the top of the
+        // plot: the wash is strongest right under the line at its peak and
+        // reaches nothing at the baseline, the way his mockup reads.
+        ).createShader(Rect.fromLTWH(0, topY, w, _top + h - topY)),
     );
     canvas.drawPath(
       line,
@@ -224,10 +244,29 @@ class _TrendPainter extends CustomPainter {
     if (labels.length == n && n > 0) {
       final int every = math.max(1, (n / 5).ceil());
       double lastLeft = double.negativeInfinity;
+      // The end of the range keeps the trailing corner, so the axis says where
+      // the stretch stops; a bucket label that would sit under it is dropped.
+      TextPainter? end;
+      double endLeft = w;
+      if (endLabel.isNotEmpty) {
+        end = TextPainter(
+          text: TextSpan(
+            text: endLabel,
+            style: TextStyle(
+              fontFamily: kFont,
+              fontFamilyFallback: kFontFallback,
+              fontSize: 9.5,
+              color: ink,
+            ),
+          ),
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        )..layout();
+        endLeft = w - end.width;
+      }
       for (int i = 0; i < n; i++) {
-        if (i % every != 0 && i != n - 1) continue;
+        if (i % every != 0 && i != n - 1 && i != 0) continue;
         final String text = labels[i];
-        if (text.isEmpty) continue;
+        if (text.isEmpty || (end != null && i == n - 1)) continue;
         final TextPainter tp = TextPainter(
           text: TextSpan(
             text: text,
@@ -243,9 +282,11 @@ class _TrendPainter extends CustomPainter {
         final double left = (_x(i, w, n) - tp.width / 2)
             .clamp(0.0, w - tp.width);
         if (left < lastLeft + tp.width + 6) continue;
+        if (end != null && left + tp.width > endLeft - 6) continue;
         tp.paint(canvas, Offset(left, _top + h + 5));
         lastLeft = left;
       }
+      end?.paint(canvas, Offset(endLeft, _top + h + 5));
     }
 
     if (progress < 0.999 || peak <= 0) return;

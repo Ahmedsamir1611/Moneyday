@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../data/format.dart';
@@ -183,6 +185,34 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
     if (before <= 0) return null;
     return ((now - before) / before * 100).round();
+  }
+
+  /// The period as he writes it, over however many months the range covers:
+  /// 25 Nov - 24 Dec for one month, 25 Dec 2025 - 24 Nov 2026 for twelve. The
+  /// label said one month's dates over a year's axis.
+  String _spanLabel(MoneyData d, List<String> months, bool ar) {
+    final DateTime start = periodStartOf(months.first, d.settings.monthStart);
+    final DateTime end = periodEndOf(months.last, d.settings.monthStart);
+    final bool sameYear = start.year == end.year;
+    String name(DateTime t) {
+      final String n = (ar ? kMonthNamesAr : kMonthNames)[(t.month - 1).clamp(0, 11)];
+      return ar ? n : n.substring(0, 3);
+    }
+    String year(DateTime t) => ar ? localizeDigits('${t.year}') : '${t.year}';
+    String day(DateTime t) => ar ? localizeDigits('${t.day}') : '${t.day}';
+    // A month keeps its exact days, 25 to 24: he budgets from the 25th, and a
+    // calendar month would name days he does not count.
+    if (months.length == 1) {
+      String one(DateTime t) =>
+          sameYear ? '${day(t)} ${name(t)}' : '${day(t)} ${name(t)} ${year(t)}';
+      return '${one(start)} - ${one(end)}';
+    }
+    // Three, six and twelve read month to month, first to last, still ending on
+    // the 24th: "Sep - Dec", or "Sep 2025 - Dec 2026" when the window crosses a
+    // year, the way he asked for it.
+    return sameYear
+        ? '${name(start)} - ${name(end)}'
+        : '${name(start)} ${year(start)} - ${name(end)} ${year(end)}';
   }
 
   /// A month's name, for the bar that month owns. Nothing is skipped here: the
@@ -412,9 +442,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // nothing there to compare with: a percentage against zero is not a change,
     // it is a division by nothing.
     final double previous = _previousTotal(d, months);
-    final double? deltaPct = previous <= 0
+    // His arithmetic: the change is divided by the larger of the two periods.
+    // A rise from 500 to 1,000 is +50%, which is his 1,000-against-500 example;
+    // a fall from 1,000 to 500 is -50%, an ordinary decrease rather than the
+    // -100% the other base would print; a stretch with nothing before it is
+    // 100%. One formula, no special cases, and it never passes -100%.
+    final double bigger = math.max(modeTotal, previous);
+    final double? deltaPct = bigger <= 0
         ? null
-        : (modeTotal - previous) / previous * 100;
+        : (modeTotal - previous) / bigger * 100;
     final bool deltaGood = deltaPct == null
         ? true
         : (_incomeMode ? deltaPct >= 0 : deltaPct <= 0);
@@ -532,7 +568,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           // The label describes the period the numbers describe. It read the
           // calendar month ("November 2026") over a 25 Nov - 24 Dec period, and
           // the arrows had no handler, so the screen could not move either.
-          label: periodLabel(d.month, d.settings.monthStart, ar: ar),
+          label: _spanLabel(d, months, ar),
           onPrev: () => widget.store.shiftMonth(-1),
           onNext: () => widget.store.shiftMonth(1),
         ),
@@ -572,7 +608,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                     // same label the arrows above carry, so a screenshot of the
                     // number always says what stretch of time it is.
                     Text(
-                      periodLabel(d.month, d.settings.monthStart, ar: ar),
+                      _spanLabel(d, months, ar),
                       style: MoneyText.base(
                         p,
                         size: 10.5,
@@ -598,10 +634,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 // Against the same length of time just before it. A rise in
                 // spending is not good news, so the colour follows the meaning
                 // and only the arrow follows the direction.
-                if (deltaPct != null) ...<Widget>[
-                  const SizedBox(height: 5),
-                  Row(
-                    children: <Widget>[
+                const SizedBox(height: 5),
+                // Always drawn, on every period: a figure with no comparison
+                // beside it reads as a screen that forgot to draw one. When the
+                // stretch before held nothing, the line says so instead of
+                // dividing by zero.
+                Row(
+                  children: <Widget>[
+                    if (deltaPct != null && previous > 0) ...<Widget>[
                       Icon(
                         deltaPct >= 0
                             ? Icons.trending_up_rounded
@@ -610,23 +650,34 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         color: deltaGood ? p.pos : p.neg,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        t.anVsPrevious(
-                          '${deltaPct >= 0 ? '+' : ''}${formatMoney(deltaPct.abs())}%',
-                          months.length,
-                        ),
+                    ],
+                    Flexible(
+                      child: Text(
+                        deltaPct == null
+                            ? t.anNoPrevious(months.length)
+                            : t.anVsPrevious(
+                                '${deltaPct >= 0 ? '+' : ''}${formatMoney(deltaPct.abs())}%',
+                                months.length,
+                                previous: previous <= 0
+                                    ? null
+                                    : '${formatMoney(previous)} ${currencyLabel(d.moneyCurrency, ar)}',
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: MoneyText.base(
                           p,
                           size: 11,
                           w: FontWeight.w600,
-                          color: deltaGood ? p.pos : p.neg,
+                          color: deltaPct == null
+                              ? p.ink3
+                              : (deltaGood ? p.pos : p.neg),
                           height: 1.2,
                           tracking: 0,
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 if (empty)
                   Text(
@@ -651,6 +702,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         : _tickText(v),
                     tooltipValue: _money(formatMoney(peakValue)),
                     tooltipLabel: peakLabel,
+                    // Where the stretch ends, at the far edge of the axis.
+                    endLabel: shortDate(
+                      dateAtPeriodDay(
+                        months.last,
+                        d.settings.monthStart,
+                        periodLength(months.last, d.settings.monthStart),
+                      ),
+                      ar: ar,
+                    ),
                   ),
               ],
             ),
@@ -813,7 +873,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ],
                 ),
         ),
-        if (accountRows.length > 1)
+        if (accountRows.isNotEmpty)
           CanvasSection(
             label: _incomeMode ? t.anByAccountIncome : t.anByAccount,
             child: Column(
@@ -1115,12 +1175,17 @@ class _TrendRow extends StatelessWidget {
             ),
           const SizedBox(width: 12),
           SizedBox(
-            width: 66,
+            // Wide enough for "100.50 EGP" on one line: at 66 it wrapped the
+            // currency under the figure, on both languages.
+            width: 96,
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Text(
                 '${formatMoney(value)} ${currencyLabel(MoneyStore.active?.data.moneyCurrency ?? 'EGP', MoneyScope.of(context).rtl)}',
                 textAlign: TextAlign.end,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.visible,
                 style: MoneyText.base(
                   p,
                   size: 13,
