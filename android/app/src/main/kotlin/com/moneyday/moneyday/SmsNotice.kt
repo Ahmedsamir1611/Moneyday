@@ -49,6 +49,22 @@ object SmsNotice {
         )
     }
 
+    /**
+     * Whether the app's own lock is set on this phone.
+     *
+     * Read from the app's own stored settings: the lock is a passcode kept on
+     * the device, and this notice has to know about it before it prints an
+     * amount on a locked screen.
+     */
+    fun locked(context: Context): Boolean = try {
+        val raw = context
+            .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getString("money-tracker.lock.v1", "") ?: ""
+        raw.contains("\"on\":true")
+    } catch (e: Throwable) {
+        false
+    }
+
     /** Posts or replaces the notice. The same id, so it updates in place. */
     fun show(context: Context, title: String, text: String) {
         channel(context)
@@ -79,6 +95,25 @@ object SmsNotice {
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .apply {
+                // With the app locked, the amount and the account are the
+                // things the lock exists to hide: the lock screen shows the
+                // count and nothing else, and the detail is there when he
+                // opens it. A notification that printed the figures would
+                // defeat the passcode without ever asking for it.
+                if (locked(context)) {
+                    setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    setPublicVersion(
+                        NotificationCompat.Builder(context, CHANNEL)
+                            .setSmallIcon(R.drawable.ic_stat_moneyday)
+                            .setContentTitle(title)
+                            .setContentText(text.substringBefore('\n'))
+                            .setColor(0xFF3F68E8.toInt())
+                            .setOnlyAlertOnce(true)
+                            .build()
+                    )
+                }
+            }
             .build()
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

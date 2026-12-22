@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'applock.dart';
 import 'format.dart';
 import 'models.dart';
 import 'period.dart';
@@ -370,11 +372,15 @@ class Reminders {
   static Future<void> postAuto(String title, String body) async {
     if (kIsWeb || !_ready || !granted) return;
     try {
+      // With the app locked, the amount and the account stay off the lock
+      // screen: the notice still arrives, but the figures are behind the
+      // passcode, which is the whole point of having one.
+      final bool locked = await _lockIsOn();
       await _plugin.show(
         id: 4400,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'automation',
             'Automation',
@@ -382,11 +388,26 @@ class Reminders {
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             icon: 'ic_stat_moneyday',
+            visibility: locked
+                ? NotificationVisibility.private
+                : NotificationVisibility.public,
           ),
         ),
       );
     } catch (e) {
       lastError = 'auto notice: $e';
+    }
+  }
+
+  /// Whether the app's own passcode is set. Read from the phone's own file, the
+  /// same one the lock screen reads.
+  static Future<bool> _lockIsOn() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String raw = prefs.getString(AppLock.kKey) ?? '';
+      return raw.contains('"on":true');
+    } catch (_) {
+      return false;
     }
   }
 
