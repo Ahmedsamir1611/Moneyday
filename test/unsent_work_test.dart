@@ -17,7 +17,7 @@ class _Refusing implements Remote {
   int attempts = 0;
 
   @override
-  Future<List<Row>> selectSince(String t, String s, {int limit = 500}) async =>
+  Future<List<Row>> selectSince(String t, String s, {int limit = 500, String? sinceId}) async =>
       <Row>[];
   @override
   Future<Row?> selectOne(String t, Row m) async => null;

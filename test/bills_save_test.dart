@@ -28,7 +28,7 @@ class _Server implements Remote {
   Future<List<Row>> selectSince(
     String table,
     String sinceIso, {
-    int limit = 500,
+    int limit = 500, String? sinceId,
   }) async => <Row>[
     for (final Row r in (tables[table] ?? <String, Row>{}).values) r,
   ];

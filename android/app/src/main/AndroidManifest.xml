@@ -24,10 +24,17 @@
     <!-- The app lock can be opened with the phone's fingerprint or face. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <!-- The session token lives in SharedPreferences. Without this, Android
+         copies the whole data directory into cloud backup and adb backup, so
+         the token leaves the phone that way. Nothing here is worth backing up
+         anyway: the server is the copy of record. -->
     <application
         android:label="Moneyday"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <!-- The receiver is exported because the system is the sender, and it
              is guarded so nothing else can fire it. -->
         <receiver

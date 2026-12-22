@@ -14,7 +14,7 @@ class _Quiet implements Remote {
   final List<Row> inserted = <Row>[];
 
   @override
-  Future<List<Row>> selectSince(String t, String s, {int limit = 500}) async =>
+  Future<List<Row>> selectSince(String t, String s, {int limit = 500, String? sinceId}) async =>
       <Row>[];
   @override
   Future<Row?> selectOne(String t, Row m) async => null;

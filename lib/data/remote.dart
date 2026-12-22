@@ -35,10 +35,18 @@ abstract class Remote {
   /// Every synced table has updated_at. A table without it answers 42703, which
   /// is not a network problem: it is a schema that has drifted from this
   /// contract, and it must be fixed in the schema, not retried.
+  /// Rows changed after [sinceIso], oldest first, at most [limit].
+  ///
+  /// [sinceId] breaks the tie when more than a page of rows share one
+  /// `updated_at`: the next page starts strictly after `(sinceIso, sinceId)`
+  /// instead of after the timestamp alone, which would drop the rest of a
+  /// group written in one statement. A remote that cannot page that way may
+  /// ignore it.
   Future<List<Row>> selectSince(
     String table,
     String sinceIso, {
     int limit = 500,
+    String? sinceId,
   });
 
   /// One row by its identity, or null when the policy hides it or it is not

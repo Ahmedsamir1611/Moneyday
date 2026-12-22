@@ -53,7 +53,7 @@ class _FakeRemote implements Remote {
   Future<List<Row>> selectSince(
     String table,
     String sinceIso, {
-    int limit = 500,
+    int limit = 500, String? sinceId,
   }) async => rows[table] ?? const <Row>[];
 
   @override

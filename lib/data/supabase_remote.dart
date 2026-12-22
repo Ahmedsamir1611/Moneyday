@@ -30,12 +30,21 @@ class SupabaseRemote implements Remote {
     String table,
     String sinceIso, {
     int limit = 500,
+    String? sinceId,
   }) async {
-    final List<Map<String, dynamic>> rows = await client
-        .from(table)
-        .select()
-        .gt('updated_at', sinceIso)
+    // Past the first page the cursor is a pair. A page that ends inside a
+    // group of rows sharing one `updated_at` - an import writes hundreds in
+    // one statement - must resume inside that group, not past it, or the rest
+    // of the group is skipped and the watermark never comes back for it.
+    final filter = sinceId == null
+        ? client.from(table).select().gt('updated_at', sinceIso)
+        : client.from(table).select().or(
+            'updated_at.gt.$sinceIso,'
+            'and(updated_at.eq.$sinceIso,id.gt.$sinceId)',
+          );
+    final List<Map<String, dynamic>> rows = await filter
         .order('updated_at', ascending: true)
+        .order('id', ascending: true)
         .limit(limit);
     return <Row>[for (final Map<String, dynamic> r in rows) Row.from(r)];
   }

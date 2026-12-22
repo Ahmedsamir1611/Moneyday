@@ -479,11 +479,18 @@ class SyncEngine {
         : DateTime.parse(mark).toUtc().subtract(kOverlap);
     String newest = mark ?? '';
 
+    // The cursor is a pair, (stamp, id). A page that ends inside a group of
+    // rows sharing one `updated_at` - an import writes hundreds in a single
+    // statement - must resume inside that group. Paging on the stamp alone
+    // left the rest of the group behind and the watermark then skipped it
+    // for good: rows missing, no error, nothing to see.
+    String? afterId;
     while (true) {
       final List<Row> rows = await remote.selectSince(
         table,
         cursor.toIso8601String(),
         limit: 500,
+        sinceId: afterId,
       );
       if (rows.isEmpty) break;
       for (final Row row in rows) {
@@ -495,6 +502,21 @@ class SyncEngine {
         if (at != null && at.isAfter(cursor)) cursor = at.toUtc();
       }
       if (rows.length < 500) break;
+      final Row last = rows.last;
+      final String? lastId = last['id'] as String?;
+      final String lastStamp = '${last['updated_at'] ?? ''}';
+      if (lastId == null) break; // no tie-break available: stop, as before
+      final DateTime? lastAt = DateTime.tryParse(lastStamp);
+      if (lastAt != null &&
+          lastAt.isAtSameMomentAs(cursor) &&
+          lastId == afterId) {
+        // The remote ignored the tie-break and handed back the same page.
+        report.error = '$table: a full page did not advance';
+        break;
+      }
+      if (lastAt == null) break;
+      cursor = lastAt.toUtc();
+      afterId = lastId;
     }
     if (newest.isNotEmpty) ledger.watermarks[table] = newest;
   }

@@ -53,7 +53,7 @@ class _Counting implements Remote {
   Future<List<Row>> selectSince(
     String table,
     String sinceIso, {
-    int limit = 500,
+    int limit = 500, String? sinceId,
   }) async {
     selects++;
     return <Row>[];
@@ -172,7 +172,7 @@ class _Slow implements Remote {
   }
 
   @override
-  Future<List<Row>> selectSince(String table, String sinceIso, {int limit = 500}) async {
+  Future<List<Row>> selectSince(String table, String sinceIso, {int limit = 500, String? sinceId}) async {
     await _wait();
     return <Row>[];
   }

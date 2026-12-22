@@ -80,7 +80,7 @@ class FakeRemote implements Remote {
   Future<List<Row>> selectSince(
     String table,
     String sinceIso, {
-    int limit = 500,
+    int limit = 500, String? sinceId,
   }) async {
     _maybeOffline();
     // A table without updated_at answers 42703 on the real database, and the

@@ -23,7 +23,7 @@ class _Server implements Remote {
 
   @override
   Future<List<ld.Row>> selectSince(String table, String sinceIso,
-          {int limit = 500}) async =>
+          {int limit = 500, String? sinceId}) async =>
       <ld.Row>[for (final ld.Row r in (tables[table] ?? <String, ld.Row>{}).values) r];
 
   @override
