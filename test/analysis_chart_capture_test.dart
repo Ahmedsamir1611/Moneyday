@@ -136,6 +136,14 @@ Future<void> _pump(
       ),
     ),
   );
+  // The brand mark is an image: a golden taken before it decodes shows an empty
+  // tile, which reads as a missing asset on a screen that has one.
+  await tester.runAsync(() async {
+    await precacheImage(
+      const AssetImage('assets/brand/app_icon.png'),
+      tester.element(find.byType(AnalysisScreen)),
+    );
+  });
   await tester.pump(const Duration(milliseconds: 400));
 }
 

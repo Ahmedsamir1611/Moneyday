@@ -2555,6 +2555,183 @@ class LineChart extends StatelessWidget {
   }
 }
 
+/// One rounded bar per day, a dashed average across, and the value written on
+/// the tallest bar only.
+///
+/// The bars grow up from the baseline when the screen opens and again whenever
+/// the series changes - a new period or the other tab - so a change is
+/// something he sees rather than something that is simply there. Short and
+/// staggered, no bounce: the app's motion is a thing arriving, not a thing
+/// performing.
+class DailyBars extends StatelessWidget {
+  const DailyBars({
+    super.key,
+    required this.values,
+    required this.average,
+    required this.color,
+    this.height = 150,
+    this.scaleLabel = '',
+  });
+
+  final List<double> values;
+  final double average;
+  final Color color;
+  final double height;
+
+  /// The top of the scale, written over the tallest bar.
+  final String scaleLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    // Reduced motion: the final state, no growth. MediaQuery is the phone's
+    // own answer; the app does not override it here.
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final Widget paint = CustomPaint(
+      size: Size.infinite,
+      painter: _DailyBarsPainter(
+        values: values,
+        average: average,
+        color: color,
+        ring: p.ring,
+        ink: p.ink3,
+        rtl: scope.rtl,
+        scaleLabel: scaleLabel,
+      ),
+    );
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: still
+          ? paint
+          : TweenAnimationBuilder<double>(
+              // A new series is a new key, so the bars arrive again instead of
+              // the old ones sliding to new heights.
+              key: ValueKey<String>(values.join(',')),
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              builder: (BuildContext c, double t, Widget? _) => CustomPaint(
+                size: Size.infinite,
+                painter: _DailyBarsPainter(
+                  values: values,
+                  average: average,
+                  color: color,
+                  ring: p.ring,
+                  ink: p.ink3,
+                  rtl: scope.rtl,
+                  scaleLabel: scaleLabel,
+                  progress: t,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _DailyBarsPainter extends CustomPainter {
+  _DailyBarsPainter({
+    required this.values,
+    required this.average,
+    required this.color,
+    required this.ring,
+    required this.ink,
+    required this.rtl,
+    required this.scaleLabel,
+    this.progress = 1,
+  });
+
+  final List<double> values;
+  final double average;
+  final Color color;
+  final Color ring;
+  final Color ink;
+  final bool rtl;
+  final String scaleLabel;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.width <= 1 || size.height <= 1) return;
+    const double axis = 16;
+    final double h = size.height - axis;
+    double maxV = 0;
+    for (final double v in values) {
+      if (v > maxV) maxV = v;
+    }
+    if (maxV <= 0) maxV = 1;
+    final double slot = size.width / values.length;
+    final double barW = math.max(3.0, slot * 0.52);
+    canvas.drawLine(
+      Offset(0, h),
+      Offset(size.width, h),
+      Paint()..color = ring,
+    );
+    for (int i = 0; i < values.length; i++) {
+      final double v = values[i];
+      if (v <= 0) continue;
+      // Staggered: each bar starts a little after the one before it, and all of
+      // them are up well inside half a second.
+      final double start = (i / values.length) * 0.45;
+      final double t = ((progress - start) / 0.55).clamp(0.0, 1.0);
+      if (t <= 0) continue;
+      final double bh = (v / maxV) * (h - 14) * t;
+      final double x0 = i * slot + (slot - barW) / 2;
+      final double x = rtl ? size.width - x0 - barW : x0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, h - bh, barW, math.max(bh, 0.5)),
+          Radius.circular(barW / 2),
+        ),
+        Paint()..color = color.withValues(alpha: v == maxV ? 1 : 0.7),
+      );
+    }
+    // The average, dashed across the whole width.
+    if (average > 0) {
+      final double avgY = h - (average / maxV) * (h - 14);
+      final Paint dash = Paint()
+        ..color = ink.withValues(alpha: 0.5)
+        ..strokeWidth = 1;
+      for (double x = 0; x < size.width; x += 7) {
+        canvas.drawLine(
+          Offset(x, avgY),
+          Offset(math.min(x + 4, size.width), avgY),
+          dash,
+        );
+      }
+    }
+    // The value on the tallest bar, and nowhere else. Never clipped: the label
+    // is kept inside the width and above the bar it belongs to.
+    if (scaleLabel.isNotEmpty && progress >= 0.999) {
+      final int peak = values.indexOf(maxV);
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: scaleLabel,
+          style: TextStyle(
+            fontFamily: kFont,
+            fontFamilyFallback: kFontFallback,
+            fontSize: 9.5,
+            color: ink,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final double cx = peak * slot + slot / 2;
+      final double left = (cx - tp.width / 2).clamp(0.0, size.width - tp.width);
+      tp.paint(canvas, Offset(left, 0));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DailyBarsPainter old) =>
+      old.progress != progress ||
+      old.values != values ||
+      old.average != average ||
+      old.scaleLabel != scaleLabel;
+}
+
 class _LinePainter extends CustomPainter {
   _LinePainter({
     required this.points,

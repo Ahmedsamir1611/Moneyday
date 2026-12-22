@@ -267,6 +267,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       '$amount ${currencyLabel(widget.store.data.moneyCurrency, MoneyStrings(widget.store.uiLang).ar)}';
 
   @override
+  /// One figure in its own card: the shape direction B gives the numbers.
+  Widget _figure(Palette p, Widget child) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: p.ring),
+    ),
+    child: child,
+  );
+
   Widget build(BuildContext context) {
     final MoneyScope scope = MoneyScope.of(context);
     final Palette p = scope.palette;
@@ -485,110 +496,149 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             onChanged: (int i) => setState(() => _range = _ranges[i]),
           ),
         ),
-        // The chart plots the series the switch is about, so a salary spike
-        // never flattens a month of spending and vice versa.
-        // No head: the tab above already says which series this is, and the
-        // word appeared three times in one column of the screen.
-        CanvasSection(
-          label: '',
-          child: empty
-              ? Text(
-                  t.anEmpty,
+        // One card: the period's own figure, then the days that made it.
+        // Direction B - the number leads, the chart is its evidence, and the
+        // rest of the figures sit under it as a compact grid.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.page, 14, Space.page, 0),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: p.ring),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  (_incomeMode ? t.income : t.spent).toUpperCase(),
+                  style: MoneyText.label(p),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _money(formatMoney(modeTotal)),
                   style: MoneyText.base(
                     p,
-                    size: 12.5,
-                    color: p.ink3,
-                    height: 1.45,
+                    size: 24,
+                    w: FontWeight.w800,
+                    height: 1.1,
                     tracking: 0,
                   ),
-                )
-              : LineChart(
-                  points: points,
-                  todayAt: todayAt,
-                  color: seriesColor,
-                  height: _range == 1 ? 92 : 148,
-                  scaleLabel: formatMoney(
-                    points.fold<double>(
-                      0,
-                      (double a, ChartPoint c) => c.b > a ? c.b : a,
+                ),
+                const SizedBox(height: 10),
+                if (empty)
+                  Text(
+                    t.anEmpty,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      color: p.ink3,
+                      height: 1.45,
+                      tracking: 0,
+                    ),
+                  )
+                else if (_range == 1)
+                  DailyBars(
+                    values: _incomeMode ? daysIn : daysOut,
+                    average: modeTotal / coveredDays,
+                    color: seriesColor,
+                    height: 150,
+                    scaleLabel: formatMoney(
+                      (_incomeMode ? daysIn : daysOut).fold<double>(
+                        0,
+                        (double a, double b) => b > a ? b : a,
+                      ),
+                    ),
+                  )
+                else
+                  LineChart(
+                    points: points,
+                    todayAt: todayAt,
+                    color: seriesColor,
+                    height: 148,
+                    scaleLabel: formatMoney(
+                      points.fold<double>(
+                        0,
+                        (double a, ChartPoint c) => c.b > a ? c.b : a,
+                      ),
                     ),
                   ),
-                ),
+              ],
+            ),
+          ),
         ),
+        // The figures, as direction B draws them: a card each, two by two, and
+        // the one that answers "how much came in" larger than the rest, so the
+        // eye has somewhere to land instead of four equal boxes.
         Padding(
-          padding: const EdgeInsets.fromLTRB(Space.page, 28, Space.page, 0),
+          padding: const EdgeInsets.fromLTRB(Space.page, 10, Space.page, 0),
           child: Column(
             children: <Widget>[
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
-                    child: _Stat(
-                      label: t.income,
-                      value: _money(formatMoney(income)),
-                      color: p.pos,
+                    child: _figure(
+                      p,
+                      _Stat(
+                        label: t.income,
+                        value: _money(formatMoney(income)),
+                        color: p.pos,
+                        lead: true,
+                      ),
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 46,
-                    color: p.ring,
-                    margin: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: _Stat(
-                      label: t.spent,
-                      value: _money(formatMoney(spent)),
+                    child: _figure(
+                      p,
+                      _Stat(
+                        label: t.anNet,
+                        value: _money(formatMoney(net)),
+                        color: net < 0 ? p.neg : p.pos,
+                      ),
                     ),
                   ),
                 ],
               ),
-              Container(
-                height: 1,
-                color: p.ring,
-                margin: const EdgeInsets.symmetric(vertical: 16),
-              ),
+              const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Expanded(
-                    child: _Stat(
-                      label: t.anNet,
-                      value: _money(formatMoney(net)),
-                      color: net < 0 ? p.neg : p.pos,
-                    ),
-                  ),
-                  // A savings rate below zero is a percentage of income he did
-                  // not keep, and it read as a mystery number: -44% beside a
-                  // NET that already says the same thing in money. When he
-                  // spent more than he earned the cell is not drawn at all.
-                  if (rate != null && rate >= 0) ...<Widget>[
-                    Container(
-                      width: 1,
-                      height: 46,
-                      color: p.ring,
-                      margin: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    Expanded(
-                      child: _Stat(
+                    child: _figure(
+                      p,
+                      _Stat(
                         label: t.anSavings,
-                        value: '${formatCount(rate)}%',
+                        value: rate != null && rate >= 0
+                            ? '${formatCount(rate)}%'
+                            : '—',
                         sub: t.anOfIncome,
                       ),
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _figure(
+                      p,
+                      _Stat(
+                        label: t.daily,
+                        value: daily == null
+                            ? '—'
+                            : _money(formatMoney(daily)),
+                        sub: t.overDays(coveredDays),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               // Spending in another currency is named here rather than folded
-              // into the figure above it or dropped from the screen: a month
-              // with a dollar expense in it is not a month with nothing spent,
-              // and this screen used to say "no entries" while Home said 600.
+              // into the figures above or dropped from the screen: a month with
+              // a dollar expense in it is not a month with nothing spent, and
+              // this screen used to say "no entries" while Home said 600.
               if (d.otherCurrencySpend.isNotEmpty) ...<Widget>[
-                Container(
-                  height: 1,
-                  color: p.ring,
-                  margin: const EdgeInsets.symmetric(vertical: 16),
-                ),
+                const SizedBox(height: 12),
                 Text(
                   <String>[
                     for (final MapEntry<String, double> o
@@ -599,32 +649,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ].join(' · '),
                   style: MoneyText.base(
                     p,
-                    size: 12,
+                    size: 11.5,
+                    w: FontWeight.w500,
                     color: p.ink3,
                     height: 1.4,
                     tracking: 0,
                   ),
-                ),
-              ],
-              if (daily != null) ...<Widget>[
-                Container(
-                  height: 1,
-                  color: p.ring,
-                  margin: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(
-                      child: _Stat(
-                        label: _incomeMode ? t.dailyIncome : t.dailySpend,
-                        value: _money(formatMoney(daily)),
-                        sub: t.overDays(coveredDays),
-                        color: _incomeMode ? p.pos : null,
-                      ),
-                    ),
-                    const Expanded(child: SizedBox()),
-                  ],
                 ),
               ],
             ],
@@ -788,11 +818,21 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, this.color, this.sub});
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.color,
+    this.sub,
+    this.lead = false,
+  });
   final String label;
   final String value;
   final Color? color;
   final String? sub;
+
+  /// The one figure that leads the grid: larger, heavier, and the only one that
+  /// does, so the eye has somewhere to land.
+  final bool lead;
 
   @override
   Widget build(BuildContext context) {
@@ -813,8 +853,8 @@ class _Stat extends StatelessWidget {
                 value: value,
                 style: MoneyText.base(
                   p,
-                  size: 19,
-                  w: FontWeight.w700,
+                  size: lead ? 26 : 17,
+                  w: lead ? FontWeight.w800 : FontWeight.w700,
                   color: color ?? p.ink,
                   height: 1.15,
                   tracking: -0.02,
