@@ -293,7 +293,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 for (final Account a in accounts)
                   _AccountRow(
                     account: a,
-                    fromMessages: widget.store.sms.writesInto(a.id),
                     uploading: widget.store.rowUploading('accounts', a.id),
                     kindLabel: _kindLabel(t, a.kind),
                     icon: _kindIcon(a.kind),
@@ -577,7 +576,6 @@ class _AccountRow extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.currency = '',
-    this.fromMessages = false,
     this.subtitle = '',
     this.dueLabel = '',
     this.uploading = false,
@@ -611,7 +609,6 @@ class _AccountRow extends StatelessWidget {
 
   /// True when the automation writes into this account, so the list says which
   /// accounts the messages feed rather than leaving that to the other screen.
-  final bool fromMessages;
 
   @override
   Widget build(BuildContext context) {
@@ -695,30 +692,6 @@ class _AccountRow extends StatelessWidget {
                           child: CircularProgressIndicator(
                             strokeWidth: 1.4,
                             color: p.ink3,
-                          ),
-                        ),
-                      ],
-                      if (fromMessages) ...<Widget>[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.accentWash,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            t.fromMessages,
-                            style: MoneyText.base(
-                              p,
-                              size: 9.5,
-                              w: FontWeight.w700,
-                              color: p.accentText,
-                              height: 1.1,
-                              tracking: 0,
-                            ),
                           ),
                         ),
                       ],
@@ -861,10 +834,6 @@ class _AccountSheetState extends State<_AccountSheet> {
   late final TextEditingController _name = TextEditingController(
     text: widget.account?.name ?? '',
   );
-  late final TextEditingController _keyInput = TextEditingController();
-  late List<String> _keys = List<String>.from(
-    widget.account?.keys ?? const <String>[],
-  );
   // A new account has no grace period yet, and reading one off it here threw
   // before the sheet could save: the card fields are only touched when Save
   // runs, so the throw landed after the name check and the button did nothing.
@@ -913,7 +882,7 @@ class _AccountSheetState extends State<_AccountSheet> {
     _opening.dispose();
     _limit.dispose();
     _days.dispose();
-    _keyInput.dispose();
+
     super.dispose();
   }
 
@@ -1227,7 +1196,10 @@ class _AccountSheetState extends State<_AccountSheet> {
           kind: _kind,
           opening: opening,
           limit: _kind == 'card' ? limit : 0,
-          keys: _keys,
+          // His accounts keep the words they were saved with: nothing in the
+          // app matches a message to an account any more, so nothing edits
+          // them, and nothing is migrated either.
+          keys: widget.account?.keys ?? const <String>[],
           graceDays: _kind == 'card'
               ? (days < 1 ? MoneyData.cardGraceDays : days)
               : 0,

@@ -44,12 +44,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
     final bool ar = t.ar;
-    final bool last = _at == 3;
+    final bool last = _at == 2;
 
     final List<_Slide> slides = <_Slide>[
       _Slide(t.onbTitle1, t.onbBody1, _hero(p, t)),
       _Slide(t.onbTitle2, t.onbBody2, _month(p, t)),
-      _Slide(t.onbTitle3, t.onbBody3, _messages(p, t)),
       _Slide(t.onbTitle4, t.onbBody4, _card(p, t)),
     ];
 
@@ -466,96 +465,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   /// Page three: a bank message becoming an entry, which is the whole point of
   /// the automation.
-  Widget _messages(Palette p, MoneyStrings t) {
-    return Column(
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-          decoration: BoxDecoration(
-            color: p.surface2,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: p.ring),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(Icons.sms_rounded, size: 16, color: p.ink3),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  t.onbSms,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    w: FontWeight.w500,
-                    color: p.ink2,
-                    height: 1.35,
-                    tracking: 0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Icon(Icons.south_rounded, size: 18, color: p.accentText),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: p.ring),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(Icons.check_circle_rounded, size: 16, color: p.pos),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      t.onbEntryTitle,
-                      style: MoneyText.base(
-                        p,
-                        size: 13,
-                        w: FontWeight.w700,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      t.onbEntrySub,
-                      style: MoneyText.base(
-                        p,
-                        size: 11,
-                        w: FontWeight.w500,
-                        color: p.ink3,
-                        height: 1.2,
-                        tracking: 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                '-486.50',
-                textDirection: TextDirection.ltr,
-                style: MoneyText.base(
-                  p,
-                  size: 13,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   /// Page four: a card that owes money rather than holding it.
   Widget _card(Palette p, MoneyStrings t) {

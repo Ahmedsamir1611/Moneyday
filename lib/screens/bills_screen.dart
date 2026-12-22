@@ -82,26 +82,6 @@ class _BillsScreenState extends State<BillsScreen> {
     );
   }
 
-  Future<void> _openPaySheet(Palette p, MoneyStrings t, Bill bill) async {
-    await showModalBottomSheet<void>(
-      useSafeArea: true,
-      context: context,
-      isScrollControlled: true,
-      // A sheet is a sheet on a desk too: it keeps a reading width and
-      // sits in the middle of the window instead of running edge to edge.
-      constraints: const BoxConstraints(maxWidth: 560),
-      sheetAnimationStyle: kSheetStyle,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => _PaySheet(
-        store: widget.store,
-        bill: bill,
-        month: _month,
-        p: p,
-        t: t,
-        ar: t.ar,
-      ),
-    );
-  }
 
   /// A line the screen owes him: marks that were cleared, or a payment that
   /// matches no bill. It is stated, never silent.
@@ -141,6 +121,16 @@ class _BillsScreenState extends State<BillsScreen> {
         ],
       ),
     );
+  }
+
+  /// One tap marks the period paid, one tap takes it back.
+  Future<void> _togglePaid(Bill bill) async {
+    if (widget.store.isBillPaid(bill, _month)) {
+      await widget.store.unpayBill(bill, _month);
+    } else {
+      await widget.store.markBillPaid(bill, _month);
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -312,7 +302,7 @@ class _BillsScreenState extends State<BillsScreen> {
                     ar: ar,
                     t: t,
                     p: p,
-                    onPay: () => _openPaySheet(p, t, b),
+                    onPay: () => _togglePaid(b),
                     onResume: () => widget.store.setBillState(
                       b.id,
                       paused: false,
@@ -1634,464 +1624,7 @@ class _BillSheetState extends State<_BillSheet> {
   }
 }
 
-/// Paying a bill records a transaction. The bill reads paid because that entry
-/// exists, so this sheet never sets a flag of its own, and un-paying deletes the
-/// entry behind a confirm that names it.
-class _PaySheet extends StatefulWidget {
-  const _PaySheet({
-    required this.store,
-    required this.bill,
-    required this.month,
-    required this.p,
-    required this.t,
-    required this.ar,
-  });
 
-  final MoneyStore store;
-  final Bill bill;
-  final String month;
-  final Palette p;
-  final MoneyStrings t;
-  final bool ar;
-
-  @override
-  State<_PaySheet> createState() => _PaySheetState();
-}
-
-class _PaySheetState extends State<_PaySheet> {
-  late final TextEditingController _amount = TextEditingController(
-    text: _plain(widget.bill.amount),
-  );
-  late final TextEditingController _date = TextEditingController(
-    text: prettyDate(_defaultDate(widget.month), ar: widget.t.ar),
-  );
-
-  /// The accounts this bill can be paid from: those in its own currency. A
-  /// bill's amount is a bare number, and the account it is filed against is
-  /// what makes it pounds or dollars, so paying from another currency would
-  /// write one currency's figure into another currency's balance.
-  List<Account> get _payFrom => widget.store.data.accountsForBill(widget.bill);
-  late String _accountId = widget.bill.accountId.isNotEmpty
-      ? widget.bill.accountId
-      : (_payFrom.isEmpty ? '' : _payFrom.first.id);
-  bool _confirmDelete = false;
-  String _error = '';
-
-  /// The amount the field opens with, grouped the way the row above groups it,
-  /// so one screen never prints 6000 above 6,000. Parsing strips the commas.
-  static String _plain(double v) =>
-      localizeDigits(v == v.roundToDouble() ? formatMoneyRaw(v) : v.toString());
-
-  /// Today, unless the month he is looking at is a different one, in which case
-  /// the first of that month, so a payment never lands outside the month shown.
-  static String _defaultDate(String month) {
-    final DateTime n = DateTime.now();
-    final String today =
-        '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
-    return today.substring(0, 7) == month ? today : '$month-01';
-  }
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    _date.dispose();
-    super.dispose();
-  }
-
-  List<Entry> get _payments =>
-      widget.store.billPayments(widget.bill, widget.month);
-
-  /// The currency of the money this sheet is moving: the account it will be
-  /// paid from, which the sheet has already limited to the bill's own
-  /// currency. The field, the paid rows and the delete question all say it -
-  /// a bill on a dollar wallet used to say pounds in all three places.
-  String get _payCurrency => _accountId.isEmpty
-      ? widget.store.data.currencyOfBill(widget.bill)
-      : widget.store.data.currencyOfAccount(_accountId);
-
-  Future<void> _record() async {
-    final double? amount = double.tryParse(
-      toLatinDigits(_amount.text.trim()).replaceAll(',', ''),
-    );
-    if (amount == null || amount <= 0) {
-      setState(() => _error = widget.t.errAmount);
-      return;
-    }
-    // The field shows a date the way the app writes one - "18 Dec 2026" - and
-    // still accepts the plain yyyy-mm-dd he may type. Either way it is stored
-    // as yyyy-mm-dd, which is what the rest of the app reads.
-    final String date = parseDateInput(_date.text);
-    if (date.isEmpty) {
-      setState(() => _error = widget.t.errDate);
-      return;
-    }
-    if (_accountId.isEmpty) {
-      setState(() => _error = widget.t.errAccount);
-      return;
-    }
-    // Pay marks the bill paid and writes no transaction. The rent reaches the
-    // ledger from the bank's own message, and a row from this button made the
-    // same rent two records of one payment. The period is the one this page is
-    // showing, so paying early settles the cycle he is looking at.
-    await widget.store.markBillPaid(widget.bill, widget.month);
-    if (!mounted) return;
-    widget.store.showToast(widget.t.billMarkedPaid);
-    Navigator.of(context).pop();
-  }
-
-  Future<void> _delete(Entry e) async {
-    if (!_confirmDelete) {
-      setState(() => _confirmDelete = true);
-      return;
-    }
-    await widget.store.unpayBill(widget.bill, widget.month);
-    if (!mounted) return;
-    widget.store.showToast(widget.t.paymentDeleted);
-    Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Palette p = widget.p;
-    final MoneyStrings t = widget.t;
-    final bool ar = widget.ar;
-    final List<Entry> payments = _payments;
-    // One answer, the store's: a bill he marked paid has no payment behind it
-    // and is still paid.
-    final bool paid = widget.store.isBillPaid(widget.bill, widget.month);
-    final bool markedOnly = paid && payments.isEmpty;
-    final double bottom = MediaQuery.of(context).viewInsets.bottom;
-
-    return Directionality(
-      textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottom),
-        child: Container(
-          decoration: BoxDecoration(
-            color: p.sheet,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            border: Border.all(color: p.ring),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: p.ring,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                t.payTitle,
-                style: MoneyText.base(
-                  p,
-                  size: 17,
-                  w: FontWeight.w700,
-                  height: 1.2,
-                  tracking: -0.01,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                widget.bill.name,
-                style: MoneyText.base(
-                  p,
-                  size: 12.5,
-                  color: p.ink3,
-                  height: 1.3,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (paid) ...<Widget>[
-                // He marked it paid and no transaction exists - a cash payment
-                // never has one. Said here, in his own reading, so the gap in
-                // the ledger is a stated fact rather than a silent hole.
-                if (markedOnly) ...<Widget>[
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                    decoration: BoxDecoration(
-                      color: p.surface2,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Icon(Icons.check_circle_rounded, size: 16, color: p.pos),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            t.billPaidByHand,
-                            style: MoneyText.base(
-                              p,
-                              size: 12,
-                              color: p.ink2,
-                              height: 1.35,
-                              tracking: 0,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                for (final Entry e in payments) ...<Widget>[
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                    decoration: BoxDecoration(
-                      color: p.surface2,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: p.ring),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 16,
-                          color: p.pos,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          // The figure sits at the row's leading edge in both
-                          // directions, so it never runs into the date.
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                '${formatMoney(e.amount)} ${currencyLabel(_payCurrency, ar)}',
-                                style: MoneyText.base(
-                                  p,
-                                  size: 13,
-                                  w: FontWeight.w700,
-                                  height: 1.2,
-                                  tracking: 0,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          e.date,
-                          textDirection: TextDirection.ltr,
-                          style: MoneyText.base(
-                            p,
-                            size: 12,
-                            color: p.ink3,
-                            height: 1.2,
-                            tracking: 0,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (_confirmDelete) ...<Widget>[
-                  Text(
-                    t.deletePaymentQ(
-                      '${formatMoney(payments.first.amount)} ${currencyLabel(_payCurrency, ar)}',
-                      widget.bill.name,
-                      payments.first.date,
-                    ),
-                    style: MoneyText.base(
-                      p,
-                      size: 12,
-                      color: p.neg,
-                      height: 1.4,
-                      tracking: 0,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _button(
-                        p,
-                        t.deletePayment,
-                        () => _delete(payments.first),
-                        danger: true,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _button(
-                        p,
-                        t.cancel,
-                        () => Navigator.of(context).pop(),
-                      ),
-                    ),
-                  ],
-                ),
-              ] else ...<Widget>[
-                // The unit, because the card behind this sheet says "500 EGP"
-                // and this field said "500". It is the account's currency, not
-                // a fixed one.
-                _field(
-                  p,
-                  '${t.payAmountLabel} (${currencyLabel(_payCurrency, ar)})',
-                  _amount,
-                  const TextInputType.numberWithOptions(decimal: true),
-                  '0',
-                ),
-                const SizedBox(height: 12),
-                // A date the way the rest of the app writes one. The field still
-                // holds yyyy-mm-dd, which is what is parsed and stored.
-                _field(
-                  p,
-                  t.payDateLabel,
-                  _date,
-                  TextInputType.text,
-                  '18 Dec 2026',
-                ),
-                const SizedBox(height: 14),
-                AccountField(
-                  p: p,
-                  label: t.paidFrom,
-                  name: _payAccountName(),
-                  currency: _payAccountCurrency(),
-                  mark: _payAccount(),
-                  onTap: _pickPayAccount,
-                ),
-                if (_payFrom.isEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    t.payCurrencyMismatch(
-                      currencyLabel(
-                        widget.store.data.currencyOfBill(widget.bill),
-                        t.ar,
-                      ),
-                    ),
-                    style: MoneyText.base(
-                      p,
-                      size: 12,
-                      color: p.ink2,
-                      height: 1.4,
-                      tracking: 0,
-                    ),
-                  ),
-                ],
-                if (_error.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    _error,
-                    style: MoneyText.base(
-                      p,
-                      size: 11.5,
-                      color: p.neg,
-                      height: 1.35,
-                      tracking: 0,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                _button(p, t.recordPayment, _record, solid: true),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Account? _payAccount() =>
-      _payFrom.where((Account a) => a.id == _accountId).firstOrNull;
-
-  String _payAccountName() => _payAccount()?.name ?? widget.t.pickAccount;
-
-  String _payAccountCurrency() {
-    final Account? a = _payAccount();
-    return a == null
-        ? ''
-        : currencyLabel(
-            widget.store.data.currencyOfAccount(a.id),
-            widget.t.ar,
-          );
-  }
-
-  Future<void> _pickPayAccount() async {
-    final String? id = await showAccountPickerSheet(
-      context,
-      store: widget.store,
-      p: widget.p,
-      t: widget.t,
-      ar: widget.t.ar,
-      accounts: _payFrom,
-      current: _accountId,
-      emptyNote: widget.t.billPayNoAccount(
-        currencyLabel(widget.store.data.currencyOfBill(widget.bill), widget.t.ar),
-      ),
-    );
-    if (id == null || !mounted) return;
-    setState(() => _accountId = id);
-  }
-
-  Widget _field(
-    Palette p,
-    String label,
-    TextEditingController c,
-    TextInputType type,
-    String hint, {
-    int digits = 9,
-  }) => MoneyTextField(
-    p: p,
-    label: label,
-    controller: c,
-    type: type,
-    hint: hint,
-    ar: widget.ar,
-    digits: digits,
-  );
-
-  Widget _button(
-    Palette p,
-    String label,
-    VoidCallback onTap, {
-    bool solid = false,
-    bool danger = false,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 46,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: solid
-              ? kAccent
-              : (danger ? p.neg.withValues(alpha: 0.14) : p.surface2),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: solid
-                ? kAccent
-                : (danger ? p.neg.withValues(alpha: 0.5) : p.ring),
-          ),
-        ),
-        child: Text(
-          label,
-          style: MoneyText.base(
-            p,
-            size: 13,
-            w: FontWeight.w700,
-            color: solid ? Colors.white : (danger ? p.neg : p.ink2),
-            height: 1.2,
-            tracking: 0,
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// A stored date shown the way the rest of the app writes one.
 String prettyDate(String raw, {bool ar = false}) {
@@ -2189,31 +1722,21 @@ Future<void> showBillSheet(
   );
 }
 
-/// Paying a bill, from the web's list: the same sheet, so the amount, the date
-/// and the account it comes out of are chosen the same way.
+/// Paying a bill, from the list and from the web's own list.
+///
+/// Paying records no transaction any more, so the sheet that asked for an
+/// amount, a date and the account it comes out of was asking for three things
+/// that went nowhere. One tap marks the period paid; the same tap takes it
+/// back. Both are one write, and both survive a cold start.
 Future<void> showBillPaySheet(
   BuildContext context, {
   required MoneyStore store,
   required Bill bill,
   required String month,
 }) async {
-  final MoneyScope scope = MoneyScope.of(context);
-  await showModalBottomSheet<void>(
-    useSafeArea: true,
-    context: context,
-    isScrollControlled: true,
-    // A sheet is a sheet on a desk too: it keeps a reading width and
-    // sits in the middle of the window instead of running edge to edge.
-    constraints: const BoxConstraints(maxWidth: 560),
-    sheetAnimationStyle: kSheetStyle,
-    backgroundColor: Colors.transparent,
-    builder: (BuildContext ctx) => _PaySheet(
-      store: store,
-      bill: bill,
-      month: month,
-      p: scope.palette,
-      t: scope.strings,
-      ar: scope.strings.ar,
-    ),
-  );
+  if (store.isBillPaid(bill, month)) {
+    await store.unpayBill(bill, month);
+  } else {
+    await store.markBillPaid(bill, month);
+  }
 }

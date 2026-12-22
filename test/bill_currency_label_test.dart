@@ -133,7 +133,7 @@ void main() {
     );
   });
 
-  testWidgets('the pay sheet speaks the bill account\'s currency', (
+  testWidgets('paying is one tap, and it marks the period paid', (
     WidgetTester tester,
   ) async {
     final MoneyStore store = await _store(_data());
@@ -143,15 +143,32 @@ void main() {
     await tester.tap(find.text('Pay').last);
     await tester.pump(const Duration(milliseconds: 400));
 
+    // No sheet any more: no amount field, no date, no account picker. The row
+    // itself says it is paid, and the same control takes it back.
     expect(
       find.textContaining('(USD)'),
-      findsOneWidget,
-      reason: 'the amount field says the currency it will write in',
+      findsNothing,
+      reason: 'the sheet that asked for an amount in a currency is gone',
     );
     expect(
-      find.textContaining('(EGP)'),
-      findsNothing,
-      reason: 'a dollar bill is not a pound bill',
+      find.text('Paid'),
+      findsWidgets,
+      reason: 'the row marks the period paid on the tap',
+    );
+    final Bill usd = store.data.bills.firstWhere(
+      (Bill b) => b.accountId == 'usd',
+    );
+    expect(store.isBillPaid(usd, '2026-12'), isTrue);
+
+    await tester.tap(find.text('Paid').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    final Bill back = store.data.bills.firstWhere(
+      (Bill b) => b.accountId == 'usd',
+    );
+    expect(
+      store.isBillPaid(back, '2026-12'),
+      isFalse,
+      reason: 'one tap takes it back',
     );
   });
 }

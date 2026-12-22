@@ -249,4 +249,44 @@ void main() {
       reason: 'the budget is on the next launch, not only on this screen',
     );
   });
+
+  test('a paid bill he unmarks is unpaid on the next launch', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _phone(server);
+    await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+    await s.upsertBill(_rent());
+    await s.afterSave;
+    await s.markBillPaid(_rent(), '2026-12');
+    await s.afterSave;
+    await s.unpayBill(_rent(), '2026-12');
+    await s.afterSave;
+
+    final MoneyStore again = await _reopen(server);
+    final Bill back = again.data.bills.firstWhere((Bill b) => b.name == 'Rent');
+    expect(
+      again.isBillPaid(back, '2026-12'),
+      isFalse,
+      reason: 'one tap takes it back, and the launch agrees',
+    );
+  });
+
+  test('marking and unmarking writes no ledger entry', () async {
+    final _Server server = _Server();
+    final MoneyStore s = await _phone(server);
+    await s.saveAccount(Account(id: 'a1', name: 'Cash', opening: 130));
+    await s.upsertBill(_rent());
+    await s.afterSave;
+    final int before = s.data.entries.length;
+    await s.markBillPaid(_rent(), '2026-12');
+    await s.afterSave;
+    await s.unpayBill(_rent(), '2026-12');
+    await s.afterSave;
+
+    final MoneyStore again = await _reopen(server);
+    expect(
+      again.data.entries.length,
+      before,
+      reason: 'a bill marked paid is a mark, not a movement',
+    );
+  });
 }
