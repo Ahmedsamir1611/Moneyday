@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
@@ -63,11 +62,6 @@ class SmsInbox {
   /// handed anything is the sentence that hid this for a week.
   static bool canReceive = false;
 
-  /// When the phone last handed this app a message, and how many it has ever
-  /// handed over. Zero count means the broadcast has never arrived, which is a
-  /// different fault from one that arrives and cannot be written.
-  static DateTime? receiverAt;
-  static int receiverCount = 0;
   static DateTime? lastCheck;
   static int readCount = 0;
 
@@ -217,73 +211,9 @@ class SmsInbox {
   /// the accounts the app already knows.
   // ---------------------------------------------------- the background reader --
 
-  /// Messages the phone parked while the app was closed, as the phone stored
-  /// them. Taking the queue empties it, so a message is written once.
-  /// What the phone is holding, without taking it.
-  ///
-  /// The queue used to be emptied as it was read, so a write that failed after
-  /// that point lost the message: the phone showed "handed over 2 messages" and
-  /// the ledger showed nothing, because the two were taken and then dropped.
-  static Future<List<SmsMessage>> peekQueue() async {
-    if (kIsWeb) return const <SmsMessage>[];
-    try {
-      final dynamic raw = await _channel.invokeMethod<dynamic>('peekQueue');
-      return _parseQueue(raw);
-    } catch (_) {
-      return const <SmsMessage>[];
-    }
-  }
 
-  /// Drops what was waiting, called once it has been written.
-  static Future<void> clearQueue() async {
-    if (kIsWeb) return;
-    try {
-      await _channel.invokeMethod<bool>('clearQueue');
-    } catch (_) {}
-  }
 
-  static List<SmsMessage> _parseQueue(dynamic raw) {
-    if (raw is! String || raw.isEmpty || raw == '[]') return const <SmsMessage>[];
-    final dynamic decoded = jsonDecode(raw);
-    if (decoded is! List) return const <SmsMessage>[];
-    return <SmsMessage>[
-      for (final dynamic item in decoded)
-        if (item is Map)
-          SmsMessage(
-            address: '${item['address'] ?? ''}',
-            body: '${item['body'] ?? ''}',
-            date: DateTime.fromMillisecondsSinceEpoch(
-              (item['date'] as num?)?.toInt() ?? 0,
-            ),
-            isOtpOnly: false,
-          ),
-    ];
-  }
 
-  static Future<List<SmsMessage>> takeQueue() async {
-    if (kIsWeb) return const <SmsMessage>[];
-    try {
-      final dynamic raw = await _channel.invokeMethod<dynamic>('takeQueue');
-      if (raw is! String || raw.isEmpty || raw == '[]')
-        return const <SmsMessage>[];
-      final dynamic decoded = jsonDecode(raw);
-      if (decoded is! List) return const <SmsMessage>[];
-      return <SmsMessage>[
-        for (final dynamic item in decoded)
-          if (item is Map)
-            SmsMessage(
-              address: '${item['address'] ?? ''}',
-              body: '${item['body'] ?? ''}',
-              date: DateTime.fromMillisecondsSinceEpoch(
-                (item['date'] as num?)?.toInt() ?? 0,
-              ),
-              isOtpOnly: false,
-            ),
-      ];
-    } catch (_) {
-      return const <SmsMessage>[];
-    }
-  }
 
   /// How many messages are waiting on the phone. Used by the page to say that
   /// something is waiting rather than that nothing arrived.
@@ -309,14 +239,6 @@ class SmsInbox {
     } catch (_) {}
   }
 
-  static Future<int> queueSize() async {
-    if (kIsWeb) return 0;
-    try {
-      return (await _channel.invokeMethod<int>('queueSize')) ?? 0;
-    } catch (_) {
-      return 0;
-    }
-  }
 
   /// Whether the phone will leave the reader alone, and whether it can still be
   /// asked. Read on every device: the answer is the phone's.
@@ -352,11 +274,6 @@ class SmsInbox {
         // the permission is never older than the moment it drew itself.
         if (raw['permission'] is bool) granted = raw['permission'] as bool;
         if (raw['receive'] is bool) canReceive = raw['receive'] as bool;
-        final int at = (raw['receiverAt'] as num?)?.toInt() ?? 0;
-        receiverAt = at > 0
-            ? DateTime.fromMillisecondsSinceEpoch(at)
-            : null;
-        receiverCount = (raw['receiverCount'] as num?)?.toInt() ?? 0;
       }
     } catch (_) {
       batteryExempt = false;
