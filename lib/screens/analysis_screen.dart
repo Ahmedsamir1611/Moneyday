@@ -224,6 +224,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     return ar ? name : name.substring(0, 3);
   }
 
+  /// Money with no category - which is what income is in his model - is named
+  /// by where it came from. "Other categories" told him nothing; his salary and
+  /// his freelance work are two different sources and read as two rows.
+  static const String _srcPrefix = 'src:';
+
+  String _rowName(MoneyData d, String key, bool ar, MoneyStrings t) {
+    if (key.startsWith(_srcPrefix)) {
+      final String m = key.substring(_srcPrefix.length);
+      return m.isEmpty ? t.otherLabel : m;
+    }
+    return d.categoryOf(key)?.name(ar) ?? t.otherLabel;
+  }
+
   bool _sameAsCategory(MoneyData d, Entry e) {
     final Category? c = d.categoryOf(e.categoryId);
     if (c == null || e.merchant.isEmpty) return false;
@@ -268,7 +281,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       final Category? cat = d.categoryOf(e.categoryId);
       Category? main = d.mainOf(cat);
       if (main != null && isIncomeTree(main) != (_type == 'in')) main = null;
-      final String key = main?.id ?? e.categoryId;
+      final String key = main?.id ??
+          (e.categoryId.isNotEmpty
+              ? e.categoryId
+              : '$_srcPrefix${e.merchant.trim()}');
       byCat[key] = (byCat[key] ?? 0) + e.amount;
       if (main?.id == _openMain || e.categoryId == _openMain) {
         byCatOpen[e.categoryId] = (byCatOpen[e.categoryId] ?? 0) + e.amount;
@@ -469,7 +485,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       if (i < 5) {
         catRows.add(
           MapEntry<String, double>(
-            d.categoryOf(sorted[i].key)?.name(ar) ?? t.otherLabel,
+            _rowName(d, sorted[i].key, ar, t),
             sorted[i].value,
           ),
         );
@@ -862,7 +878,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         value: catRows[i].value,
                         share: catTotal <= 0 ? 0 : catRows[i].value / catTotal,
                         color: rowColors[catIds[i]]!,
-                        icon: catIds[i].isEmpty
+                        icon: catIds[i].isEmpty ||
+                                catIds[i].startsWith(_srcPrefix)
                             ? Icons.more_horiz_rounded
                             : categoryIcon(
                                 d.categoryOf(catIds[i])?.icon ?? catIds[i],
@@ -899,9 +916,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               children: <Widget>[
                 for (int i = 0; i < biggestTop.length; i++)
                   MoneyRow(
-                    title:
-                        d.categoryOf(biggestTop[i].categoryId)?.name(ar) ??
-                        t.otherLabel,
+                    title: d.categoryOf(biggestTop[i].categoryId)?.name(ar) ??
+                        (biggestTop[i].merchant.trim().isEmpty
+                            ? t.otherLabel
+                            : biggestTop[i].merchant.trim()),
                     // The note is skipped when it just repeats the category
                     // ("Salary" under Salary), which demo data does a lot.
                     sub: <String>[
@@ -946,14 +964,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                       _TrendRow(
                         name: catRows[i].key,
                         color: rowColors[catIds[i]]!,
-                        icon: catIds[i].isEmpty
+                        icon: catIds[i].isEmpty ||
+                                catIds[i].startsWith(_srcPrefix)
                             ? Icons.more_horiz_rounded
                             : categoryIcon(
                                 d.categoryOf(catIds[i])?.icon ?? catIds[i],
                                 categoryId: catIds[i],
                               ),
                         value: catRows[i].value,
-                        delta: catIds[i].isEmpty
+                        delta: catIds[i].isEmpty ||
+                                catIds[i].startsWith(_srcPrefix)
                             ? null
                             : _categoryDelta(
                                 d,
