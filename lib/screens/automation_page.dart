@@ -1664,6 +1664,32 @@ class _AutomationPageState extends State<_AutomationPage>
                     ),
                   ),
                 ],
+                // What the last background write actually did. Three facts in
+                // one line: how many were waiting, how many were written, and
+                // whether there was a session at all - plus the failure's own
+                // words when it failed.
+                if (widget.store.lastWriteAt != null) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    t.smsWriteLine(
+                      _clockOf(widget.store.lastWriteAt!),
+                      widget.store.lastQueueSeen,
+                      widget.store.lastWriteWrote,
+                      widget.store.lastWriteHadSession,
+                      widget.store.lastWriteError,
+                    ),
+                    style: MoneyText.base(
+                      p,
+                      size: 10.5,
+                      w: FontWeight.w600,
+                      color: widget.store.lastWriteError.isEmpty
+                          ? p.ink3
+                          : p.neg,
+                      height: 1.3,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
                 // What the reader itself wrote, and when. This is the line that
                 // tells him whether closing the app still records: a time from
                 // while it was closed is proof, and a time from the moment he

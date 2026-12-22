@@ -159,6 +159,30 @@ void main() {
     expect(find.text(MoneyStrings('ar').smsNoReceive), findsNothing);
   });
 
+  testWidgets('a failed background write is on the page in its own words', (
+    WidgetTester tester,
+  ) async {
+    // The failure was the one fact never written down: six messages handed
+    // over, no rows, and nothing on the screen to say why. The page carries
+    // how many were waiting, how many were written, whether there was a
+    // session, and the failure's own sentence.
+    final MoneyStore store = await _store();
+    final b = store.auto.ensure('qnb', en: 'QNB');
+    b.accountId = 'a1';
+    b.sms = true;
+    store.lastWriteAt = DateTime(2026, 12, 22, 7, 11);
+    store.lastQueueSeen = 6;
+    store.lastWriteWrote = 0;
+    store.lastWriteHadSession = false;
+    store.lastWriteError = 'MissingPluginException: no implementation found';
+    await open(tester, store);
+    expect(
+      find.textContaining('MissingPluginException', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('بدون جلسة', findRichText: true), findsOneWidget);
+  });
+
   Future<MoneyStore> armed() async {
     final MoneyStore store = await _store();
     final b = store.auto.ensure('qnb', en: 'QNB');

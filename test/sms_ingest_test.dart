@@ -168,7 +168,11 @@ void main() {
       msg('999999', 'Purchase of EGP 33.00 at ZZZQ'),
     ]);
     final Entry e = s.data.entries.single;
-    expect(e.categoryId, '', reason: 'no history, no lexicon entry, no guess');
+    // Nothing lands with an empty category: the entry page refuses one, so
+    // automation obeys the same rule and falls back to Other. What it could not
+    // classify is marked, and waits for him in the list he teaches from.
+    expect(e.categoryId, 'other');
+    expect(e.source, contains('review'));
     expect(e.source, contains('review'));
     expect(e.merchant.toUpperCase(), 'ZZZQ');
   });

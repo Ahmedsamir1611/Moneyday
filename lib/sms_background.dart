@@ -11,7 +11,10 @@
 /// service. Anything that grows here should be a store method instead.
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/sms_inbox.dart';
 import 'data/store.dart';
@@ -30,10 +33,39 @@ Future<void> smsBackgroundMain() async {
     final MoneyStore store = MoneyStore();
     await store.load();
     await store.drainSmsQueue(background: true);
+  } catch (e) {
+    // The engine could not get as far as the write at all. That used to look
+    // exactly like a successful write from the outside: no rows and no reason.
+    // The failure is written where the page can read it.
+    await _recordFailure(e);
   } finally {
     // The phone is waiting on this: it reads what the write decided and puts it
     // in the notification. Said even when the write failed, so the receiver
     // stops waiting and the message stays on disk for the next open.
     await SmsInbox.finished();
+  }
+}
+
+/// Writes the failure where the automation page reads its facts.
+///
+/// The same record the store keeps, merged rather than replaced: a write that
+/// failed must not wipe the counters that were already there.
+Future<void> _recordFailure(Object e) async {
+  const String key = 'money-tracker.smsReader.v1';
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String raw = prefs.getString(key) ?? '';
+    Map<String, dynamic> j = <String, dynamic>{};
+    if (raw.isNotEmpty) {
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) j = decoded;
+    }
+    j['wAt'] = DateTime.now().toIso8601String();
+    j['wErr'] = '${e.runtimeType}: $e';
+    j['wWrote'] = 0;
+    await prefs.setString(key, jsonEncode(j));
+    await SmsInbox.setOutcome('Not saved: the app could not start the writer');
+  } catch (_) {
+    // Nothing left to say it with.
   }
 }

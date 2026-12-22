@@ -708,6 +708,30 @@ class MoneyStrings {
     );
   }
 
+  /// The last background write attempt, in its own words: how many messages
+  /// were waiting, how many became rows, whether there was a session to write
+  /// with, and the failure's own sentence when there was one.
+  String smsWriteLine(
+    String when,
+    int queued,
+    int wrote,
+    bool session,
+    String error,
+  ) {
+    if (ar) {
+      final String head =
+          'آخر محاولة كتابة $when: في الطابور $queued، اتسجل $wrote';
+      final String ses = session ? '' : '، بدون جلسة';
+      return error.isEmpty
+          ? localizeDigits('$head$ses')
+          : localizeDigits('$head$ses — $error');
+    }
+    final String head =
+        'Last write $when: $queued waiting, $wrote recorded';
+    final String ses = session ? '' : ', no session';
+    return error.isEmpty ? '$head$ses' : '$head$ses — $error';
+  }
+
   String get smsNoReceive => ar
       ? 'استقبال الرسايل الجديدة مقفول: التليفون مش هيسلّم الرسالة وهي واصلة.'
       : 'Receiving a new message is off: the phone will not hand one over as it arrives.';

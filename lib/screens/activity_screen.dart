@@ -118,6 +118,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
             if (byTime != 0) return byTime;
             return b.id.compareTo(a.id);
           });
+    // What the header counts: the rows that are actually in the ledger. The
+    // ones on their way out are still drawn for their exit, and counting them
+    // made the header say 10 over a list of 4 after a delete.
+    final int ledgerCount = rows.length;
     // Rows on their way out are drawn in the place they were, until their exit
     // finishes. They are never in the ledger at this point.
     for (final Entry e in _gone.values) {
@@ -147,7 +151,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
     return Stack(
       children: <Widget>[
-        ListView(
+        // Pulling down re-reads the account, so a list that ever comes up
+        // short has a way back that is not closing the app.
+        RefreshIndicator(
+          onRefresh: () async {
+            // The store notifies its own listeners when the account answers,
+            // and this screen rebuilds from the same data.
+            await widget.store.reloadAccount();
+          },
+          child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(
             bottom:
@@ -156,7 +168,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           children: <Widget>[
             TopBar(
               title: t.activity,
-              subtitle: t.entriesCount(rows.length),
+              subtitle: t.entriesCount(ledgerCount),
               actions: <Widget>[const ProfileButton()],
             ),
             const SizedBox(height: 4),
@@ -292,7 +304,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ),
                 ),
               ),
+            // A day whose rows have all left is not a day: the header used to
+            // stay behind on its own, with nothing under it.
             for (final String day in days)
+              if (byDay[day]!.isNotEmpty)
               Container(
                 margin: const EdgeInsets.fromLTRB(
                   Space.page,
@@ -410,6 +425,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 ),
               ),
           ],
+          ),
         ),
         // The selection bar is docked, not scrolled: it sits above the tab bar
         // for as long as rows are ticked, so the actions are reachable whatever

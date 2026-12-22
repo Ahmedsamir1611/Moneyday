@@ -3695,12 +3695,36 @@ class MoneyStore extends ChangeNotifier {
     // so anything that failed afterwards - a missing session in the background
     // engine, most of all - lost the message for good.
     final List<SmsMessage> parked = await SmsInbox.peekQueue();
-    if (parked.isEmpty) return 0;
+    lastQueueSeen = parked.length;
+    lastWriteAt = DateTime.now();
+    lastWriteHadSession = supabaseUserId.isNotEmpty;
+    if (parked.isEmpty) {
+      await _persistSmsReader();
+      return 0;
+    }
     final int before = data.entries.length;
-    final SmsIngestReport report = await ingestSms(parked, fromInbox: true, parked: true);
+    SmsIngestReport report;
+    try {
+      report = await ingestSms(parked, fromInbox: true, parked: true);
+      lastWriteError = saveFailed ? 'save failed: the phone kept it' : '';
+    } catch (e) {
+      // The failure is the one thing that was never written down: the message
+      // stayed on the phone and the app said nothing about why. It is kept now,
+      // with its own type and words, and the queue is not touched.
+      lastWriteError = '${e.runtimeType}: $e';
+      lastWriteWrote = 0;
+      await _persistSmsReader();
+      lastReaderLine = uiLang == 'ar'
+          ? 'لسه متسجلتش: هتتسجل لما تفتح التطبيق'
+          : 'Not saved yet: it will be saved when the app opens';
+      await SmsInbox.setOutcome(lastReaderLine);
+      notifyListeners();
+      return 0;
+    }
     final List<Entry> fresh = data.entries.length > before
         ? data.entries.sublist(before)
         : <Entry>[];
+    lastWriteWrote = fresh.length;
     await SmsInbox.clearQueue();
     // Who wrote it matters more than how many: a message written by the reader
     // while the app was closed proves the reader works, and one written when he
@@ -3763,6 +3787,19 @@ class MoneyStore extends ChangeNotifier {
   /// What the last read decided, in one line, for the phone's notification.
   String lastReaderLine = '';
 
+  /// What the last background write attempt actually did.
+  ///
+  /// Three facts, because guessing between them has cost days: whether the
+  /// attempt happened at all, whether it had a session to write with, and the
+  /// failure's own words when it did not work. They are kept on the phone and
+  /// shown on the automation page, because the only person who can read them
+  /// is the one holding it.
+  String lastWriteError = '';
+  DateTime? lastWriteAt;
+  bool lastWriteHadSession = false;
+  int lastQueueSeen = 0;
+  int lastWriteWrote = 0;
+
   /// Accounts a bank message has taken under the floor.
   ///
   /// A message is money that already moved, so it is recorded and never refused.
@@ -3820,6 +3857,11 @@ class MoneyStore extends ChangeNotifier {
           'bgCount': backgroundReadCount,
           'cuAt': lastCatchUpAt?.toIso8601String() ?? '',
           'cuCount': catchUpCount,
+          'wAt': lastWriteAt?.toIso8601String() ?? '',
+          'wErr': lastWriteError,
+          'wSession': lastWriteHadSession,
+          'wQueue': lastQueueSeen,
+          'wWrote': lastWriteWrote,
         }),
       );
     } catch (_) {
@@ -3869,6 +3911,11 @@ class MoneyStore extends ChangeNotifier {
       backgroundReadCount = (j['bgCount'] as num?)?.toInt() ?? 0;
       lastCatchUpAt = DateTime.tryParse('${j['cuAt'] ?? ''}');
       catchUpCount = (j['cuCount'] as num?)?.toInt() ?? 0;
+      lastWriteAt = DateTime.tryParse('${j['wAt'] ?? ''}');
+      lastWriteError = '${j['wErr'] ?? ''}';
+      lastWriteHadSession = j['wSession'] == true;
+      lastQueueSeen = (j['wQueue'] as num?)?.toInt() ?? 0;
+      lastWriteWrote = (j['wWrote'] as num?)?.toInt() ?? 0;
     } catch (_) {
       // Unreadable counters read as none, which is the honest answer.
     }
@@ -3920,7 +3967,12 @@ class MoneyStore extends ChangeNotifier {
     await SmsInbox.refreshPermission();
     if (!readerWanted) {
       readerArmed = false;
-      return 0;
+      // A message already parked by the phone is proof something wanted it
+      // read, whatever this build thinks of the switches. It is drained
+      // anyway: leaving it on the disk because a bank row was not ticked is
+      // how six messages sat there and never became anything.
+      final int queued = await SmsInbox.queueSize();
+      if (queued == 0) return 0;
     }
     final int written = await drainSmsQueue();
     await SmsInbox.refreshBatteryState();
@@ -4276,7 +4328,15 @@ class MoneyStore extends ChangeNotifier {
       final String rowCategory = smsCategoryFor(
         merchant,
         transfer: r.isTransfer,
+        income: !outgoing && !r.isTransfer,
+        text: m.body,
       );
+      // A category that came from the fallback rather than from anything the
+      // message said is a guess: the row is written so no money is lost, and
+      // marked so it waits in the list he teaches from.
+      final bool categoryGuessed = rowCategory.isNotEmpty &&
+          (rowCategory == _categoryIdNamed('other', 'Other') ||
+              rowCategory == _categoryIdNamed('other-income', 'Other income'));
       final Entry entry = Entry(
         id: nextEntryId(),
         date: dateStr,
@@ -4291,7 +4351,7 @@ class MoneyStore extends ChangeNotifier {
         merchant: merchant,
         // The message itself, so he can open the row and see where it came
         // from: the merchant is the parsed name, the description is the bank's
-        // own words.
+        // own words. He asked for this and it stays.
         description: m.body.trim(),
         // The PERIOD the row falls in, not the calendar month: with a cycle
         // that starts on the 25th, a purchase on 20 December belongs to the
@@ -4307,7 +4367,7 @@ class MoneyStore extends ChangeNotifier {
         source:
             feeOnly
                 ? 'sms|fee|$dateStr|${amount.toStringAsFixed(2)}|$accountId'
-                : 'sms|${forReview || unlinked || merchant.isEmpty || rowCategory.isEmpty || r.isTransfer ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
+                : 'sms|${forReview || unlinked || merchant.isEmpty || rowCategory.isEmpty || categoryGuessed || r.isTransfer ? 'review|' : ''}${m.address}|${m.date.toIso8601String()}',
       );
       data.entries.add(entry);
       noteNewRow('entries', '${entry.id}');
@@ -4824,7 +4884,12 @@ class MoneyStore extends ChangeNotifier {
   /// then the app's merchant lexicon. Empty when neither knows, and an empty
   /// category is written as empty and marked for review, never filled with a
   /// guess.
-  String smsCategoryFor(String merchant, {bool transfer = false}) {
+  String smsCategoryFor(
+    String merchant, {
+    bool transfer = false,
+    bool income = false,
+    String text = '',
+  }) {
     // A transfer is a transfer whatever the message also mentions: "IPN
     // transfer" names the kind of movement, and a merchant read out of the same
     // sentence cannot outrank it. His words: التحويل بيتغلب على التاجر.
@@ -4837,6 +4902,60 @@ class MoneyStore extends ChangeNotifier {
     if (merchant.trim().isNotEmpty) {
       final String known = smsCategory(merchant);
       if (known.isNotEmpty) return known;
+    }
+    // The message's own words, not only the name the reader pulled out of it.
+    // A shop it could not name is still named in the bank's sentence, and a
+    // first-ever merchant has to land categorised rather than empty.
+    if (text.trim().isNotEmpty) {
+      final String fromText = smsCategory(text);
+      if (fromText.isNotEmpty) return fromText;
+      // His own tree, by its own names: the longest match wins, so "Home
+      // supplies" beats "Home".
+      final List<Category> named = data.categories
+          .where(
+            (Category c) =>
+                !isIncomeId(c.id) &&
+                !isIncomeId(c.group) &&
+                c.en.trim().length >= 4,
+          )
+          .toList()
+        ..sort((Category a, Category b) => b.en.length.compareTo(a.en.length));
+      for (final Category c in named) {
+        if (_wholeWord(text, c.en)) return c.id;
+        final String ar = c.ar.trim();
+        if (ar.length >= 3 && text.contains(ar)) return c.id;
+      }
+    }
+    // Automation obeys the same rule as the entry page: nothing is written
+    // without a category. An entry he types is refused without one, so a
+    // message that named nothing must still land in the right kind of home
+    // rather than in the ledger naked.
+    if (income) {
+      final String words = merchant.toLowerCase();
+      if (words.contains('salary') ||
+          words.contains('مرتب') ||
+          words.contains('راتب')) {
+        final String salary = _categoryIdNamed('salary', 'Salary');
+        if (salary.isNotEmpty) return salary;
+      }
+      final String otherIncome = _categoryIdNamed('other-income', 'Other income');
+      if (otherIncome.isNotEmpty) return otherIncome;
+      for (final Category c in data.categories) {
+        if (isIncomeId(c.group)) return c.id;
+      }
+      return '';
+    }
+    return _categoryIdNamed('other', 'Other');
+  }
+
+  /// A category by its own id, then by its name. Both, because an account made
+  /// from the seed carries the ids and one he edited may only carry the names.
+  String _categoryIdNamed(String id, String name) {
+    for (final Category c in data.categories) {
+      if (c.id == id) return c.id;
+    }
+    for (final Category c in data.categories) {
+      if (c.en.toLowerCase() == name.toLowerCase()) return c.id;
     }
     return '';
   }
