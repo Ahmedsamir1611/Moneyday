@@ -77,21 +77,6 @@ Future<MoneyStore> _signedIn(_Server server) async {
   return s;
 }
 
-/// The sender is on the bank's list, so its messages are read - but the bank
-/// points at no account of his, which is the row that waits on the list.
-Future<void> _hsbcWithNoAccount(MoneyStore s) async {
-  // A ledger with no account at all holds every message instead of writing
-  // one, so there is an account - just not one this bank points at.
-  await s.saveAccount(
-    Account(id: 'c1', name: 'Cash', currency: 'EGP', kind: 'cash'),
-  );
-  final AutoBank bank = s.auto.ensure('hsbc', en: 'HSBC');
-  bank.accountId = '';
-  bank.sms = true;
-  bank.senders.add('HSBC');
-  s.sms.armedAt = DateTime(2026, 12, 1);
-}
-
 /// The same sender, pointed at an account of his.
 Future<void> _hsbcIntoAccount(MoneyStore s) async {
   await s.saveAccount(

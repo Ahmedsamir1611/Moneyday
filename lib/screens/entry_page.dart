@@ -111,6 +111,10 @@ class _EntryPageState extends State<EntryPage> {
 
   /// Listening for a spoken entry, and the sentence as it is being recognised.
   bool _listening = false;
+
+  /// Why the last listen could not start, when it is something he can fix on
+  /// the phone himself. Empty when there is nothing to show.
+  String _voiceIssue = '';
   bool _sending = false;
 
   /// True from the tap on the tick until the answer is on the screen. A second
@@ -851,9 +855,14 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Widget _bar(Palette p, MoneyStrings t, String sub) {
+    final bool fixable =
+        _voiceIssue == 'no-language' || _voiceIssue == 'no-recognizer';
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
         children: <Widget>[
           GestureDetector(
             onTap: () => Navigator.of(context).maybePop(),
@@ -970,6 +979,57 @@ class _EntryPageState extends State<EntryPage> {
                     ),
             ),
           ),
+          ],
+          ),
+          if (fixable)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      t.voiceWhereToFix,
+                      style: MoneyText.base(
+                        p,
+                        size: 11,
+                        color: p.ink2,
+                        height: 1.3,
+                        tracking: 0,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () async {
+                      await VoiceInput.openLanguageSettings();
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surface2,
+                        borderRadius: BorderRadius.circular(Radii.chip),
+                        border: Border.all(color: p.ring),
+                      ),
+                      child: Text(
+                        t.voiceOpenSettings,
+                        style: MoneyText.base(
+                          p,
+                          size: 11.5,
+                          w: FontWeight.w700,
+                          color: p.ink,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -990,15 +1050,28 @@ class _EntryPageState extends State<EntryPage> {
       },
     );
     if (!mounted) return;
-    setState(() => _listening = false);
+    setState(() {
+      _listening = false;
+      // A missing recogniser or a missing language is not a dead end: it is a
+      // page in the phone's settings, and the sheet offers the way there.
+      _voiceIssue = r.error == 'no-language' || r.error == 'no-recognizer'
+          ? r.error
+          : '';
+    });
     if (!r.ok) {
       // The reason decides the words: a permission the app does not hold, a
       // phone with no recogniser, or a recogniser with no Arabic are three
       // different things to do something about.
+      // Each reason gets its own short sentence. A single "listening did not
+      // work" for all of them was cut off on his screen before the half that
+      // said what was wrong, so the reason never reached him.
       widget.store.showToast(switch (r.error) {
         'permission' => t.voiceNoMic,
         'no-recognizer' => t.voiceNoRecognizer,
         'no-language' => t.voiceNoLanguage,
+        'busy' => t.voiceBusy,
+        'network' => t.voiceNetwork,
+        'audio' => t.voiceAudio,
         '' => t.voiceNothing,
         _ => t.voiceFailed,
       });

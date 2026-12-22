@@ -1275,6 +1275,15 @@ class MoneyStrings {
 
   String get voiceNothing => ar ? 'مسمعتش حاجة.' : 'Nothing was heard.';
 
+  /// Short enough to be read in full on a one-line toast on his phone. The old
+  /// sentence named the microphone and ran off the end of the screen, so the
+  /// half that said what to do was never seen.
+  String get voiceBusy => ar ? 'المايك مشغول، جرّب تاني.' : 'Microphone busy. Try again.';
+  String get voiceNetwork =>
+      ar ? 'التعرّف محتاج نت.' : 'Speech needs a connection.';
+  String get voiceAudio =>
+      ar ? 'المايك مش متاح دلوقتي.' : 'Microphone unavailable now.';
+
   String get voiceFailed => ar
       ? 'التسجيل ما اشتغلش. الميكروفون مش متاح أو مش مسموح.'
       : 'Listening did not work. The microphone is unavailable or not allowed.';
@@ -1286,12 +1295,20 @@ class MoneyStrings {
       : 'The app is not allowed the microphone. Allow it in the app settings.';
 
   String get voiceNoRecognizer => ar
-      ? 'الجهاز مفيهوش تعرّف كلام. نزّله من إعدادات جوجل، أو اكتب الحركة.'
-      : 'This phone has no speech recognition. Add it in Google settings, or type the entry.';
+      ? 'الجهاز مفيهوش تعرّف كلام. نزّله من إعدادات التعرّف على الكلام، أو اكتب الحركة.'
+      : 'This phone has no speech recognition. Add it in the speech settings, or type the entry.';
 
   String get voiceNoLanguage => ar
-      ? 'مفيش تعرّف للعربي على الجهاز. نزّله من إعدادات جوجل، أو اكتب الحركة.'
-      : 'This phone has no speech recognition for Arabic. Add it in Google settings, or type the entry.';
+      ? 'مفيش تعرّف للعربي على الجهاز. نزّله من إعدادات التعرّف على الكلام، أو اكتب الحركة.'
+      : 'This phone has no speech recognition for Arabic. Add it in the speech settings, or type the entry.';
+
+  /// Under the sheet's bar, after a listen that failed for a reason he can fix:
+  /// what is missing, and the way to the page that installs it.
+  String get voiceWhereToFix => ar
+      ? 'التعرّف على الكلام مش منزّل على الجهاز. تقدر تنزّله من إعدادات الجهاز.'
+      : 'Speech recognition is not installed on this phone. You can add it in the device settings.';
+
+  String get voiceOpenSettings => ar ? 'افتح الإعدادات' : 'Open settings';
 
   /// Google sign-in, shown only in a build that has a client for it.
   /// A copy of this account's ledger that the phone set aside when another

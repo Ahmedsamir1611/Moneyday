@@ -1103,6 +1103,12 @@ class MoneyStore extends ChangeNotifier {
         // guessing at it.
       }
     }
+    // The language he chose, applied before the first frame. `uiLang` started
+    // at English and nothing ever set it from the stored setting, so every
+    // launch put the app back into English while his choice sat in the data,
+    // intact and unread - which is exactly what he saw: Arabic, close the app,
+    // open it, English again. The setter carries the digit shape with it.
+    uiLang = data.settings.lang;
     _applyProfile();
     await applyCurrencyDefault();
     accountToken = prefs.getString(kToken) ?? '';
@@ -2151,6 +2157,13 @@ class MoneyStore extends ChangeNotifier {
     // A start day that just arrived from the account moves the period with it:
     // the month on screen was derived from the old one.
     if (data.settings.monthStart != wasStart) openOnCurrentPeriod();
+    // The account's settings arrive after the first frame. Which language wins
+    // was decided just above - the phone's choice if he made one, the account's
+    // otherwise - and this makes the interface follow that decision instead of
+    // staying on whatever the first frame drew.
+    if (!settingsChanged.contains('lang') && uiLang != data.settings.lang) {
+      uiLang = data.settings.lang;
+    }
     _applyProfile();
     // The picture itself: the account holds the path, the phone holds a copy.
     // A phone that has never held this one draws his initials for now and gets

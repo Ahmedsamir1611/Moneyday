@@ -153,9 +153,37 @@ class MainActivity : FlutterFragmentActivity() {
                     openNotificationSettings()
                     result.success(true)
                 }
+                "openVoiceSettings" -> {
+                    // Where the phone installs speech-recognition languages.
+                    // Telling him the phone has no Arabic and leaving him to
+                    // find this page himself is the same problem in a nicer
+                    // font, so the message he reads comes with a way there.
+                    result.success(openVoiceSettings())
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /// The phone's speech-recognition language page, with the general
+    /// settings page as a fallback for a phone that has neither.
+    private fun openVoiceSettings(): Boolean {
+        val pages = listOf(
+            android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS,
+            android.provider.Settings.ACTION_SETTINGS,
+        )
+        for (page in pages) {
+            try {
+                startActivity(
+                    android.content.Intent(page)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                return true
+            } catch (_: Exception) {
+                // Try the next one.
+            }
+        }
+        return false
     }
 
     private fun notificationState(): Map<String, Any?> {

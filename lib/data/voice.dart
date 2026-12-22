@@ -7,6 +7,8 @@
 /// allowed to touch.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
@@ -110,6 +112,40 @@ class VoiceInput {
   static bool _isLanguage(String e) =>
       e.contains('language') || e.contains('not supported');
 
+  /// The recogniser is one service on the phone, shared by every app. These are
+  /// its own words for "not now": another app holds the microphone, the service
+  /// is still working on the last request, or it has no connection for the
+  /// online half of the transcription. Each is a different thing to tell him,
+  /// and none of them is "the microphone is unavailable", which is what the one
+  /// message said for all of them.
+  static String _codeOf(String e) {
+    final String w = e.toLowerCase();
+    if (w.contains('busy') || w.contains('working')) return 'busy';
+    if (w.contains('network')) return 'network';
+    if (w.contains('audio') || w.contains('microphone') || w.contains('client')) {
+      return 'audio';
+    }
+    if (w.contains('insufficient') || w.contains('permission')) {
+      return 'permission';
+    }
+    if (_isLanguage(w)) return 'no-language';
+    return 'failed';
+  }
+
+  static const MethodChannel _settings = MethodChannel('moneyday/notify');
+
+  /// Opens the phone's own page for speech-recognition languages, which is
+  /// where the language he is missing is installed. False when the phone has
+  /// no such page, so the screen can say so instead of doing nothing.
+  static Future<bool> openLanguageSettings() async {
+    if (kIsWeb) return false;
+    try {
+      return (await _settings.invokeMethod<bool>('openVoiceSettings')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Stands in for the phone's recogniser when a test or a capture needs a
   /// sentence without a microphone. App code never sets it.
   static Future<VoiceResult> Function(
@@ -207,10 +243,8 @@ class VoiceInput {
         // match, which is the same thing to him as saying nothing at all.
         final bool quiet =
             _why.contains('no_match') || _why.contains('speech_timeout');
-        if (_isPermission(_why)) return const VoiceResult(error: 'permission');
-        if (_isLanguage(_why)) return const VoiceResult(error: 'no-language');
         if (heard.trim().isEmpty && !quiet) {
-          return const VoiceResult(error: 'failed');
+          return VoiceResult(error: _codeOf(_why));
         }
       }
       if (heard.trim().isEmpty) {
