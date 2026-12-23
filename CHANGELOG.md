@@ -13,6 +13,28 @@ the entry says how the build could be told apart on the phone.
 
 ---
 
+## Build E — engine `8823e38` · 0.3.77+189 · 23 December 2026
+
+**The legal pages set their lead-ins bold.** They were printing the markdown:
+"**Your account.**" appeared on the page with its asterisks. A block now
+carries a lead field and two kinds — a paragraph that opens with a lead-in, and
+a bullet that does — so the generator splits "**Your account.** When you
+create…" into a bold lead and the sentence, and the page draws it as one rich
+text: the bold part sits inside the same wrapped paragraph in either direction,
+with no asterisks anywhere. Eleven lead-ins across the two documents, and the
+three bullets in "Where it is stored".
+
+**The security section says the two things the code actually does.** A phone
+that cannot use its key at the moment of a write keeps the value unsealed rather
+than losing it, and seals it on the next save. The pictures sentence now names
+the profile picture beside the receipt photos. Both languages.
+
+The captures were read this time rather than the code trusted: the bold lands,
+no markers, Arabic runs right to left with the same hierarchy, dark is true
+black.
+
+---
+
 ## Build D — engine `2c2faf2` · 0.3.76+188 · 23 December 2026
 
 **The ledger on the phone is sealed.** Until now the rows on the device were
