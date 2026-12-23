@@ -112,10 +112,13 @@ class LocalCache {
     bool locked = false;
     if (prefs.getInt(kSchema) != schema) return CacheRead(Ledger());
     for (final String table in tables) {
-      final String? raw = _stored(prefs, keyOf(table));
-      if (raw == null || raw.isEmpty) continue;
-      final SecureValue opened = await Secure.open(account, raw);
+      final SecureValue opened = await _read(prefs, keyOf(table), account);
       if (opened.locked) {
+        // With no account there is no key to ask for: a sealed copy that will
+        // not open belongs to whoever was signed in before, and a phone that is
+        // signed out draws nothing of it. That is not this phone being locked,
+        // and it must not be reported as one.
+        if (_guest(account)) continue;
         locked = true;
         continue;
       }
@@ -132,9 +135,8 @@ class LocalCache {
         continue;
       }
     }
-    final String? storedPending = _stored(prefs, kOutbox);
-    if (storedPending != null && storedPending.isNotEmpty) {
-      final SecureValue openedPending = await Secure.open(account, storedPending);
+    final SecureValue openedPending = await _read(prefs, kOutbox, account);
+    if (!(openedPending.locked && _guest(account))) {
       if (openedPending.locked) locked = true;
       final String pending = openedPending.text;
       try {
@@ -156,13 +158,38 @@ class LocalCache {
     return CacheRead(ledger, locked: locked);
   }
 
-  /// The value stored for [key]: the sealed copy when there is one, otherwise
-  /// the plaintext the previous build wrote.
-  static String? _stored(SharedPreferences prefs, String key) {
+  /// Read one value: the sealed copy when it opens, the plaintext sibling when
+  /// the sealed one does not.
+  ///
+  /// The fallback cannot show older rows than the sealed copy would. A plaintext
+  /// sibling only survives beside a sealed copy in two states: the migration
+  /// sealed the value and stopped before it could verify and delete the
+  /// plaintext, in which case the two hold the same rows; or a save could not
+  /// seal and wrote the plaintext beside an older sealed copy, in which case the
+  /// plaintext is the newer of the two. Every save that seals deletes the
+  /// plaintext, so a plaintext never outlives the rows it would hide.
+  static Future<SecureValue> _read(
+    SharedPreferences prefs,
+    String key,
+    String account,
+  ) async {
     final String? sealed = prefs.getString(sealedOf(key));
-    if (sealed != null && sealed.isNotEmpty) return sealed;
-    return prefs.getString(key);
+    final String? plain = prefs.getString(key);
+    if (sealed != null && sealed.isNotEmpty) {
+      final SecureValue opened = await Secure.open(account, sealed);
+      if (!opened.locked) return opened;
+      if (plain != null && plain.isNotEmpty) {
+        final SecureValue older = await Secure.open(account, plain);
+        if (!older.locked) return older;
+      }
+      return opened;
+    }
+    return Secure.open(account, plain);
   }
+
+  /// Whether this read has no account behind it. A signed-out phone has no key
+  /// to open an account's copy with, and that is not the same as locked.
+  static bool _guest(String account) => account.trim().isEmpty;
 
   /// Write the ledger back. Only the tables that hold something are written, so
   /// an empty table costs no key and no bytes.
@@ -220,6 +247,9 @@ class LocalCache {
     String account = '',
   }) async {
     if (prefs.getBool(kSealed) == true) return load(prefs, account: account);
+    // A phone that is signed out has no account to seal under, and the entries
+    // it adds stay in the clear - which is what the privacy page tells him.
+    if (_guest(account)) return load(prefs, account: account);
     final bool works = await Secure.selfTest(account);
     if (!works) {
       // The phone cannot seal anything right now. Nothing is touched and the
@@ -260,7 +290,8 @@ class LocalCache {
     SharedPreferences prefs, {
     String? opened,
   }) {
-    final String? raw = opened ?? _stored(prefs, kWatermarks);
+    // The watermarks are pull cursors, never sealed: they carry no row.
+    final String? raw = opened ?? prefs.getString(kWatermarks);
     if (raw == null || raw.isEmpty) return <String, String>{};
     try {
       final dynamic decoded = jsonDecode(raw);

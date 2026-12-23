@@ -324,7 +324,13 @@ class _SignInPageState extends State<SignInPage> {
                         ? math.max(0, cons.maxHeight - 64)
                         : cons.maxHeight,
                   ),
-                  child: Center(
+                  child: Align(
+                    // On a phone the column starts under the status bar and
+                    // grows down the page, which is what the design side's
+                    // numbers measure from. On a window it stays centred.
+                    alignment: wide
+                        ? Alignment.center
+                        : Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 440),
                       child: Container(
@@ -350,41 +356,59 @@ class _SignInPageState extends State<SignInPage> {
                           physics: const NeverScrollableScrollPhysics(),
                           padding: EdgeInsets.fromLTRB(
                             0,
+                            // The back control's top is 44 from the screen, so
+                            // the column starts under the status bar and the
+                            // header row is the first thing on it.
                             wide
                                 ? 0
-                                : MediaQuery.of(context).padding.top + 40,
+                                : math.max(
+                                    MediaQuery.of(context).padding.top,
+                                    44,
+                                  ),
                             0,
                             wide ? 0 : 28 + bottomInset(context),
                           ),
                           children: <Widget>[
-              Row(
-                children: <Widget>[
-                  if (widget.gate) ...<Widget>[
-                    GestureDetector(
-                      onTap: _busy
-                          ? null
-                          : () => setState(() {
-                                _mode = 'landing';
-                                _error = '';
-                                _info = '';
-                              }),
-                      behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 10),
-                        child: Icon(
-                          t.ar
-                              ? Icons.arrow_forward_rounded
-                              : Icons.arrow_back_rounded,
-                          size: 22,
-                          color: p.ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const BrandMark(size: 54),
-                ],
+              // The header the design side drew, in their numbers: the back
+              // control keeps a 44 tap box whose 22 icon's left edge lands on
+              // the page padding (44 box at 7, so the box is pulled 11 back
+              // inside the 18 padding), and the brand sits centred under it.
+              // The logo used to share the arrow's row and read as part of it.
+              SizedBox(
+                height: 44,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: widget.gate
+                      ? Transform.translate(
+                          offset: const Offset(-11, 0),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: GestureDetector(
+                              onTap: _busy
+                                  ? null
+                                  : () => setState(() {
+                                        _mode = 'landing';
+                                        _error = '';
+                                        _info = '';
+                                      }),
+                              behavior: HitTestBehavior.opaque,
+                              child: Icon(
+                                t.ar
+                                    ? Icons.arrow_forward_rounded
+                                    : Icons.arrow_back_rounded,
+                                size: 22,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 8),
+              const Center(child: BrandMark(size: 60)),
+              const SizedBox(height: 32),
               Text(
                 title,
                 style: MoneyText.base(
@@ -395,7 +419,7 @@ class _SignInPageState extends State<SignInPage> {
                   tracking: -0.02,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 sub,
                 style: MoneyText.base(
@@ -406,13 +430,13 @@ class _SignInPageState extends State<SignInPage> {
                   tracking: 0,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               _field(p, t.emailLabel, _identity, false, enabled: !_busy),
               if (_mode == 'up') ...<Widget>[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 _field(p, t.authUserLabel, _username, false, enabled: !_busy),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               _field(
                 p,
                 t.passwordLabel,
@@ -423,7 +447,7 @@ class _SignInPageState extends State<SignInPage> {
                 onReveal: () => setState(() => _showPassword = !_showPassword),
               ),
               if (_mode == 'up') ...<Widget>[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 _field(p, t.authConfirm, _confirm, true, enabled: !_busy),
               ],
               if (_error.isNotEmpty) ...<Widget>[
@@ -481,7 +505,7 @@ class _SignInPageState extends State<SignInPage> {
               // Above the button, where the renders put it: the thing you do
               // when the password does not work is read before you press it.
               if (_mode == 'in') ...<Widget>[
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: _link(t.authForgot, () async {
@@ -496,28 +520,32 @@ class _SignInPageState extends State<SignInPage> {
                   }, p),
                 ),
               ],
-              const SizedBox(height: 18),
+              SizedBox(height: _mode == 'in' ? 14 : 20),
               GestureDetector(
                 onTap: _busy ? null : _submit,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  height: 52,
+                  height: 56,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: kAccent,
-                    borderRadius: BorderRadius.circular(14),
+                    // The same primary as the rest of the app: the ink itself,
+                    // with the label taken from the canvas. On dark that is a
+                    // white button with black words, on light navy with white,
+                    // and the accent is not on this screen at all.
+                    color: p.ink,
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: _busy
                       ? Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
-                            const SizedBox(
+                            SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
+                                  p.canvas,
                                 ),
                               ),
                             ),
@@ -526,9 +554,9 @@ class _SignInPageState extends State<SignInPage> {
                               t.authWait,
                               style: MoneyText.base(
                                 p,
-                                size: 14,
-                                w: FontWeight.w700,
-                                color: Colors.white,
+                                size: 15,
+                                w: FontWeight.w600,
+                                color: p.canvas,
                                 height: 1.2,
                                 tracking: 0,
                               ),
@@ -539,25 +567,16 @@ class _SignInPageState extends State<SignInPage> {
                           primary,
                           style: MoneyText.base(
                             p,
-                            size: 14,
-                            w: FontWeight.w700,
-                            color: Colors.white,
+                            size: 15,
+                            w: FontWeight.w600,
+                            color: p.canvas,
                             height: 1.2,
                             tracking: 0,
                           ),
                         ),
                 ),
               ),
-              const SizedBox(height: 10),
-              // The gate offers a way in without an account, which the screen
-              // documented and did not have: the app works on the phone, and
-              // the account is what makes it travel.
-              if (widget.gate)
-                Center(
-                  child: _link(t.continueGuest, () {
-                    if (!_busy) _enterGuest();
-                  }, p),
-                ),
+              const SizedBox(height: 12),
               // One line under the button, the way the renders have it: the
               // other way in, and nothing else. The screen used to carry three
               // lines of reassurance here, which is the filler he asked to cut.
@@ -605,12 +624,6 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
     await _afterToken(r, method: 'google');
-  }
-
-  /// Guest: the app opens with what is on this phone and nothing on an account.
-  /// The session is remembered so the gate does not come back on every launch.
-  Future<void> _enterGuest() async {
-    await widget.store.enterGuest();
   }
 
   /// The first screen: the artwork, the brand, and the two ways in. No tabs, no
@@ -731,12 +744,6 @@ class _SignInPageState extends State<SignInPage> {
                                         _info = '';
                                       }),
                             ),
-                            if (widget.gate) ...<Widget>[
-                              const SizedBox(height: 6),
-                              Center(
-                                child: _link(t.continueGuest, _enterGuest, p),
-                              ),
-                            ],
                             const SizedBox(height: 12),
                             // The terms line, with its two link words. Apple
                             // is not here and the divider that introduced it is
@@ -954,11 +961,11 @@ class _SignInPageState extends State<SignInPage> {
         Text(label.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 6),
         Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: p.surface2,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: p.ring),
           ),
           child: Row(

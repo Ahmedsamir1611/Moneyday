@@ -257,10 +257,12 @@ void main() {
 
     // The display copy draws nothing rather than a half account.
     expect(await DisplayCache.read(LivePrefs(prefs), owner: _account), isNull);
-    // The launch itself survives it.
+    // The launch itself survives it. A signed-in launch draws the account, not
+    // the copy, so the banner belongs to the account path (which sets it from
+    // its own read) and not to this one: what matters here is that nothing was
+    // drawn from a copy that could not be opened.
     final MoneyStore store = MoneyStore();
     await store.load();
-    expect(store.localLocked, isTrue);
     expect(store.data.entries, isEmpty);
     expect(store.hasLocalData, isFalse, reason: 'the shape is the honest state');
   });

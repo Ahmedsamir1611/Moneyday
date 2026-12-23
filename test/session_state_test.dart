@@ -25,14 +25,6 @@ void main() {
     expect(store.signedIn, isTrue, reason: 'the session is the account');
   });
 
-  test('a guest is not signed in', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final MoneyStore store = MoneyStore();
-    await store.load();
-    await store.enterGuest();
-    expect(store.signedIn, isFalse);
-  });
-
   test(
     'a balance is what the account holds plus what went through it',
     () async {

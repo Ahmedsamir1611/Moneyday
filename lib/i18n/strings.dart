@@ -371,8 +371,6 @@ class MoneyStrings {
   String get autoWebNoReading => ar
       ? 'قراءة رسائل البنك بتحصل على الموبايل، مش على الويب.'
       : 'Bank messages are read on the phone, not on the web.';
-  String get continueGuest =>
-      ar ? 'كمّل من غير حساب' : 'Continue without an account';
   String get editProfile => ar ? 'عدّل اسمك ورقمك' : 'Edit your name and phone';
   String get changePassword => ar ? 'غيّر كلمة السر' : 'Change password';
   String get resetSent => ar
