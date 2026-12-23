@@ -1316,7 +1316,9 @@ class MoneyStrings {
   /// Short enough to be read in full on a one-line toast on his phone. The old
   /// sentence named the microphone and ran off the end of the screen, so the
   /// half that said what to do was never seen.
-  String get voiceBusy => ar ? 'المايك مشغول، جرّب تاني.' : 'Microphone busy. Try again.';
+  String get voiceBusy => ar
+      ? 'خدمة الكلام في التليفون مشغولة، جرّب تاني بعد لحظة.'
+      : "The phone's speech service is busy. Try again in a moment.";
   String get voiceNetwork =>
       ar ? 'التعرّف محتاج نت.' : 'Speech needs a connection.';
   String get voiceAudio =>

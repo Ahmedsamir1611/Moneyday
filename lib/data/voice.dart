@@ -7,7 +7,7 @@
 /// allowed to touch.
 library;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -136,6 +136,10 @@ class VoiceInput {
 
   static String _codeOf(String e) {
     final String w = e.toLowerCase();
+    // The platform refusing to start because it still counts an earlier session
+    // as open. It is the service being busy, not the microphone and not a
+    // failure of the app's own: the one thing to do about it is wait a moment.
+    if (w.contains('too_many') || w.contains('too many')) return 'busy';
     if (w.contains('busy') || w.contains('working')) return 'busy';
     if (w.contains('network')) return 'network';
     // The phone saying it has no recogniser is not the microphone. The plugin
@@ -259,6 +263,21 @@ class VoiceInput {
   )?
   testListener;
 
+  /// How a fresh recogniser is made. App code never sets it; a test that needs
+  /// to start from a fresh process replaces it.
+  @visibleForTesting
+  static SpeechToText Function() newSpeech = () => SpeechToText();
+
+  /// A recogniser with no state behind it, for a test that needs to start from
+  /// a fresh process. App code never calls it.
+  @visibleForTesting
+  static void resetForTest() {
+    _speech = newSpeech();
+    _inFlight = false;
+    _why = '';
+    lastDetail = '';
+  }
+
   /// Whether this phone can listen at all, asked the first time a screen needs
   /// it. False on web and on a phone with no recogniser installed.
   static Future<bool> available() async {
@@ -301,6 +320,11 @@ class VoiceInput {
   ///
   /// [onPartial] is called with the text as it grows, so the screen can show
   /// the sentence being recognised instead of a spinner that says nothing.
+  /// One session at a time. Starting a second listen while the first is still
+  /// open is exactly what makes the phone answer error_too_many_requests, so
+  /// the guard is here rather than in the screen that calls it.
+  static bool _inFlight = false;
+
   static Future<VoiceResult> listen({
     required String locale,
     void Function(String text)? onPartial,
@@ -308,6 +332,21 @@ class VoiceInput {
     final Future<VoiceResult> Function(String, void Function(String))? stand =
         testListener;
     if (stand != null) return stand(locale, onPartial ?? (String _) {});
+    if (_inFlight) {
+      return VoiceResult(error: 'busy', detail: 'already listening');
+    }
+    _inFlight = true;
+    try {
+      return await _listen(locale, onPartial);
+    } finally {
+      _inFlight = false;
+    }
+  }
+
+  static Future<VoiceResult> _listen(
+    String locale,
+    void Function(String text)? onPartial,
+  ) async {
     try {
       _why = '';
       lastDetail = '';
@@ -347,6 +386,20 @@ class VoiceInput {
       final String use = await _localeFor(locale);
       if (use.isEmpty) return const VoiceResult(error: 'no-language');
       VoiceResult? first = await _oneListen(use, onPartial, plain: false);
+      // The phone counts a session as open for a moment after it ends. Retrying
+      // straight into that refusal is what makes it look broken, so a busy
+      // answer waits, releases whatever is still held, and tries once more.
+      if (first != null && first.error == 'busy') {
+        await _release();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        first = await _oneListen(use, onPartial, plain: false);
+        if (first != null && first.error == 'busy') {
+          return VoiceResult(
+            error: 'busy',
+            detail: first.detail.isEmpty ? lastDetail : first.detail,
+          );
+        }
+      }
       // A recogniser that is there, is allowed, and still ends with nothing:
       // the configuration is the thing to doubt, not his phone. One retry with
       // the plainest one the API takes - device language, no partial results,
@@ -378,8 +431,15 @@ class VoiceInput {
       // looks exactly like "it stopped before it started".
       localeId: plain ? null : locale,
       partialResults: !plain,
-      listenFor: plain ? null : const Duration(seconds: 30),
+      // The session has a definite end of its own: the service stops listening
+      // after thirty seconds and ends on three of silence, so nothing depends
+      // on a timer of ours to close it.
+      listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 3),
+      // A permanent error cancels the session at the phone's own level, before
+      // its listening flag flips, which is the only moment a cancel still
+      // reaches it.
+      cancelOnError: true,
       onResult: (SpeechRecognitionResult r) {
         heard = r.recognizedWords;
         onPartial?.call(heard);
@@ -402,14 +462,15 @@ class VoiceInput {
       }
       if (!_speech.isListening) break;
     }
-    // The reason is read BEFORE we stop. Calling stop() ourselves makes the
-    // recogniser report error_client, and reading the reason after that turned
-    // our own cancellation into "listening stopped before it started" - the
-    // sentence he was seeing, with the real cause thrown away.
+    // The reason is read BEFORE the session is ended. Ending it ourselves makes
+    // the recogniser report error_client, and reading the reason after that
+    // turned our own cancellation into "listening stopped before it started" -
+    // the sentence he was seeing, with the real cause thrown away.
     final String reason = _why;
-    try {
-      await _speech.stop();
-    } catch (_) {}
+    // cancel(), never stop(): stop asks the service to finish and deliver a
+    // result, which leaves the session counted until it does. A session that
+    // produced nothing is abandoned, not finished.
+    await _release();
     // A reason beats an empty result: he needs to know whether the phone
     // refused the microphone, has no recogniser, or simply heard nothing.
     if (reason.isNotEmpty) {
@@ -435,14 +496,36 @@ class VoiceInput {
     return VoiceResult(text: heard.trim());
   }
 
+  /// Abandons the current session. Called on every path that is not a normal
+  /// end, including from the phone's own error callback, because the plugin
+  /// only cancels while it still believes it is listening: once its flag has
+  /// flipped, stop() and cancel() both do nothing and the session stays
+  /// counted, which is how one refusal turns into every later one.
+  static Future<void> _release() async {
+    try {
+      await _speech.cancel();
+    } catch (_) {}
+  }
+
   /// initialize(), with the plugin's own words kept when it refuses.
+  /// The phone's own error, kept and acted on. It abandons the session at once:
+  /// after the error the plugin's flag flips and cancel() stops reaching it,
+  /// and a session left counted is what refuses the next listen.
+  static void _noteError(SpeechRecognitionError e) {
+    _why = e.errorMsg;
+    lastDetail = e.errorMsg;
+    _release();
+  }
+
   static Future<bool> _initialize() async {
     try {
+      // The listener is attached to the plugin itself, not only passed to
+      // initialize(): the plugin returns early from initialize() once it has
+      // worked once, so an onError given there is dropped on every later
+      // attempt and its refusals would never be seen again.
+      _speech.errorListener = _noteError;
       return await _speech.initialize(
-        onError: (SpeechRecognitionError e) {
-          _why = e.errorMsg;
-          lastDetail = e.errorMsg;
-        },
+        onError: _noteError,
         onStatus: (String s) {
           if (s == 'done' || s == 'notListening') return;
         },
