@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../design/components.dart';
 import '../design/motion.dart';
 
 import '../data/api.dart';
@@ -164,70 +166,69 @@ class _VerifyPageState extends State<_VerifyPage> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               Space.page,
-              MediaQuery.of(context).padding.top + 10,
+              math.max(MediaQuery.of(context).padding.top, 44),
               Space.page,
               28 + bottomInset(context),
             ),
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: Icon(
-                        widget.gate
-                            ? Icons.close_rounded
-                            : Icons.arrow_back_rounded,
-                        size: 18,
-                        color: p.ink2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      t.verifyTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MoneyText.base(
-                        p,
-                        size: 16,
-                        w: FontWeight.w700,
-                        height: 1.2,
-                        tracking: -0.01,
+              SizedBox(
+                height: 44,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Transform.translate(
+                    offset: const Offset(-11, 0),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        behavior: HitTestBehavior.opaque,
+                        child: Icon(
+                          widget.gate
+                              ? Icons.close_rounded
+                              : Icons.arrow_back_rounded,
+                          size: 22,
+                          color: p.ink,
+                        ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              const Center(child: BrandMark(size: 60)),
+              const SizedBox(height: 32),
+              Text(
+                t.verifyTitle,
+                style: MoneyText.base(
+                  p,
+                  size: 26,
+                  w: FontWeight.w700,
+                  height: 1.15,
+                  tracking: -0.02,
+                ),
+              ),
+              const SizedBox(height: 8),
               Text(
                 t.verifySub,
                 style: MoneyText.base(
                   p,
-                  size: 12,
-                  w: FontWeight.w500,
-                  color: p.ink2,
+                  size: 13,
+                  color: p.ink3,
                   height: 1.45,
                   tracking: 0,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 28),
+              Text(t.emailLabel.toUpperCase(), style: MoneyText.label(p)),
+              const SizedBox(height: 6),
               if (verified)
                 Container(
-                  padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(Radii.panel),
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: p.ring),
                   ),
                   child: Row(
@@ -240,8 +241,9 @@ class _VerifyPageState extends State<_VerifyPage> {
                           textDirection: TextDirection.ltr,
                           style: MoneyText.base(
                             p,
-                            size: 13.5,
+                            size: 14,
                             w: FontWeight.w600,
+                            color: p.ink,
                             height: 1.2,
                             tracking: 0,
                           ),
@@ -265,10 +267,11 @@ class _VerifyPageState extends State<_VerifyPage> {
                 // The address this account was made with. It is shown, not
                 // typed again, so the step cannot verify a different one.
                 Container(
-                  padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(Radii.panel),
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: p.ring),
                   ),
                   child: Row(
@@ -278,7 +281,7 @@ class _VerifyPageState extends State<_VerifyPage> {
                         size: 17,
                         color: p.ink3,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _email.text.trim().isEmpty
                             ? TextField(
@@ -288,8 +291,9 @@ class _VerifyPageState extends State<_VerifyPage> {
                                 textAlign: TextAlign.left,
                                 style: MoneyText.base(
                                   p,
-                                  size: 13.5,
+                                  size: 14,
                                   w: FontWeight.w600,
+                                  color: p.ink,
                                   height: 1.2,
                                   tracking: 0,
                                 ),
@@ -311,8 +315,9 @@ class _VerifyPageState extends State<_VerifyPage> {
                                 textDirection: TextDirection.ltr,
                                 style: MoneyText.base(
                                   p,
-                                  size: 13.5,
+                                  size: 14,
                                   w: FontWeight.w600,
+                                  color: p.ink,
                                   height: 1.2,
                                   tracking: 0,
                                 ),
@@ -321,14 +326,16 @@ class _VerifyPageState extends State<_VerifyPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (sent) ...<Widget>[
+                  Text(t.codeLabel.toUpperCase(), style: MoneyText.label(p)),
+                  const SizedBox(height: 6),
                   Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    height: 56,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(Radii.control),
+                      color: p.surface2,
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: p.ring),
                     ),
                     child: Row(
@@ -363,9 +370,9 @@ class _VerifyPageState extends State<_VerifyPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 20),
                   _button(p, t.confirmCode, _confirm, solid: true),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Center(
                     child: _left > 0
                         ? Text(
@@ -391,8 +398,10 @@ class _VerifyPageState extends State<_VerifyPage> {
                             ),
                           ),
                   ),
-                ] else
+                ] else ...<Widget>[
+                  const SizedBox(height: 14),
                   _button(p, t.sendCode, _send, solid: true),
+                ],
                 if (_state == VerifyState.refused &&
                     _server.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 12),
@@ -449,14 +458,14 @@ class _VerifyPageState extends State<_VerifyPage> {
                   ),
                 ],
                 if (widget.gate) ...<Widget>[
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   Center(
                     child: GestureDetector(
                       onTap: () => Navigator.of(context).pop(),
                       behavior: HitTestBehavior.opaque,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          vertical: 6,
+                          vertical: 0,
                           horizontal: 10,
                         ),
                         child: Text(
@@ -492,20 +501,20 @@ class _VerifyPageState extends State<_VerifyPage> {
       onTap: _busy ? null : onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: 48,
+        height: 56,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: solid ? kAccent : p.surface2,
-          borderRadius: BorderRadius.circular(Radii.control),
-          border: Border.all(color: solid ? kAccent : p.ring),
+          color: solid ? p.ink : p.surface2,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: solid ? p.ink : p.ring),
         ),
         child: Text(
           _busy ? '…' : label,
           style: MoneyText.base(
             p,
-            size: 13,
-            w: FontWeight.w700,
-            color: solid ? Colors.white : p.ink2,
+            size: 15,
+            w: FontWeight.w600,
+            color: solid ? p.canvas : p.ink2,
             height: 1.2,
             tracking: 0,
           ),

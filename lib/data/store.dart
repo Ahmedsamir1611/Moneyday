@@ -1001,6 +1001,9 @@ class MoneyStore extends ChangeNotifier {
       // month the last write left in the document.
       openOnCurrentPeriod();
       loaded = true;
+      // This launch is signed in, so whatever a signed-out first frame found on
+      // the disk is not this screen's state: the banner goes with it.
+      localLocked = false;
       // The account is the store, from the first frame of this launch.
       databaseMode = true;
       _loadSmsReader(p);
@@ -1658,13 +1661,6 @@ class MoneyStore extends ChangeNotifier {
     } catch (_) {
       return 'Could not reach the account.';
     }
-  }
-
-  /// Opens the app without an account: what is on this phone is the ledger.
-  Future<void> enterGuest() async {
-    session = 'local';
-    await persistIdentity();
-    notifyListeners();
   }
 
   Future<String?> signOut() async {
@@ -2825,12 +2821,22 @@ class MoneyStore extends ChangeNotifier {
       lastSyncError = refused;
       return false;
     }
-    final Ledger ledger =
-        ledgerCache ??
-        (await LocalCache.secure(
-          prefs,
-          account: (prefs.getString(kEmail) ?? '').trim(),
-        )).ledger;
+    final Ledger ledger;
+    if (ledgerCache != null) {
+      ledger = ledgerCache!;
+      // The account is open, so a banner left by a signed-out first frame no
+      // longer describes anything on the screen.
+      localLocked = false;
+    } else {
+      final CacheRead cache = await LocalCache.secure(
+        prefs,
+        account: (prefs.getString(kEmail) ?? '').trim(),
+      );
+      ledger = cache.ledger;
+      // The banner follows this account's copy: it clears the moment the copy
+      // opens, and it stays only if this account's own key cannot open it.
+      localLocked = cache.locked;
+    }
     ledgerCache = ledger;
     final SyncEngine? built = (engineFactory ?? (Ledger l) => null)(ledger);
     if (built == null) return false;

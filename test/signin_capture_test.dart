@@ -95,7 +95,13 @@ Future<void> _pump(
         strings: t,
         rtl: t.ar,
         store: store,
-        child: SignInPage(store: store, gate: true),
+        // Keyed by what this render is, so a second render in one test starts
+        // from the landing instead of inheriting the first one's state.
+        child: SignInPage(
+          key: ValueKey<String>('$lang-${light ? 'light' : 'dark'}-$last'),
+          store: store,
+          gate: true,
+        ),
       ),
     ),
   );
@@ -152,14 +158,20 @@ void main() {
     );
   });
 
-  testWidgets('the email form behind it', (WidgetTester tester) async {
+  testWidgets('the email form behind it, both themes', (
+    WidgetTester tester,
+  ) async {
     if (Platform.environment['SIGNIN_CAPTURE'] != '1') return;
-    await _pump(tester, 'en');
-    await tester.tap(find.text('Continue with email'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await expectLater(
-      find.byType(SignInPage),
-      matchesGoldenFile('goldens/signin_form_en.png'),
-    );
+    for (final bool light in <bool>[false, true]) {
+      await _pump(tester, 'en', light: light);
+      await tester.tap(find.text('Continue with email'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await expectLater(
+        find.byType(SignInPage),
+        matchesGoldenFile(
+          'goldens/signin_form_en_${light ? 'light' : 'dark'}.png',
+        ),
+      );
+    }
   });
 }
