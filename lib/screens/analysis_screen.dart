@@ -456,6 +456,39 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ? ''
         : allLabels[peakAt];
 
+    // What the bubble says as a finger moves along the line. The amount is the
+    // bucket's own - a quiet day answers zero rather than nothing - and the
+    // name changes with the bucket: the date on a month, the week's range on
+    // three months, the month itself on six and twelve.
+    final List<String> bubbleLabels = <String>[
+      for (int i = 0; i < series.length; i++)
+        if (_range == 1)
+          i < allLabels.length
+              ? allLabels[i]
+              : shortDate(
+                  dateAtPeriodDay(seriesMonth, d.monthStart, i + 1),
+                  ar: ar,
+                )
+        else if (_range == 3)
+          () {
+            final DateTime a0 = spanStart.add(Duration(days: i * 7));
+            final DateTime b0 = a0.add(const Duration(days: 6));
+            final DateTime last = b0.isAfter(spanEnd) ? spanEnd : b0;
+            String ymd(DateTime x) =>
+                '${x.year.toString().padLeft(4, '0')}-'
+                '${x.month.toString().padLeft(2, '0')}-'
+                '${x.day.toString().padLeft(2, '0')}';
+            return '${shortDate(ymd(a0), ar: ar)} - ${shortDate(ymd(last), ar: ar)}';
+          }()
+        else if (i < months.length)
+          _monthName(months[i], ar)
+        else
+          '',
+    ];
+    final List<String> bubbleValues = <String>[
+      for (int i = 0; i < series.length; i++) _money(formatMoney(series[i])),
+    ];
+
     // Against the previous stretch of the same length. Null when there was
     // nothing there to compare with: a percentage against zero is not a change,
     // it is a division by nothing.
@@ -720,6 +753,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         : _tickText(v),
                     tooltipValue: _money(formatMoney(peakValue)),
                     tooltipLabel: peakLabel,
+                    bubbleValues: bubbleValues,
+                    bubbleLabels: bubbleLabels,
                     // Where the stretch ends, at the far edge of the axis.
                     endLabel: shortDate(
                       dateAtPeriodDay(

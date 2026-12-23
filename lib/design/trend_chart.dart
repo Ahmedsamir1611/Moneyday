@@ -8,6 +8,7 @@
 /// period: the buckets change with the range, the drawing does not.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
-class TrendChart extends StatelessWidget {
+class TrendChart extends StatefulWidget {
   const TrendChart({
     super.key,
     required this.values,
@@ -24,6 +25,8 @@ class TrendChart extends StatelessWidget {
     required this.tickLabel,
     this.tooltipValue = '',
     this.tooltipLabel = '',
+    this.bubbleValues = const <String>[],
+    this.bubbleLabels = const <String>[],
     this.height = 132,
     this.rtl = false,
     this.endLabel = '',
@@ -43,6 +46,7 @@ class TrendChart extends StatelessWidget {
   /// The bubble on the highest bucket: its amount and the bucket it belongs to.
   final String tooltipValue;
   final String tooltipLabel;
+
   final double height;
   final bool rtl;
 
@@ -50,41 +54,150 @@ class TrendChart extends StatelessWidget {
   /// the picture says where it ends as well as where it starts.
   final String endLabel;
 
+  /// What the bubble says for each bucket: the amount, and what the bucket is -
+  /// a date on a month, a week's range on three months, a month on six and
+  /// twelve. Empty falls back to the single pair above, which is the peak.
+  final List<String> bubbleValues;
+  final List<String> bubbleLabels;
+
+  @override
+  State<TrendChart> createState() => _TrendChartState();
+}
+
+class _TrendChartState extends State<TrendChart> {
+  /// The bucket the finger is on. Null means the default: the highest one.
+  int? _held;
+  Timer? _release;
+
+  @override
+  void dispose() {
+    _release?.cancel();
+    super.dispose();
+  }
+
+  /// The bucket under a point of the chart, in the chart's own coordinates.
+  /// The axis runs left to right in both languages - the dates are written
+  /// right to left in Arabic, the shape is not - so the finger maps straight
+  /// through with no flip.
+  int _bucketAt(double dx, double width) {
+    final int n = widget.values.length;
+    if (n <= 1) return 0;
+    const double gutter = 34;
+    final double plot = math.max(1, width - gutter);
+    final double t = (dx / plot).clamp(0.0, 1.0);
+    return (t * (n - 1)).round().clamp(0, n - 1);
+  }
+
+  void _hold(double dx, double width) {
+    final int i = _bucketAt(dx, width);
+    if (i == _held) return;
+    setState(() => _held = i);
+  }
+
+  /// A selection he left stays a moment, then the chart goes back to its own
+  /// highlighted point so he never has to hunt for it.
+  void _letGo() {
+    _release?.cancel();
+    _release = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _held = null);
+    });
+  }
+
+  /// The bucket the chart is showing: his finger's, or the highest one.
+  int get _mark {
+    final int n = widget.values.length;
+    if (n == 0) return 0;
+    final int? held = _held;
+    if (held != null) return held.clamp(0, n - 1);
+    int hi = 0;
+    for (int i = 1; i < n; i++) {
+      if (widget.values[i] > widget.values[hi]) hi = i;
+    }
+    return hi;
+  }
+
+  /// The bubble's own words: what the bucket is, and what it holds.
+  String _bubbleText() {
+    final int n = widget.values.length;
+    if (n == 0) return '';
+    final int i = _mark;
+    final String value = widget.bubbleValues.length == n
+        ? widget.bubbleValues[i]
+        : widget.tooltipValue;
+    final String label = widget.bubbleLabels.length == n
+        ? widget.bubbleLabels[i]
+        : widget.tooltipLabel;
+    return label.isEmpty ? value : '$label $value';
+  }
+
   @override
   Widget build(BuildContext context) {
     final Palette p = MoneyScope.of(context).palette;
     final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    Widget paint(double t) => CustomPaint(
+    final List<double> values = widget.values;
+    final List<String> labels = widget.labels;
+    Widget paint(double t, double width) => CustomPaint(
       size: Size.infinite,
       painter: _TrendPainter(
         values: values,
         labels: labels,
-        color: color,
+        color: widget.color,
         ink: p.ink3,
         surface: p.surface2,
         ring: p.ring,
-        tickLabel: tickLabel,
-        tooltipValue: tooltipValue,
-        tooltipLabel: tooltipLabel,
-        rtl: rtl,
-        endLabel: endLabel,
+        tickLabel: widget.tickLabel,
+        tooltipValue: widget.tooltipValue,
+        tooltipLabel: widget.tooltipLabel,
+        bubbleValues: widget.bubbleValues,
+        bubbleLabels: widget.bubbleLabels,
+        selected: _held,
+        rtl: widget.rtl,
+        endLabel: widget.endLabel,
         progress: t,
       ),
     );
     return SizedBox(
-      height: height,
+      height: widget.height,
       width: double.infinity,
-      child: still
-          ? paint(1)
-          : TweenAnimationBuilder<double>(
-              // A new series is a new drawing: the line arrives again rather
-              // than the old one sliding to new heights.
-              key: ValueKey<String>('${values.join(',')}|${labels.join(',')}'),
-              tween: Tween<double>(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 520),
-              curve: Curves.easeOutCubic,
-              builder: (BuildContext c, double t, Widget? _) => paint(t),
+      child: LayoutBuilder(
+        builder: (BuildContext c, BoxConstraints box) {
+          final double width = box.maxWidth;
+          final Widget chart = still
+              ? paint(1, width)
+              : TweenAnimationBuilder<double>(
+                  key: ValueKey<String>(
+                    '${values.join(',')}|${labels.join(',')}',
+                  ),
+                  tween: Tween<double>(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 520),
+                  curve: Curves.easeOutCubic,
+                  builder: (BuildContext c, double t, Widget? _) =>
+                      paint(t, width),
+                );
+          // What the bubble says, in words, for a screen reader and for a test:
+          // the marked bucket's own amount and its own name.
+          return Semantics(
+            container: true,
+            label: _bubbleText(),
+            child: GestureDetector(
+            // A finger inside the chart scrubs it. Only horizontal drags are
+            // claimed, so a vertical drag still scrolls the page.
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (TapDownDetails e) {
+                _hold(e.localPosition.dx, width);
+                _letGo();
+              },
+              onHorizontalDragStart: (DragStartDetails e) =>
+                  _hold(e.localPosition.dx, width),
+              onHorizontalDragUpdate: (DragUpdateDetails e) =>
+                  _hold(e.localPosition.dx, width),
+              onHorizontalDragEnd: (DragEndDetails e) => _letGo(),
+              onHorizontalDragCancel: _letGo,
+              child: chart,
             ),
+          );
+        },
+      ),
     );
   }
 }
@@ -100,6 +213,9 @@ class _TrendPainter extends CustomPainter {
     required this.tickLabel,
     required this.tooltipValue,
     required this.tooltipLabel,
+    required this.bubbleValues,
+    required this.bubbleLabels,
+    required this.selected,
     required this.rtl,
     required this.endLabel,
     required this.progress,
@@ -114,6 +230,9 @@ class _TrendPainter extends CustomPainter {
   final String Function(double) tickLabel;
   final String tooltipValue;
   final String tooltipLabel;
+  final List<String> bubbleValues;
+  final List<String> bubbleLabels;
+  final int? selected;
   final bool rtl;
   final String endLabel;
   final double progress;
@@ -229,10 +348,22 @@ class _TrendPainter extends CustomPainter {
         // reaches nothing at the baseline, the way his mockup reads.
         ).createShader(Rect.fromLTWH(0, topY, w, _top + h - topY)),
     );
+    // The line has to read against its own fill. On a busy period almost every
+    // bucket carries money, the wash becomes a solid block, and a stroke in the
+    // fill's own colour disappears into it. A tint of the same hue, lifted away
+    // from the card's light, keeps the shape readable at a glance without
+    // changing the colour of the chart.
+    final Color lineInk = Color.lerp(
+      color,
+      surface.computeLuminance() < 0.5
+          ? const Color(0xFFFFFFFF)
+          : const Color(0xFF000000),
+      0.45,
+    )!;
     canvas.drawPath(
       line,
       Paint()
-        ..color = color
+        ..color = lineInk
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
@@ -291,14 +422,22 @@ class _TrendPainter extends CustomPainter {
 
     if (progress < 0.999 || peak <= 0) return;
 
-    // The highest bucket, marked: a dashed line down to the baseline, a dot,
-    // and a bubble with its amount and its own date. It is the one number the
-    // chart states, so it must not be the total under another name.
+    // The marked bucket: the one he is holding, or the highest one when he is
+    // not holding anything. A dashed line down to the baseline, a dot, and a
+    // bubble with that bucket's own amount and its own name. It is the one
+    // number the chart states, so it must not be the total under another name.
     int hi = 0;
     for (int i = 1; i < n; i++) {
       if (values[i] > values[hi]) hi = i;
     }
-    final Offset hp = pts[hi];
+    final int mark = (selected ?? hi).clamp(0, n - 1);
+    final Offset hp = pts[mark];
+    final String markValue = bubbleValues.length == n
+        ? bubbleValues[mark]
+        : tooltipValue;
+    final String markLabel = bubbleLabels.length == n
+        ? bubbleLabels[mark]
+        : tooltipLabel;
     final Paint dash = Paint()
       ..color = color.withValues(alpha: 0.55)
       ..strokeWidth = 1;
@@ -314,7 +453,7 @@ class _TrendPainter extends CustomPainter {
 
     final TextPainter value = TextPainter(
       text: TextSpan(
-        text: tooltipValue,
+        text: markValue,
         style: TextStyle(
           fontFamily: kFont,
           fontFamilyFallback: kFontFallback,
@@ -327,7 +466,7 @@ class _TrendPainter extends CustomPainter {
     )..layout();
     final TextPainter when = TextPainter(
       text: TextSpan(
-        text: tooltipLabel,
+        text: markLabel,
         style: TextStyle(
           fontFamily: kFont,
           fontFamilyFallback: kFontFallback,
@@ -339,7 +478,9 @@ class _TrendPainter extends CustomPainter {
     )..layout();
     final double bw = math.max(value.width, when.width) + 14;
     final double bh = value.height + when.height + 10;
-    final double bx = (hp.dx - bw / 2).clamp(0.0, w - bw);
+    // Inside the card at both ends: at the left edge the bubble sits to the
+    // right of the dot, at the right edge to its left, never clipped.
+    final double bx = (hp.dx - bw / 2).clamp(0.0, math.max(0, w - bw));
     final double by = math.max(0, hp.dy - bh - 8);
     final RRect bubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(bx, by, bw, bh),
@@ -362,5 +503,6 @@ class _TrendPainter extends CustomPainter {
       old.progress != progress ||
       old.values != values ||
       old.labels != labels ||
+      old.selected != selected ||
       old.rtl != rtl;
 }
