@@ -12,11 +12,20 @@ library;
 
 /// One block of a legal document.
 class LegalBlock {
-  const LegalBlock(this.kind, this.text);
+  const LegalBlock(this.kind, this.text, {this.lead = ''});
 
-  /// 0 paragraph, 1 section heading, 2 bullet.
+  /// 0 paragraph, 1 section heading, 2 bullet, 3 a paragraph that opens with a
+  /// lead-in, 4 a bullet that does.
   final int kind;
+
+  /// The sentence, without its lead-in.
   final String text;
+
+  /// The lead-in that names the thing this block is about, set in bold. Empty
+  /// on every other kind. The documents use it to name a field or a service and
+  /// then explain it, and the weight is the hierarchy: the sentence without it
+  /// reads as one long list.
+  final String lead;
 }
 
 const List<LegalBlock> kTermsEn = <LegalBlock>[
@@ -91,20 +100,20 @@ const List<LegalBlock> kPrivacyEn = <LegalBlock>[
   LegalBlock(1, r'''Who runs it'''),
   LegalBlock(0, r'''Moneyday is made by Ahmed Samir, an individual developer. There is no company behind it. You can write to him at ahmedmsamir8@gmail.com.'''),
   LegalBlock(1, r'''What the app collects'''),
-  LegalBlock(0, r'''**Your account.** When you create an account you give an email address and a password, and a name if you want one. If you sign in with Google, Google confirms who you are and the app receives your email address and your Google account ID. The app never sees your Google password. Your own password is kept hashed by the sign-in service; nobody, the developer included, can read it.'''),
-  LegalBlock(0, r'''**Your money records.** The accounts, entries, categories, budgets, goals and bills you create: amounts, dates, the merchant or description text you type, tags, and which account and category each one belongs to.'''),
-  LegalBlock(0, r'''**Your settings.** Your name or names, profile picture, language, country, currency, theme, accent colour, the day your month starts, and your automation rules.'''),
-  LegalBlock(0, r'''**Pictures.** A profile picture, and any receipt photo you attach to an entry. Pictures are shrunk before they are stored, to 1400 pixels on the long side.'''),
-  LegalBlock(0, r'''**Bank messages, only if you turn this on.** With your permission the app reads your bank SMS on the phone and uses the sender, the amount, the date and the merchant name to create entries. Two things you should know:'''),
+  LegalBlock(3, r'''When you create an account you give an email address and a password, and a name if you want one. If you sign in with Google, Google confirms who you are and the app receives your email address and your Google account ID. The app never sees your Google password. Your own password is kept hashed by the sign-in service; nobody, the developer included, can read it.''', lead: r'''Your account.'''),
+  LegalBlock(3, r'''The accounts, entries, categories, budgets, goals and bills you create: amounts, dates, the merchant or description text you type, tags, and which account and category each one belongs to.''', lead: r'''Your money records.'''),
+  LegalBlock(3, r'''Your name or names, profile picture, language, country, currency, theme, accent colour, the day your month starts, and your automation rules.''', lead: r'''Your settings.'''),
+  LegalBlock(3, r'''A profile picture, and any receipt photo you attach to an entry. Pictures are shrunk before they are stored, to 1400 pixels on the long side.''', lead: r'''Pictures.'''),
+  LegalBlock(3, r'''With your permission the app reads your bank SMS on the phone and uses the sender, the amount, the date and the merchant name to create entries. Two things you should know:''', lead: r'''Bank messages, only if you turn this on.'''),
   LegalBlock(2, r'''A message that only carries a one-time code is dropped on the phone before anything can be stored or shown.'''),
   LegalBlock(2, r'''A message the app cannot read is kept so you can teach it what the message means. That message's text, its sender and its time are saved with your automation settings, and your automation settings are stored on your account.'''),
-  LegalBlock(0, r'''**Receipt reading, only if you use it.** When you ask the app to read a receipt photo, the photo goes to Cloudflare Workers AI, which reads the total and the merchant and sends them back. The app's own server does not keep the photo. There is a limit of 40 reads a day per account.'''),
-  LegalBlock(0, r'''**What the app does not collect.** No location, no contacts, no calendar, no advertising identifier, and no analytics or crash-reporting software. It never opens your camera, and it reads no file on your phone except the picture or the backup file you pick yourself.'''),
+  LegalBlock(3, r'''When you ask the app to read a receipt photo, the photo goes to Cloudflare Workers AI, which reads the total and the merchant and sends them back. The app's own server does not keep the photo. There is a limit of 40 reads a day per account.''', lead: r'''Receipt reading, only if you use it.'''),
+  LegalBlock(3, r'''No location, no contacts, no calendar, no advertising identifier, and no analytics or crash-reporting software. It never opens your camera, and it reads no file on your phone except the picture or the backup file you pick yourself.''', lead: r'''What the app does not collect.'''),
   LegalBlock(1, r'''Where it is stored'''),
-  LegalBlock(2, r'''**On your account:** Supabase, a hosted database and file store, in Frankfurt, Germany, inside the European Union. Your rows, your pictures and your automation settings live there.'''),
-  LegalBlock(2, r'''**On your phone:** a copy of your records in the app's private storage, so the app opens fast and works when the connection drops. Your session token, your app-lock passcode (as a salted hash) and your display preferences exist only on the phone.'''),
-  LegalBlock(2, r'''**Email:** sign-up, confirmation and password-reset mail is sent through Brevo, using the developer's Brevo account. Your email address is passed to Brevo for that purpose only.'''),
-  LegalBlock(2, r'''**The download page and the receipt reader** both run on Cloudflare, which keeps standard server logs: the address a request came from, the time, and the file or route requested.'''),
+  LegalBlock(4, r'''Supabase, a hosted database and file store, in Frankfurt, Germany, inside the European Union. Your rows, your pictures and your automation settings live there.''', lead: r'''On your account:'''),
+  LegalBlock(4, r'''a copy of your records in the app's private storage, so the app opens fast and works when the connection drops. Your session token, your app-lock passcode (as a salted hash) and your display preferences exist only on the phone.''', lead: r'''On your phone:'''),
+  LegalBlock(4, r'''sign-up, confirmation and password-reset mail is sent through Brevo, using the developer's Brevo account. Your email address is passed to Brevo for that purpose only.''', lead: r'''Email:'''),
+  LegalBlock(4, r'''both run on Cloudflare, which keeps standard server logs: the address a request came from, the time, and the file or route requested.''', lead: r'''The download page and the receipt reader'''),
   LegalBlock(1, r'''Who can see your data'''),
   LegalBlock(0, r'''Each row and each picture belongs to the account that wrote it, and the database returns only your own rows to your own signed-in session. Access without signing in is refused, so nobody can read the data by calling the database directly.'''),
   LegalBlock(0, r'''The developer runs the project and holds its administrative credentials. That means he can technically reach the database, for example to fix a problem or restore something you lost. He will not read your entries except when you ask him to look at something, or when the law requires it.'''),
@@ -119,8 +128,9 @@ const List<LegalBlock> kPrivacyEn = <LegalBlock>[
   LegalBlock(1, r'''Security'''),
   LegalBlock(0, r'''Everything travels over an encrypted connection (HTTPS). Your phone encrypts its own storage, the app's files sit in the app's private area where other apps cannot read them, and the app is excluded from Android's cloud backup and device transfer, so your session token is not copied off the phone. You can set a passcode and open the app with your fingerprint or face.'''),
   LegalBlock(0, r'''On top of that, every copy of your records on the phone is sealed before it is written: the cached tables, the changes waiting to be sent, and the copy the app paints from when it opens. The seal is AES-256-GCM. The key is a 256-bit key made inside the phone's Android Keystore, one per account. It never leaves the Keystore, the app cannot read its own key, and the key is not derived from your passcode and is not tied to your screen lock, so changing the lock on your phone does not make your records unreadable.'''),
+  LegalBlock(0, r'''If the phone cannot use its key at the moment a value is written, the app keeps that value unsealed rather than lose it, and seals it the next time it saves.'''),
   LegalBlock(0, r'''If a sealed copy cannot be opened, because the key is gone or the file is damaged, the app does not show you an empty account as if that were the truth. It says the copy on the phone is locked and pulls your records from your account again.'''),
-  LegalBlock(0, r'''Two things are not sealed, and you should know both. Entries you add without signing in are kept on the phone in the clear, because there is no account key to seal them with. Receipt photos are saved as ordinary image files in the app's private storage. The lock covers your records, not the pictures.'''),
+  LegalBlock(0, r'''Two things are not sealed, and you should know both. Entries you add without signing in are kept on the phone in the clear, because there is no account key to seal them with. Pictures are saved as ordinary image files in the app's private storage, both the receipt photos you attach and your profile picture. The lock covers your records, not the pictures.'''),
   LegalBlock(1, r'''Children'''),
   LegalBlock(0, r'''Moneyday is for adults. You must be 18 or older to use it.'''),
   LegalBlock(1, r'''Changes'''),
@@ -135,20 +145,20 @@ const List<LegalBlock> kPrivacyAr = <LegalBlock>[
   LegalBlock(1, r'''مين اللي بيشغّل التطبيق'''),
   LegalBlock(0, r'''Moneyday من صنع أحمد سمير، مطوّر فرد. مفيش شركة وراه. تقدر تكتب له على ahmedmsamir8@gmail.com.'''),
   LegalBlock(1, r'''التطبيق بيجمع إيه'''),
-  LegalBlock(0, r'''**حسابك.** لما تعمل حساب، بتدّي بريد إلكتروني وكلمة سر، واسم لو حبيت. ولو دخلت بحساب جوجل، جوجل بتأكّد مين إنت والتطبيق بياخد بريدك ومعرّف حساب جوجل بتاعك. التطبيق عمره ما بيشوف كلمة سر جوجل. كلمة سرك إنت بتتخزن كـ hash عند خدمة تسجيل الدخول؛ محدش يقدر يقراها، ولا المطوّر.'''),
-  LegalBlock(0, r'''**سجلات فلوسك.** الحسابات والحركات والتصنيفات والميزانيات والأهداف والفواتير اللي بتعملها: المبالغ والتواريخ واسم التاجر أو الوصف اللي بتكتبه والوسوم، وكل حركة تابعة لأنهي حساب وأنهي تصنيف.'''),
-  LegalBlock(0, r'''**إعداداتك.** اسمك أو أسماءك، وصورة البروفايل، واللغة والبلد والعملة والثيم ولون الـ accent، واليوم اللي بيبدأ بيه شهرك، وقواعد الأتمتة بتاعتك.'''),
-  LegalBlock(0, r'''**الصور.** صورة البروفايل، وأي صورة إيصال بتربطها بحركة. الصور بتتصغّر قبل ما تتخزن، لحوالي ١٤٠٠ بكسل في أطول ضلع.'''),
-  LegalBlock(0, r'''**رسائل البنك، بس لو إنت فعّلتها.** بإذنك، التطبيق بيقرا رسائل البنك (SMS) على الموبايل، وبيستخدم المرسل والمبلغ والتاريخ واسم التاجر عشان يعمل حركات. حاجتين لازم تعرفهم:'''),
+  LegalBlock(3, r'''لما تعمل حساب، بتدّي بريد إلكتروني وكلمة سر، واسم لو حبيت. ولو دخلت بحساب جوجل، جوجل بتأكّد مين إنت والتطبيق بياخد بريدك ومعرّف حساب جوجل بتاعك. التطبيق عمره ما بيشوف كلمة سر جوجل. كلمة سرك إنت بتتخزن كـ hash عند خدمة تسجيل الدخول؛ محدش يقدر يقراها، ولا المطوّر.''', lead: r'''حسابك.'''),
+  LegalBlock(3, r'''الحسابات والحركات والتصنيفات والميزانيات والأهداف والفواتير اللي بتعملها: المبالغ والتواريخ واسم التاجر أو الوصف اللي بتكتبه والوسوم، وكل حركة تابعة لأنهي حساب وأنهي تصنيف.''', lead: r'''سجلات فلوسك.'''),
+  LegalBlock(3, r'''اسمك أو أسماءك، وصورة البروفايل، واللغة والبلد والعملة والثيم ولون الـ accent، واليوم اللي بيبدأ بيه شهرك، وقواعد الأتمتة بتاعتك.''', lead: r'''إعداداتك.'''),
+  LegalBlock(3, r'''صورة البروفايل، وأي صورة إيصال بتربطها بحركة. الصور بتتصغّر قبل ما تتخزن، لحوالي ١٤٠٠ بكسل في أطول ضلع.''', lead: r'''الصور.'''),
+  LegalBlock(3, r'''بإذنك، التطبيق بيقرا رسائل البنك (SMS) على الموبايل، وبيستخدم المرسل والمبلغ والتاريخ واسم التاجر عشان يعمل حركات. حاجتين لازم تعرفهم:''', lead: r'''رسائل البنك، بس لو إنت فعّلتها.'''),
   LegalBlock(2, r'''أي رسالة فيها كود تحقّق بس بتترمي على الموبايل قبل ما يتخزن أو يظهر أي حاجة منها.'''),
   LegalBlock(2, r'''أي رسالة التطبيق مش عارف يقراها بتتحفظ عشان إنت تعلّمه معناها. نص الرسالة دي والمرسل ووقتها بيتحفظوا مع إعدادات الأتمتة بتاعتك، وإعدادات الأتمتة بتتخزن على حسابك.'''),
-  LegalBlock(0, r'''**قراءة الإيصالات، بس لو إنت استخدمتها.** لما تطلب من التطبيق يقرا صورة إيصال، الصورة بتروح لـ Cloudflare Workers AI، اللي بيقرا الإجمالي واسم التاجر ويرجّعهم. سيرفر التطبيق نفسه مش بيحتفظ بالصورة. الحد ٤٠ قراية في اليوم لكل حساب.'''),
-  LegalBlock(0, r'''**اللي التطبيق مش بيجمعه.** مفيش موقع، ولا جهات اتصال، ولا تقويم، ولا معرّف إعلانات، ولا أي برنامج تحليلات أو تتبّع أعطال. ومفيش وصول للكاميرا خالص، ومش بيقرا أي ملف على موبايلك غير الصورة أو ملف الباك أب اللي إنت بتختاره بنفسك.'''),
+  LegalBlock(3, r'''لما تطلب من التطبيق يقرا صورة إيصال، الصورة بتروح لـ Cloudflare Workers AI، اللي بيقرا الإجمالي واسم التاجر ويرجّعهم. سيرفر التطبيق نفسه مش بيحتفظ بالصورة. الحد ٤٠ قراية في اليوم لكل حساب.''', lead: r'''قراءة الإيصالات، بس لو إنت استخدمتها.'''),
+  LegalBlock(3, r'''مفيش موقع، ولا جهات اتصال، ولا تقويم، ولا معرّف إعلانات، ولا أي برنامج تحليلات أو تتبّع أعطال. ومفيش وصول للكاميرا خالص، ومش بيقرا أي ملف على موبايلك غير الصورة أو ملف الباك أب اللي إنت بتختاره بنفسك.''', lead: r'''اللي التطبيق مش بيجمعه.'''),
   LegalBlock(1, r'''بيتخزن فين'''),
-  LegalBlock(2, r'''**على حسابك:** Supabase، قاعدة بيانات ومخزن ملفات مستضاف، في فرانكفورت بألمانيا، جوه الاتحاد الأوروبي. سجلاتك وصورك وإعدادات الأتمتة بتاعتك موجودة هناك.'''),
-  LegalBlock(2, r'''**على موبايلك:** نسخة من سجلاتك في مساحة التطبيق الخاصة، عشان التطبيق يفتح بسرعة ويشتغل لما النت يقطع. توكن الجلسة، وكود قفل التطبيق (كـ hash مملّح)، وإعدادات العرض بتاعتك موجودين على الموبايل بس.'''),
-  LegalBlock(2, r'''**الإيميل:** رسائل التسجيل والتأكيد واستعادة كلمة السر بتتبعت عن طريق Brevo، بحساب المطوّر على Brevo. بريدك بيتبعت لـ Brevo للغرض ده بس.'''),
-  LegalBlock(2, r'''**صفحة التحميل وقارئ الإيصالات** الاتنين شغالين على Cloudflare، واللي بيحتفظ بسجلات السيرفر العادية: العنوان اللي جاي منه الطلب، والوقت، والملف أو المسار المطلوب.'''),
+  LegalBlock(4, r'''Supabase، قاعدة بيانات ومخزن ملفات مستضاف، في فرانكفورت بألمانيا، جوه الاتحاد الأوروبي. سجلاتك وصورك وإعدادات الأتمتة بتاعتك موجودة هناك.''', lead: r'''على حسابك:'''),
+  LegalBlock(4, r'''نسخة من سجلاتك في مساحة التطبيق الخاصة، عشان التطبيق يفتح بسرعة ويشتغل لما النت يقطع. توكن الجلسة، وكود قفل التطبيق (كـ hash مملّح)، وإعدادات العرض بتاعتك موجودين على الموبايل بس.''', lead: r'''على موبايلك:'''),
+  LegalBlock(4, r'''رسائل التسجيل والتأكيد واستعادة كلمة السر بتتبعت عن طريق Brevo، بحساب المطوّر على Brevo. بريدك بيتبعت لـ Brevo للغرض ده بس.''', lead: r'''الإيميل:'''),
+  LegalBlock(4, r'''الاتنين شغالين على Cloudflare، واللي بيحتفظ بسجلات السيرفر العادية: العنوان اللي جاي منه الطلب، والوقت، والملف أو المسار المطلوب.''', lead: r'''صفحة التحميل وقارئ الإيصالات'''),
   LegalBlock(1, r'''مين يقدر يشوف بياناتك'''),
   LegalBlock(0, r'''كل سطر وكل صورة تابعين للحساب اللي كتبهم، وقاعدة البيانات بترجّع سطورك إنت بس للجلسة بتاعتك إنت. الوصول من غير تسجيل دخول مرفوض، يعني محدش يقدر يقرا البيانات بالاتصال بقاعدة البيانات على طول.'''),
   LegalBlock(0, r'''المطوّر هو اللي بيشغّل المشروع ومعاه صلاحيات الإدارة. يعني من الناحية التقنية يقدر يوصل لقاعدة البيانات، مثلاً عشان يصلّح مشكلة أو يرجّع حاجة ضاعت منك. مش هيقرا حركاتك غير لما تطلب منه يبص على حاجة، أو لما القانون يلزمه.'''),
@@ -163,8 +173,9 @@ const List<LegalBlock> kPrivacyAr = <LegalBlock>[
   LegalBlock(1, r'''الأمان'''),
   LegalBlock(0, r'''كل حاجة بتمشي على اتصال مشفّر (HTTPS). وموبايلك بيشفّر مساحته بنفسه، وملفات التطبيق في مساحته الخاصة اللي التطبيقات التانية مش بتقدر تقراها، والتطبيق مستثنى من الباك أب السحابي ومن النقل بين الأجهزة في أندرويد، فتوكن الجلسة بتاعتك مش بيتنقل من الموبايل. وتقدر تحط كود قفل وتفتح التطبيق ببصمة الإصبع أو الوش.'''),
   LegalBlock(0, r'''وفوق ده، كل نسخة من سجلاتك على الموبايل بتتشفر قبل ما تتكتب: الجداول المخزّنة، والتغييرات المستنية تتبعت، والنسخة اللي التطبيق بيرسم منها لما بيفتح. التشفير AES-256-GCM، والمفتاح مفتاح ٢٥٦ بت بيتولّد جوه Android Keystore بتاع الموبايل، مفتاح لكل حساب. المفتاح عمره ما بيخرج من الـ Keystore، والتطبيق نفسه مش قادر يقرا المفتاح بتاعه، والمفتاح مش متولّد من كود القفل بتاعك ولا مربوط بقفل الشاشة، فتغيير قفل موبايلك مش بيخلّي سجلاتك مش مقروءة.'''),
+  LegalBlock(0, r'''ولو الموبايل مش قادر يستخدم مفتاحه في لحظة كتابة قيمة، التطبيق بيسيب القيمة دي من غير تشفير بدل ما يضيّعها، وبيشفّرها أول مرة يحفظ بعدها.'''),
   LegalBlock(0, r'''ولو نسخة مشفّرة مش عرفت تتفتح، لأن المفتاح راح أو الملف اتلف، التطبيق مش بيوريك حساب فاضي كأنه الحقيقة. بيقولك إن النسخة اللي على الموبايل مقفولة، وبيرجع يجيب سجلاتك من حسابك تاني.'''),
-  LegalBlock(0, r'''وحاجتين مش مشفّرين، ولازم تعرفهم الاتنين. الحركات اللي بتضيفها من غير ما تسجّل دخول بتفضل على الموبايل مكشوفة، لأن مفيش مفتاح حساب تتشفر بيه. وصور الإيصالات بتتحفظ كملفات صور عادية في مساحة التطبيق الخاصة. القفل بيغطي سجلاتك، مش الصور.'''),
+  LegalBlock(0, r'''وحاجتين مش مشفّرين، ولازم تعرفهم الاتنين. الحركات اللي بتضيفها من غير ما تسجّل دخول بتفضل على الموبايل مكشوفة، لأن مفيش مفتاح حساب تتشفر بيه. والصور بتتحفظ كملفات صور عادية في مساحة التطبيق الخاصة، سواء صور الإيصالات اللي بتربطها أو صورة البروفايل. القفل بيغطي سجلاتك، مش الصور.'''),
   LegalBlock(1, r'''الأطفال'''),
   LegalBlock(0, r'''Moneyday للكبار. لازم يكون عندك ١٨ سنة أو أكتر عشان تستخدمه.'''),
   LegalBlock(1, r'''التغييرات'''),
