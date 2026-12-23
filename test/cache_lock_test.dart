@@ -10,7 +10,10 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moneyday/data/display_cache.dart';
 import 'package:moneyday/data/ledger.dart';
+import 'package:moneyday/data/models.dart';
+import 'package:moneyday/data/prefs_view.dart';
 import 'package:moneyday/data/local_cache.dart';
 import 'package:moneyday/data/secure.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -147,6 +150,78 @@ void main() {
       contains('"amount":10'),
       reason: 'the row was dropped rather than written without the lock',
     );
+  });
+
+  test('the display copy is sealed too, and reads back the same rows', () async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    final MoneyData data = MoneyData(
+      settings: Settings(monthStart: 25),
+      accounts: <Account>[Account(id: 'a1', name: 'CIB', currency: 'EGP')],
+      categories: <Category>[Category(id: 'food', en: 'Food', ar: 'الأكل')],
+      budgets: <String, double>{'food': 100},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[
+        Entry(id: 'e1', date: '2026-12-01', amount: 250.5, type: 'out', categoryId: 'food', accountId: 'a1'),
+      ],
+    );
+
+    await DisplayCache.save(prefs, owner: 'a@b', data: data);
+
+    // Nothing readable left behind: the plaintext keys are gone and the sealed
+    // copies are what hold the data.
+    for (final String key in <String>[
+      DisplayCache.kMeta,
+      for (final String table in DisplayCache.tables) DisplayCache.keyOf(table),
+    ]) {
+      expect(prefs.getString(key), isNull, reason: '$key is still plaintext');
+      expect(prefs.getString(DisplayCache.sealedOf(key)), isNotNull);
+    }
+    final Map<String, dynamic>? back = await DisplayCache.read(
+      LivePrefs(prefs),
+      owner: 'a@b',
+    );
+    expect(back, isNotNull);
+    expect((back!['entries'] as List<dynamic>).length, 1);
+    expect((back['accounts'] as List<dynamic>).length, 1);
+  });
+
+  test('a display copy that cannot be opened draws nothing rather than a half account', () async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    final MoneyData data = MoneyData(
+      settings: Settings(monthStart: 25),
+      accounts: <Account>[Account(id: 'a1', name: 'CIB', currency: 'EGP')],
+      categories: <Category>[],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[],
+    );
+    await DisplayCache.save(prefs, owner: 'a@b', data: data);
+    phone.keyed = false;
+    expect(await DisplayCache.read(LivePrefs(prefs), owner: 'a@b'), isNull);
+  });
+
+  test('a display copy that cannot be sealed is not written at all', () async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    phone.keyed = false;
+    final MoneyData data = MoneyData(
+      settings: Settings(monthStart: 25),
+      accounts: <Account>[Account(id: 'a1', name: 'CIB', currency: 'EGP')],
+      categories: <Category>[],
+      budgets: <String, double>{},
+      goals: <Goal>[],
+      bills: <Bill>[],
+      entries: <Entry>[],
+    );
+    await DisplayCache.save(prefs, owner: 'a@b', data: data);
+    for (final String key in <String>[
+      DisplayCache.kMeta,
+      for (final String table in DisplayCache.tables) DisplayCache.keyOf(table),
+    ]) {
+      expect(prefs.getString(key), isNull, reason: '$key was written in the clear');
+      expect(prefs.getString(DisplayCache.sealedOf(key)), isNull);
+    }
   });
 
   test('a phone that cannot seal migrates nothing and reads what is there', () async {

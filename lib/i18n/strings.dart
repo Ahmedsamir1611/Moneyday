@@ -1353,6 +1353,25 @@ class MoneyStrings {
 
   String get googleContinue => ar ? 'كمّل بجوجل' : 'Continue with Google';
 
+  /// The landing's two methods. The email form is behind this button, not on
+  /// the first screen: two tabs over one form was the thing he asked to end.
+  String get authContinueEmail =>
+      ar ? 'كمّل بالإيميل' : 'Continue with email';
+
+  /// The badge on the method he used last. Stored on the phone, not on the
+  /// server: it is about this device, not about the account.
+  String get authLastUsed => ar ? 'آخر استخدام' : 'Last used';
+
+  /// The terms line. The two link words are found inside this sentence and made
+  /// tappable, so the sentence itself stays one translatable string.
+  String get authTermsLine => ar
+      ? 'بالمتابعة، أنت بتوافق على الشروط وسياسة الخصوصية'
+      : 'By continuing you agree to the Terms and Privacy Policy';
+
+  /// The words inside [authTermsLine] that are links.
+  String get authTermsWord => ar ? 'الشروط' : 'Terms';
+  String get authPrivacyWord => ar ? 'سياسة الخصوصية' : 'Privacy Policy';
+
   String get googleFailed => ar
       ? 'الدخول بجوجل ما كملش. جرب تاني، أو دخل بالإيميل.'
       : 'Google sign-in did not finish. Try again, or sign in with your email.';

@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 import 'prefs_view.dart';
+import 'secure.dart';
 
 /// The first-frame copy of the last projection.
 class DisplayCache {
@@ -58,8 +59,26 @@ class DisplayCache {
   /// the whole thing off the phone.
   static List<String> get allKeys => <String>[
     kMeta,
-    for (final String table in tables) keyOf(table),
+    sealedOf(kMeta),
+    for (final String table in tables) ...<String>[
+      keyOf(table),
+      sealedOf(keyOf(table)),
+    ],
   ];
+
+  /// The sealed copy of a stored value. The plaintext is removed as soon as the
+  /// sealed copy is written: unlike the ledger, this copy is not the record - it
+  /// is a picture of what the server already has, so there is nothing to lose by
+  /// not keeping a readable second version of it.
+  static String sealedOf(String key) => SecureMigration.sealedOf(key);
+
+  /// The value stored for [key]: the sealed copy when there is one, otherwise
+  /// the plaintext an older build wrote.
+  static String? _stored(PrefsView prefs, String key) {
+    final String? sealed = prefs.getString(sealedOf(key));
+    if (sealed != null && sealed.isNotEmpty) return sealed;
+    return prefs.getString(key);
+  }
 
   /// Writes the projection down for the next launch. Called only after the
   /// account has answered, never before: what is stored is always something the
@@ -71,35 +90,49 @@ class DisplayCache {
   }) async {
     final String who = owner.trim().toLowerCase();
     if (who.isEmpty) return;
-    await prefs.setString(keyOf('settings'), jsonEncode(data.settings.toJson()));
-    await prefs.setString(
+    Future<void> put(String key, String value) async {
+      final String? sealed = await Secure.seal(who, value);
+      if (sealed == null) {
+        // The phone cannot seal right now. Writing his rows in the clear to keep
+        // the first frame warm is the wrong trade: the next launch draws the
+        // skeleton for a second instead.
+        await prefs.remove(key);
+        await prefs.remove(sealedOf(key));
+        return;
+      }
+      await prefs.setString(sealedOf(key), sealed);
+      await prefs.remove(key);
+    }
+
+    await put(keyOf('settings'), jsonEncode(data.settings.toJson()));
+    await put(
       keyOf('entries'),
       jsonEncode(<Map<String, dynamic>>[
         for (final Entry e in data.entries) e.toJson(),
       ]),
     );
-    await prefs.setString(
+    await put(
       keyOf('accounts'),
       jsonEncode(<Map<String, dynamic>>[
         for (final Account a in data.accounts) a.toJson(),
       ]),
     );
-    await prefs.setString(
+    await put(
       keyOf('categories'),
       jsonEncode(<Map<String, dynamic>>[
         for (final Category c in data.categories) c.toJson(),
       ]),
     );
-    await prefs.setString(keyOf('budgets'), jsonEncode(data.budgets));
-    await prefs.setString(
+    await put(keyOf('budgets'), jsonEncode(data.budgets));
+    await put(
       keyOf('goals'),
       jsonEncode(<Map<String, dynamic>>[for (final Goal g in data.goals) g.toJson()]),
     );
-    await prefs.setString(
+    await put(
       keyOf('bills'),
       jsonEncode(<Map<String, dynamic>>[for (final Bill b in data.bills) b.toJson()]),
     );
-    await prefs.setString(
+    await put(
       kMeta,
       jsonEncode(<String, dynamic>{
         'schema': schema,
@@ -114,14 +147,17 @@ class DisplayCache {
   ///
   /// Null means "draw the shape", which is the honest state for a phone that
   /// has never pulled anything.
-  static Map<String, dynamic>? read(
+  static Future<Map<String, dynamic>?> read(
     PrefsView prefs, {
     required String owner,
-  }) {
+  }) async {
     final String who = owner.trim().toLowerCase();
     if (who.isEmpty) return null;
-    final String? meta = prefs.getString(kMeta);
-    if (meta == null || meta.isEmpty) return null;
+    final String? storedMeta = _stored(prefs, kMeta);
+    if (storedMeta == null || storedMeta.isEmpty) return null;
+    final SecureValue opened = await Secure.open(who, storedMeta);
+    if (opened.locked) return null;
+    final String meta = opened.text;
     try {
       final dynamic m = jsonDecode(meta);
       if (m is! Map) return null;
@@ -139,11 +175,40 @@ class DisplayCache {
     final Map<String, dynamic> raw = <String, dynamic>{};
     bool any = false;
     for (final String table in tables) {
-      final dynamic decoded = _decode(prefs.getString(keyOf(table)));
+      final SecureValue value = await Secure.open(
+        who,
+        _stored(prefs, keyOf(table)),
+      );
+      // A table that cannot be opened is not a table with no rows: this copy is
+      // only a picture for the first frame, so the honest answer is the
+      // skeleton, not a half-drawn account.
+      if (value.locked) return null;
+      final dynamic decoded = _decode(value.text);
       raw[table] = decoded;
       if (decoded != null) any = true;
     }
     return any ? raw : null;
+  }
+
+  /// Puts a copy written by the build before the lock under it, once.
+  ///
+  /// The values are a picture, not the record: sealing them costs nothing and
+  /// the plaintext goes as soon as the sealed copy reads back the same. A phone
+  /// that cannot seal keeps the copy readable, which is what the older build
+  /// left and what the next launch seals.
+  static Future<void> secure(
+    SharedPreferences prefs, {
+    required String owner,
+  }) async {
+    final String who = owner.trim().toLowerCase();
+    if (who.isEmpty) return;
+    final bool works = await Secure.selfTest(who);
+    if (!works) return;
+    await SecureMigration(
+      prefs: prefs,
+      account: who,
+      keys: <String>[kMeta, for (final String table in tables) keyOf(table)],
+    ).run();
   }
 
   /// Takes the copy off the phone. Called on sign-out and whenever another

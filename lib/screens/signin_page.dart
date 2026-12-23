@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api.dart';
 import '../data/auth_supabase.dart';
@@ -12,6 +14,9 @@ import '../design/tokens.dart';
 import '../i18n/strings.dart';
 import 'lock_reset.dart';
 import 'verify_page.dart';
+import '../design/login_artwork.dart';
+import '../data/legal_text.dart';
+import 'legal_page.dart';
 
 /// Opens the account screen over whatever is on screen. Used from Settings once
 /// the app is open; the app's opening screen uses [SignInPage] with `gate: true`.
@@ -46,6 +51,9 @@ class SignInPage extends StatefulWidget {
   /// it never pops, and it offers guest mode.
   final bool gate;
 
+  /// Where the last successful method is remembered on this phone.
+  static const String lastMethodKey = 'moneyday.v2.lastMethod';
+
   @override
   State<SignInPage> createState() => _SignInPageState();
 }
@@ -56,7 +64,18 @@ class _SignInPageState extends State<SignInPage> {
   final TextEditingController _username = TextEditingController();
   final TextEditingController _confirm = TextEditingController();
 
-  String _mode = 'in'; // in, up
+  /// landing, in, up. The landing is the method stack: Google and email, no
+  /// tabs and no form. The email form is behind its own button.
+  String _mode = 'landing';
+
+  /// Which method he signed in with last time, on this phone: 'google', 'email'
+  /// or empty. It decides the badge, and it is stored locally because it is
+  /// about this device rather than about the account.
+  String _lastMethod = '';
+
+  /// Whether the password box is showing its text. The eye is the standard way
+  /// to check what was typed, and without it a long password is typed blind.
+  bool _showPassword = false;
   bool _busy = false;
   String _error = '';
   String _info = '';
@@ -66,6 +85,13 @@ class _SignInPageState extends State<SignInPage> {
   @override
   void initState() {
     super.initState();
+    if (!widget.gate) {
+      // Opened from inside the app, this page is the email form itself: there
+      // is nothing to choose, he is already signed out of a screen that wants
+      // his account back.
+      _mode = 'in';
+    }
+    _readLastMethod();
     if (!widget.gate) return;
     if ((Uri.base.queryParameters['auth'] ?? '') == 'up') _mode = 'up';
     // A Google sign-in on the web leaves Google, comes back to this page with
@@ -88,6 +114,28 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   MoneyStrings get _t => MoneyStrings(widget.store.uiLang);
+
+  /// The last method that actually signed him in. Read once, written on a
+  /// success - never on a tap, so a cancelled Google sheet does not take the
+  /// badge.
+  Future<void> _readLastMethod() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String stored = prefs.getString(SignInPage.lastMethodKey) ?? '';
+      if (!mounted || stored.isEmpty) return;
+      setState(() => _lastMethod = stored);
+    } catch (_) {
+      // No preferences, no badge: it is a hint, not a fact the app needs.
+    }
+  }
+
+  Future<void> _markUsed(String method) async {
+    if (mounted) setState(() => _lastMethod = method);
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(SignInPage.lastMethodKey, method);
+    } catch (_) {}
+  }
 
   void _switch(String mode) {
     setState(() {
@@ -193,7 +241,8 @@ class _SignInPageState extends State<SignInPage> {
   /// What happens once the server has given a token, whichever form produced
   /// it. The account is read before the app opens, so the seed is never on
   /// screen beside his numbers.
-  Future<void> _afterToken(SignInResult r) async {
+  Future<void> _afterToken(SignInResult r, {String method = 'email'}) async {
+    await _markUsed(method);
     widget.store.accountToken = r.token!;
     widget.store.accountEmail = r.email ?? _identity.text.trim();
     widget.store.accountVerified = r.verified;
@@ -240,6 +289,7 @@ class _SignInPageState extends State<SignInPage> {
     final MoneyScope scope = MoneyScope.of(context);
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
+    if (_mode == 'landing') return _landing(context, p, t);
 
     final String title = _mode == 'up' ? t.authSignupTitle : t.authSignInTitle;
     final String sub = _mode == 'up' ? t.authSignupSub : t.authSignInSub;
@@ -307,9 +357,32 @@ class _SignInPageState extends State<SignInPage> {
                             wide ? 0 : 28 + bottomInset(context),
                           ),
                           children: <Widget>[
-              const Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: BrandMark(size: 54),
+              Row(
+                children: <Widget>[
+                  if (widget.gate) ...<Widget>[
+                    GestureDetector(
+                      onTap: _busy
+                          ? null
+                          : () => setState(() {
+                                _mode = 'landing';
+                                _error = '';
+                                _info = '';
+                              }),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 10),
+                        child: Icon(
+                          t.ar
+                              ? Icons.arrow_forward_rounded
+                              : Icons.arrow_back_rounded,
+                          size: 22,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const BrandMark(size: 54),
+                ],
               ),
               const SizedBox(height: 22),
               Text(
@@ -340,7 +413,15 @@ class _SignInPageState extends State<SignInPage> {
                 _field(p, t.authUserLabel, _username, false, enabled: !_busy),
               ],
               const SizedBox(height: 12),
-              _field(p, t.passwordLabel, _password, true, enabled: !_busy),
+              _field(
+                p,
+                t.passwordLabel,
+                _password,
+                true,
+                enabled: !_busy,
+                revealed: _showPassword,
+                onReveal: () => setState(() => _showPassword = !_showPassword),
+              ),
               if (_mode == 'up') ...<Widget>[
                 const SizedBox(height: 12),
                 _field(p, t.authConfirm, _confirm, true, enabled: !_busy),
@@ -397,6 +478,24 @@ class _SignInPageState extends State<SignInPage> {
                   ),
                 ),
               ],
+              // Above the button, where the renders put it: the thing you do
+              // when the password does not work is read before you press it.
+              if (_mode == 'in') ...<Widget>[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _link(t.authForgot, () async {
+                    if (_busy) return;
+                    final MoneyScope scope = MoneyScope.of(context);
+                    await showPasswordReset(
+                      context,
+                      palette: scope.palette,
+                      strings: scope.strings,
+                      mode: ResetMode.password,
+                    );
+                  }, p),
+                ),
+              ],
               const SizedBox(height: 18),
               GestureDetector(
                 onTap: _busy ? null : _submit,
@@ -449,96 +548,28 @@ class _SignInPageState extends State<SignInPage> {
                         ),
                 ),
               ),
-              // Google, when this build has a client for it. It is not shown
-              // otherwise: a button that cannot work is worse than no button.
-              if (googleReady) ...<Widget>[
-                const SizedBox(height: 10),
-                Opacity(
-                  opacity: _busy ? 0.45 : 1,
-                  child: GestureDetector(
-                    onTap: _busy ? null : _google,
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          // Google's own mark, bundled as its own asset rather
-                          // than drawn: the four colours and the shape are the
-                          // brand, and an approximation of it is not it.
-                          Image.asset(
-                            'assets/brand/g-logo.png',
-                            width: 18,
-                            height: 18,
-                            filterQuality: FilterQuality.high,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            t.googleContinue,
-                            style: MoneyText.base(
-                              p,
-                              size: 14,
-                              w: FontWeight.w600,
-                              height: 1.2,
-                              tracking: 0,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               // The gate offers a way in without an account, which the screen
               // documented and did not have: the app works on the phone, and
               // the account is what makes it travel.
-              if (widget.gate) ...<Widget>[
-                _link(t.continueGuest, () {
-                  if (!_busy) _enterGuest();
-                }, p),
-                const SizedBox(height: 6),
-              ],
-              if (_mode == 'in') ...<Widget>[
-                Text(
-                  t.signInNote,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    color: p.ink3,
-                    height: 1.45,
-                    tracking: 0,
-                  ),
+              if (widget.gate)
+                Center(
+                  child: _link(t.continueGuest, () {
+                    if (!_busy) _enterGuest();
+                  }, p),
                 ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: <Widget>[
-                    _link(t.authNewHere, () {
-                      if (!_busy) _switch('up');
-                    }, p),
-                    _link(t.authForgot, () async {
-                      if (_busy) return;
-                      final MoneyScope scope = MoneyScope.of(context);
-                      await showPasswordReset(
-                        context,
-                        palette: scope.palette,
-                        strings: scope.strings,
-                        mode: ResetMode.password,
-                      );
-                    }, p),
-                  ],
-                ),
-              ] else
-                _link(t.authHave, () {
-                  if (!_busy) _switch('in');
-                }, p),
+              // One line under the button, the way the renders have it: the
+              // other way in, and nothing else. The screen used to carry three
+              // lines of reassurance here, which is the filler he asked to cut.
+              Center(
+                child: _mode == 'in'
+                    ? _link(t.authNewHere, () {
+                        if (!_busy) _switch('up');
+                      }, p)
+                    : _link(t.authHave, () {
+                        if (!_busy) _switch('in');
+                      }, p),
+              ),
                           ],
                         ),
                       ),
@@ -573,13 +604,318 @@ class _SignInPageState extends State<SignInPage> {
       });
       return;
     }
-    await _afterToken(r);
+    await _afterToken(r, method: 'google');
   }
 
   /// Guest: the app opens with what is on this phone and nothing on an account.
   /// The session is remembered so the gate does not come back on every launch.
   Future<void> _enterGuest() async {
     await widget.store.enterGuest();
+  }
+
+  /// The first screen: the artwork, the brand, and the two ways in. No tabs, no
+  /// form, no copy that is not one of those.
+  Widget _landing(BuildContext context, Palette p, MoneyStrings t) {
+    return Directionality(
+      textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: p.canvas,
+        body: Stack(
+          children: <Widget>[
+            Positioned.fill(child: LoginArtwork()),
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (BuildContext c, BoxConstraints cons) {
+                  final bool wide = cons.maxWidth >= 900;
+                  final double side = wide ? (cons.maxWidth - 440) / 2 : Space.page;
+                  return Padding(
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        SizedBox(height: wide ? 24 : 24),
+                        // The brand, centred, with the tagline under it. The
+                        // gaps here are a scale: 24 to the mark, 12 to the
+                        // wordmark, 8 to the tagline, 24 to the artwork.
+                        const Center(child: BrandMark(size: 64)),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Text(
+                            'Moneyday',
+                            textAlign: TextAlign.center,
+                            style: MoneyText.base(
+                              p,
+                              size: 28,
+                              w: FontWeight.w700,
+                              height: 1.1,
+                              tracking: -0.028,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        // The screen's own line, not one written for this
+                        // layout: the app already says this in both languages,
+                        // and a second sentence saying the same thing in
+                        // different words is invented copy.
+                        Text(
+                          t.authSignInSub,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            color: p.ink3,
+                            height: 1.4,
+                            tracking: 0,
+                          ),
+                        ),
+                        // The artwork's own slot. It sits in the flow rather
+                        // than behind the stack, so the methods can never land
+                        // on it, and a gap is reserved under it - the largest
+                        // gap on the screen is the one above the button stack.
+                        // On a short screen the picture scales down instead of
+                        // crowding the buttons.
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 24, bottom: 32),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  width: LoginArtwork.artWidth,
+                                  height: LoginArtwork.artHeight,
+                                  child: Image.asset(
+                                    p.canvas.computeLuminance() < 0.5
+                                        ? LoginArtwork.darkAsset
+                                        : LoginArtwork.lightAsset,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.medium,
+                                    errorBuilder: (
+                                      BuildContext c,
+                                      Object e,
+                                      StackTrace? s,
+                                    ) => const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // The methods, at the bottom, full width.
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            if (googleReady) ...<Widget>[
+                              _methodButton(
+                                p: p,
+                                t: t,
+                                label: t.googleContinue,
+                                lastUsed: _lastMethod == 'google',
+                                google: true,
+                                onTap: _busy ? null : _google,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            _methodButton(
+                              p: p,
+                              t: t,
+                              label: t.authContinueEmail,
+                              lastUsed: _lastMethod == 'email',
+                              google: false,
+                              onTap: _busy
+                                  ? null
+                                  : () => setState(() {
+                                        _mode = 'in';
+                                        _error = '';
+                                        _info = '';
+                                      }),
+                            ),
+                            if (widget.gate) ...<Widget>[
+                              const SizedBox(height: 6),
+                              Center(
+                                child: _link(t.continueGuest, _enterGuest, p),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            // The terms line, with its two link words. Apple
+                            // is not here and the divider that introduced it is
+                            // not either: there is no iOS build, so a second
+                            // method under a line saying "or continue with"
+                            // would be a door onto nothing.
+                            _termsLine(p, t),
+                            SizedBox(height: wide ? 12 : 20),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The terms sentence with its two words tappable. One string, so the
+  /// sentence translates as a sentence rather than as three fragments.
+  Widget _termsLine(Palette p, MoneyStrings t) {
+    final String full = t.authTermsLine;
+    final String terms = t.authTermsWord;
+    final String privacy = t.authPrivacyWord;
+    final TextStyle quiet = MoneyText.base(
+      p,
+      size: 11,
+      color: p.ink3,
+      height: 1.4,
+      tracking: 0,
+    );
+    final TextStyle linkStyle = quiet.copyWith(
+      color: p.accentText,
+      fontWeight: FontWeight.w600,
+    );
+    final List<InlineSpan> spans = <InlineSpan>[];
+    int at = 0;
+    void plain(String text) {
+      if (text.isEmpty) return;
+      spans.add(TextSpan(text: text, style: quiet));
+    }
+
+    void link(String word) {
+      final int i = full.indexOf(word, at);
+      if (i < 0) return;
+      plain(full.substring(at, i));
+      spans.add(
+        TextSpan(
+          text: word,
+          style: linkStyle,
+          recognizer: TapGestureRecognizer()..onTap = () => _legal(word),
+        ),
+      );
+      at = i + word.length;
+    }
+
+    final int termsAt = full.indexOf(terms);
+    final int privacyAt = full.indexOf(privacy);
+    if (termsAt < 0 && privacyAt < 0) {
+      plain(full);
+    } else if (privacyAt >= 0 && (termsAt < 0 || privacyAt < termsAt)) {
+      link(privacy);
+      link(terms);
+    } else {
+      link(terms);
+      link(privacy);
+    }
+    plain(full.substring(at));
+    return Text.rich(TextSpan(children: spans), textAlign: TextAlign.center);
+  }
+
+  /// Each link opens its own page inside the app, with the text bundled so it
+  /// opens with no connection. The body is a placeholder until the drafted text
+  /// lands in legal_text.dart.
+  void _legal(String word) {
+    final MoneyStrings t = _t;
+    final bool terms = word == t.authTermsWord;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext c) => LegalPage(
+          palette: MoneyScope.of(context).palette,
+          strings: t,
+          title: terms ? t.authTermsWord : t.authPrivacyWord,
+          blocks: terms
+              ? (t.ar ? kTermsAr : kTermsEn)
+              : (t.ar ? kPrivacyAr : kPrivacyEn),
+        ),
+      ),
+    );
+  }
+  /// One method, full width, 56 high. Google carries its own coloured mark; the
+  /// email button is the quieter one. The badge says which he used last, and it
+  /// only ever appears on a method that actually signed him in.
+  Widget _methodButton({
+    required Palette p,
+    required MoneyStrings t,
+    required String label,
+    required bool lastUsed,
+    required bool google,
+    required VoidCallback? onTap,
+  }) {
+    return Opacity(
+      opacity: onTap == null ? 0.45 : 1,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          height: 56,
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            // The email pill is lifted off the field so it reads as something
+            // to press: on true black the palette's own surface2 sat at 1.07:1
+            // against the canvas, which is an outline, not a button. A 6% lift
+            // of the ink keeps it quieter than the white Google pill and puts
+            // it clearly above the field.
+            color: google
+                ? p.surface
+                : Color.alphaBlend(p.ink.withValues(alpha: 0.06), p.surface2),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: p.ring),
+          ),
+          child: Row(
+            children: <Widget>[
+              if (google)
+                Image.asset(
+                  'assets/brand/g-logo.png',
+                  width: 20,
+                  height: 20,
+                  filterQuality: FilterQuality.high,
+                )
+              else
+                Icon(Icons.mail_outline_rounded, size: 20, color: p.ink2),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(
+                    p,
+                    size: 15,
+                    w: FontWeight.w600,
+                    height: 1.2,
+                    tracking: -0.011,
+                  ),
+                ),
+              ),
+              if (lastUsed) ...<Widget>[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(Radii.chip),
+                    border: Border.all(color: p.ring),
+                  ),
+                  child: Text(
+                    t.authLastUsed,
+                    style: MoneyText.base(
+                      p,
+                      size: 10.5,
+                      w: FontWeight.w700,
+                      color: p.ink2,
+                      height: 1.1,
+                      tracking: 0,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _link(String label, VoidCallback onTap, Palette p) {
@@ -609,6 +945,8 @@ class _SignInPageState extends State<SignInPage> {
     TextEditingController c,
     bool secret, {
     bool enabled = true,
+    bool? revealed,
+    VoidCallback? onReveal,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -629,7 +967,7 @@ class _SignInPageState extends State<SignInPage> {
                 child: TextField(
                   controller: c,
                   enabled: enabled,
-                  obscureText: secret,
+                  obscureText: secret && !(revealed ?? false),
                   keyboardType: secret
                       ? TextInputType.text
                       : TextInputType.emailAddress,
@@ -648,6 +986,21 @@ class _SignInPageState extends State<SignInPage> {
                   ),
                 ),
               ),
+              if (secret)
+                GestureDetector(
+                  onTap: onReveal,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: Icon(
+                      (revealed ?? false)
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      size: 18,
+                      color: p.ink3,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

@@ -7,11 +7,14 @@
 /// never confirmed become something the app sends.
 library;
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneyday/data/display_cache.dart';
 import 'package:moneyday/data/ledger.dart';
 import 'package:moneyday/data/models.dart';
 import 'package:moneyday/data/remote.dart';
+import 'package:moneyday/data/secure.dart';
 import 'package:moneyday/data/store.dart';
 import 'package:moneyday/data/sync_engine.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -91,7 +94,33 @@ Future<SharedPreferences> _signedIn(String owner) async {
   return SharedPreferences.getInstance();
 }
 
+/// The lock, faked: a value goes in and comes back, and it is not plaintext on
+/// disk - which is the point of these tests now.
+void _installLock() {
+  Secure.testSeal = (String a, String p) async =>
+      '${Secure.prefix}b64:${base64Encode(utf8.encode('$a|$p'))}';
+  Secure.testOpen = (String a, String v) async {
+    try {
+      final String both =
+          utf8.decode(base64Decode(v.substring('${Secure.prefix}b64:'.length)));
+      final int cut = both.indexOf('|');
+      if (both.substring(0, cut) != a) return null;
+      return both.substring(cut + 1);
+    } catch (_) {
+      return null;
+    }
+  };
+  Secure.testSelfTest = (String _) async => true;
+  Secure.testHasKey = (String _) async => true;
+  Secure.enable();
+}
+
 void main() {
+  setUp(_installLock);
+  tearDown(() {
+    Secure.resetForTest();
+    Secure.enabled = false;
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('a launch draws the account\'s last answer instead of a shape', () async {
@@ -126,16 +155,20 @@ void main() {
     final SharedPreferences prefs = await _signedIn('a@example.com');
     await DisplayCache.save(prefs, owner: 'a@example.com', data: _data());
     // Push the copy back past its life.
-    final String meta = prefs.getString(DisplayCache.kMeta)!;
+    final SecureValue opened = await Secure.open(
+      'a@example.com',
+      prefs.getString(DisplayCache.sealedOf(DisplayCache.kMeta)),
+    );
     final int at = DateTime.now()
         .subtract(const Duration(days: 8))
         .millisecondsSinceEpoch;
+    final String old = opened.text.replaceFirst(
+      RegExp(r'"savedAt":\d+'),
+      '"savedAt":$at',
+    );
     await prefs.setString(
-      DisplayCache.kMeta,
-      meta.replaceFirst(
-        RegExp(r'"savedAt":\d+'),
-        '"savedAt":$at',
-      ),
+      DisplayCache.sealedOf(DisplayCache.kMeta),
+      (await Secure.seal('a@example.com', old))!,
     );
 
     final MoneyStore store = MoneyStore();
@@ -277,11 +310,13 @@ void e2e() {
     expect(first.lastSyncError, contains('budgets'));
 
     // 3. The copy is on the phone, under this account.
-    expect(prefs.getString(DisplayCache.kMeta), isNotNull);
-    expect(
-      prefs.getString(DisplayCache.keyOf('entries')),
-      contains('Carrefour'),
+    expect(prefs.getString(DisplayCache.kMeta), isNull, reason: 'plaintext meta');
+    expect(prefs.getString(DisplayCache.sealedOf(DisplayCache.kMeta)), isNotNull);
+    final SecureValue entries = await Secure.open(
+      'a@example.com',
+      prefs.getString(DisplayCache.sealedOf(DisplayCache.keyOf('entries'))),
     );
+    expect(entries.text, contains('Carrefour'));
 
     // 4. The app is closed and opened again, with the phone's own read of its
     // file handed to `load` the way the launch does it.

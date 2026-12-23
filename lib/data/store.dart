@@ -978,7 +978,16 @@ class MoneyStore extends ChangeNotifier {
       // What the account last sent, on the screen at the first frame instead
       // of a shape. Display only: the ledger the engine pushes starts empty
       // below, so nothing in this copy has a path to the server.
-      final Map<String, dynamic>? shown = DisplayCache.read(
+      // A copy written before the lock is sealed here, so no plaintext of his
+      // rows is left on the phone by the upgrade. When the plugin is not up on
+      // the launch path the sealing waits for the next turn, after the frame.
+      final String copyOwner = p.getString(kEmail) ?? '';
+      if (live != null) {
+        await DisplayCache.secure(live, owner: copyOwner);
+      } else {
+        unawaited(_sealDisplayCopy(copyOwner));
+      }
+      final Map<String, dynamic>? shown = await DisplayCache.read(
         p,
         owner: p.getString(kEmail) ?? '',
       );
@@ -4237,6 +4246,18 @@ class MoneyStore extends ChangeNotifier {
   /// in. It runs after the first frame, on the phone's own file: the rows on
   /// the screen came from the account's copy, and none of this is needed to
   /// draw them.
+  /// Seals a first-frame copy an earlier build left in the clear, off the
+  /// launch path. Nothing depends on it: the copy is a picture, and the next
+  /// launch reads it either way.
+  Future<void> _sealDisplayCopy(String owner) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await DisplayCache.secure(prefs, owner: owner);
+    } catch (_) {
+      // A phone that cannot seal keeps the copy as it was.
+    }
+  }
+
   Future<void> _clearLegacyDocument() async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
