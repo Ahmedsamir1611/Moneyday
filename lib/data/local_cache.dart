@@ -15,6 +15,23 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ledger.dart';
+import 'secure.dart';
+
+/// What reading the cache gave: the rows, and whether anything on the phone was
+/// sealed and could not be opened.
+///
+/// The flag exists so a locked phone can say so. An unreadable table is never
+/// turned into an empty one, and a caller that only wants the rows still gets
+/// every row it could read.
+class CacheRead {
+  const CacheRead(this.ledger, {this.locked = false});
+
+  final Ledger ledger;
+
+  /// True when at least one value on the phone is sealed and this account's key
+  /// could not open it. Nothing was deleted to get here.
+  final bool locked;
+}
 
 class LocalCache {
   /// Bumped when the stored shape changes. A cache written under another schema
@@ -45,6 +62,14 @@ class LocalCache {
 
   static String keyOf(String table) => 'moneyday.v2.$table';
 
+  /// The sealed copy of a stored value. The plaintext key stays beside it until
+  /// the sealed copy has been opened and compared, and the migration removes it
+  /// only then.
+  static String sealedOf(String key) => SecureMigration.sealedOf(key);
+
+  /// Whether the one-time move under the lock has finished on this phone.
+  static const String kSealed = 'moneyday.v2.sealed';
+
   /// True when the cache holds at least one row. The schema number and the
   /// watermarks are not rows: a phone that once synced has both and may hold
   /// nothing at all, and treating that as "another account's data" made the
@@ -64,21 +89,38 @@ class LocalCache {
   static List<String> get allKeys => <String>[
     kSchema,
     kUpgraded,
+    kSealed,
     kWatermarks,
+    sealedOf(kWatermarks),
     kOutbox,
-    for (final String table in tables) keyOf(table),
+    sealedOf(kOutbox),
+    for (final String table in tables) ...<String>[
+      keyOf(table),
+      sealedOf(keyOf(table)),
+    ],
   ];
 
   /// Read the cache into a ledger. A table that cannot be read is left empty:
-  /// half a cache is worth more than none, and the pull will fill it.
-  static Ledger load(SharedPreferences prefs) {
+  /// half a cache is worth more than none, and the pull will fill it - except a
+  /// table that is sealed and cannot be opened, which is reported as locked and
+  /// left on disk exactly as it is.
+  static Future<CacheRead> load(
+    SharedPreferences prefs, {
+    String account = '',
+  }) async {
     final Ledger ledger = Ledger();
-    if (prefs.getInt(kSchema) != schema) return ledger;
+    bool locked = false;
+    if (prefs.getInt(kSchema) != schema) return CacheRead(Ledger());
     for (final String table in tables) {
-      final String? raw = prefs.getString(keyOf(table));
+      final String? raw = _stored(prefs, keyOf(table));
       if (raw == null || raw.isEmpty) continue;
+      final SecureValue opened = await Secure.open(account, raw);
+      if (opened.locked) {
+        locked = true;
+        continue;
+      }
       try {
-        final dynamic decoded = jsonDecode(raw);
+        final dynamic decoded = jsonDecode(opened.text);
         if (decoded is! List) continue;
         for (final dynamic item in decoded) {
           if (item is Map) {
@@ -90,8 +132,11 @@ class LocalCache {
         continue;
       }
     }
-    final String? pending = prefs.getString(kOutbox);
-    if (pending != null && pending.isNotEmpty) {
+    final String? storedPending = _stored(prefs, kOutbox);
+    if (storedPending != null && storedPending.isNotEmpty) {
+      final SecureValue openedPending = await Secure.open(account, storedPending);
+      if (openedPending.locked) locked = true;
+      final String pending = openedPending.text;
       try {
         final dynamic decoded = jsonDecode(pending);
         if (decoded is List) {
@@ -108,29 +153,91 @@ class LocalCache {
         // wrongly; the rows themselves are still on the phone.
       }
     }
-    return ledger;
+    return CacheRead(ledger, locked: locked);
+  }
+
+  /// The value stored for [key]: the sealed copy when there is one, otherwise
+  /// the plaintext the previous build wrote.
+  static String? _stored(SharedPreferences prefs, String key) {
+    final String? sealed = prefs.getString(sealedOf(key));
+    if (sealed != null && sealed.isNotEmpty) return sealed;
+    return prefs.getString(key);
   }
 
   /// Write the ledger back. Only the tables that hold something are written, so
   /// an empty table costs no key and no bytes.
-  static Future<void> save(SharedPreferences prefs, Ledger ledger) async {
+  static Future<void> save(
+    SharedPreferences prefs,
+    Ledger ledger, {
+    String account = '',
+  }) async {
     await prefs.setInt(kSchema, schema);
     for (final String table in tables) {
       final List<Row> rows = ledger.visible(table);
       if (rows.isEmpty) {
         await prefs.remove(keyOf(table));
+        await prefs.remove(sealedOf(keyOf(table)));
         continue;
       }
-      await prefs.setString(keyOf(table), jsonEncode(rows));
+      await _write(prefs, keyOf(table), jsonEncode(rows), account);
     }
     if (ledger.outbox.isEmpty) {
       await prefs.remove(kOutbox);
+      await prefs.remove(sealedOf(kOutbox));
     } else {
-      await prefs.setString(
+      await _write(
+        prefs,
         kOutbox,
         jsonEncode(<Row>[for (final SyncOp op in ledger.outbox) op.toJson()]),
+        account,
       );
     }
+  }
+
+  /// Write one value under the lock. A value that cannot be sealed is written
+  /// in plaintext rather than dropped: losing his row to protect a key would be
+  /// the worse trade, and the next save tries the lock again.
+  static Future<void> _write(
+    SharedPreferences prefs,
+    String key,
+    String value,
+    String account,
+  ) async {
+    final String? sealed = await Secure.seal(account, value);
+    if (sealed == null) {
+      await prefs.setString(key, value);
+      return;
+    }
+    await prefs.setString(sealedOf(key), sealed);
+    await prefs.remove(key);
+  }
+
+  /// Put the rows that are already on the phone under the lock, once. Safe to
+  /// call on every launch: it does nothing after the first success, and a run
+  /// that could not finish leaves every value readable and is tried again.
+  static Future<CacheRead> secure(
+    SharedPreferences prefs, {
+    String account = '',
+  }) async {
+    if (prefs.getBool(kSealed) == true) return load(prefs, account: account);
+    final bool works = await Secure.selfTest(account);
+    if (!works) {
+      // The phone cannot seal anything right now. Nothing is touched and the
+      // cache is read exactly as it is.
+      return load(prefs, account: account);
+    }
+    final List<String> failed = await SecureMigration(
+      prefs: prefs,
+      account: account,
+      // The watermarks are not sealed: they are pull cursors, they carry none
+      // of his rows, and the reader that uses them is synchronous.
+      keys: <String>[
+        for (final String table in tables) keyOf(table),
+        kOutbox,
+      ],
+    ).run();
+    if (failed.isEmpty) await prefs.setBool(kSealed, true);
+    return load(prefs, account: account);
   }
 
   /// Forget everything, for a sign-out or a wipe. The outbox is the engine's,
@@ -138,15 +245,22 @@ class LocalCache {
   static Future<void> clear(SharedPreferences prefs) async {
     for (final String table in tables) {
       await prefs.remove(keyOf(table));
+      await prefs.remove(sealedOf(keyOf(table)));
     }
     await prefs.remove(kWatermarks);
+    await prefs.remove(sealedOf(kWatermarks));
     await prefs.remove(kSchema);
     await prefs.remove(kOutbox);
+    await prefs.remove(sealedOf(kOutbox));
+    await prefs.remove(kSealed);
   }
 
   /// How far each table has been pulled, as the server's `updated_at` string.
-  static Map<String, String> watermarks(SharedPreferences prefs) {
-    final String? raw = prefs.getString(kWatermarks);
+  static Map<String, String> watermarks(
+    SharedPreferences prefs, {
+    String? opened,
+  }) {
+    final String? raw = opened ?? _stored(prefs, kWatermarks);
     if (raw == null || raw.isEmpty) return <String, String>{};
     try {
       final dynamic decoded = jsonDecode(raw);

@@ -136,6 +136,18 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // The ledger's lock. The rows on the phone are sealed with a key in the
+        // Android Keystore; this channel is the only way in or out of it.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, secureChannel).setMethodCallHandler { call, result ->
+            val account = call.argument<String>("account") ?: ""
+            when (call.method) {
+                "seal" -> result.success(SecureVault.seal(account, call.argument<String>("value") ?: ""))
+                "open" -> result.success(SecureVault.open(account, call.argument<String>("value") ?: ""))
+                "selfTest" -> result.success(SecureVault.selfTest(account))
+                "hasKey" -> result.success(SecureVault.hasKey(account))
+                else -> result.notImplemented()
+            }
+        }
         // Notifications: what the app is allowed to do, whether Android will
         // still show the prompt, and the way to the system page when it will
         // not. The reminder button needs all three to never be a dead control.
@@ -150,6 +162,8 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
     }
+
+    private val secureChannel = "moneyday/secure"
 
     private fun notificationState(): Map<String, Any?> {
         val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

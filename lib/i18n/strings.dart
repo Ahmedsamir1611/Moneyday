@@ -13,6 +13,12 @@ class MoneyStrings {
   bool get ar => lang == 'ar';
 
   String get home => ar ? 'الرئيسية' : 'Home';
+
+  /// Shown only when the ledger on this phone is sealed and its key cannot open
+  /// it. It must never read as "no data": the rows are still on the device.
+  String get ledgerLocked => ar
+      ? 'النسخة اللي على التليفون مقفولة ومفتاحها مش متاح دلوقتي. بياناتك موجودة عليه ومش اتمسحت، وهتفتح لما المفتاح يرجع.'
+      : 'The copy on this phone is locked and its key is not available right now. Your data is still on the device and has not been deleted; it will open when the key is back.';
   String get activity => ar ? 'الحركات' : 'Activity';
   String get analysis => ar ? 'التحليل' : 'Analysis';
   String get bills => ar ? 'الفواتير' : 'Bills';

@@ -147,7 +147,7 @@ void main() {
     seedLedger(ledger, _doc());
 
     await LocalCache.save(prefs, ledger);
-    final Ledger back = LocalCache.load(prefs);
+    final Ledger back = (await LocalCache.load(prefs)).ledger;
 
     expect(back.visible('entries').length, 3);
     expect(back.visible('accounts').length, 2);
@@ -174,7 +174,7 @@ void main() {
       'moneyday.v2.entries': '[{"id":"e1","amount":10}]',
     });
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(LocalCache.load(prefs).visible('entries'), isEmpty);
+    expect((await LocalCache.load(prefs)).ledger.visible('entries'), isEmpty);
   });
 
   test('the upgrade deletes the document keys once', () async {

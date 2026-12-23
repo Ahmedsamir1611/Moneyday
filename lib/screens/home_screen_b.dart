@@ -233,6 +233,10 @@ class HomeScreenB extends StatelessWidget {
       // end of the scroll is the button's room, not a band the list stops at.
       padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
       children: <Widget>[
+        // The phone's rows are sealed and its key cannot open them. The rows are
+        // still on the device and nothing was deleted; this says so instead of
+        // letting a locked phone look like an account with nothing in it.
+        if (store.localLocked) _LockedNote(p: p, t: t),
         // The shape and the page are one slot, cross-fading in place: the
         // skeleton's blocks stand exactly where the real ones will, so nothing
         // climbs out from under anything when the account answers. No size
@@ -1721,4 +1725,49 @@ class _DonutPainter extends CustomPainter {
   final String amount =
       '${formatMoney(balance.abs())} ${currencyLabel(currencyCode, ar)}';
   return (line: t.overBalance(amount), over: true);
+}
+
+
+/// One line, only when it is true: the local copy is sealed and this phone
+/// cannot open it. It never says "no data" - the data is there, which is the
+/// whole difference.
+class _LockedNote extends StatelessWidget {
+  const _LockedNote({required this.p, required this.t});
+
+  final Palette p;
+  final MoneyStrings t;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: p.surface2,
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: p.ring),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(Icons.lock_outline_rounded, size: 16, color: p.ink2),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                t.ledgerLocked,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  color: p.ink2,
+                  height: 1.35,
+                  tracking: 0,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

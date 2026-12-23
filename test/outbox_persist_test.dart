@@ -24,7 +24,7 @@ void main() {
     await LocalCache.save(prefs, ledger);
 
     // A fresh read is what a relaunched app does.
-    final Ledger reopened = LocalCache.load(prefs);
+    final Ledger reopened = (await LocalCache.load(prefs)).ledger;
     expect(reopened.outbox, hasLength(1));
     final SyncOp op = reopened.outbox.single;
     expect(op.id, 'op-1');

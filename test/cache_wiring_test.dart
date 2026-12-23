@@ -50,7 +50,7 @@ void main() {
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('moneyday.v2.entries'), isNotNull);
-    final Ledger cached = LocalCache.load(prefs);
+    final Ledger cached = (await LocalCache.load(prefs)).ledger;
     expect(cached.visible('entries').length, 1);
     expect(cached.visible('accounts').length, 1);
     expect(cached.visible('budgets').length, 1);

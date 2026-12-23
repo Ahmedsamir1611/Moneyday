@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/applock.dart';
 import 'data/models.dart';
 import 'data/reminders.dart';
+import 'data/secure.dart';
 import 'data/startup_trace.dart';
 import 'data/store.dart';
 import 'data/sync_engine.dart';
@@ -39,6 +40,10 @@ Future<void> main() async {
   // are read once and put in front of them.
   startupStart();
   WidgetsFlutterBinding.ensureInitialized();
+  // The ledger on the phone is sealed from here on: every row this build reads
+  // or writes goes through the phone's own key. Switched on before the store
+  // opens, so the first read is already through the lock.
+  Secure.enable();
   startupMark('engine ready');
   // The phone's own half of the start, and the values it read for us while the
   // engine was coming up: with these, a signed-in launch never waits on the

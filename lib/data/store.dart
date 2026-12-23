@@ -119,6 +119,11 @@ class MoneyStore extends ChangeNotifier {
   /// the only way the seed is ever built, and only the review path calls it.
   MoneyData data = emptyData();
   bool usingDemoData = false;
+  /// True when a value on the phone is sealed and this account's key could not
+  /// open it. The rows are still there and nothing was deleted; the screen says
+  /// so instead of showing an empty account.
+  bool localLocked = false;
+
   bool loaded = false;
   String syncState = 'local';
 
@@ -1009,7 +1014,15 @@ class MoneyStore extends ChangeNotifier {
               account: signedIn,
             ) ==
             OwnerVerdict.other;
-    final Ledger cached = foreign ? Ledger() : LocalCache.load(prefs);
+    // Reading the cache goes through the phone's lock: a value that is sealed
+    // and cannot be opened is reported, not turned into an empty table, and the
+    // one-time move of his rows under the lock happens here, before the first
+    // frame, so what he sees is the same rows he had before the upgrade.
+    final CacheRead read = foreign
+        ? CacheRead(Ledger())
+        : await LocalCache.secure(prefs, account: signedIn);
+    localLocked = read.locked;
+    final Ledger cached = read.ledger;
     final bool hasCache =
         cached.visible('entries').isNotEmpty ||
         cached.visible('accounts').isNotEmpty;
@@ -2803,7 +2816,12 @@ class MoneyStore extends ChangeNotifier {
       lastSyncError = refused;
       return false;
     }
-    final Ledger ledger = ledgerCache ?? LocalCache.load(prefs);
+    final Ledger ledger =
+        ledgerCache ??
+        (await LocalCache.secure(
+          prefs,
+          account: (prefs.getString(kEmail) ?? '').trim(),
+        )).ledger;
     ledgerCache = ledger;
     final SyncEngine? built = (engineFactory ?? (Ledger l) => null)(ledger);
     if (built == null) return false;
@@ -3265,7 +3283,11 @@ class MoneyStore extends ChangeNotifier {
       if (!usingDemoData) {
         final Ledger cached = ledgerCache ?? Ledger();
         seedLedger(cached, data);
-        await LocalCache.save(prefs, cached);
+        await LocalCache.save(
+          prefs,
+          cached,
+          account: (prefs.getString(kEmail) ?? '').trim(),
+        );
       }
       // Whose ledger this is. Without the stamp the next launch cannot tell its
       // own rows from another account's, and the guard would set aside the
@@ -3319,7 +3341,11 @@ class MoneyStore extends ChangeNotifier {
     if (!usingDemoData) {
       final Ledger cached = Ledger();
       seedLedger(cached, data);
-      await LocalCache.save(prefs, cached);
+      await LocalCache.save(
+        prefs,
+        cached,
+        account: (prefs.getString(kEmail) ?? '').trim(),
+      );
     }
     syncState = 'saved locally';
   }
