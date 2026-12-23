@@ -13,6 +13,60 @@ the entry says how the build could be told apart on the phone.
 
 ---
 
+## Build D — engine `2c2faf2` · 0.3.76+188 · 23 December 2026
+
+**The ledger on the phone is sealed.** Until now the rows on the device were
+plain JSON under `moneyday.v2.*`: the cached tables, the queue of changes
+waiting to go up, and the copy the first frame draws. A new Kotlin
+`SecureVault` holds an AES-256-GCM key in the Android Keystore, one per
+account, and `open()` never creates a key — a missing key is *locked*, never a
+new key written over old rows. `LocalCache` reads the sealed copy first and the
+plaintext second, writes sealed, and runs a one-time move: seal each value,
+open it again, compare it row by row with what is still plaintext (the outbox
+in order), and only a match deletes the plaintext. A phone that cannot seal
+keeps its rows in plaintext rather than dropping them. A locked phone says so on
+Home instead of looking like an empty account. `main()` switches the lock on
+before the store opens.
+
+The display cache is sealed the same way, every table and its meta, and it
+writes nothing at all when the phone cannot seal, so no row of his is left in
+the clear anywhere on the phone. A launch also seals a copy an earlier build
+left plaintext.
+
+The upgrade path is tested from the exact state 0.3.74 leaves behind: the rows
+read back the same, no plaintext ledger, outbox or display-cache key is readable
+afterwards, the outbox stays queued and goes up on the first sync, a sealed
+value that cannot be opened reports locked instead of an empty account, and a
+phone that cannot seal migrates nothing. New tests: `secure_ledger` (8),
+`cache_lock` (6), `ledger_locked_note` (2), `secure_enabled` (1),
+`migration_0374` (4).
+
+**A new sign-in screen, and his own legal text.** The landing is the brand mark,
+the wordmark, the existing subtitle, the artwork in the flow above the button
+stack, then Google when it is ready, the email pill, the guest link and the
+terms line. The form has the eye reveal, "Forgot password?" above the button and
+"New here? Create an account" below. The artwork is drawn once, in the flow, so
+it no longer double-draws in Arabic. The four legal documents are generated from
+the supplied markdown with only the contact address substituted, and a tap on
+either terms span opens the legal page with the palette and strings passed in.
+Dark is true black `#000000` flat.
+
+**The privacy page now says what the app does.** The paragraph that said the app
+adds no encryption layer of its own was true of 0.3.74 and false of this build.
+It is replaced by four paragraphs, English and Arabic in the same order: the
+sealed copies; AES-256-GCM with a 256-bit per-account key made inside the
+Android Keystore that never leaves it, is not derived from the passcode and is
+not tied to the screen lock; a sealed copy that cannot be opened says *locked*
+and pulls from the account again rather than showing an empty account; and the
+two exceptions, entries added without signing in and receipt photos, which the
+lock does not cover. No other wording in either document changed.
+
+This is the first build after 0.3.74. The sealing pass carries version 0.3.75+187
+inside the tree; it never shipped on its own, so 0.3.76+188 is the version that
+reached the phone.
+
+---
+
 ## Build C — engine `a097a13` · 0.1.71+72 · 19 December 2026
 
 **Automation: the senders list, and why it was full of noise.** His Automation
