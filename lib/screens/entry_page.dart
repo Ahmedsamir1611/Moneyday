@@ -1069,7 +1069,9 @@ class _EntryPageState extends State<EntryPage> {
       // Each reason gets its own short sentence. A single "listening did not
       // work" for all of them was cut off on his screen before the half that
       // said what was wrong, so the reason never reached him.
-      widget.store.showToast(VoiceInput.message(r.error, t));
+      widget.store.showToast(
+        VoiceInput.message(r.error, t, detail: r.detail),
+      );
       return;
     }
     // The web app's reader, ported: one pass over the sentence fills the amount,

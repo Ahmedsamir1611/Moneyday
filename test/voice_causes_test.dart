@@ -180,4 +180,32 @@ void main() {
     expect(VoiceInput.codeFor('error_client'), 'failed');
     expect(VoiceInput.codeFor('something_else'), 'failed');
   });
+
+  test('the message carries the phone\'s own words, not only ours', () {
+    final String said = VoiceInput.message('failed', en, detail: 'error_client');
+    expect(said, contains(en.voiceFailed));
+    expect(said, contains('error_client'),
+        reason: 'a screenshot of the message is a diagnosis');
+    // Nothing to add: no empty parentheses hanging off the sentence.
+    expect(VoiceInput.message('failed', en), en.voiceFailed);
+    final String arabic = VoiceInput.message('failed', ar, detail: 'error_client');
+    expect(arabic, contains('error_client'));
+    expect(arabic, contains(ar.voiceFailed));
+  });
+
+  test('the diagnostic line reports the state of every check', () async {
+    VoiceInput.testState = () async => <String, Object?>{
+      'permission': true,
+      'available': false,
+      'onDevice': true,
+      'services': 1,
+    };
+    addTearDown(() => VoiceInput.testState = null);
+    final String line = await VoiceInput.diagnostic(extra: 'init:false');
+    expect(line, contains('perm:1'));
+    expect(line, contains('avail:0'));
+    expect(line, contains('ondev:1'));
+    expect(line, contains('svc:1'));
+    expect(line, contains('init:false'));
+  });
 }

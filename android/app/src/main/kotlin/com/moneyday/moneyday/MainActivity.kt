@@ -183,9 +183,12 @@ class MainActivity : FlutterFragmentActivity() {
         } catch (_: Exception) {
             false
         }
+        // The service interface, not the activity action: this count exists to
+        // tell "none installed" apart from "installed but hidden from us", and
+        // only the service query answers that.
         val services = try {
             packageManager.queryIntentServices(
-                android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH),
+                android.content.Intent(android.speech.RecognitionService.SERVICE_INTERFACE),
                 0,
             ).size
         } catch (_: Exception) {

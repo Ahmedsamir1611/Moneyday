@@ -94,5 +94,11 @@
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
+        <!-- The other half of the same visibility: the activity a recogniser
+             answers to. A service visible but its activity not is a phone where
+             the recogniser starts and the intent is refused. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH"/>
+        </intent>
     </queries>
 </manifest>

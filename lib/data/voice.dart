@@ -19,7 +19,12 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 /// What one listening session produced.
 class VoiceResult {
-  const VoiceResult({this.text = '', this.error = '', this.cancelled = false});
+  const VoiceResult({
+    this.text = '',
+    this.error = '',
+    this.cancelled = false,
+    this.detail = '',
+  });
 
   /// What the recogniser heard, as it heard it.
   final String text;
@@ -27,6 +32,11 @@ class VoiceResult {
   /// Why there is no text, in words a screen can show. Empty when it worked.
   final String error;
   final bool cancelled;
+
+  /// The phone's own words for what went wrong - the platform's error code,
+  /// untouched. Our sentence says what to do about it; this says what actually
+  /// happened, so a screenshot is a diagnosis instead of a guess.
+  final String detail;
 
   bool get ok => text.trim().isNotEmpty;
 }
@@ -101,7 +111,10 @@ String _clean(String s) {
 /// request was refused before any dialog, and the plugin's answer was thrown
 /// away by a listener that had no onError.
 class VoiceInput {
-  static final SpeechToText _speech = SpeechToText();
+  static SpeechToText _speech = SpeechToText();
+
+  /// The recogniser's own last word, kept verbatim.
+  static String lastDetail = '';
 
   /// The recogniser's own words for why it stopped, kept for the caller.
   static String _why = '';
@@ -188,19 +201,43 @@ class VoiceInput {
   /// The sentence for each reason, in the app's own language and in one place,
   /// so a cause can never quietly borrow another cause's words. Each one is
   /// different because each one is fixed differently.
-  static String message(String code, MoneyStrings t) => switch (code) {
-    'permission' => t.voiceNoMic,
-    'no-recognizer' => t.voiceNoRecognizer,
-    'hidden' => t.voiceHidden,
-    'no-language' => t.voiceNoLanguage,
-    'busy' => t.voiceBusy,
-    'network' => t.voiceNetwork,
-    'audio' => t.voiceAudio,
-    '' => t.voiceNothing,
-    _ => t.voiceFailed,
-  };
+  static String message(String code, MoneyStrings t, {String detail = ''}) {
+    final String said = switch (code) {
+      'permission' => t.voiceNoMic,
+      'no-recognizer' => t.voiceNoRecognizer,
+      'hidden' => t.voiceHidden,
+      'no-language' => t.voiceNoLanguage,
+      'busy' => t.voiceBusy,
+      'network' => t.voiceNetwork,
+      'audio' => t.voiceAudio,
+      '' => t.voiceNothing,
+      _ => t.voiceFailed,
+    };
+    // The phone's own words follow the sentence. Our words say what to do; this
+    // says what happened, and without it a failure is a guess on both sides.
+    return detail.trim().isEmpty ? said : '$said (${detail.trim()})';
+  }
 
   static const MethodChannel _settings = MethodChannel('moneyday/notify');
+
+  /// One line with the state of every check, so a screenshot of the message is
+  /// a diagnosis and not a guess. Read from the OS, never inferred.
+  static Future<String> diagnostic({String extra = ''}) async {
+    Map<String, Object?> raw;
+    try {
+      raw = testState != null
+          ? await testState!()
+          : (await _settings.invokeMapMethod<String, Object?>('voiceState') ??
+                <String, Object?>{});
+    } catch (_) {
+      raw = <String, Object?>{};
+    }
+    String b(String k) => raw[k] == true ? '1' : '0';
+    final String n = '${(raw['services'] as num?)?.toInt() ?? 0}';
+    final String err = extra.isEmpty ? (lastDetail.isEmpty ? '-' : lastDetail) : extra;
+    return 'perm:${b('permission')} avail:${b('available')} '
+        'ondev:${b('onDevice')} svc:$n err:$err';
+  }
 
   /// Opens the phone's own page for speech-recognition languages, which is
   /// where the language he is missing is installed. False when the phone has
@@ -225,7 +262,10 @@ class VoiceInput {
   /// Whether this phone can listen at all, asked the first time a screen needs
   /// it. False on web and on a phone with no recogniser installed.
   static Future<bool> available() async {
+    if (kIsWeb) return false;
     try {
+      final String why = await diagnose();
+      if (why == 'no-recognizer' || why == 'hidden') return false;
       return await _speech.initialize(
         onError: (SpeechRecognitionError e) => _why = e.errorMsg,
       );
@@ -270,67 +310,146 @@ class VoiceInput {
     if (stand != null) return stand(locale, onPartial ?? (String _) {});
     try {
       _why = '';
+      lastDetail = '';
+      // A phone with no recognition service at all - or one Android keeps out
+      // of this app's sight - is a different thing from a session that failed,
+      // and it is worth one line of its own instead of starting a listener that
+      // cannot work. This is the OS's own answer, asked before anything starts.
+      final String before = await diagnose();
+      if (before == 'no-recognizer' || before == 'hidden') {
+        return VoiceResult(error: before, detail: 'voiceState:$before');
+      }
       // Always through initialize: it is where the plugin's error handler is
       // registered, so a session that started earlier still reports its
       // refusals here instead of dropping them.
-      final bool ok = await _speech.initialize(
-        onError: (SpeechRecognitionError e) => _why = e.errorMsg,
-      );
+      bool ok = await _initialize();
+      if (!ok) {
+        // The singleton can be left unusable by a session another app killed.
+        // One fresh instance, once, before telling him it cannot listen.
+        try {
+          _speech = SpeechToText();
+        } catch (_) {}
+        ok = await _initialize();
+      }
       if (!ok) {
         // Never guess the cause here. The OS is asked, and its answer is what
         // he reads: a permission this app does not hold, a phone with no
         // recogniser, a recogniser the system keeps out of this app's sight, or
         // a recogniser that is there and simply refused to start.
-        return VoiceResult(error: startFailure(await diagnose()));
+        final String why = await diagnose();
+        return VoiceResult(
+          error: startFailure(why),
+          detail: await diagnostic(
+            extra: lastDetail.isEmpty ? 'init:false' : lastDetail,
+          ),
+        );
       }
       final String use = await _localeFor(locale);
       if (use.isEmpty) return const VoiceResult(error: 'no-language');
-      String heard = '';
-      bool done = false;
-      await _speech.listen(
-        localeId: use,
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 3),
-        onResult: (SpeechRecognitionResult r) {
-          heard = r.recognizedWords;
-          onPartial?.call(heard);
-          if (r.finalResult) done = true;
-        },
-      );
-      // The recogniser reports the end of the sentence through onResult; this
-      // waits for it rather than cutting the person off mid-sentence.
-      final DateTime deadline = DateTime.now().add(const Duration(seconds: 35));
-      while (!done && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 120));
-        if (_why.isNotEmpty) break;
-        if (!_speech.isListening && heard.isEmpty) break;
-        if (!_speech.isListening && heard.isNotEmpty) break;
+      VoiceResult? first = await _oneListen(use, onPartial, plain: false);
+      // A recogniser that is there, is allowed, and still ends with nothing:
+      // the configuration is the thing to doubt, not his phone. One retry with
+      // the plainest one the API takes - device language, no partial results,
+      // no timers of our own.
+      if (first == null) {
+        first = await _oneListen(use, onPartial, plain: true);
       }
-      await _speech.stop();
-      // A reason beats an empty result: he needs to know whether the phone
-      // refused the microphone, has no recogniser, or simply heard nothing.
-      if (_why.isNotEmpty) {
-        // Silence is not a fault: the recogniser timed out or found nothing to
-        // match, which is the same thing to him as saying nothing at all.
-        final bool quiet =
-            _why.contains('no_match') || _why.contains('speech_timeout');
-        if (heard.trim().isEmpty && !quiet) {
-          final String code = _codeOf(_why);
-          // A refused microphone is a fact the OS can confirm, whatever the
-          // recogniser chose to call it. Ask before naming it.
-          if (code == 'audio' || code == 'failed') {
-            final String why = await diagnose();
-            if (why == 'permission') return const VoiceResult(error: 'permission');
-          }
-          return VoiceResult(error: code);
-        }
-      }
-      if (heard.trim().isEmpty) {
-        return const VoiceResult(cancelled: true);
-      }
-      return VoiceResult(text: heard.trim());
+      if (first != null) return first;
+      return const VoiceResult(cancelled: true);
     } catch (e) {
       return const VoiceResult(error: 'failed');
+    }
+  }
+
+  /// One session of listening. Returns null when the session ended without a
+  /// word and without a reason, which is the case the caller retries.
+  static Future<VoiceResult?> _oneListen(
+    String locale,
+    void Function(String text)? onPartial, {
+    required bool plain,
+  }) async {
+    String heard = '';
+    bool done = false;
+    bool started = false;
+    _why = '';
+    await _speech.listen(
+      // The plain retry takes the device's own language: a locale the service
+      // does not have is rejected the same way a broken session is, and that
+      // looks exactly like "it stopped before it started".
+      localeId: plain ? null : locale,
+      partialResults: !plain,
+      listenFor: plain ? null : const Duration(seconds: 30),
+      pauseFor: const Duration(seconds: 3),
+      onResult: (SpeechRecognitionResult r) {
+        heard = r.recognizedWords;
+        onPartial?.call(heard);
+        if (r.finalResult) done = true;
+      },
+    );
+    // The recogniser reports the end of the sentence through onResult; this
+    // waits for it rather than cutting the person off mid-sentence. A session
+    // is only "stopped" once it has actually reported that it started: the
+    // plugin flips isListening a moment after listen() returns, and reading
+    // that moment as the end is what ended his session before it began.
+    final DateTime begin = DateTime.now();
+    final DateTime deadline = begin.add(const Duration(seconds: 35));
+    while (!done && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (_speech.isListening) started = true;
+      if (_why.isNotEmpty) break;
+      if (!started && DateTime.now().difference(begin).inMilliseconds < 1500) {
+        continue;
+      }
+      if (!_speech.isListening) break;
+    }
+    // The reason is read BEFORE we stop. Calling stop() ourselves makes the
+    // recogniser report error_client, and reading the reason after that turned
+    // our own cancellation into "listening stopped before it started" - the
+    // sentence he was seeing, with the real cause thrown away.
+    final String reason = _why;
+    try {
+      await _speech.stop();
+    } catch (_) {}
+    // A reason beats an empty result: he needs to know whether the phone
+    // refused the microphone, has no recogniser, or simply heard nothing.
+    if (reason.isNotEmpty) {
+      lastDetail = reason;
+      // Silence is not a fault: the recogniser timed out or found nothing to
+      // match, which is the same thing to him as saying nothing at all.
+      final bool quiet =
+          reason.contains('no_match') || reason.contains('speech_timeout');
+      if (heard.trim().isEmpty && !quiet) {
+        final String code = _codeOf(reason);
+        // A refused microphone is a fact the OS can confirm, whatever the
+        // recogniser chose to call it. Ask before naming it.
+        if (code == 'audio' || code == 'failed') {
+          final String why = await diagnose();
+          if (why == 'permission') {
+            return VoiceResult(error: 'permission', detail: reason);
+          }
+        }
+        return VoiceResult(error: code, detail: reason);
+      }
+    }
+    if (heard.trim().isEmpty) return null;
+    return VoiceResult(text: heard.trim());
+  }
+
+  /// initialize(), with the plugin's own words kept when it refuses.
+  static Future<bool> _initialize() async {
+    try {
+      return await _speech.initialize(
+        onError: (SpeechRecognitionError e) {
+          _why = e.errorMsg;
+          lastDetail = e.errorMsg;
+        },
+        onStatus: (String s) {
+          if (s == 'done' || s == 'notListening') return;
+        },
+      );
+    } catch (e) {
+      lastDetail = 'initialize threw: $e';
+      return false;
     }
   }
 }
