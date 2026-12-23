@@ -101,7 +101,7 @@ class LegalPage extends StatelessWidget {
                               ),
                             ),
                           )
-                        else if (b.kind == 2)
+                        else if (b.kind == 2 || b.kind == 4)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6),
                             child: Row(
@@ -119,15 +119,12 @@ class LegalPage extends StatelessWidget {
                                   ),
                                 ),
                                 Expanded(
-                                  child: Text(
-                                    b.text,
-                                    style: MoneyText.base(
-                                      p,
-                                      size: 13,
-                                      color: p.ink2,
-                                      height: 1.6,
-                                      tracking: 0,
-                                    ),
+                                  child: _sentence(
+                                    p,
+                                    b,
+                                    size: 13,
+                                    color: p.ink2,
+                                    height: 1.6,
                                   ),
                                 ),
                               ],
@@ -136,15 +133,12 @@ class LegalPage extends StatelessWidget {
                         else
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: Text(
-                              b.text,
-                              style: MoneyText.base(
-                                p,
-                                size: 13,
-                                color: p.ink2,
-                                height: 1.6,
-                                tracking: 0,
-                              ),
+                            child: _sentence(
+                              p,
+                              b,
+                              size: 13,
+                              color: p.ink2,
+                              height: 1.6,
                             ),
                           ),
                     ],
@@ -155,6 +149,48 @@ class LegalPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// One paragraph or bullet, with its lead-in set bold when it has one.
+  ///
+  /// The documents name a thing and then explain it - "**Your account.** When
+  /// you create one..." - and that weight is the hierarchy of the page. It is
+  /// one Text.rich rather than two Texts so the sentence wraps as a paragraph
+  /// and the bold part sits inside the same line in either direction.
+  static Widget _sentence(
+    Palette p,
+    LegalBlock b, {
+    required double size,
+    required Color color,
+    required double height,
+  }) {
+    final TextStyle body = MoneyText.base(
+      p,
+      size: size,
+      color: color,
+      height: height,
+      tracking: 0,
+    );
+    if (b.lead.isEmpty) return Text(b.text, style: body);
+    return Text.rich(
+      TextSpan(
+        children: <InlineSpan>[
+          TextSpan(
+            text: b.lead,
+            style: MoneyText.base(
+              p,
+              size: size,
+              color: p.ink,
+              w: FontWeight.w700,
+              height: height,
+              tracking: 0,
+            ),
+          ),
+          TextSpan(text: ' ${b.text}'),
+        ],
+      ),
+      style: body,
     );
   }
 }
