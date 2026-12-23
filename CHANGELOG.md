@@ -13,6 +13,35 @@ the entry says how the build could be told apart on the phone.
 
 ---
 
+## Build F — engine `1b41cb2` · 0.3.78+190 · 23 December 2026
+
+**The locked banner stops lying.** It was raised by a signed-out first frame
+reading the account's sealed ledger with no account key behind it, and nothing
+cleared it when he signed in. A signed-out launch now draws nothing of an
+account's copy and calls nobody locked; the account path sets the banner from
+its own read, so signing in clears it in the same run; and a sealed copy that
+will not open falls back to the plaintext beside it instead of reporting the
+account as empty. New tests: `locked_launch` (3), and `migration_0374` follows
+the new rule.
+
+**The three account screens are one design.** Sign-in, sign-up and verify now
+share the header, the spacing scale, the 56/16 fields and the ink primary
+button. The back or close control keeps its 44 box at the page edge with the
+brand centred on its own row under it; the fields grow from 50/52 to 56 with
+radius 16 and 16 of padding; the primary is the ink fill with the label
+inverted (`#FFFFFF` with a black label in dark, `#0D1430` with white in light)
+and the links keep the accent.
+
+**The guest path is gone** — no link on either screen, no `_enterGuest`, no
+`store.enterGuest`, and its string with them. The verify screen keeps its
+behaviour and only its shape changed: its pill buttons became the same 56/16
+rectangle.
+
+New captures: `signup_en_dark`, `otp_en_dark`, the sign-in form in both themes,
+and the goldens the header moved.
+
+---
+
 ## Build E — engine `8823e38` · 0.3.77+189 · 23 December 2026
 
 **The legal pages set their lead-ins bold.** They were printing the markdown:
