@@ -16,8 +16,6 @@ import '../data/receipt.dart';
 import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
-import '../data/voice.dart';
-import '../data/voice_parse.dart';
 import '../design/theme.dart';
 import 'account_picker_sheet.dart';
 import 'category_picker_sheet.dart';
@@ -110,12 +108,6 @@ class _EntryPageState extends State<EntryPage> {
   String _expr = '';
   bool _afterEquals = false;
 
-  /// Listening for a spoken entry, and the sentence as it is being recognised.
-  bool _listening = false;
-
-  /// Why the last listen could not start, when it is something he can fix on
-  /// the phone himself. Empty when there is nothing to show.
-  String _voiceIssue = '';
   bool _sending = false;
 
   /// True from the tap on the tick until the answer is on the screen. A second
@@ -131,7 +123,6 @@ class _EntryPageState extends State<EntryPage> {
   /// names the same row and the account can only hold one of it.
   String? _draftId;
   String get _id => widget.entry?.id ?? (_draftId ??= widget.store.nextEntryId());
-  String _heard = '';
 
   /// Set once he picks a category himself, which ends the suggestion here.
   bool _pickedManually = false;
@@ -859,8 +850,6 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Widget _bar(Palette p, MoneyStrings t, String sub) {
-    final bool fixable =
-        _voiceIssue == 'no-language' || _voiceIssue == 'no-recognizer';
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
@@ -909,14 +898,7 @@ class _EntryPageState extends State<EntryPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    // While the phone is listening the line shows the sentence
-                    // as it arrives, so he can see it is hearing him rather
-                    // than watching a spinner that says nothing.
-                    // The recogniser hands back Latin digits; the line he reads
-                    // follows the interface like every other figure.
-                    _listening || _heard.isNotEmpty
-                        ? localizeDigits(_heard)
-                        : sub,
+                    sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
@@ -931,31 +913,6 @@ class _EntryPageState extends State<EntryPage> {
               ),
             ),
           ),
-          // Speak the entry instead of typing it. The phone's own recogniser
-          // listens; what it heard is filled into the fields that are still
-          // empty, and anything already typed is left exactly as it is.
-          GestureDetector(
-            onTap: _listening ? null : _startVoice,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: _listening
-                    ? kAccent.withValues(alpha: 0.18)
-                    : p.surface2,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _listening ? kAccent : p.ring),
-              ),
-              child: Icon(
-                _listening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-                size: 20,
-                color: _listening ? kAccent : p.ink2,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
           GestureDetector(
             onTap: _save,
             behavior: HitTestBehavior.opaque,
@@ -985,133 +942,9 @@ class _EntryPageState extends State<EntryPage> {
           ),
           ],
           ),
-          if (fixable)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      t.voiceWhereToFix,
-                      style: MoneyText.base(
-                        p,
-                        size: 11,
-                        color: p.ink2,
-                        height: 1.3,
-                        tracking: 0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () async {
-                      await VoiceInput.openLanguageSettings();
-                    },
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.surface2,
-                        borderRadius: BorderRadius.circular(Radii.chip),
-                        border: Border.all(color: p.ring),
-                      ),
-                      child: Text(
-                        t.voiceOpenSettings,
-                        style: MoneyText.base(
-                          p,
-                          size: 11.5,
-                          w: FontWeight.w700,
-                          color: p.ink,
-                          height: 1.2,
-                          tracking: 0,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
-  }
-
-  /// One listening session. It never blocks the sheet: the fields stay usable
-  /// while the phone listens, and nothing is saved by speaking.
-  Future<void> _startVoice() async {
-    final MoneyStrings t = widget.t;
-    setState(() {
-      _listening = true;
-      _heard = '';
-    });
-    final VoiceResult r = await VoiceInput.listen(
-      locale: widget.t.ar ? 'ar_EG' : 'en_US',
-      onPartial: (String s) {
-        if (mounted) setState(() => _heard = s);
-      },
-    );
-    if (!mounted) return;
-    setState(() {
-      _listening = false;
-      // A missing recogniser or a missing language is not a dead end: it is a
-      // page in the phone's settings, and the sheet offers the way there.
-      _voiceIssue = r.error == 'no-language' || r.error == 'no-recognizer'
-          ? r.error
-          : '';
-    });
-    if (!r.ok) {
-      // The reason decides the words: a permission the app does not hold, a
-      // phone with no recogniser, or a recogniser with no Arabic are three
-      // different things to do something about.
-      // Each reason gets its own short sentence. A single "listening did not
-      // work" for all of them was cut off on his screen before the half that
-      // said what was wrong, so the reason never reached him.
-      widget.store.showToast(
-        VoiceInput.message(r.error, t, detail: r.detail),
-      );
-      return;
-    }
-    // The web app's reader, ported: one pass over the sentence fills the amount,
-    // the type, the category and the account, in Arabic or English, whatever
-    // the screen is set to. The old path here read the amount only when a
-    // currency word or a money verb sat beside it, which is why speaking gave
-    // him a description and an empty amount.
-    final SpokenEntry said = spokenEntry(
-      r.text,
-      categoryIds: <String>[
-        for (final Category c in widget.store.data.categories) c.id,
-      ],
-      accountNames: <MapEntry<String, String>>[
-        for (final Account a in widget.store.data.accounts)
-          MapEntry<String, String>(a.id, a.name),
-      ],
-    );
-    final VoiceFill fill = readSpokenEntry(r.text);
-    setState(() {
-      _heard = r.text;
-      if (said.amount != null && _amountText.trim().isEmpty) {
-        final double v = said.amount!;
-        _amountText = v == v.roundToDouble()
-            ? v.toStringAsFixed(0)
-            : v.toStringAsFixed(2);
-        _expr = '';
-      }
-      if (said.type == 'in' && _type == 'out') {
-        _type = 'in';
-        if (_categoryId.isEmpty) _categoryId = _firstCategory('in');
-      }
-      if (said.categoryId.isNotEmpty && _categoryId.isEmpty) {
-        _categoryId = said.categoryId;
-      }
-      if (said.accountId.isNotEmpty) _accountId = said.accountId;
-      if (fill.merchant.isNotEmpty && _merchant.text.trim().isEmpty) {
-        _merchant.text = fill.merchant;
-      }
-    });
-    widget.store.showToast(t.voiceHeard(r.text));
   }
 
   /// A receipt read, offered as a button and shown before it changes anything.

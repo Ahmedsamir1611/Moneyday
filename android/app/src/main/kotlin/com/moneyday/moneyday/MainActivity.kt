@@ -146,91 +146,9 @@ class MainActivity : FlutterFragmentActivity() {
                     openNotificationSettings()
                     result.success(true)
                 }
-                // What the phone itself says about listening, asked before the
-                // app claims any cause. The microphone and the recogniser are
-                // two different things: the first is a permission, the second
-                // is a service on the phone that Android 11 and later also hide
-                // from an app that does not ask for them in <queries>.
-                "voiceState" -> result.success(voiceState())
-                "openVoiceSettings" -> {
-                    // Where the phone installs speech-recognition languages.
-                    // Telling him the phone has no Arabic and leaving him to
-                    // find this page himself is the same problem in a nicer
-                    // font, so the message he reads comes with a way there.
-                    result.success(openVoiceSettings())
-                }
                 else -> result.notImplemented()
             }
         }
-    }
-
-    /// The four facts that decide why listening did not start, each read from
-    /// the OS rather than guessed from an error string:
-    ///  - the RECORD_AUDIO permission this app actually holds;
-    ///  - whether the system says a recogniser is available to us;
-    ///  - whether one is installed and visible at all (a query for the
-    ///    RecognizerIntent service: zero means none, and a count above zero with
-    ///    isRecognitionAvailable false means it is installed but not ours to see);
-    ///  - whether an on-device recogniser exists, which Android 12 and later can
-    ///    use without the online one.
-    private fun voiceState(): Map<String, Any> {
-        val permission = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO,
-        ) == PackageManager.PERMISSION_GRANTED
-        val available = try {
-            android.speech.SpeechRecognizer.isRecognitionAvailable(this)
-        } catch (_: Exception) {
-            false
-        }
-        // The service interface, not the activity action: this count exists to
-        // tell "none installed" apart from "installed but hidden from us", and
-        // only the service query answers that.
-        val services = try {
-            packageManager.queryIntentServices(
-                android.content.Intent(android.speech.RecognitionService.SERVICE_INTERFACE),
-                0,
-            ).size
-        } catch (_: Exception) {
-            0
-        }
-        val onDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-            } catch (_: Exception) {
-                false
-            }
-        } else {
-            false
-        }
-        return mapOf(
-            "permission" to permission,
-            "available" to available,
-            "services" to services,
-            "onDevice" to onDevice,
-            "sdk" to Build.VERSION.SDK_INT,
-        )
-    }
-
-    /// The phone's speech-recognition language page, with the general
-    /// settings page as a fallback for a phone that has neither.
-    private fun openVoiceSettings(): Boolean {
-        val pages = listOf(
-            android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS,
-            android.provider.Settings.ACTION_SETTINGS,
-        )
-        for (page in pages) {
-            try {
-                startActivity(
-                    android.content.Intent(page)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-                return true
-            } catch (_: Exception) {
-                // Try the next one.
-            }
-        }
-        return false
     }
 
     private fun notificationState(): Map<String, Any?> {

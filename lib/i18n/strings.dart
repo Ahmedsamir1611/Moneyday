@@ -1307,58 +1307,7 @@ class MoneyStrings {
         : '$sender · $many · not an account yet';
   }
 
-  /// Voice entry: what it heard, and the two ways it can come back empty.
-  String voiceHeard(String heard) =>
-      localizeDigits(ar ? 'سمعت: $heard' : 'Heard: $heard');
 
-  String get voiceNothing => ar ? 'مسمعتش حاجة.' : 'Nothing was heard.';
-
-  /// Short enough to be read in full on a one-line toast on his phone. The old
-  /// sentence named the microphone and ran off the end of the screen, so the
-  /// half that said what to do was never seen.
-  String get voiceBusy => ar
-      ? 'خدمة الكلام في التليفون مشغولة، جرّب تاني بعد لحظة.'
-      : "The phone's speech service is busy. Try again in a moment.";
-  String get voiceNetwork =>
-      ar ? 'التعرّف محتاج نت.' : 'Speech needs a connection.';
-  String get voiceAudio =>
-      ar ? 'المايك مش متاح دلوقتي.' : 'Microphone unavailable now.';
-
-  /// The last resort: listening stopped and the phone named no reason we can
-  /// act on. It must not blame the microphone - the microphone was fine the
-  /// night he reported this, and the message sent him looking in the wrong
-  /// place.
-  String get voiceFailed => ar
-      ? 'التسجيل وقف قبل ما يبدأ. جرّب تاني.'
-      : 'Listening stopped before it started. Try again.';
-
-  /// The phone has a recogniser but Android is not letting this app see it.
-  /// Nothing he can fix in the phone's settings; typing works meanwhile.
-  String get voiceHidden => ar
-      ? 'الجهاز فيه تعرّف كلام بس التطبيق مش قادر يوصله. اكتب الحركة دلوقتي.'
-      : 'The phone has speech recognition but this app cannot reach it. Type the entry for now.';
-
-  /// The three reasons listening never starts, each with the one thing he can
-  /// do about it. A generic "did not work" left him with a button that blinked.
-  String get voiceNoMic => ar
-      ? 'التطبيق مش مسموح له بالمايك. فعّله من إعدادات التطبيق.'
-      : 'The app is not allowed the microphone. Allow it in the app settings.';
-
-  String get voiceNoRecognizer => ar
-      ? 'الجهاز مفيهوش تعرّف كلام. نزّله من إعدادات التعرّف على الكلام، أو اكتب الحركة.'
-      : 'This phone has no speech recognition. Add it in the speech settings, or type the entry.';
-
-  String get voiceNoLanguage => ar
-      ? 'مفيش تعرّف للعربي على الجهاز. نزّله من إعدادات التعرّف على الكلام، أو اكتب الحركة.'
-      : 'This phone has no speech recognition for Arabic. Add it in the speech settings, or type the entry.';
-
-  /// Under the sheet's bar, after a listen that failed for a reason he can fix:
-  /// what is missing, and the way to the page that installs it.
-  String get voiceWhereToFix => ar
-      ? 'التعرّف على الكلام مش منزّل على الجهاز. تقدر تنزّله من إعدادات الجهاز.'
-      : 'Speech recognition is not installed on this phone. You can add it in the device settings.';
-
-  String get voiceOpenSettings => ar ? 'افتح الإعدادات' : 'Open settings';
 
   /// Google sign-in, shown only in a build that has a client for it.
   /// A copy of this account's ledger that the phone set aside when another
