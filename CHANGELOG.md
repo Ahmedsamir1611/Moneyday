@@ -15,7 +15,7 @@ the entry says how the build could be told apart on the phone.
 
 ---
 
-## Audit A — audit branch off engine `516784c` · 0.3.79 (not built)
+## Audit A — engine `8c3a477` · 0.3.79+191 · 24 December 2026
 
 **The month boundary survives the two nights the clocks move.** His period runs
 from the 25th to the 24th, so the one that opens 25 March always contains the
