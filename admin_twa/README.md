@@ -15,13 +15,16 @@ not a WebView and there is no second copy of the panel in here.
 
 The key itself is not in this tree: `.gitignore` forbids `*.jks` and
 `*.keystore` on purpose ("the release keystore and its passwords live on the
-machine that signs, never in the repository"). It is kept with the machine that
-signs, the same way the app's own release key is kept, and the app key already
-lives in this repo's Actions secrets (`MONEYDAY_KEYSTORE_BASE64` and friends).
-The admin key is RSA 2048, alias `moneyday-admin`, valid until 2054, and needs
-the same treatment.
+machine that signs, never in the repository"). It is kept the way the app's own
+release key is kept - in this repository's Actions secrets:
 
-Wherever it is kept, it must survive: this key is the app's identity.
+- `MONEYDAY_ADMIN_KEYSTORE_BASE64` - the keystore file, base64
+- `MONEYDAY_ADMIN_KEYSTORE_PASSWORD` - its store and key password
+- `MONEYDAY_ADMIN_KEY_ALIAS` - `moneyday-admin`
+
+Decode the first one to get the file back:
+`base64 -d <<< "$MONEYDAY_ADMIN_KEYSTORE_BASE64" > keystore.jks`.
+The key is RSA 2048, valid until 2054.
 
 Certificate SHA-256:
 
@@ -30,8 +33,8 @@ Certificate SHA-256:
 ```
 
 This key is the app's identity. Lose it and the next build is a different app:
-every phone has to uninstall the old one first. It is in this repo because the
-repo is the project's memory, and it is a private repo.
+every phone has to uninstall the old one first. That is why it lives in the
+repository's secrets rather than on one machine.
 
 ## The file the site must serve
 
