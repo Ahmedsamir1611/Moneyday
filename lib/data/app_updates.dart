@@ -130,7 +130,14 @@ class AppRelease {
 /// How a download ended. [installed] means Android's installer was opened with
 /// the file; the phone decides what happens next, so this never claims the
 /// update landed.
-enum InstallOutcome { started, notAllowed, hashMismatch, signatureMismatch, network, refused }
+enum InstallOutcome { started, notAllowed, hashMismatch, signatureMismatch, network, refused, cancelled }
+
+/// Lets the sheet's Cancel stop a download that is already running. The loop
+/// checks it between chunks, closes the file and deletes it.
+class UpdateCancel {
+  bool cancelled = false;
+  void cancel() => cancelled = true;
+}
 
 class InstallReport {
   const InstallReport(this.outcome, [this.detail = '']);
@@ -331,6 +338,7 @@ class AppUpdates extends ChangeNotifier {
   Future<InstallReport> downloadAndInstall(
     AppRelease rel, {
     void Function(double progress)? onProgress,
+    UpdateCancel? cancel,
   }) async {
     if (kIsWeb) return const InstallReport(InstallOutcome.refused, 'web');
     Directory? dir;
@@ -350,12 +358,22 @@ class AppUpdates extends ChangeNotifier {
       int got = 0;
       final IOSink sink = file.openWrite();
       await for (final List<int> chunk in resp.stream) {
+        if (cancel?.cancelled == true) {
+          await sink.close();
+          client.close();
+          if (await file.exists()) await file.delete();
+          return const InstallReport(InstallOutcome.cancelled);
+        }
         sink.add(chunk);
         got += chunk.length;
         if (total > 0) onProgress?.call((got / total).clamp(0.0, 1.0));
       }
       await sink.close();
       client.close();
+      if (cancel?.cancelled == true) {
+        if (await file.exists()) await file.delete();
+        return const InstallReport(InstallOutcome.cancelled);
+      }
 
       final Digest digest = await sha256.bind(file.openRead()).first;
       if (digest.toString().toLowerCase() != rel.sha256) {

@@ -15,12 +15,20 @@ the entry says how the build could be told apart on the phone.
 
 ## 0.3.81+194 · engine `HEAD` · 25 December 2026
 
-**The update is a popup inside the app, and nothing else.** After sign-in the
-app reads the panel's current release, and when it is newer than the build on
-the phone it shows the update over whatever screen he is on: version, size, the
-notes in his language, and two plain sentences - that it installs from inside
-the app, and that his data is not touched. It is dismissible unless the panel's
-minimum supported code is above this build, in which case it stays.
+**The update is a bottom sheet inside the app, and nothing else.** After
+sign-in the app reads the panel's current release, and when it is newer than the
+build on the phone it rises over whatever screen he is on: the icon, the version
+and the size, three lines of what's new in his language, "your data is not
+touched", a full-width Update now, and Later as plain text under it. There is no
+drag handle and no close button, and it does not close on a tap outside or a
+swipe - Later is the only way out. When the panel's minimum supported code is
+above this build the Later line is gone and nothing else changes.
+
+Pressing Update now turns the same sheet into the download: Downloading with the
+percent and the size on the right, a progress bar under it, the line that he can
+keep using the app while it downloads, and Cancel at the bottom, which stops the
+download, deletes the part file and closes the sheet. Arabic mirrors the layout
+right to left with Arabic-Indic digits.
 
 A notification was built and then taken out at his direction: he wants the
 prompt inside the app, not a system notification in the shade. The WorkManager

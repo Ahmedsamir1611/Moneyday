@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../data/app_updates.dart';
+import '../data/format.dart' show localizeDigits;
 import '../design/tokens.dart';
 
 /// Copy for the update surface. Written here rather than in [MoneyStrings]
@@ -17,15 +18,23 @@ class _UpdateWords {
   const _UpdateWords(this.ar);
   final bool ar;
 
-  String get title => ar ? 'تحديث جديد' : 'New build';
-  String get ready => ar ? 'جاهز للتنزيل' : 'Ready to install';
+  /// Arabic-Indic digits in Arabic, Latin in English: the sheet was approved
+  /// with them, and it is the one screen where he asked for them by name.
+  String _digits(String v) => ar ? localizeDigits(v) : v;
+
+  String get title => ar ? 'موني داي' : 'Moneyday';
+  String get available => ar ? 'تحديث متاح' : 'Update available';
+  String get whatsNew => ar ? 'الجديد' : "What's new";
+  String get dataUntouched => ar ? 'بياناتك مش هتتلمس.' : 'Your data is not touched.';
   String get now => ar ? 'حدّث دلوقتي' : 'Update now';
   String get later => ar ? 'بعدين' : 'Later';
   String get downloading => ar ? 'جاري التنزيل' : 'Downloading';
-  String get verifying => ar ? 'بنتأكد من الملف' : 'Checking the file';
-  String get installing => ar ? 'بنديك للمثبّت' : 'Handing it to the installer';
+  String get keepUsing => ar
+      ? 'تقدر تكمل استخدام التطبيق وهو بينزل.'
+      : 'You can keep using the app while it downloads.';
+  String get cancel => ar ? 'إلغاء' : 'Cancel';
   String get allowInstall => ar
-      ? 'المتصفح محتاج إذن تثبيت التطبيقات. افتح الإعداد اللي هيتفتح، فعّل التثبيت، وارجع اضغط حدّث دلوقتي تاني.'
+      ? 'أندرويد محتاج إذن تثبيت التطبيقات. فعّله في الشاشة اللي هتفتح، وارجع اضغط حدّث دلوقتي تاني.'
       : 'Android needs permission to install apps from Moneyday. Turn it on in the screen that opens, then press Update now again.';
   String get hashMismatch => ar
       ? 'الملف اللي نزل مش هو اللي المنشور. اتمسح، ومش هيتثبت.'
@@ -38,18 +47,19 @@ class _UpdateWords {
       : 'The download did not finish. Try again when the connection is better.';
   String get refused => ar ? 'المثبّت مافتحش. جرّب تاني.' : 'The installer did not open. Try again.';
   String get maintenance => ar ? 'صيانة' : 'Maintenance';
-  /// What pressing the button actually does, and what it does not touch. Two
-  /// sentences, because an update is the one place a money app has to say
-  /// plainly that nothing of his is being replaced.
-  String get installsHere => ar
-      ? 'بيتثبت من جوّه التطبيق، من غير ما تفتح المتصفح ولا تنزّل حاجة لوحدك.'
-      : 'It installs from inside the app. You do not open a browser or fetch anything yourself.';
-  String get dataUntouched => ar
-      ? 'بياناتك مش هتتلمس: نفس الحساب، ونفس الحركات، وكل حاجة على التليفون زي ما هي.'
-      : 'Your data is not touched: same account, same entries, and everything on the phone stays as it is.';
-  String sizeLabel(int bytes) {
-    final double mb = bytes / (1024 * 1024);
-    return ar ? '${mb.toStringAsFixed(1)} ميجا' : '${mb.toStringAsFixed(1)} MB';
+
+  /// "31.6 ميجا" / "31.6 MB".
+  String size(int bytes) {
+    final String mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
+    return ar ? '${_digits(mb)} ميجا' : '$mb MB';
+  }
+
+  /// "45% · 14.3 من 31.6 ميجا"
+  String progress(double fraction, int got, int total) {
+    final String pct = '${_digits((fraction * 100).round().toString())}%';
+    if (total <= 0) return pct;
+    final String done = _digits((got / (1024 * 1024)).toStringAsFixed(1));
+    return ar ? '$pct · $done من ${size(total)}' : '$pct · $done of ${size(total)}';
   }
 }
 
@@ -73,8 +83,10 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   final AppUpdates _u = AppUpdates.instance;
   bool _busy = false;
   double _progress = 0;
-  String _stage = '';
+  int _got = 0;
+  int _total = 0;
   String _problem = '';
+  UpdateCancel? _cancel;
 
   @override
   void initState() {
@@ -107,46 +119,58 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
 
   Future<void> _install(AppRelease rel) async {
     final _UpdateWords w = _UpdateWords(widget.ar);
+    final UpdateCancel token = UpdateCancel();
     setState(() {
       _busy = true;
       _progress = 0;
+      _got = 0;
+      _total = rel.sizeBytes;
       _problem = '';
-      _stage = w.downloading;
+      _cancel = token;
     });
     final InstallReport report = await _u.downloadAndInstall(
       rel,
+      cancel: token,
       onProgress: (double p) {
         if (!mounted) return;
         setState(() {
           _progress = p;
-          _stage = p >= 1 ? w.verifying : w.downloading;
+          _got = (p * (rel.sizeBytes > 0 ? rel.sizeBytes : 1)).round();
         });
       },
     );
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _cancel = null;
       switch (report.outcome) {
         case InstallOutcome.started:
-          _stage = w.installing;
           _problem = '';
         case InstallOutcome.notAllowed:
-          _stage = '';
           _problem = w.allowInstall;
         case InstallOutcome.hashMismatch:
-          _stage = '';
           _problem = w.hashMismatch;
         case InstallOutcome.signatureMismatch:
-          _stage = '';
           _problem = w.signatureMismatch;
         case InstallOutcome.network:
-          _stage = '';
           _problem = w.network;
         case InstallOutcome.refused:
-          _stage = '';
           _problem = w.refused;
+        case InstallOutcome.cancelled:
+          _problem = '';
       }
     });
+  }
+
+  /// Cancel stops the download and closes the sheet, exactly like Later. The
+  /// file is deleted by the download loop itself.
+  void _cancelDownload() {
+    _cancel?.cancel();
+    setState(() {
+      _busy = false;
+      _cancel = null;
+    });
+    _u.later();
   }
 
   @override
@@ -222,93 +246,158 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
             ),
           ),
         if (sheet) ...<Widget>[
+          // A modal sheet that only Later or Cancel can close: a tap outside is
+          // swallowed rather than dismissive, and there is no drag handle.
           Positioned.fill(
-            child: ColoredBox(color: const Color(0xCC000000)),
-          ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Material(
-                color: dark ? const Color(0xFF0F1217) : const Color(0xFFFFFFFF),
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(w.title, style: TextStyle(color: p.ink, fontSize: 18, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${rel.versionName} · ${w.sizeLabel(rel.sizeBytes)}',
-                        style: TextStyle(color: p.ink2, fontSize: 13),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        rel.notes(widget.ar),
-                        style: TextStyle(color: p.ink, fontSize: 14, height: 1.5),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        w.installsHere,
-                        style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        w.dataUntouched,
-                        style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45),
-                      ),
-                      if (_busy) ...<Widget>[
-                        const SizedBox(height: 18),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: _progress == 0 ? null : _progress,
-                            minHeight: 6,
-                            backgroundColor: p.rim,
-                            valueColor: AlwaysStoppedAnimation<Color>(kAccent),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(_stage, style: TextStyle(color: p.ink2, fontSize: 12)),
-                      ],
-                      if (_problem.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 14),
-                        Text(
-                          _problem,
-                          style: TextStyle(color: p.neg, fontSize: 13, height: 1.45),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: <Widget>[
-                          if (!_u.forced)
-                            TextButton(
-                              onPressed: _busy ? null : _u.later,
-                              child: Text(w.later, style: TextStyle(color: p.ink2)),
-                            ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            onPressed: _busy ? null : () => _install(rel),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: kAccent,
-                              foregroundColor: dark ? Colors.black : Colors.white,
-                              minimumSize: const Size(132, 48),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
-                            child: Text(w.now),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: ColoredBox(color: const Color(0xB3000000)),
             ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: _sheet(p, w, rel),
           ),
         ],
       ],
+    );
+  }
+
+  Widget _sheet(Palette p, _UpdateWords w, AppRelease rel) {
+    final bool dark = !p.bright;
+    final List<String> notes = rel
+        .notes(widget.ar)
+        .split(RegExp(r'\r?\n'))
+        .map((String l) => l.replaceFirst(RegExp(r'^\s*[-•*]\s*'), '').trim())
+        .where((String l) => l.isNotEmpty)
+        .take(3)
+        .toList();
+
+    return Material(
+      color: p.sheet,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/brand/app_icon.png',
+                      width: 44,
+                      height: 44,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${w.title} ${rel.versionName}',
+                          style: TextStyle(color: p.ink, fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${w.available} · ${w.size(rel.sizeBytes)}',
+                          style: TextStyle(color: p.ink2, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              if (!_busy) ...<Widget>[
+                Text(w.whatsNew, style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                for (final String line in notes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('·  ', style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45)),
+                        Expanded(
+                          child: Text(
+                            line,
+                            style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                Text(w.dataUntouched, style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45)),
+              ] else ...<Widget>[
+                Row(
+                  children: <Widget>[
+                    Text(w.downloading, style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text(
+                      w.progress(_progress, _got, _total),
+                      style: TextStyle(color: p.ink2, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: _progress == 0 ? null : _progress,
+                    minHeight: 6,
+                    backgroundColor: p.track,
+                    valueColor: AlwaysStoppedAnimation<Color>(kAccent),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(w.keepUsing, style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45)),
+              ],
+              if (_problem.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(_problem, style: TextStyle(color: p.neg, fontSize: 13, height: 1.45)),
+              ],
+              const SizedBox(height: 18),
+              if (!_busy) ...<Widget>[
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: () => _install(rel),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kAccent,
+                      foregroundColor: dark ? Colors.black : Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    child: Text(w.now, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                if (!_u.forced)
+                  Center(
+                    child: TextButton(
+                      onPressed: _u.later,
+                      child: Text(w.later, style: TextStyle(color: p.ink2, fontSize: 14)),
+                    ),
+                  ),
+              ] else
+                Center(
+                  child: TextButton(
+                    onPressed: _cancelDownload,
+                    child: Text(w.cancel, style: TextStyle(color: p.ink2, fontSize: 14)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
