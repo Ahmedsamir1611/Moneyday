@@ -267,7 +267,7 @@ class MainActivity : FlutterFragmentActivity() {
             if (!file.exists() || file.length() == 0L) return "missing"
             val uri = androidx.core.content.FileProvider.getUriForFile(
                 this,
-                applicationId + ".fileprovider",
+                packageName + ".fileprovider",
                 file,
             )
             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {

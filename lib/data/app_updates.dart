@@ -258,14 +258,28 @@ class AppUpdates extends ChangeNotifier {
           .eq('is_current', true)
           .order('version_code', ascending: false)
           .limit(1);
-      if (cfgRow is Map<String, dynamic>) config = AppConfig.fromRow(cfgRow);
+      // An empty panel is not an error and must change nothing on screen: no
+      // config row leaves maintenance and the banner off, no release row leaves
+      // the sheet away, and the app opens exactly as it would without any of
+      // this. Only a row the panel actually published can put anything in front
+      // of him.
+      if (cfgRow is Map<String, dynamic>) {
+        config = AppConfig.fromRow(cfgRow);
+      } else {
+        config = null;
+      }
       if (relRows is List && relRows.isNotEmpty) {
         release = AppRelease.fromRow(relRows.first as Map<String, dynamic>);
+      } else {
+        release = null;
       }
       loaded = true;
       lastError = null;
       _lastCheck = DateTime.now();
     } catch (e) {
+      // Unreachable, signed out, or a schema that has not been run yet: the
+      // phone keeps the last answer it had and shows nothing new. A check that
+      // failed is never a sheet, and never a reason the app does not open.
       lastError = e.toString();
     } finally {
       checking = false;
