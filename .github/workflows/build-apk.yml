@@ -1,45 +1,78 @@
 name: build-apk
 
-# The release APK, built where there is memory for it. A standard runner has
-# 7 GB; the machine this app was developed on has 2, and the Flutter compiler
-# alone wants about one, so local release builds kept being killed mid-run.
+# The release APK, cut where there is memory for it. Dart's ahead-of-time
+# compile does not fit on the 2 GB box this app is developed on, so the build
+# runs here and the APK is signed on the machine that holds the key.
+#
+# The runner has no keystore and the repository carries none: the build asks
+# Gradle for an unsigned release (allowUnsignedRelease) and uploads
+# app-release-unsigned.apk. Signing it with the release key is a separate,
+# deliberate step on the machine that has android/key.properties, and it is
+# what keeps a build installable as an update over the one before it.
 on:
   workflow_dispatch:
   push:
-    branches: [flutter]
+    # engine carries the Flutter work; web carries the same commit. Both are
+    # listed so a push to either one starts a build.
+    branches: [engine, web]
 
 jobs:
   apk:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: flutter
+    timeout-minutes: 45
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: subosito/flutter-action@v2
+      - name: CMake and Ninja
+        # One package in the tree carries native code and the build stops at
+        # :jni:configureCMakeDebug without Ninja.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake
+
+      - name: Flutter 3.50.3
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.3'
           channel: stable
           cache: true
 
-      # The checked-in gradle.properties carries a small heap because it is
-      # tuned for the 2 GB development box. A runner has room for the real one.
-      - name: Give Gradle the memory a runner has
-        run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m/' android/gradle.properties
+      - name: Give Gradle a runner's memory
+        # android/gradle.properties is tuned for the small development box.
+        run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
 
-      - run: flutter pub get
-
-      # Same config as the local build: release, arm64 only, version from
-      # pubspec.yaml, signed with the debug key (this build is for sideloading).
-      - run: flutter build apk --release --target-platform android-arm64
+      - name: Build the unsigned release APK
+        env:
+          ORG_GRADLE_PROJECT_allowUnsignedRelease: 'true'
+        run: |
+          set -eu
+          bash tools/version.sh
+          flutter pub get
+          # Flutter's own step looks for app-release.apk and stops when AGP has
+          # named the unsigned one app-release-unsigned.apk. Gradle has done the
+          # work by then, so the exit code is not trusted here and the file
+          # itself is checked for below instead.
+          flutter build apk --release --target-platform android-arm64 || true
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | sort | head -1)
+          if [ -z "$APK" ]; then
+            echo "No APK was produced. The build above is the reason."
+            exit 1
+          fi
+          V=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
+          cp "$APK" "moneyday-${V}-arm64-unsigned.apk"
+          ls -l moneyday-*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: moneyday-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: moneyday-apk-unsigned
+          path: moneyday-*-unsigned.apk
           if-no-files-found: error
+          retention-days: 14

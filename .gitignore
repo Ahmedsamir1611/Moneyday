@@ -49,3 +49,9 @@ app.*.map.json
 
 # Golden failure dumps from flutter test
 test/failures/
+
+# The release keystore and its passwords live on the machine that signs, never
+# in the repository.
+android/key.properties
+*.jks
+*.keystore

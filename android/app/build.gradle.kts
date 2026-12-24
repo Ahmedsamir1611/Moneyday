@@ -11,6 +11,15 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// A CI runner builds the release APK with no keystore on it: the APK leaves
+// unsigned and is signed where the key lives. That is asked for explicitly with
+// -PallowUnsignedRelease=true (the workflow passes it as
+// ORG_GRADLE_PROJECT_allowUnsignedRelease), so a release build on a machine
+// that simply lost key.properties still stops instead of quietly producing an
+// APK no phone would install over the one before it.
+val allowUnsignedRelease =
+    (project.findProperty("allowUnsignedRelease") as String?)?.toBoolean() ?: false
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -83,7 +92,7 @@ android {
             }
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
-            } else if (wantsRelease) {
+            } else if (wantsRelease && !allowUnsignedRelease) {
                 throw GradleException(
                     "android/key.properties is missing: a release build needs the " +
                     "release keystore (storeFile, storePassword, keyAlias, keyPassword)."
