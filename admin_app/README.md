@@ -45,3 +45,26 @@ sha256 `66b3ea9d4b469d7065b615d2d9abfd4ec2a3afabbca7a5000b6b9909b2fb8a85`.
 
 That a browser on his phone takes the handoff. No device here. The failure
 mode is a browser tab, not a closed app.
+
+## The WebView version (in progress, not built)
+
+He asked for the panel inside the app, signed in with Google, no browser bar.
+The source for that is in `src/`: `WebShellActivity` is the WebView shell with
+back-button history and the panel as the only host it draws, and
+`SessionBridge` is the handoff into the panel's own storage
+(`sb-kgzwyfjllqduttngwheh-auth-token`, the key supabase-js v2 reads on load).
+
+What is missing, and why no APK is built from this yet:
+
+1. **Native Google sign-in.** The Android OAuth client now exists -
+   `604546328373-in9vgec3cioncfun6g40jd52qd65vr6r.apps.googleusercontent.com`,
+   package `com.moneyday.admin`, SHA-1
+   `6A:AA:E6:22:2F:51:56:13:0A:1E:AA:CD:43:63:6D:73:5C:A5:E5:A9`, project
+   `moneyday-518202`. It still has to be added to the Supabase project's Google
+   provider **Authorized Client IDs**, or `signInWithIdToken` is refused for
+   audience mismatch.
+2. **The exchange.** ID token to Supabase session, then `SessionBridge`.
+3. Until 1 and 2 exist, a WebView build would open the panel and stop at its
+   sign-in screen - and Google refuses OAuth inside a WebView
+   (`disallowed_useragent`). That is why the browser-handoff 1.1.0 stays the
+   shipped app until this is finished.
