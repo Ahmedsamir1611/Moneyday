@@ -259,6 +259,11 @@ class _MoneydayAppState extends State<MoneydayApp>
     // Coming back to the front is when a row the account refused, or a sync
     // that never finished, gets another go without him closing the app.
     if (state == AppLifecycleState.resumed) {
+      // The date can have moved while the app was away. The period on screen is
+      // derived from today and the start day, so it is re-derived here rather
+      // than left on the cycle it was launched in - unless he moved the month
+      // himself, in which case it stays where he put it.
+      _store.refreshPeriod();
       unawaited(_store.retryPendingSync());
     }
   }

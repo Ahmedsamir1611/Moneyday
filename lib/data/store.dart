@@ -883,11 +883,36 @@ class MoneyStore extends ChangeNotifier {
   /// The period is derived from today and the start day, never carried over.
   void openOnCurrentPeriod() {
     data.month = periodKeyOf(DateTime.now(), data.settings.monthStart);
+    periodPinned = false;
+  }
+
+  /// True once he has moved off the period that holds today by hand. While it
+  /// is true the month stays where he put it: a resume must not pull the screen
+  /// back to today's cycle under his finger.
+  bool periodPinned = false;
+
+  /// The calendar moved while the app stayed open.
+  ///
+  /// The period was worked out once, at launch, and nothing recomputed it: a
+  /// phone that has been in the background since yesterday came back to
+  /// yesterday's cycle. He opened the app at 01:10 on the 25th with a cycle
+  /// that starts on the 25th and Home still showed 25 Nov - 24 Dec, "day 30 of
+  /// 30, 0 days left". Called on every resume, and it does nothing at all when
+  /// today's period is already the one on screen or when he has moved the month
+  /// himself.
+  void refreshPeriod() {
+    if (periodPinned) return;
+    final String today = periodKeyOf(DateTime.now(), data.settings.monthStart);
+    if (today == data.month) return;
+    data.month = today;
+    notifyListeners();
   }
 
   /// Move the month he is looking at, and take every screen with it.
   Future<void> shiftMonth(int delta) async {
     if (delta == 0) return;
+    // By hand, so it is his choice and a resume leaves it alone.
+    periodPinned = true;
     data.month = shiftPeriodKey(data.month, delta);
     notifyListeners();
     await persist();

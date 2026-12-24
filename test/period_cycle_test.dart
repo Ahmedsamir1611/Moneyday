@@ -106,4 +106,44 @@ void main() {
     s.openOnCurrentPeriod();
     expect(s.data.month, periodKeyOf(DateTime.now(), 1));
   });
+
+  test('a resume on a new day moves the screen to the new cycle', () {
+    // What he saw at 01:10 on 25 December with a cycle that starts on the 25th:
+    // the app had been open since the day before, so the month was still the
+    // one it launched on - 25 Nov - 24 Dec, "day 30 of 30, 0 days left".
+    final MoneyStore s = MoneyStore();
+    s.data = _data(month: '2020-01', start: 25);
+    s.refreshPeriod();
+    expect(s.data.month, periodKeyOf(DateTime.now(), 25));
+    expect(s.periodPinned, isFalse);
+    // Already there: nothing changes, and nothing is announced.
+    final String same = s.data.month;
+    s.refreshPeriod();
+    expect(s.data.month, same);
+  });
+
+  test('a month he moved to by hand survives a resume', () {
+    final MoneyStore s = MoneyStore();
+    s.data = _data(month: periodKeyOf(DateTime.now(), 25), start: 25);
+    final String today = s.data.month;
+    s.shiftMonth(-1);
+    expect(s.periodPinned, isTrue);
+    final String moved = s.data.month;
+    expect(moved, isNot(today));
+    s.refreshPeriod();
+    expect(s.data.month, moved, reason: 'a resume must not pull the screen back');
+    // Opening the app again is different: that lands on today's cycle.
+    s.openOnCurrentPeriod();
+    expect(s.data.month, today);
+    expect(s.periodPinned, isFalse);
+  });
+
+  test('the new cycle is current from its first second', () {
+    // 00:00 on the 25th belongs to the cycle that starts that day, and the
+    // second before it does not.
+    expect(periodKeyOf(DateTime(2026, 12, 25, 0, 0, 0), 25), '2026-12');
+    expect(periodKeyOf(DateTime(2026, 12, 24, 23, 59, 59), 25), '2026-11');
+    expect(periodStartOf('2026-12', 25), DateTime(2026, 12, 25));
+    expect(periodEndOf('2026-12', 25), DateTime(2027, 1, 24));
+  });
 }
