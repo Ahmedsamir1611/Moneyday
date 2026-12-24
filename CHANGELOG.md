@@ -13,6 +13,22 @@ browser and the phone never drift apart.
 Version strings did not always move with a build. Where the string repeated,
 the entry says how the build could be told apart on the phone.
 
+## Moneyday Admin, the shell that replaced the TWA · 25 December 2026
+
+The Trusted Web Activity built earlier tonight installed on his phone and
+closed the moment he opened it. Its manifest, signature and assetlinks all
+checked out and there is no device here to read the runtime error, so it was
+replaced rather than patched blind.
+
+1.1.0 is a shell with no WebView and no TWA: it hands
+https://moneyday-admin.pages.dev/ to the phone's own browser, first as a Custom
+Tab (the `CustomTabsService` query is in the manifest so it can bind on Android
+11+), and if that throws, as a plain ACTION_VIEW. The worst case is a browser
+tab with an address bar. Source and notes are in `admin_app/`.
+
+Icon: the Moneyday navy mark with the toggle badge he picked. Same package and
+same signing key as the TWA, so it installs over it as an update.
+
 ## Moneyday Admin, the Android app · 25 December 2026
 
 Not a build of this app: the admin panel as an installable Android app, which
