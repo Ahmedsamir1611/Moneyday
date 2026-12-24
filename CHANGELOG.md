@@ -15,6 +15,17 @@ the entry says how the build could be told apart on the phone.
 
 ---
 
+## 0.3.79+192 · engine `5a1ffeb` · 24 December 2026
+
+**The browser sign-in comes back to the right address.** `kWebAuthRedirect` still pointed at
+`https://moneyloops.pages.dev/app/`, which is where the web app used to live. Supabase's Google
+sign-in is a full-page redirect, so the browser left this site, came back to the old one, and the
+session landed there: on moneyday-app.pages.dev the button could never finish. The constant now
+names `https://moneyday-app.pages.dev/`. That origin also has to be on the project's redirect
+allowlist, which is a dashboard setting and not something the app can do for itself.
+
+---
+
 ## Audit A — engine `8c3a477` · 0.3.79+191 · 24 December 2026
 
 **The month boundary survives the two nights the clocks move.** His period runs
