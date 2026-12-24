@@ -5,11 +5,64 @@ commit it was built from, the version string in the app, and what changed in
 plain language.
 
 The branch is `engine`. It is where this rebuild lives: every build below was
-cut from a commit on it. The web app in production is a different line and is
-not touched by anything here.
+cut from a commit on it. The web app in production is the same tree compiled for
+the browser: `tools/web_build.sh` builds it and what that produces is uploaded
+to moneyday-app.pages.dev. The `web` branch carries the same commits, so the
+browser and the phone never drift apart.
 
 Version strings did not always move with a build. Where the string repeated,
 the entry says how the build could be told apart on the phone.
+
+---
+
+## 0.3.78+190 · engine `d922270` · 24 December 2026
+
+**The browser build is live, and the screens a person meets before the app are
+fixed.** moneyday-app.pages.dev serves this commit, built by tools/web_build.sh
+and uploaded to Cloudflare Pages. The eight captures below were read against
+that deployed build, not a local render.
+
+**Reset sends a link, and says so.** On the web the sheet went through a
+cross-origin call that a browser would not make, so the flow could not work at
+all. It now calls Supabase's own resetPasswordForEmail from the page, and every
+word on the sheet matches what actually happens: the intro says a link is
+coming, the button says "Send the link" (the phone keeps "Send the code",
+because there a code is what arrives), and the confirmation names the address it
+went to. A malformed address is refused before anything is sent, and a refusal
+from the server is reported in the server's own words.
+
+**Sign-in answers before it asks.** An empty email, a malformed email and an
+empty password each get their own sentence instead of a request that comes back
+with nothing a person can act on.
+
+**The confirm-password eye works.** It had never been given a callback, so it
+was a drawing. Both eyes are now a 44 box with a button label for a screen
+reader.
+
+**Create account stopped clipping.** The narrow layout asked for the sheet's own
+maximum height as a minimum, which pushed the button off the bottom of the
+screen. It takes what the content needs, and its back arrow goes to Sign in
+rather than the landing.
+
+**Terms and Privacy are links.** They are real spans in the sentence with a
+44-tall target around each word, and opening one writes /legal/terms or
+/legal/privacy into the address, so the browser's back button has an entry to
+return to. The pages themselves hold their text to 640 and centre it, and their
+back control is a 44 box with a label.
+
+**The legal text matches the app.** The guest-mode section is gone from the
+terms in both languages and the sections after it renumbered, "an Android app"
+now reads Android and the web, and the privacy page no longer says entries are
+kept in the clear.
+
+**index.html is a real document.** Title, description, theme colour, Open Graph
+and Twitter tags, viewport-fit=cover, a black page behind the canvas that
+follows the app's stored theme, and a boot mark removed on the first frame so a
+slow load is not a blank white page.
+
+Not proved: the reset mail itself was never sent. The Supabase project's Site URL
+still points elsewhere, so a mailed link would land on the wrong host; that
+setting is the one thing still open.
 
 ---
 
