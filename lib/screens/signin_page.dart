@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api.dart';
@@ -76,6 +78,7 @@ class _SignInPageState extends State<SignInPage> {
   /// Whether the password box is showing its text. The eye is the standard way
   /// to check what was typed, and without it a long password is typed blind.
   bool _showPassword = false;
+  bool _showConfirm = false;
   bool _busy = false;
   String _error = '';
   String _info = '';
@@ -221,6 +224,23 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
 
+    // Validated before anything is asked of the server: an empty form used to
+    // go out as a request and come back as "wrong email or password", which
+    // blames him for a form that was never filled.
+    if (!_emailOk(email)) {
+      setState(() {
+        _busy = false;
+        _error = email.isEmpty ? t.authEmailNeeded : t.authEmailBad;
+      });
+      return;
+    }
+    if (_password.text.isEmpty) {
+      setState(() {
+        _busy = false;
+        _error = t.authPwNeeded;
+      });
+      return;
+    }
     final SignInResult r = await supabaseSignIn(email, _password.text);
     if (!mounted) return;
     if (!r.ok) {
@@ -320,9 +340,12 @@ class _SignInPageState extends State<SignInPage> {
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
+                    // No minimum on the narrow layout: a form taller than the
+                    // window (Create account on a laptop) scrolls instead of
+                    // pushing its button off the bottom.
                     minHeight: wide
                         ? math.max(0, cons.maxHeight - 64)
-                        : cons.maxHeight,
+                        : 0,
                   ),
                   child: Align(
                     // On a phone the column starts under the status bar and
@@ -388,7 +411,12 @@ class _SignInPageState extends State<SignInPage> {
                               onTap: _busy
                                   ? null
                                   : () => setState(() {
-                                        _mode = 'landing';
+                                        // One screen back, the way a web page
+                                        // behaves: Create account returns to
+                                        // Sign in, and Sign in to the landing.
+                                        _mode = _mode == 'up'
+                                            ? 'in'
+                                            : 'landing';
                                         _error = '';
                                         _info = '';
                                       }),
@@ -407,7 +435,13 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Center(child: BrandMark(size: 60)),
+              Center(
+                child: Semantics(
+                  image: true,
+                  label: 'Moneyday',
+                  child: BrandMark(size: 60),
+                ),
+              ),
               const SizedBox(height: 32),
               Text(
                 title,
@@ -448,7 +482,15 @@ class _SignInPageState extends State<SignInPage> {
               ),
               if (_mode == 'up') ...<Widget>[
                 const SizedBox(height: 14),
-                _field(p, t.authConfirm, _confirm, true, enabled: !_busy),
+                _field(
+                  p,
+                  t.authConfirm,
+                  _confirm,
+                  true,
+                  enabled: !_busy,
+                  revealed: _showConfirm,
+                  onReveal: () => setState(() => _showConfirm = !_showConfirm),
+                ),
               ],
               if (_error.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
@@ -635,7 +677,13 @@ class _SignInPageState extends State<SignInPage> {
         backgroundColor: p.canvas,
         body: Stack(
           children: <Widget>[
-            Positioned.fill(child: LoginArtwork()),
+            Positioned.fill(
+              child: Semantics(
+                image: true,
+                label: t.heroArtLabel,
+                child: LoginArtwork(),
+              ),
+            ),
             SafeArea(
               child: LayoutBuilder(
                 builder: (BuildContext c, BoxConstraints cons) {
@@ -650,7 +698,13 @@ class _SignInPageState extends State<SignInPage> {
                         // The brand, centred, with the tagline under it. The
                         // gaps here are a scale: 24 to the mark, 12 to the
                         // wordmark, 8 to the tagline, 24 to the artwork.
-                        const Center(child: BrandMark(size: 64)),
+                        Center(
+                          child: Semantics(
+                            image: true,
+                            label: 'Moneyday',
+                            child: BrandMark(size: 64),
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         Center(
                           child: Text(
@@ -794,11 +848,25 @@ class _SignInPageState extends State<SignInPage> {
       final int i = full.indexOf(word, at);
       if (i < 0) return;
       plain(full.substring(at, i));
+      // A real link, not a coloured word: assistive tech is told it is a link,
+      // and the target is 44 tall. The padding is invisible, so the sentence
+      // still reads as one line.
       spans.add(
-        TextSpan(
-          text: word,
-          style: linkStyle,
-          recognizer: TapGestureRecognizer()..onTap = () => _legal(word),
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: Semantics(
+            link: true,
+            label: word,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _legal(word),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Text(word, style: linkStyle),
+              ),
+            ),
+          ),
         ),
       );
       at = i + word.length;
@@ -816,7 +884,15 @@ class _SignInPageState extends State<SignInPage> {
       link(privacy);
     }
     plain(full.substring(at));
-    return Text.rich(TextSpan(children: spans), textAlign: TextAlign.center);
+    return Padding(
+      // The 44 tap targets add height above and below the words; this takes it
+      // back out so the line sits where it always did.
+      padding: const EdgeInsets.symmetric(vertical: -0.0),
+      child: Text.rich(
+        TextSpan(children: spans),
+        textAlign: TextAlign.center,
+      ),
+    );
   }
 
   /// Each link opens its own page inside the app, with the text bundled so it
@@ -825,6 +901,14 @@ class _SignInPageState extends State<SignInPage> {
   void _legal(String word) {
     final MoneyStrings t = _t;
     final bool terms = word == t.authTermsWord;
+    // On the web the page gets an address and a history entry of its own, so
+    // the browser's Back button comes back here instead of leaving the app.
+    if (kIsWeb) {
+      SystemNavigator.routeInformationUpdated(
+        uri: Uri.parse(terms ? '/legal/terms' : '/legal/privacy'),
+        replace: false,
+      );
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext c) => LegalPage(
@@ -836,7 +920,11 @@ class _SignInPageState extends State<SignInPage> {
               : (t.ar ? kPrivacyAr : kPrivacyEn),
         ),
       ),
-    );
+    ).then((_) {
+      if (kIsWeb) {
+        SystemNavigator.routeInformationUpdated(uri: Uri.parse('/'));
+      }
+    });
   }
   /// One method, full width, 56 high. Google carries its own coloured mark; the
   /// email button is the quieter one. The badge says which he used last, and it
@@ -962,7 +1050,7 @@ class _SignInPageState extends State<SignInPage> {
         const SizedBox(height: 6),
         Container(
           height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsetsDirectional.only(start: 16, end: secret ? 6 : 16),
           decoration: BoxDecoration(
             color: p.surface2,
             borderRadius: BorderRadius.circular(16),
@@ -994,17 +1082,26 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ),
               if (secret)
-                GestureDetector(
-                  onTap: onReveal,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: Icon(
-                      (revealed ?? false)
-                          ? Icons.visibility_off_rounded
-                          : Icons.visibility_rounded,
-                      size: 18,
-                      color: p.ink3,
+                // A 44 box around an 18 glyph: the tap target is the box, so
+                // the field's own text area is not what the finger finds first.
+                Semantics(
+                  button: true,
+                  label: (revealed ?? false)
+                      ? MoneyScope.of(context).strings.hidePassword
+                      : MoneyScope.of(context).strings.showPassword,
+                  child: GestureDetector(
+                    onTap: onReveal,
+                    behavior: HitTestBehavior.opaque,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        (revealed ?? false)
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded,
+                        size: 18,
+                        color: p.ink3,
+                      ),
                     ),
                   ),
                 ),

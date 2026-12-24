@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/auth_supabase.dart';
 import '../data/applock.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -72,6 +74,11 @@ class _ResetSheetState extends State<_ResetSheet> {
   final TextEditingController _confirm = TextEditingController();
 
   bool _sent = false;
+
+  /// True when the mail that went out carries a link rather than a code. That
+  /// is the browser's reset: Supabase mails the link, and there is no code for
+  /// the app to check, so the sheet says where the link went and stops.
+  bool _linkSent = false;
   bool _proved = false;
   bool _done = false;
   bool _busy = false;
@@ -113,11 +120,36 @@ class _ResetSheetState extends State<_ResetSheet> {
   bool get _isPassword => widget.mode == ResetMode.password;
 
   Future<void> _send() async {
+    final String address = _email.text.trim();
+    // Nothing goes to the server until the field holds an address.
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)) {
+      setState(() => _error = t.resetBadEmail);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = '';
     });
-    final ResetStart r = await _api.resetStart(_email.text.trim());
+    // In a browser the account reset is Supabase's own: it mails the link from
+    // the same origin the app is served from, so there is no cross-origin call
+    // to be refused. The phone keeps the code flow it has always had.
+    if (kIsWeb && _isPassword) {
+      final SignInResult r = await supabaseReset(address);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (r.ok) {
+          _sent = true;
+          _linkSent = true;
+        } else {
+          // The server's own words when it has any, and the connection message
+          // only when the connection really is what failed.
+          _error = r.unreachable ? t.resetNet : (r.message ?? t.resetMailFail);
+        }
+      });
+      return;
+    }
+    final ResetStart r = await _api.resetStart(address);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -235,6 +267,7 @@ class _ResetSheetState extends State<_ResetSheet> {
   @override
   Widget build(BuildContext context) {
     final Palette p = widget.palette;
+    if (_linkSent) return _linkSentSheet(p);
     final int codeLeft = _left(_codeDies);
     final int resendLeft = _left(_resendAt);
     final bool canResend = resendLeft == 0;
@@ -255,7 +288,9 @@ class _ResetSheetState extends State<_ResetSheet> {
         ? t.resetPwIntro
         : _sent
         ? t.resetSentWhere
-        : (_isPassword ? t.resetPwIntro : t.resetIntro);
+        : (_isPassword
+              ? (kIsWeb ? t.resetPwIntroWeb : t.resetPwIntro)
+              : t.resetIntro);
 
     return Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -403,7 +438,9 @@ class _ResetSheetState extends State<_ResetSheet> {
                       ? t.resetPwSave
                       : _sent
                       ? t.resetCheck
-                      : t.resetSend,
+                      : (kIsWeb && _isPassword
+                            ? t.resetSendLink
+                            : t.resetSend),
                   _busy
                       ? null
                       : _proved && _isPassword
@@ -415,7 +452,11 @@ class _ResetSheetState extends State<_ResetSheet> {
                 const SizedBox(height: 8),
                 // The way back to the keypad, for anyone who opened this by
                 // accident on a phone they cannot get into.
-                _quietButton(p, t.resetBack, () => Navigator.of(context).pop()),
+                _quietButton(
+                  p,
+                  _isPassword && kIsWeb ? t.resetClose : t.resetBack,
+                  () => Navigator.of(context).pop(),
+                ),
               ],
             ],
           ),
@@ -461,6 +502,46 @@ class _ResetSheetState extends State<_ResetSheet> {
     );
   }
 
+  /// The browser's reset, after the mail has gone: the link is the whole
+  /// instruction, so there is nothing to type and one way out.
+  Widget _linkSentSheet(Palette p) {
+    return Directionality(
+      textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(Space.page, 18, Space.page, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              t.resetLinkTitle,
+              style: MoneyText.base(
+                p,
+                size: 18,
+                w: FontWeight.w700,
+                height: 1.2,
+                tracking: -0.01,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.resetLinkBody(_email.text.trim()),
+              style: MoneyText.base(
+                p,
+                size: 13,
+                color: p.ink2,
+                height: 1.5,
+                tracking: 0,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _button(p, t.resetClose, () => Navigator.of(context).pop()),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _button(Palette p, String label, VoidCallback? onTap) {
     return GestureDetector(
       onTap: onTap,
@@ -500,7 +581,12 @@ class _ResetSheetState extends State<_ResetSheet> {
       children: <Widget>[
         Text(label.toUpperCase(), style: MoneyText.label(p)),
         const SizedBox(height: 6),
-        Container(
+        // The visible label above is a plain text; the field itself is what a
+        // screen reader lands on, so it carries the same name.
+        Semantics(
+          textField: true,
+          label: label,
+          child: Container(
           height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
@@ -535,6 +621,7 @@ class _ResetSheetState extends State<_ResetSheet> {
               ),
             ),
           ),
+        ),
         ),
       ],
     );

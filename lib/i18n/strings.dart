@@ -346,6 +346,8 @@ class MoneyStrings {
 
   /// What a screen reader says for the round back button, in both languages.
   String get backLabel => ar ? 'رجوع' : 'Back';
+  String get heroArtLabel =>
+      ar ? 'رسمة Moneyday' : 'Moneyday illustration';
 
   /// The month arrows on Activity and Home. They moved the period but said
   /// nothing to a screen reader, so they are named for what they do.
@@ -1826,13 +1828,36 @@ class MoneyStrings {
       _arCount(n, 'ثانية واحدة', 'ثانيتين', 'ثواني', 'ثانية');
   String _arMinutes(int n) =>
       _arCount(n, 'دقيقة واحدة', 'دقيقتين', 'دقايق', 'دقيقة');
-  String get resetBack => ar ? 'رجوع للكيبورد' : 'Back to the keypad';
+  String get resetBack =>
+      ar ? 'رجوع للكيبورد' : 'Back to the keypad';
+
+  // ---- The account password reset in a browser ----
+  //
+  // No code: the mail carries a link, and the app never sees it. The words say
+  // what actually happens, and the way out names the screen it goes back to
+  // instead of the phone's keypad.
+  String get resetPwIntroWeb => ar
+      ? 'اكتب إيميل حسابك، وهنبعتلك لينك على نفس الإيميل. افتح اللينك واعمل باسورد جديد.'
+      : 'Enter the email on your account and we will send a link to that address. Open it and set a new password.';
+  String get resetLinkTitle => ar ? 'بعتنا اللينك' : 'The link is on its way';
+  String resetLinkBody(String email) => ar
+      ? 'بعتنا لينك لـ $email. افتحه عشان تعمل باسورد جديد، وبعدها ارجع سجّل دخول.'
+      : 'We sent a link to $email. Open it to set a new password, then come back and sign in.';
+  String get resetClose => ar ? 'رجوع لتسجيل الدخول' : 'Back to sign in';
+  String get resetBadEmail => ar
+      ? 'اكتب إيميل صحيح.'
+      : 'Enter a valid email address.';
+  String get authEmailNeeded => ar ? 'اكتب الإيميل.' : 'Enter your email.';
+  String get showPassword => ar ? 'إظهار الباسورد' : 'Show password';
+  String get hidePassword => ar ? 'إخفاء الباسورد' : 'Hide password';
+  String get authPwNeeded => ar ? 'اكتب الباسورد.' : 'Enter your password.';
   String get resetTitle => ar ? 'اعمل رقم سري جديد' : 'Set a new passcode';
   String get resetIntro => ar
       ? 'اكتب إيميل حسابك، وهنبعت كود ٦ أرقام على نفس الإيميل اللي على الحساب.'
       : 'Enter the email on your account and we will send a six digit code to the address that account holds.';
   String get resetEmailLabel => ar ? 'إيميل الحساب' : 'Account email';
   String get resetSend => ar ? 'ابعت الكود' : 'Send the code';
+  String get resetSendLink => ar ? 'ابعت اللينك' : 'Send the link';
   String get resetSentWhere => ar
       ? 'الكود بيروح على الإيميل اللي على حسابك، مش على أي إيميل بيتكتب هنا. بص في الإنبوكس والسبام.'
       : 'The code goes to the address on your account, not to one typed here. Check that inbox and spam.';

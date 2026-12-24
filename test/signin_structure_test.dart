@@ -68,10 +68,11 @@ void main() {
       find.textContaining('Your data is saved to your account'),
       findsWidgets,
     );
-    expect(
-      find.textContaining('By continuing you agree to the Terms and Privacy Policy'),
-      findsOneWidget,
-    );
+    // The line is one paragraph with two real links in it, so the words are
+    // found where they are and the sentence around them is not a plain Text.
+    expect(find.textContaining('By continuing you agree to the'), findsOneWidget);
+    expect(find.text('Terms'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
     // Apple has no build behind it, so it is not here at all.
     expect(find.textContaining('Apple'), findsNothing);
     expect(find.textContaining('or continue with'), findsNothing);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,41 +18,92 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Moneyday keeps your money in one place: what you earned, what you spent, what is coming, and what is left. Your records live on your account and show on any device.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark light">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <!-- What a link to the app looks like when it is shared. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Moneyday">
+  <meta property="og:description" content="What you earned, what you spent, what is coming, and what is left. On your account, on any device.">
+  <meta property="og:image" content="icons/Icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Moneyday">
+  <meta name="twitter:description" content="What you earned, what you spent, what is coming, and what is left. On your account, on any device.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="moneyday">
+  <meta name="apple-mobile-web-app-title" content="Moneyday">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>moneyday</title>
+  <title>Moneyday</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    The first paint is the app's own background, not the browser's white: the
+    page is dark before Flutter has drawn anything, so opening the app does not
+    flash. The saved theme is read here, before the engine starts, so a light
+    theme opens on the light canvas instead of blinking dark.
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #000000;
+    }
+    body.light { background: #F1F3FB; }
+    #moneyday-boot {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: inherit;
+      /* It never takes a tap: if the first-frame event is ever missed, the
+         mark stays visible but the app underneath still works. */
+      pointer-events: none;
+    }
+    #moneyday-boot img { width: 64px; height: 64px; }
+  </style>
+  <script>
+    (function () {
+      try {
+        // shared_preferences keeps its values under this prefix, as JSON.
+        var raw = window.localStorage.getItem('flutter.money-tracker.settings.v1');
+        if (raw && raw.indexOf('"theme":"light"') !== -1) {
+          document.documentElement.className = 'light';
+          document.addEventListener('DOMContentLoaded', function () {
+            document.body.className = 'light';
+          });
+        }
+      } catch (e) {
+        // No saved theme, or a browser that refuses storage: dark is the app's
+        // own default, and the style above already says so.
+      }
+    })();
+  </script>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="moneyday-boot" aria-hidden="true">
+    <img src="icons/Icon-192.png" alt="">
+  </div>
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // The boot mark goes as soon as Flutter has painted its first frame; if it
+    // never does, the mark stays rather than showing an empty page.
+    function moneydayBootDone() {
+      var boot = document.getElementById('moneyday-boot');
+      if (boot) boot.remove();
+    }
+    window.addEventListener('flutter-first-frame', moneydayBootDone);
+    // A backstop, so a missed event cannot leave the mark on the screen.
+    setTimeout(moneydayBootDone, 6000);
+  </script>
 </body>
 </html>

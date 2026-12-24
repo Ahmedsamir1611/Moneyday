@@ -49,12 +49,17 @@ class LegalPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
                 child: Row(
                   children: <Widget>[
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).maybePop(),
-                      behavior: HitTestBehavior.opaque,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(Icons.arrow_back_rounded, size: 22),
+                    Semantics(
+                      button: true,
+                      label: t.backLabel,
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(context).maybePop(),
+                        behavior: HitTestBehavior.opaque,
+                        child: const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(Icons.arrow_back_rounded, size: 22),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -83,7 +88,12 @@ class LegalPage extends StatelessWidget {
                     Space.page,
                     32,
                   ),
-                  child: Column(
+                  // A measure a person can read: on a desk the page keeps to a
+                  // column instead of running the width of the window.
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       for (final LegalBlock b in blocks)
@@ -141,7 +151,9 @@ class LegalPage extends StatelessWidget {
                               height: 1.6,
                             ),
                           ),
-                    ],
+                      ],
+                      ),
+                    ),
                   ),
                 ),
               ),
