@@ -13,6 +13,28 @@ browser and the phone never drift apart.
 Version strings did not always move with a build. Where the string repeated,
 the entry says how the build could be told apart on the phone.
 
+## Moneyday Admin, the Android app · 25 December 2026
+
+Not a build of this app: the admin panel as an installable Android app, which
+he asked for tonight so the panel is not a browser tab on his phone. It is a
+Trusted Web Activity, package `com.moneyday.admin`, opening
+https://moneyday-admin.pages.dev/ and nothing else, downloadable at
+https://moneyday-app.pages.dev/admin/.
+
+Everything needed to rebuild it is in `admin_twa/` at the root of this repo:
+the manifest the project is generated from, the assetlinks file the site must
+serve, and a README with the build steps. The signing key itself is kept out of
+the tree by the rule at the bottom of `.gitignore`; it is RSA 2048, alias
+`moneyday-admin`, valid until 2054, and needs to be preserved somewhere
+permanent because it is the app's identity. The
+certificate is `35:29:C5:A6:03:FB:76:AD:73:EB:9F:26:60:8A:4B:C2:A1:53:F6:42:B3:FD:40:2F:13:B9:FD:1B:86:3D:78:41`.
+Lose the key and the next build is a different app that every phone must
+uninstall first.
+
+Not proved: an install, a launch, or Google sign-in. No device here. The
+signature is verified and Google's Digital Asset Links service resolves the
+fingerprint, which is the part that decides whether the address bar appears.
+
 ## 0.3.81+194 · engine `HEAD` · 25 December 2026
 
 **The update is a bottom sheet inside the app, and nothing else.** After

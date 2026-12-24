@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.moneyday.admin",
+      "sha256_cert_fingerprints": [
+        "35:29:C5:A6:03:FB:76:AD:73:EB:9F:26:60:8A:4B:C2:A1:53:F6:42:B3:FD:40:2F:13:B9:FD:1B:86:3D:78:41"
+      ]
+    }
+  }
+]

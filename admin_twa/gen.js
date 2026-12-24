@@ -1,0 +1,24 @@
+const core = require('@bubblewrap/core');
+const { TwaManifest, TwaGenerator } = core;
+const Log = core.ConsoleLog || class { log(){} debug(){} info(){} warn(){} error(){} };
+const log = new Log('twa');
+(async () => {
+  const m = await TwaManifest.fromWebManifest('http://127.0.0.1:8099/manifest.json');
+  m.packageId = 'com.moneyday.admin';
+  m.host = 'moneyday-admin.pages.dev';
+  m.name = 'Moneyday Admin';
+  m.launcherName = 'Moneyday Admin';
+  m.startUrl = '/';
+  m.webManifestUrl = 'http://127.0.0.1:8099/manifest.json';
+  m.appVersionName = '1.0.0';
+  m.appVersionCode = 1;
+  m.display = 'standalone';
+  m.enableNotifications = false;
+  m.enableSiteSettingsShortcut = false;
+  m.signingKey = { path: '/tmp/twa/keystore.jks', alias: 'moneyday-admin' };
+  m.generatorApp = 'bubblewrap-cli';
+  require('fs').writeFileSync('/tmp/twa/twa-manifest.json', JSON.stringify(m.toJson(), null, 2));
+  const g = new TwaGenerator();
+  await g.createTwaProject('/tmp/twa/proj', m, log);
+  console.log('GENERATED');
+})().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });
