@@ -38,6 +38,15 @@ class _UpdateWords {
       : 'The download did not finish. Try again when the connection is better.';
   String get refused => ar ? 'المثبّت مافتحش. جرّب تاني.' : 'The installer did not open. Try again.';
   String get maintenance => ar ? 'صيانة' : 'Maintenance';
+  /// What pressing the button actually does, and what it does not touch. Two
+  /// sentences, because an update is the one place a money app has to say
+  /// plainly that nothing of his is being replaced.
+  String get installsHere => ar
+      ? 'بيتثبت من جوّه التطبيق، من غير ما تفتح المتصفح ولا تنزّل حاجة لوحدك.'
+      : 'It installs from inside the app. You do not open a browser or fetch anything yourself.';
+  String get dataUntouched => ar
+      ? 'بياناتك مش هتتلمس: نفس الحساب، ونفس الحركات، وكل حاجة على التليفون زي ما هي.'
+      : 'Your data is not touched: same account, same entries, and everything on the phone stays as it is.';
   String sizeLabel(int bytes) {
     final double mb = bytes / (1024 * 1024);
     return ar ? '${mb.toStringAsFixed(1)} ميجا' : '${mb.toStringAsFixed(1)} MB';
@@ -76,14 +85,6 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     // the read possible, and the shell only exists after it.
     _u.load();
     _u.reportPresence();
-    // A tap on the update notification opens the app onto the sheet: the panel
-    // is read again and the sheet is un-dismissed, so he lands on the thing he
-    // was told about rather than on Home.
-    UpdatePlatform.takeOpenUpdate().then((bool fromNotification) {
-      if (!fromNotification || !mounted) return;
-      _u.dismissed = false;
-      _u.load(force: true);
-    });
   }
 
   @override
@@ -246,6 +247,16 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
                       Text(
                         rel.notes(widget.ar),
                         style: TextStyle(color: p.ink, fontSize: 14, height: 1.5),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        w.installsHere,
+                        style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        w.dataUntouched,
+                        style: TextStyle(color: p.ink2, fontSize: 13, height: 1.45),
                       ),
                       if (_busy) ...<Widget>[
                         const SizedBox(height: 18),

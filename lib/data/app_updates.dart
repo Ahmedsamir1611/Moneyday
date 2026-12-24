@@ -189,17 +189,6 @@ class UpdatePlatform {
     }
   }
 
-  /// True when this launch came from the update notification. Read once: the
-  /// next launch is an ordinary one.
-  static Future<bool> takeOpenUpdate() async {
-    if (kIsWeb) return false;
-    try {
-      return (await _ch.invokeMethod<bool>('takeOpenUpdate')) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
   static Future<String> install(String path) async {
     if (kIsWeb) return 'unsupported';
     try {

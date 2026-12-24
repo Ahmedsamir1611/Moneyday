@@ -120,9 +120,4 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    // The background check for a new build. WorkManager is part of Android's
-    // own Jetpack and needs no account, no key and no server: the app asks the
-    // panel's public table on its own schedule and posts a notification if
-    // there is something newer than what is installed.
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }

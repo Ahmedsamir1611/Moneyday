@@ -15,24 +15,21 @@ the entry says how the build could be told apart on the phone.
 
 ## 0.3.81+194 · engine `HEAD` · 25 December 2026
 
-**He is told about a new build without opening the app.** A WorkManager job runs
-every six hours, and once when the app opens, and asks the panel's public
-`app_releases` table for the current row. If its version code is above the one
-installed, and he has not already been told about that exact version, it posts
-one notification on a channel of its own, `app-updates` - deliberately not the
-reminders' channel, so silencing update notices cannot silence a bill reminder.
-Tapping it opens the app straight onto the update sheet. The version he was told
-about is remembered, so the same build never notifies twice.
+**The update is a popup inside the app, and nothing else.** After sign-in the
+app reads the panel's current release, and when it is newer than the build on
+the phone it shows the update over whatever screen he is on: version, size, the
+notes in his language, and two plain sentences - that it installs from inside
+the app, and that his data is not touched. It is dismissible unless the panel's
+minimum supported code is above this build, in which case it stays.
 
-A failed check is silence: no signal, no panel, no schema all mean nothing is
-posted. The job cannot install anything; it only says a build exists.
+A notification was built and then taken out at his direction: he wants the
+prompt inside the app, not a system notification in the shade. The WorkManager
+job and its channel are gone from the tree; there is no `app-updates` channel,
+nothing posts to the shade, and the app asks for no new permission.
 
-Not proved: that the notification actually appears. There is no Android device
-or emulator on this machine, so the worker, the channel, the tap intent and the
-dedupe are written and analyse clean, and none of them has been seen running.
-
-
----
+Not proved: an actual install. No device and no emulator here, so the download,
+the SHA-256 check, the certificate check and the installer handoff are written
+and analyse clean, and none of them has been seen working.
 
 ## 0.3.80+193 · engine `HEAD` · 24 December 2026
 
