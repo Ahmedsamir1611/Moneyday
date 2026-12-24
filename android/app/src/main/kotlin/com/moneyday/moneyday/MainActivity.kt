@@ -22,6 +22,14 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterFragmentActivity() {
 
+    companion object {
+        /// Set on the intent the update notification opens: the app starts on
+        /// the update sheet rather than on Home.
+        const val EXTRA_OPEN_UPDATE = "moneyday.openUpdate"
+    }
+
+    private var openUpdateOnLaunch = false
+
     private val channelName = "moneyday/sms"
     private val bootChannel = "moneyday/boot"
     private val notifyChannel = "moneyday/notify"
@@ -42,6 +50,22 @@ class MainActivity : FlutterFragmentActivity() {
         // under the engine's own start-up instead of after it.
         Boot.startPrefsRead(applicationContext)
         super.onCreate(savedInstanceState)
+        openUpdateOnLaunch = intent?.getBooleanExtra(EXTRA_OPEN_UPDATE, false) == true
+        UpdateCheckWorker.ensureChannel(applicationContext)
+        // The background half: one check as soon as the app opens, and the
+        // periodic one that reaches him when it does not.
+        UpdateCheckWorker.schedule(applicationContext)
+        UpdateCheckWorker.checkSoon(applicationContext)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) {
+            // The sheet is drawn by Dart, which is already running: the flag is
+            // read through the channel below when the engine asks for it.
+            openUpdateOnLaunch = true
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -151,6 +175,13 @@ class MainActivity : FlutterFragmentActivity() {
                 )
                 "requestInstallPermission" -> result.success(openUnknownSources())
                 "install" -> result.success(installApk(call.argument<String>("path") ?: ""))
+                // True once per notification tap: the sheet is shown, and the
+                // next launch is an ordinary one.
+                "takeOpenUpdate" -> {
+                    val was = openUpdateOnLaunch
+                    openUpdateOnLaunch = false
+                    result.success(was)
+                }
                 else -> result.notImplemented()
             }
         }

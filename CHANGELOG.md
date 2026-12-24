@@ -13,6 +13,27 @@ browser and the phone never drift apart.
 Version strings did not always move with a build. Where the string repeated,
 the entry says how the build could be told apart on the phone.
 
+## 0.3.81+194 · engine `HEAD` · 25 December 2026
+
+**He is told about a new build without opening the app.** A WorkManager job runs
+every six hours, and once when the app opens, and asks the panel's public
+`app_releases` table for the current row. If its version code is above the one
+installed, and he has not already been told about that exact version, it posts
+one notification on a channel of its own, `app-updates` - deliberately not the
+reminders' channel, so silencing update notices cannot silence a bill reminder.
+Tapping it opens the app straight onto the update sheet. The version he was told
+about is remembered, so the same build never notifies twice.
+
+A failed check is silence: no signal, no panel, no schema all mean nothing is
+posted. The job cannot install anything; it only says a build exists.
+
+Not proved: that the notification actually appears. There is no Android device
+or emulator on this machine, so the worker, the channel, the tap intent and the
+dedupe are written and analyse clean, and none of them has been seen running.
+
+
+---
+
 ## 0.3.80+193 · engine `HEAD` · 24 December 2026
 
 **The app can update itself now, from the panel.** On launch, and again when it
@@ -35,8 +56,6 @@ Not proved yet: an actual install. This box has no Android device and no
 emulator, so the download, the two checks and the installer handoff are written
 and analyse clean, and the install path itself has not been run once.
 
-
----
 
 ## 0.3.79+192 · engine `5a1ffeb` · 24 December 2026
 

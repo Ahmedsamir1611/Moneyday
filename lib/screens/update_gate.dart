@@ -76,6 +76,14 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     // the read possible, and the shell only exists after it.
     _u.load();
     _u.reportPresence();
+    // A tap on the update notification opens the app onto the sheet: the panel
+    // is read again and the sheet is un-dismissed, so he lands on the thing he
+    // was told about rather than on Home.
+    UpdatePlatform.takeOpenUpdate().then((bool fromNotification) {
+      if (!fromNotification || !mounted) return;
+      _u.dismissed = false;
+      _u.load(force: true);
+    });
   }
 
   @override
