@@ -136,6 +136,24 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // In-app updates: the three facts only the phone knows - its own
+        // signing certificate, the certificate inside a downloaded APK, and
+        // whether this build may install packages at all - plus the handoff to
+        // Android's installer. The decision to install lives in Dart; nothing
+        // here downloads or decides anything.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "device" -> result.success(deviceLabel())
+                "installedSignature" -> result.success(installedSignature())
+                "archiveSignature" -> result.success(archiveSignature(call.argument<String>("path") ?: ""))
+                "canInstall" -> result.success(
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+                )
+                "requestInstallPermission" -> result.success(openUnknownSources())
+                "install" -> result.success(installApk(call.argument<String>("path") ?: ""))
+                else -> result.notImplemented()
+            }
+        }
         // The ledger's lock. The rows on the phone are sealed with a key in the
         // Android Keystore; this channel is the only way in or out of it.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, secureChannel).setMethodCallHandler { call, result ->
@@ -164,6 +182,105 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private val secureChannel = "moneyday/secure"
+    private val updateChannel = "moneyday/update"
+
+    /// What the panel shows in its Users table. The phone's own words for
+    /// itself, so a build that misbehaves on one model can be found there.
+    private fun deviceLabel(): String =
+        Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + Build.MODEL +
+            ", Android " + Build.VERSION.RELEASE
+
+    /// The certificate this installed app was signed with, as a SHA-256 digest.
+    /// It is the only thing that makes an update an update: Android refuses a
+    /// package with a different certificate, so the APK is checked against this
+    /// before the installer is ever opened.
+    private fun installedSignature(): String {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                certDigest(info.signingInfo?.apkContentsSigners?.firstOrNull())
+            } else {
+                @Suppress("DEPRECATION")
+                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                @Suppress("DEPRECATION")
+                certDigest(info.signatures?.firstOrNull())
+            }
+        } catch (e: Throwable) {
+            ""
+        }
+    }
+
+    /// The certificate inside a downloaded APK, read without installing it.
+    /// PackageManager refuses a file it cannot parse, which is itself the
+    /// answer: an unreadable APK has no certificate to match.
+    private fun archiveSignature(path: String): String {
+        if (path.isEmpty()) return ""
+        return try {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageManager.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES)
+            }
+            if (info == null) return ""
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                certDigest(info.signingInfo?.apkContentsSigners?.firstOrNull())
+            } else {
+                @Suppress("DEPRECATION")
+                certDigest(info.signatures?.firstOrNull())
+            }
+        } catch (e: Throwable) {
+            ""
+        }
+    }
+
+    private fun certDigest(sig: android.content.pm.Signature?): String {
+        if (sig == null) return ""
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return md.digest(sig.toByteArray()).joinToString("") { String.format("%02x", it) }
+    }
+
+    /// The one-time grant that lets this app hand Android an installer. On
+    /// Android 8 and later it is a per-app switch, and the system page for it
+    /// is the only place it can be turned on.
+    private fun openUnknownSources(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        if (packageManager.canRequestPackageInstalls()) return true
+        return try {
+            startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    .setData(Uri.fromParts("package", packageName, null))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            false
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /// Hands the verified file to Android's own installer through a content URI
+    /// the installer is allowed to read. Nothing here installs silently: the
+    /// system asks him, which is the behaviour a money app should have.
+    private fun installApk(path: String): String {
+        return try {
+            val file = java.io.File(path)
+            if (!file.exists() || file.length() == 0L) return "missing"
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                applicationId + ".fileprovider",
+                file,
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            "started"
+        } catch (e: Throwable) {
+            e.javaClass.simpleName + ": " + (e.message ?: "")
+        }
+    }
 
     private fun notificationState(): Map<String, Any?> {
         val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

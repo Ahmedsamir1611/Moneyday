@@ -13,6 +13,29 @@ browser and the phone never drift apart.
 Version strings did not always move with a build. Where the string repeated,
 the entry says how the build could be told apart on the phone.
 
+## 0.3.80+193 · engine `HEAD` · 24 December 2026
+
+**The app can update itself now, from the panel.** On launch, and again when it
+comes back after six hours, it reads `app_config` and the current row of
+`app_releases`. If the published version code is above the one installed, it
+shows a sheet with the notes in the app's language; if the installed code is
+below the panel's minimum, the same sheet cannot be dismissed. Update now
+downloads the APK into the app's cache with a progress bar, checks the file's
+SHA-256 against the published one, checks its signing certificate against the
+certificate this app is installed with, and only then hands it to Android's
+installer through a FileProvider URI. Anything that fails a check is deleted
+and never reaches the installer.
+
+**The panel can also stop the app.** Maintenance mode is a full screen with the
+panel's own words, an announcement is a dismissible strip above the shell, and
+the phone writes `last_seen_at`, `app_version`, `app_version_code` and `device`
+to its profile row so the panel can see which build each person runs.
+
+Not proved yet: an actual install. This box has no Android device and no
+emulator, so the download, the two checks and the installer handoff are written
+and analyse clean, and the install path itself has not been run once.
+
+
 ---
 
 ## 0.3.79+192 · engine `5a1ffeb` · 24 December 2026

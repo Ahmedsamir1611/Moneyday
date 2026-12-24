@@ -30,6 +30,7 @@ import 'screens/lock_page.dart';
 import 'screens/onboarding_page.dart';
 import 'screens/reminder_ask.dart';
 import 'screens/signin_page.dart';
+import 'screens/update_gate.dart';
 import 'screens/verify_page.dart';
 import 'shell.dart';
 import 'web/web_shell.dart';
@@ -750,7 +751,14 @@ class _MoneydayAppState extends State<MoneydayApp>
               );
             }
             shell = MediaQuery(data: m, child: shell);
-            return shell;
+            // The panel's three things - maintenance, the announcement strip and
+            // a new build - sit above the shell and below the lock, so a locked
+            // app shows none of them.
+            return UpdateGate(
+              palette: _store.lightTheme ? Palette.light : Palette.dark,
+              ar: _store.uiLang == 'ar',
+              child: shell,
+            );
           },
         ),
       ),

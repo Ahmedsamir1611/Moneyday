@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one folder the installer may read: the app's own cache, which is where
+     the downloaded update is written and nowhere else. -->
+<paths>
+    <cache-path name="updates" path="." />
+</paths>
