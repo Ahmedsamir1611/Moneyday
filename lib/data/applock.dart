@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,6 +54,10 @@ class AppLock extends ChangeNotifier {
       on = false;
       bio = false;
     }
+    // A browser has no fingerprint to ask for: the passcode is the whole lock
+    // there, and a saved "biometrics on" from the phone is ignored rather than
+    // offered as a button that cannot work.
+    if (kIsWeb) bio = false;
     // A locked app starts locked.
     unlocked = !on;
     loaded = true;
@@ -83,6 +89,10 @@ class AppLock extends ChangeNotifier {
 
   bool verify(String code) =>
       on && _hash.isNotEmpty && _digest(code, _salt) == _hash;
+
+  /// Whether a fingerprint or face can be offered at all here. A browser
+  /// cannot, so the row is hidden rather than shown broken.
+  bool get bioAvailable => !kIsWeb;
 
   Future<void> setBio(bool value) async {
     bio = value && on;

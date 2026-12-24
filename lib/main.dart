@@ -653,10 +653,9 @@ class _MoneydayAppState extends State<MoneydayApp>
             // Only an account holder has a passcode: guest mode has nothing
             // behind a lock, so a guest who backgrounds the app comes back to it
             // open rather than to a passcode screen he never set.
-            // The web build carries no app lock: the phone's lock is the
-            // device's biometrics, and there are none in a browser tab.
-            if (!kIsWeb &&
-                appLock.loaded &&
+            // The lock runs in the browser too. The passcode is the lock there;
+            // the fingerprint row is hidden because a tab has none.
+            if (appLock.loaded &&
                 appLock.on &&
                 !appLock.unlocked &&
                 _store.session == 'account') {

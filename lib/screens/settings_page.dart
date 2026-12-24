@@ -1182,9 +1182,10 @@ class _SettingsPageState extends State<_SettingsPage>
                       ),
                     ),
                   ),
-                  Switch(
-                    value: appLock.bio,
-                    activeThumbColor: kAccent,
+                  if (appLock.bioAvailable)
+                    Switch(
+                      value: appLock.bio,
+                      activeThumbColor: kAccent,
                     onChanged: (bool v) async {
                       await appLock.setBio(v);
                       if (mounted) setState(() {});
