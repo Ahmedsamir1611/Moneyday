@@ -71,6 +71,22 @@ session landed there: on moneyday-app.pages.dev the button could never finish. T
 names `https://moneyday-app.pages.dev/`. That origin also has to be on the project's redirect
 allowlist, which is a dashboard setting and not something the app can do for itself.
 
+## 0.3.82+195 · engine `HEAD` · 25 December 2026
+
+**Home opens on the cycle that holds today, even when the app never closed.**
+The period was worked out once, at launch, and nothing recomputed it while the
+process stayed alive. His phone had been in the background since before
+midnight, so at 01:10 on the 25th - with a cycle that starts on the 25th - it
+resumed on the cycle it launched on: 25 Nov - 24 Dec, "day 30 of 30, 0 days
+left". The period is now re-derived on every resume, from today and the start
+day. A month he moved to by hand stays where he put it, and opening the app
+still lands on today's cycle.
+
+New tests: a resume on a new day moves the cycle, a hand-moved month survives a
+resume while a relaunch lands on today, and the new cycle is current from
+00:00:00 on its first day.
+
+
 ---
 
 ## Audit A — engine `8c3a477` · 0.3.79+191 · 24 December 2026
