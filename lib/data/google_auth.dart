@@ -53,7 +53,7 @@ Future<void> _ensureStarted() async {
 /// Where Supabase sends the browser back to. It has to be a URL the project's
 /// Auth redirect allowlist carries, and it has to be this app's own page: the
 /// session arrives on it.
-const String kWebAuthRedirect = 'https://moneyloops.pages.dev/app/';
+const String kWebAuthRedirect = 'https://moneyday-app.pages.dev/';
 
 /// True once the browser has left for Google. The page is navigating away, so
 /// there is no result to show and no error to draw.
