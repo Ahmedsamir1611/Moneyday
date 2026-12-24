@@ -61,7 +61,12 @@ jobs:
           # work by then, so the exit code is not trusted here and the file
           # itself is checked for below instead.
           flutter build apk --release --target-platform android-arm64 || true
-          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | sort | head -1)
+          # The build directory is redirected to <repo>/build by
+          # android/build.gradle.kts, so the APK lands under build/, not under
+          # android/app/build/. Both places are looked in: the flutter-apk copy
+          # is what the tool names app-release.apk, and the AGP output is the
+          # same file under the name Gradle gave it.
+          APK=$(find build/app/outputs/flutter-apk build/app/outputs/apk -name '*.apk' 2>/dev/null | sort | head -1)
           if [ -z "$APK" ]; then
             echo "No APK was produced. The build above is the reason."
             exit 1
