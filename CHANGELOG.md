@@ -15,6 +15,147 @@ the entry says how the build could be told apart on the phone.
 
 ---
 
+## Audit A — audit branch off engine `516784c` · 0.3.79 (not built)
+
+**The month boundary survives the two nights the clocks move.** His period runs
+from the 25th to the 24th, so the one that opens 25 March always contains the
+night Egypt's clocks go forward. `periodEndOf` walked back from the next
+boundary by 24 elapsed hours, and on that night 24 hours lands on the day
+before: `periodEndOf('2026-03', 25)` came back as 23 April at 23:00. The header
+therefore read "25 Mar - 23 Apr", the period counted 30 days instead of 31, and
+Home's days-left and the daily average that come off the same number were off by
+one for that fortnight. The October period had the same shape waiting on the
+other side of the year.
+
+Every date in `period.dart` is now a calendar day: the end of a period is built
+as the day before the next start with the calendar rolling the month, and every
+count between two days goes through UTC, where a day is a day. The one night a
+year whose midnight the clocks skip still returns 01:00 on the right date,
+because 00:00 does not exist there and every caller prints or compares the date.
+
+New test: `period_dst_test` walks 2024-2028, every month, five start days
+(1, 2, 15, 25, 28) - 9,435 checks - asserting the length the calendar gives, that
+day *n* is the date the calendar gives, and that the date maps back to day *n*.
+
+**Every other date in the app is a calendar day too.** The same mistake the month
+boundary had was in four more places, and each one is a date he reads:
+
+- A credit card's due date. The window is added as elapsed hours, so a charge on
+  1 October with the 55-day card came back due 23 November at 23:00 instead of
+  24 November: the Activity row and the card screen named a due date a day early
+  for every charge whose window crossed the night the clocks went back. The days
+  are added to the day of the month now and the calendar rolls the month.
+- The forecast's run-out date, and the two day counts beside it. `daysToEnd` and
+  `daysShort` were subtracted in elapsed hours, so a 31-day month read as 30
+  across the clock change. They go through a new `calendarDaysBetween`, and the
+  run-out date is built from the calendar.
+- Activity's "Yesterday" header. A day was taken off the clock rather than the
+  calendar, so on the night the clocks go forward the header named the wrong day.
+- The calendar strip's last day on Home, for the same reason.
+- Analysis's week labels on the three-month range. Each bucket was stepped seven
+  times 24 hours from the first day, so after the clock change a bucket started a
+  day early and the label under the chart named the wrong week.
+
+New test: `card_due_dst_test`, which pins the rule he gave (1 November on a
+55-day card is due 25 December), both clock changes, every month of a year, and
+the day count between two dates.
+
+**The outbox goes down before the rows.** A save is a run of separate writes,
+and the process can die in the middle of it. The rows were written first and the
+operations that send them last, so a kill in that gap left the worst pair the app
+can hold: a row on the phone the account has never heard of, with nothing left
+to send it. It shows on every screen as saved and never leaves the device, which
+is the shape of the rows that disappeared on him on 19-20 December. The
+operations are written first now. The worst a kill can leave is an operation
+whose row is not in the cache yet, and that heals itself, because the operation
+carries the whole row: the next launch sends it and the pull brings it back.
+New test: `outbox_lands_after_a_kill_test` pins both halves, and the recovery it
+depends on was run here against the real engine with a fake remote: an operation
+with no row in the cache still reached the account, and the row came back into
+the ledger with its revision.
+
+**Deleting an entry works again.** Every delete - one entry, a selection, an
+account - removed the row from the account through the OLD server's endpoint,
+with the Supabase access token. That endpoint answers 401 to a token it does not
+know, so the delete was read as a failure and the row was put back on the screen
+with "Could not read the account": a delete that had worked looked like one that
+had not, and the row only went away later, on the next pull. The deletion had
+already been queued on the sync engine a line earlier, which is the path that
+works, so on the account's database the old call is now skipped entirely.
+
+**A save that failed on the phone says so, on every screen.** `persist()` caught
+a failed write, set a flag, and that flag was shown in exactly one place: a row
+in Settings. So if the phone's own storage refused a write, the app kept taking
+entries, every screen showed them as saved, and the only warning was buried
+where he would never look. There is now one unmissable state: a strip above every
+screen, in both languages, saying the last changes are not on the device and
+offering the one button that can fix it, which is a real save rather than a
+special path. It cannot fire falsely - it is set only when a write that completed
+threw, never while one is still running - it stays until a save lands, and the
+mark is kept on disk so a phone that failed a save and was closed still says it
+when it opens. Unverified in the UI: this machine cannot build, so the release
+side has to see the banner on a build before he does.
+
+**The overdraft rule now speaks his language.** The database refuses a movement
+that would take an account under zero with its own two codes, MD001 for a
+balance and MD002 for a card's credit. The app treated them as bad signal: it
+retried five times over thirteen minutes and then parked the row with the
+database's English blob and a code on the end, on a screen that may be Arabic.
+They are a final refusal and they are now read as one, and the sentence he sees
+is the app's own, with the account and the money the trigger named, because it is
+the same rule that refuses him before he writes.
+
+**Two more things still asked the old server.** The app keeps talking to the
+previous backend for three jobs, and it has never heard of these accounts.
+- The reset on the Profile page asked it to mail a reset link, and it answered
+  that it had. It has no such address, so no mail ever came: a wrong success on
+  the one flow where waiting is the worst outcome. On the account's database the
+  request now goes to the server that holds the account, and a failure says so.
+- The verified badge was read from the old server's record endpoint, which
+  answers 401 to these accounts, so the badge never moved again after sign-in. It
+  comes from the account's own session now.
+The third, the app lock's passcode reset, is still on the old server and is not
+fixed here: it asks for a code by mail, and the account's database sends a link
+unless its mail template carries the code token. That is a decision about the
+template, not a line in the app, so it is written down rather than guessed at.
+
+**The balance rule compares money the way it is written.** A balance is a running
+sum of doubles, and a sum can land a hair under the figure it should be: 10.10
+and 0.20 come to 10.299999999999999. The refusal compared the movement with that
+raw, so spending exactly 10.30 against it was refused, in a sentence that printed
+the balance as 10.30 - the app telling him he had the money and refusing to let
+him spend it. Both sides are compared in whole piasters now, and one piaster past
+the balance is still refused, so the rule has not been loosened, only made to
+agree with what it prints. Checked here with the plain Dart SDK: a balance of
+10.299999999999999 refuses 10.30 before the change and allows it after; 10.31 is
+refused on both sides, and so is 0.01 against nothing. New test:
+`balance_cents_test`, including the card's limit compared the same way.
+
+**A password left the tree.** `tools/live_sync_proof.dart` carried a throwaway
+account's address and password as constants, which puts them in every clone,
+every bundle handed around and every screenshot of a diff. Both now come from
+`MONEYDAY_PROOF_EMAIL` and `MONEYDAY_PROOF_PASSWORD`, and the script stops with
+a sentence and exit 64 when they are not set instead of signing in with nothing.
+
+**The login screen has no dead band on a desktop.** The artwork sat pinned to the
+top of a slot it never filled, so on a wide screen every spare point collected in
+one strip between the picture and the buttons - about 220 of them at 1600x813,
+which is the empty space he refuses on any screen. The slot is the artwork's now:
+it is centred and allowed to grow into it, and a short phone still scales it down
+rather than crowding the two methods.
+
+**The deployment carries its own headers.** `web/_headers` ships with the build,
+so the policy travels with the code instead of living in a dashboard nobody can
+review: a Content-Security-Policy written against what this build actually loads
+(its own origin, canvaskit's wasm and eval, the bundled faces, Roboto from
+gstatic, the Supabase project over https and wss, accounts.google.com for the
+Google client), HSTS, frame-ancestors 'none' with X-Frame-Options DENY, a
+referrer policy, a permissions policy that closes the camera, the microphone,
+location, payment and USB, and no caching for index.html or version.json so a
+stale shell can never be served. Unverified until it is deployed: this machine
+cannot build the web bundle, so the release side must load the app - Google
+sign-in included - with the file in place and say what the console says.
+
 ## 0.3.78+190 · engine `d922270` · 24 December 2026
 
 **The browser build is live, and the screens a person meets before the app are

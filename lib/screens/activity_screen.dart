@@ -734,7 +734,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
   /// the month in the reader's own language.
   String _dayLabel(String day, MoneyStrings t) {
     final DateTime now = DateTime.now();
-    final DateTime y = now.subtract(const Duration(days: 1));
+    // The day before today, on the calendar. Subtracting 24 hours lands on the
+    // day before that at 23:00 on the night the clocks go forward, and the
+    // header would call the wrong day "Yesterday".
+    final DateTime y = DateTime(now.year, now.month, now.day - 1);
     final String yd =
         '${y.year}-${y.month.toString().padLeft(2, '0')}-${y.day.toString().padLeft(2, '0')}';
     if (day == yd) return t.yesterday;

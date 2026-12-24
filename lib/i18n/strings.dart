@@ -16,6 +16,15 @@ class MoneyStrings {
 
   /// Shown only when the ledger on this phone is sealed and its key cannot open
   /// it. It must never read as "no data": the rows are still on the device.
+  /// The phone could not write its own copy. This is not the network and it is
+  /// not a slow save: the rows are on the screen and not on the device, so it
+  /// says that plainly, offers the one thing that can fix it, and stays until a
+  /// save lands.
+  String get notSavedOnPhone => ar
+      ? 'مش متسجل على التليفون. آخر تغييراتك لسه مش على الجهاز، ولو قفلت التطبيق ممكن تضيع.'
+      : 'Not saved on this phone. Your last changes are not on the device yet, and closing the app can lose them.';
+  String get retrySave => ar ? 'جرّب تاني' : 'Try again';
+
   String get ledgerLocked => ar
       ? 'النسخة اللي على التليفون مقفولة ومفتاحها مش متاح دلوقتي. بياناتك موجودة عليه ومش اتمسحت، وهتفتح لما المفتاح يرجع.'
       : 'The copy on this phone is locked and its key is not available right now. Your data is still on the device and has not been deleted; it will open when the key is back.';

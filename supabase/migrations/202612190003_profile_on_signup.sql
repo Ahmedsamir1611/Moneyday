@@ -1,6 +1,9 @@
 -- Every account needs its profiles row before it can write anything.
 --
--- PREPARED, NOT APPLIED. Nothing in this file has run against his project.
+-- APPLIED 24 December 2026, run by him in the project's SQL editor. The result
+-- came back as this file's own check asks: no account without a profile row,
+-- and the trigger on auth.users in place. Nothing here needs running again, and
+-- running it again would change nothing because every statement is idempotent.
 --
 -- Every data table carries a foreign key to public.profiles (accounts, bills,
 -- categories, entries, goals, budgets, and bill_periods through its bill), and

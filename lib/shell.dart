@@ -102,6 +102,59 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     );
   }
 
+  /// The one unmissable state for a phone that could not write its own copy.
+  ///
+  /// It says what happened, in his language, and offers the only thing that can
+  /// fix it. It is not a toast: a toast is gone in three seconds and he would be
+  /// back to a screen of rows that look saved. This stays until a save lands.
+  Widget _saveFailedBanner(Palette p, MoneyStrings t) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.page, 8, Space.page, 0),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          decoration: BoxDecoration(
+            color: p.neg.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.neg.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  t.notSavedOnPhone,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    color: p.ink,
+                    height: 1.35,
+                    tracking: 0,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () => widget.store.retrySave(),
+                child: Text(
+                  t.retrySave,
+                  style: MoneyText.base(
+                    p,
+                    size: 12.5,
+                    w: FontWeight.w700,
+                    color: p.neg,
+                    tracking: 0,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _build(BuildContext context) {
     final Palette palette = widget.store.lightTheme
         ? Palette.light
@@ -120,6 +173,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
             spec: palette.canvasSpec,
             child: Column(
               children: <Widget>[
+                // Above every screen, and only while it is true: the phone
+                // could not write its own copy. It sits in the column rather
+                // than floating over a screen, so nothing is covered and the
+                // layout closes the gap when a save lands.
+                if (widget.store.saveFailed)
+                  _saveFailedBanner(palette, t),
                 // Quiet, always there: which mode he is in, above every screen
                 // rather than floating over one of its rows.
                 Expanded(

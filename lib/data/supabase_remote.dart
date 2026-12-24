@@ -165,6 +165,14 @@ class SupabaseRemote implements Remote {
         return RemoteRejected(code, full);
       case '23502':
         return RemoteRejected(code, full);
+      // The overdraft trigger's own two codes: MD001 for an account with no
+      // balance, MD002 for a card with no credit left. The database will never
+      // accept the movement, so this is a refusal and not bad signal; left to
+      // the default it was retried five times over thirteen minutes and then
+      // parked, which is a long wait for an answer that was already final.
+      case 'MD001':
+      case 'MD002':
+        return RemoteRejected(code, full);
       // A column or a table that is not there is schema drift, not bad signal.
       case '42703':
         return RemoteRejected(code, full);

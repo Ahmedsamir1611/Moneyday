@@ -418,7 +418,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         for (int i = 0; i < weeks; i++)
           shortDate(
             () {
-              final DateTime w = spanStart.add(Duration(days: i * 7));
+              // A calendar day, not 24 hours at a time: the seventh day of a
+              // bucket after the clock change is the day before otherwise, and
+              // the label under the chart names it.
+              final DateTime w = DateTime(
+                spanStart.year,
+                spanStart.month,
+                spanStart.day + i * 7,
+              );
               return '${w.year.toString().padLeft(4, '0')}-'
                   '${w.month.toString().padLeft(2, '0')}-'
                   '${w.day.toString().padLeft(2, '0')}';
@@ -471,8 +478,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 )
         else if (_range == 3)
           () {
-            final DateTime a0 = spanStart.add(Duration(days: i * 7));
-            final DateTime b0 = a0.add(const Duration(days: 6));
+            final DateTime a0 = DateTime(
+              spanStart.year,
+              spanStart.month,
+              spanStart.day + i * 7,
+            );
+            final DateTime b0 = DateTime(a0.year, a0.month, a0.day + 6);
             final DateTime last = b0.isAfter(spanEnd) ? spanEnd : b0;
             String ymd(DateTime x) =>
                 '${x.year.toString().padLeft(4, '0')}-'

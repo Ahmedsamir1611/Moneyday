@@ -193,21 +193,23 @@ class LocalCache {
 
   /// Write the ledger back. Only the tables that hold something are written, so
   /// an empty table costs no key and no bytes.
+  ///
+  /// The outbox goes down FIRST, and that order is the whole of it. A save is a
+  /// run of separate writes and the process can die in the middle of it; these
+  /// are the two halves that must not come apart the wrong way round. Writing
+  /// the rows first leaves a phone that was killed here holding a row the
+  /// account has never heard of and no operation to send it: the row shows on
+  /// every screen as saved and never leaves the device, which is exactly the
+  /// shape of the rows that disappeared on him. With the operation down first,
+  /// the worst a kill can leave is an operation whose row is not in the cache
+  /// yet, and that one heals itself: the operation carries the whole row, so
+  /// the next launch sends it and the pull brings it back.
   static Future<void> save(
     SharedPreferences prefs,
     Ledger ledger, {
     String account = '',
   }) async {
     await prefs.setInt(kSchema, schema);
-    for (final String table in tables) {
-      final List<Row> rows = ledger.visible(table);
-      if (rows.isEmpty) {
-        await prefs.remove(keyOf(table));
-        await prefs.remove(sealedOf(keyOf(table)));
-        continue;
-      }
-      await _write(prefs, keyOf(table), jsonEncode(rows), account);
-    }
     if (ledger.outbox.isEmpty) {
       await prefs.remove(kOutbox);
       await prefs.remove(sealedOf(kOutbox));
@@ -218,6 +220,15 @@ class LocalCache {
         jsonEncode(<Row>[for (final SyncOp op in ledger.outbox) op.toJson()]),
         account,
       );
+    }
+    for (final String table in tables) {
+      final List<Row> rows = ledger.visible(table);
+      if (rows.isEmpty) {
+        await prefs.remove(keyOf(table));
+        await prefs.remove(sealedOf(keyOf(table)));
+        continue;
+      }
+      await _write(prefs, keyOf(table), jsonEncode(rows), account);
     }
   }
 

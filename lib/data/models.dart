@@ -1095,16 +1095,22 @@ class MoneyData {
         dailyRate: rate,
         daysMeasured: days.length,
         safePerDay: 0,
-        daysToEnd: end.difference(today).inDays + 1,
+        daysToEnd: calendarDaysBetween(today, end) + 1,
       );
     }
     final int daysOfMoney = (spendable / rate).floor();
-    final DateTime runOut = today.add(Duration(days: daysOfMoney));
+    // A date, counted on the calendar: adding days as elapsed hours lands a day
+    // early on the night the clocks go back, and this date is shown to him.
+    final DateTime runOut = DateTime(
+      today.year,
+      today.month,
+      today.day + daysOfMoney,
+    );
     final bool reaches = !runOut.isBefore(end);
     return Runway(
       runOut: reaches ? end : runOut,
       reachesEnd: reaches,
-      daysShort: reaches ? 0 : end.difference(runOut).inDays,
+      daysShort: reaches ? 0 : calendarDaysBetween(runOut, end),
       dailyRate: rate,
       daysMeasured: days.length,
       safePerDay: reaches
@@ -1518,9 +1524,32 @@ class MoneyData {
     );
   }
 
+  /// Whole days between two calendar days, whatever the clocks did in between.
+  ///
+  /// `end.difference(today).inDays` is not that number: on the night the clocks
+  /// go back the gap is 23 hours, and a 31-day month reads as 30.
+  static int calendarDaysBetween(DateTime from, DateTime to) => DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
   /// A date plus a window of [days], the first day counting as day 1.
-  static DateTime dueFrom(String date, int days) =>
-      _dateOf(date).add(Duration(days: (days < 1 ? cardGraceDays : days) - 1));
+  ///
+  /// Counted on the calendar, not in elapsed hours. A window of 55 days from
+  /// 1 October ends on 24 November, but 54 times 24 hours from 1 October lands
+  /// on 23 November at 23:00, because the clocks went back on the way: the card
+  /// screen and the Activity row would have named the wrong due date for every
+  /// charge whose window crosses that night. Adding the days to the day of the
+  /// month lets the calendar roll the month, and no clock can move a date.
+  static DateTime dueFrom(String date, int days) {
+    final DateTime d = _dateOf(date);
+    return DateTime(
+      d.year,
+      d.month,
+      d.day + (days < 1 ? cardGraceDays : days) - 1,
+    );
+  }
 
   /// When a charge on this card falls due: its own date plus the card's window.
   DateTime dueDateFor(Entry e, Account card) =>

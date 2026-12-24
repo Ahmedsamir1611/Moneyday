@@ -1,6 +1,11 @@
 -- No account goes below zero.
 --
--- PREPARED, NOT APPLIED. Nothing in this file has run against his project.
+-- APPLIED 24 December 2026, run by him in the project's SQL editor. The trigger
+-- `entries_refuse_overdraft` is live on public.entries, which is the check this
+-- file's own closing query asks for. Nothing here needs running again, and
+-- running it again would change nothing because every statement is idempotent.
+-- The three cases listed at the end of this file are still decisions, not
+-- oversights, and applying the trigger did not settle them.
 --
 -- The rule, in his words: cash, bank accounts and mobile wallets refuse a
 -- movement that would take them under zero, and a credit card refuses when the

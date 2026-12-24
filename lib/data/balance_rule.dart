@@ -79,6 +79,16 @@ class AccountShort {
 ///
 /// [skipId] is the entry being edited: its own old value must not be counted,
 /// or changing 100 to 90 would be refused for the 100 that is no longer there.
+/// Money compared the way it is written, not the way it is stored.
+///
+/// A balance is a running sum of doubles, and a sum can land a hair under the
+/// figure it should be: 10.10 and 0.20 come to 10.299999999999999. Compared raw,
+/// a 10.30 movement against that balance was refused as "no balance" by a
+/// sentence that printed the balance as 10.30, which is the app refusing money
+/// it had just told him he had. Both sides go to whole piasters first, because a
+/// piaster is the smallest amount either of them can be.
+int _cents(double v) => (v * 100).round();
+
 BalanceRefusal? refusalFor(
   MoneyData d, {
   required String accountId,
@@ -117,7 +127,7 @@ BalanceRefusal? refusalFor(
         on: date,
       );
     }
-    if (amount > left) {
+    if (_cents(amount) > _cents(left)) {
       return BalanceRefusal(
         account: a,
         available: left < 0 ? 0 : left,
@@ -131,7 +141,7 @@ BalanceRefusal? refusalFor(
     return null;
   }
 
-  if (amount > signed) {
+  if (_cents(amount) > _cents(signed)) {
     return BalanceRefusal(
       account: a,
       available: signed < 0 ? 0 : signed,

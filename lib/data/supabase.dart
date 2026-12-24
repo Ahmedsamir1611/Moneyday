@@ -55,6 +55,19 @@ String get supabaseUserEmail {
 
 bool get hasSupabaseSession => supabaseUserId.isNotEmpty;
 
+/// Whether the account's own record says the address is confirmed.
+///
+/// The badge is the server's to state, and on the account's database the server
+/// that knows is Supabase. The old server's own record endpoint answered 401 to
+/// every one of these accounts, so the badge stopped moving after sign-in.
+bool get supabaseEmailVerified {
+  try {
+    return Supabase.instance.client.auth.currentUser?.emailConfirmedAt != null;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// The engine for the signed-in user, or null when nobody is signed in.
 ///
 /// Null is the guest path and the whole point of returning it rather than

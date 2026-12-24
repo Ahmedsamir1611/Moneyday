@@ -16,6 +16,7 @@ import 'avatar_store.dart';
 import 'picture_cache.dart';
 import 'picture_store.dart';
 import 'supabase.dart';
+import 'auth_supabase.dart';
 import 'ids.dart';
 import 'api.dart';
 import 'balance_rule.dart';
@@ -94,6 +95,12 @@ class MoneyStore extends ChangeNotifier {
   /// default. A default follows the country; a choice never moves.
   static const String kCurrencyChosen = 'money-tracker.currency-chosen.v1';
   static const String kVerified = 'money-tracker.account-verified.v1';
+
+  /// Set while the phone's own copy could not be written. It is kept on disk so
+  /// a phone that failed a save and was closed still says so when it opens: the
+  /// rows that did not land are gone by then, and a silence would read as "it
+  /// saved fine".
+  static const String kSaveFailed = 'money-tracker.save-failed.v1';
 
   static const List<String> allKeys = <String>[
     kSettings,
@@ -268,6 +275,23 @@ class MoneyStore extends ChangeNotifier {
   /// says otherwise turns it off, and a record that does not carry the field at
   /// all leaves the cache alone. A ledger payload never touches it.
   Future<void> refreshAccountRecord() async {
+    if (databaseMode) {
+      // The account's own database is the record now. The old server does not
+      // know these accounts, so asking it for the record got a 401 on every
+      // refresh and the verified badge stopped moving after sign-in: it was
+      // whatever the sign-in said, for ever.
+      if (!hasSupabaseSession) return;
+      final bool verified = supabaseEmailVerified;
+      if (data.settings.emailVerified == verified &&
+          accountVerified == verified) {
+        return;
+      }
+      accountVerified = verified;
+      data.settings = data.settings.copyWith(emailVerified: verified);
+      await persistIdentity();
+      notifyListeners();
+      return;
+    }
     if (accountToken.isEmpty) return;
     final MeResult me = await const MoneyApiClient().fetchMe(accountToken);
     if (!me.ok) return;
@@ -673,6 +697,9 @@ class MoneyStore extends ChangeNotifier {
   /// sheet shows the red not-saved alert.
   bool saveFailed = false;
 
+  /// When the last failed write happened. Null when nothing has failed.
+  DateTime? saveFailedAt;
+
   /// How many paid marks were dropped because no payment backed them. The Bills
   /// screen says the number once and clears it when he dismisses the line.
   int clearedPaidMarks = 0;
@@ -969,6 +996,11 @@ class MoneyStore extends ChangeNotifier {
           unawaited(_clearLegacyAutomation());
         }
       }
+      // A write that failed before the app was closed. Read here, so the first
+      // frame after a restart carries the same warning the last one did.
+      final String failedAt = p.getString(kSaveFailed) ?? '';
+      saveFailed = failedAt.isNotEmpty;
+      saveFailedAt = failedAt.isEmpty ? null : DateTime.tryParse(failedAt);
       accountToken = p.getString(kToken) ?? '';
       accountEmail = p.getString(kEmail) ?? '';
       await _applyAttachmentScope();
@@ -1656,6 +1688,20 @@ class MoneyStore extends ChangeNotifier {
   Future<String?> requestPasswordReset() async {
     final String email = accountEmail;
     if (email.isEmpty) return 'no account';
+    if (databaseMode && supabaseAuthReady) {
+      // The reset has to be asked of the server that holds the account. The old
+      // server has never heard of these addresses, so its answer was a cheerful
+      // "sent" for a mail that would never arrive: the one flow where a wrong
+      // success is worse than an error, because he would sit waiting for it.
+      final SignInResult r = await supabaseReset(email);
+      final String msg = r.message ?? '';
+      if (msg.isEmpty) return null;
+      return r.unreachable || msg == 'offline'
+          ? 'Could not reach the account.'
+          : (uiLang == 'ar'
+                ? 'مقدرتش أبعت لينك التغيير دلوقتي. جرّب تاني بعد شوية.'
+                : 'Could not send the reset link right now. Try again in a moment.');
+    }
     try {
       return await const MoneyApiClient().askReset(email);
     } catch (_) {
@@ -1707,11 +1753,20 @@ class MoneyStore extends ChangeNotifier {
   }
 
   Future<void> persist({bool wait = false}) async {
+    bool landed = true;
     try {
       await _persist();
-      saveFailed = false;
     } catch (_) {
+      landed = false;
+    }
+    if (landed) {
+      if (saveFailed) await _clearSaveFailedMark();
+      saveFailed = false;
+      saveFailedAt = null;
+    } else {
       saveFailed = true;
+      saveFailedAt = DateTime.now();
+      await _writeSaveFailedMark();
     }
     notifyListeners();
     if (databaseMode) {
@@ -1740,6 +1795,36 @@ class MoneyStore extends ChangeNotifier {
       return;
     }
     _schedulePush();
+  }
+
+  /// Ask the phone to write its copy again, and the account after it.
+  ///
+  /// This is what the banner's one button calls. It is a whole save, not a
+  /// special path: the same code that failed is the code that has to succeed.
+  Future<void> retrySave() => persist(wait: true);
+
+  /// The mark a failed write leaves on the phone, so the next launch says it
+  /// rather than opening on a copy that is missing the rows.
+  ///
+  /// Best effort on purpose: the write that just failed was very likely this
+  /// same storage, so a mark that cannot be written is not a second failure to
+  /// report. The flag in memory still drives the banner for this run.
+  Future<void> _writeSaveFailedMark() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kSaveFailed, DateTime.now().toIso8601String());
+    } catch (_) {
+      // Nothing more to do: the banner is already up for this run.
+    }
+  }
+
+  Future<void> _clearSaveFailedMark() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(kSaveFailed);
+    } catch (_) {
+      // A mark that cannot be cleared is corrected on the next save.
+    }
   }
 
   /// The write that follows a save, after the screen has already moved on.
@@ -3180,9 +3265,11 @@ class MoneyStore extends ChangeNotifier {
     final String refused = (his.isEmpty ? parked : his).join(' · ');
     // His own row speaks before the app's housekeeping: a refused category
     // tree must not hide the sentence about the account he just saved.
-    final String said = his.isNotEmpty
-        ? his.join(' · ')
-        : (report.error.isNotEmpty ? report.error : refused);
+    final String said = _refusalInHisWords(
+      his.isNotEmpty
+          ? his.join(' · ')
+          : (report.error.isNotEmpty ? report.error : refused),
+    );
     lastSyncError = said;
     // Said once, and only when it just happened: a refusal made in this run is
     // news, a row still parked from the last launch is not. Announcing it on
@@ -3486,6 +3573,15 @@ class MoneyStore extends ChangeNotifier {
     );
     notifyListeners();
     await persist();
+    if (databaseMode) {
+      // On the account's database the deletion is already queued on the sync
+      // engine by noteRemoval above, and the old server is not spoken to in
+      // this mode. Calling it anyway sent a Supabase token to an endpoint that
+      // answers 401, took that refusal for "the delete failed", and put the row
+      // back on the screen: a delete that had worked looked like a delete that
+      // had not, and the row returned until the next pull removed it again.
+      return null;
+    }
     if (accountToken.isEmpty) return null;
     String? error = await removeFromAccount('accounts', id);
     for (final Entry e in going) {
@@ -3521,6 +3617,15 @@ class MoneyStore extends ChangeNotifier {
     _mirrorPaidMarks();
     notifyListeners();
     await persist();
+    if (databaseMode) {
+      // On the account's database the deletion is already queued on the sync
+      // engine by noteRemoval above, and the old server is not spoken to in
+      // this mode. Calling it anyway sent a Supabase token to an endpoint that
+      // answers 401, took that refusal for "the delete failed", and put the row
+      // back on the screen: a delete that had worked looked like a delete that
+      // had not, and the row returned until the next pull removed it again.
+      return null;
+    }
     if (accountToken.isEmpty) return null;
     final String? error = await removeFromAccount('entries', '$id');
     if (error != null) {
@@ -3590,6 +3695,15 @@ class MoneyStore extends ChangeNotifier {
     _mirrorPaidMarks();
     notifyListeners();
     await persist();
+    if (databaseMode) {
+      // On the account's database the deletion is already queued on the sync
+      // engine by noteRemoval above, and the old server is not spoken to in
+      // this mode. Calling it anyway sent a Supabase token to an endpoint that
+      // answers 401, took that refusal for "the delete failed", and put the row
+      // back on the screen: a delete that had worked looked like a delete that
+      // had not, and the row returned until the next pull removed it again.
+      return null;
+    }
     if (accountToken.isEmpty) return null;
     final String? error = await removeFromAccount('entries', null, ids: going);
     if (error != null) {
@@ -3598,6 +3712,38 @@ class MoneyStore extends ChangeNotifier {
       await persist();
     }
     return error;
+  }
+
+  /// The database's overdraft refusal, in the words he already chose.
+  ///
+  /// The trigger raises MD001 or MD002 and puts the account, the money and the
+  /// currency in its details. As it arrives that is an English blob with a code
+  /// on the end, on a screen that may be Arabic. The app refuses the same
+  /// movement before it writes and says so in a sentence of his; this turns the
+  /// database's copy of that refusal into the same sentence, with the same
+  /// numbers, because it is the same rule deciding.
+  String _refusalInHisWords(String said) {
+    if (!said.contains('MD001') && !said.contains('MD002')) return said;
+    final MoneyStrings t = MoneyStrings(uiLang);
+    final double? money = double.tryParse(_detailText(said, 'available'));
+    final String amount = money == null ? '' : formatMoney(money);
+    final String currency = currencyLabel(
+      _detailText(said, 'currency'),
+      t.ar,
+    );
+    final String name = _detailText(said, 'account');
+    return said.contains('MD002')
+        ? t.noCreditLeft(name, amount, currency)
+        : t.noBalance(name, amount, currency);
+  }
+
+  /// One value out of the trigger's details, which arrive as text inside the
+  /// database's message.
+  static String _detailText(String said, String key) {
+    final RegExpMatch? hit = RegExp(
+      '"' + key + '"\\s*:\\s*"?([^",}]+)"?',
+    ).firstMatch(said);
+    return hit == null ? '' : hit.group(1)!.trim();
   }
 
   /// True when a row in either shape carries [id].

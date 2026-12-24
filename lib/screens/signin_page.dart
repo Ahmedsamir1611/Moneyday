@@ -743,12 +743,20 @@ class _SignInPageState extends State<SignInPage> {
                         // On a short screen the picture scales down instead of
                         // crowding the buttons.
                         Expanded(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 24, bottom: 32),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 24, bottom: 32),
+                            child: Center(
+                              // The slot belongs to the artwork. It used to be
+                              // pinned to the top of a slot it never filled, so
+                              // on a wide screen every spare point collected in
+                              // one band between the picture and the buttons -
+                              // about 220 of them at 1600x813, which is the
+                              // empty space he refuses to have on a screen. It
+                              // is centred and allowed to grow now, and a short
+                              // phone still scales it down rather than crowding
+                              // the methods.
                               child: FittedBox(
-                                fit: BoxFit.scaleDown,
+                                fit: BoxFit.contain,
                                 child: SizedBox(
                                   width: LoginArtwork.artWidth,
                                   height: LoginArtwork.artHeight,

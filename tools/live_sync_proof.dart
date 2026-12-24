@@ -4,12 +4,24 @@
 ///
 /// Run with: dart run tools/live_sync_proof.dart
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:moneyday/data/api.dart';
 import 'package:moneyday/data/sync.dart';
 
-const String kEmail = 'sync-test-20261216@example.com';
-const String kPassword = 'SyncTest!2026-abc';
+/// The proof account, from the environment and never from this file.
+///
+/// A password in the tree is a password in every clone, every bundle handed
+/// around, and every screenshot of a diff. This script only ever runs against a
+/// throwaway account, and the address and the password for it are supplied when
+/// it runs:
+///
+///     MONEYDAY_PROOF_EMAIL=... MONEYDAY_PROOF_PASSWORD=... \
+///       dart run tools/live_sync_proof.dart
+///
+/// Empty means stop with a sentence, not a sign-in attempt with nothing in it.
+final String kEmail = Platform.environment['MONEYDAY_PROOF_EMAIL'] ?? '';
+final String kPassword = Platform.environment['MONEYDAY_PROOF_PASSWORD'] ?? '';
 
 Map<String, dynamic> installALedger() => <String, dynamic>{
       'entries': <dynamic>[
@@ -29,6 +41,13 @@ Map<String, dynamic> installALedger() => <String, dynamic>{
     };
 
 Future<void> main() async {
+  if (kEmail.isEmpty || kPassword.isEmpty) {
+    print('Set MONEYDAY_PROOF_EMAIL and MONEYDAY_PROOF_PASSWORD first: '
+        'this proof signs in to a throwaway account and its password is not '
+        'kept in the repository.');
+    exitCode = 64;
+    return;
+  }
   const MoneyApiClient api = MoneyApiClient();
 
   final SignInResult signIn = await api.login(kEmail, kPassword);

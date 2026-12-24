@@ -888,7 +888,11 @@ class _RunwayCard extends StatelessWidget {
             ),
             Text(
               _day(
-                DateTime.now().add(Duration(days: total - 1)),
+                DateTime(
+                  DateTime.now().year,
+                  DateTime.now().month,
+                  DateTime.now().day + total - 1,
+                ),
               ),
               style: MoneyText.base(
                 p,
