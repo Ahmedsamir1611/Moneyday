@@ -32,8 +32,18 @@ bool get supabaseAuthReady {
 
 /// The server's refusal, in the words the screens already print.
 String _explain(Object error) {
+  // A fetch that never reached the server is not a wrong password, and the
+  // screen must not say it is: the person would retype a correct password
+  // instead of fixing their connection.
+  if (error is AuthRetryableFetchException) return 'offline';
   if (error is AuthException) {
     final String message = error.message.toLowerCase();
+    // An address that was never confirmed is a step they can finish, so it
+    // keeps its own answer instead of being folded into "wrong".
+    if (message.contains('not confirmed') ||
+        message.contains('confirm your email')) {
+      return 'unconfirmed';
+    }
     if (message.contains('invalid') || message.contains('credentials')) {
       return 'wrong';
     }
@@ -65,7 +75,8 @@ Future<SignInResult> supabaseSignIn(String email, String password) async {
       verified: answer.user?.emailConfirmedAt != null,
     );
   } catch (e) {
-    return SignInResult(message: _explain(e), unreachable: e is! AuthException);
+    return SignInResult(message: _explain(e), unreachable:
+            e is! AuthException || e is AuthRetryableFetchException);
   }
 }
 
@@ -94,7 +105,8 @@ Future<SignInResult> supabaseSignUp(
       verified: answer.user?.emailConfirmedAt != null,
     );
   } catch (e) {
-    return SignInResult(message: _explain(e), unreachable: e is! AuthException);
+    return SignInResult(message: _explain(e), unreachable:
+            e is! AuthException || e is AuthRetryableFetchException);
   }
 }
 
@@ -114,7 +126,8 @@ Future<SignInResult> supabaseVerifyCode(String email, String code) async {
       verified: true,
     );
   } catch (e) {
-    return SignInResult(message: _explain(e), unreachable: e is! AuthException);
+    return SignInResult(message: _explain(e), unreachable:
+            e is! AuthException || e is AuthRetryableFetchException);
   }
 }
 
@@ -124,7 +137,8 @@ Future<SignInResult> supabaseReset(String email) async {
     await Supabase.instance.client.auth.resetPasswordForEmail(email.trim());
     return const SignInResult(token: 'sent');
   } catch (e) {
-    return SignInResult(message: _explain(e), unreachable: e is! AuthException);
+    return SignInResult(message: _explain(e), unreachable:
+            e is! AuthException || e is AuthRetryableFetchException);
   }
 }
 

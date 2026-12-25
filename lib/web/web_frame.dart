@@ -49,21 +49,32 @@ class WebHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
         final bool tight = c.maxWidth < 620;
+        // The name keeps its own room instead of splitting the slack with the
+        // gap before the actions. Sharing it meant half of a narrow header,
+        // and at 320 points that was "Money…" where the app's own name should
+        // be. It is capped here, and scaled down only if the cap is ever
+        // smaller than the word itself.
+        final double brandMax = tight ? 104 : 200;
         return Row(
           children: <Widget>[
             const BrandMark(size: 30),
             const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'Moneyday',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: MoneyText.base(
-                  p,
-                  size: 15.5,
-                  w: FontWeight.w600,
-                  height: 1.2,
-                  tracking: -0.01,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: brandMax),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'Moneyday',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: MoneyText.base(
+                    p,
+                    size: 15.5,
+                    w: FontWeight.w600,
+                    height: 1.2,
+                    tracking: -0.01,
+                  ),
                 ),
               ),
             ),

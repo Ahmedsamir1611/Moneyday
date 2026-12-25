@@ -1385,6 +1385,12 @@ class MoneyStrings {
       ? 'الدخول بجوجل ما كملش. جرب تاني، أو دخل بالإيميل.'
       : 'Google sign-in did not finish. Try again, or sign in with your email.';
 
+  /// Google refused the app itself: the signing certificate this build carries
+  /// is not registered for the package name in the Google Cloud project. That
+  /// is a fact he can act on, so it is said plainly instead of "failed".
+  String get googleKeyNotRegistered => ar
+      ? 'جوجل مش عارف التطبيق ده: بصمة التوقيع مش مسجلة في مشروع جوجل.'
+      : "Google does not recognise this build: its signing fingerprint is not registered in the Google project.";
   String get googleCancelled => ar
       ? 'الدخول بجوجل اتقفل قبل ما يكمل.'
       : 'Google sign-in was closed before it finished.';
@@ -1748,6 +1754,11 @@ class MoneyStrings {
   String get authLim => ar
       ? 'محاولات كتير، جرّب بعد ربع ساعة'
       : 'Too many attempts, try again in 15 minutes';
+  // The address exists but was never confirmed: the way in is the link in the
+  // mail, not a different password.
+  String get authUnconfirmed => ar
+      ? 'أكد إيميلك الأول من اللينك اللي بعتناه، وبعدين سجّل دخول'
+      : 'Confirm your email first with the link we sent, then sign in';
   String get authNet => ar
       ? 'مفيش اتصال بالإنترنت. لازم نت لأول تسجيل دخول'
       : 'No connection. You need internet for the first sign-in';
@@ -2485,8 +2496,8 @@ class MoneyStrings {
   String get nextBatch =>
       ar ? 'الشاشة دي في الدفعة الجاية' : 'This screen comes in the next batch';
   String get demoNote => ar
-      ? 'بيانات تجريبية لحد ما نربط الـ API'
-      : 'Demo data until the API is wired';
+      ? 'أرقام تجريبية'
+      : 'Demo: sample figures';
 
   /// Said once, on the launch that removes the sample rows an earlier build
   /// had written into a real account.

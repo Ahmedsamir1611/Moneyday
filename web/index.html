@@ -62,14 +62,44 @@
       position: fixed;
       inset: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 22px;
       background: inherit;
       /* It never takes a tap: if the first-frame event is ever missed, the
          mark stays visible but the app underneath still works. */
       pointer-events: none;
+      transition: opacity .16s linear;
     }
     #moneyday-boot img { width: 64px; height: 64px; }
+    /* The engine needs a few seconds on a cold load. A still mark reads as a
+       page that has hung; this line says the app is coming. It is drawn by the
+       browser before any of Flutter exists, so it is on screen from the first
+       paint and never a white flash. */
+    #moneyday-boot-line {
+      width: 96px;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    body.light #moneyday-boot-line { background: rgba(11, 23, 72, 0.12); }
+    #moneyday-boot-line i {
+      display: block;
+      width: 38%;
+      height: 100%;
+      border-radius: 2px;
+      background: #2f5bff;
+      animation: moneyday-boot-run 1.15s ease-in-out infinite;
+    }
+    @keyframes moneyday-boot-run {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(265%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #moneyday-boot-line i { animation: none; width: 100%; opacity: 0.45; }
+    }
   </style>
   <script>
     (function () {
@@ -92,6 +122,7 @@
 <body>
   <div id="moneyday-boot" aria-hidden="true">
     <img src="icons/Icon-192.png" alt="">
+    <div id="moneyday-boot-line"><i></i></div>
   </div>
   <script src="flutter_bootstrap.js" async></script>
   <script>
@@ -99,11 +130,18 @@
     // never does, the mark stays rather than showing an empty page.
     function moneydayBootDone() {
       var boot = document.getElementById('moneyday-boot');
-      if (boot) boot.remove();
+      if (!boot) return;
+      // A short fade rather than a cut: the app's own background is under it,
+      // so the two dark surfaces cross instead of one replacing the other.
+      boot.style.opacity = '0';
+      setTimeout(function () { if (boot.parentNode) boot.remove(); }, 180);
     }
     window.addEventListener('flutter-first-frame', moneydayBootDone);
-    // A backstop, so a missed event cannot leave the mark on the screen.
-    setTimeout(moneydayBootDone, 6000);
+    // No timer here on purpose. A backstop used to remove the mark after six
+    // seconds, and on a cold load the engine takes longer than that: the mark
+    // vanished and left fifteen seconds of black before the first frame. The
+    // mark now stays until the app has actually painted, and the line under it
+    // says it is still coming.
   </script>
 </body>
 </html>

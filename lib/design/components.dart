@@ -114,17 +114,24 @@ class TopBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(
+                    // The name shrinks to fit rather than clipping: a title
+                    // that cannot be read is not a title, and the actions beside
+                    // it are a fixed size on purpose.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
                       title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
                       style: MoneyText.base(
                         p,
                         size: 16,
                         w: FontWeight.w600,
                         tracking: -0.02,
                         height: 1.15,
-                      ),
+                        ),
+                    ),
                     ),
                     if (subtitle != null) ...<Widget>[
                       const SizedBox(height: 2),

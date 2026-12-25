@@ -247,9 +247,15 @@ class _SignInPageState extends State<SignInPage> {
       final String m = (r.message ?? '').toLowerCase();
       setState(() {
         _busy = false;
-        _error = r.unreachable
+        // Three answers a person can act on keep their own words: a connection
+        // that never reached the server, an address that still needs
+        // confirming, and a rate limit. Everything else is the one line that
+        // does not pretend to know which of the two was wrong.
+        _error = r.unreachable || m == 'offline'
             ? t.authNet
-            : m.contains('too many') || m.contains('429')
+            : m == 'unconfirmed'
+            ? t.authUnconfirmed
+            : m == 'limit' || m.contains('too many') || m.contains('429')
             ? t.authLim
             : t.authBad;
       });
@@ -661,7 +667,14 @@ class _SignInPageState extends State<SignInPage> {
     if (!r.ok) {
       setState(() {
         _busy = false;
-        _error = r.message == 'cancelled' ? t.googleCancelled : t.googleFailed;
+        final String? m = r.message;
+        _error = m == 'cancelled'
+            ? t.googleCancelled
+            : m == 'googlekey'
+                ? t.googleKeyNotRegistered
+                : (m != null && m.startsWith('failed:'))
+                    ? '${t.googleFailed} (${m.substring(7).trim()})'
+                    : t.googleFailed;
       });
       return;
     }
