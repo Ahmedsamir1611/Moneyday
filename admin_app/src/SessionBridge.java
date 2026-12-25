@@ -36,13 +36,14 @@ final class SessionBridge {
         pendingSessionJson = sessionJson;
     }
 
-    static void handOverIfPending(WebView web, String url) {
-        if (pendingSessionJson == null) return;
-        if (url == null || !url.contains("moneyday-admin.pages.dev")) return;
+    static boolean handOverIfPending(WebView web, String url) {
+        if (pendingSessionJson == null) return false;
+        if (url == null || !url.contains("moneyday-admin.pages.dev")) return false;
         final String js = "try{localStorage.setItem('" + STORAGE_KEY + "',"
                 + jsString(pendingSessionJson) + ");}catch(e){}";
         web.evaluateJavascript(js, null);
         pendingSessionJson = null;
+        return true;
     }
 
     private static String jsString(String raw) {

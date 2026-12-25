@@ -26,6 +26,7 @@ public class WebShellActivity extends Activity {
     static final String PANEL_URL = "https://moneyday-admin.pages.dev/";
 
     private WebView web;
+    private boolean signedIn;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,12 +51,48 @@ public class WebShellActivity extends Activity {
             }
 
             @Override
-            public void onPageFinished(WebView v, String url) {
-                SessionBridge.handOverIfPending(v, url);
+            public void onPageFinished(WebView v, final String url) {
+                if (SessionBridge.handOverIfPending(v, url)) {
+                    v.reload();
+                    return;
+                }
+                if (signedIn) return;
+                signedIn = true;
+                v.evaluateJavascript(
+                        "try{return localStorage.getItem('" + SessionBridge.STORAGE_KEY + "')?'y':'n'}catch(e){return 'n'}",
+                        value -> {
+                            if (value != null && value.contains("y")) return;
+                            startSignIn();
+                        });
             }
         });
         setContentView(web);
         web.loadUrl(PANEL_URL);
+    }
+
+    private void startSignIn() {
+        GoogleSignIn.request(this, new GoogleSignIn.Callback() {
+            @Override
+            public void onToken(String idToken) {
+                SupabaseAuth.exchange(idToken, new SupabaseAuth.Callback() {
+                    @Override
+                    public void onSession(String sessionJson) {
+                        SessionBridge.setPendingSession(sessionJson);
+                        runOnUiThread(() -> web.reload());
+                    }
+
+                    @Override
+                    public void onFailure(String reason) {
+                        // The panel will show its own sign-in; we do not
+                        // pretend to be signed in.
+                    }
+                });
+            }
+
+            @Override
+            public void onFailure(String reason) {
+            }
+        });
     }
 
     @Override
