@@ -351,7 +351,12 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
           else
             Align(
               alignment: Alignment.bottomCenter,
-              child: _busy ? _downloadBar(p, w) : _sheet(p, w, rel),
+              // Above the dock, not on it: the notice is an interruption, and
+              // the navigation under it is not his to lose while it shows.
+              child: Padding(
+                padding: EdgeInsets.only(bottom: _busy ? 86 : 0),
+                child: _busy ? _downloadBar(p, w) : _sheet(p, w, rel),
+              ),
             ),
         ],
       ],

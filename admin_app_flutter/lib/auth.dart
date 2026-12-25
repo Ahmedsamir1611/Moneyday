@@ -44,9 +44,13 @@ class AdminGate extends ChangeNotifier {
   }
 
   /// A gate frozen at a phase, for captures. It never touches the network.
-  AdminGate.capture(GatePhase phase, {this.ar = false}) : _frozen = true {
+  AdminGate.capture(GatePhase phase, {this.ar = false, this.busyButton = false})
+      : _frozen = true {
     this.phase = phase;
   }
+
+  /// Capture only: draws the Google button in its waiting state.
+  bool busyButton = false;
 
   bool _frozen = false;
 
@@ -57,7 +61,24 @@ class AdminGate extends ChangeNotifier {
 
   SupabaseClient get _client => Supabase.instance.client;
 
+  /// False in a capture or a test, where no project has been started. The gate
+  /// then has no session to find and shows the sign-in screen, which is the
+  /// truth: nothing is signed in.
+  bool get _projectUp {
+    try {
+      _client;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _start() async {
+    if (!_projectUp) {
+      phase = GatePhase.signedOut;
+      notifyListeners();
+      return;
+    }
     final Session? session = _client.auth.currentSession;
     if (session == null) {
       phase = GatePhase.signedOut;

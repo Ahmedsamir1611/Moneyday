@@ -3400,6 +3400,14 @@ class MoneyStore extends ChangeNotifier {
   /// was not.
   Future<String?> refreshFromAccount() async {
     if (!signedIn) return 'Not signed in.';
+    // A refresh with no account open reads nothing. It used to return null,
+    // which the caller read as success and printed as "Synced" - a screen
+    // saying the account had been read when no engine had ever run.
+    if (!databaseMode) {
+      return uiLang == 'ar'
+          ? 'الحساب مش مفتوح على التطبيق ده، فمفيش حاجة اتقرأت.'
+          : 'The account is not open on this app, so nothing was read.';
+    }
     sync = SyncState.syncing;
     notifyListeners();
     final String? error = refreshOverride != null

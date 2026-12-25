@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth.dart';
+import 'data.dart';
 import 'design/tokens.dart';
 import 'gate.dart';
 import 'shell.dart';
@@ -14,7 +16,7 @@ Future<void> main() async {
 }
 
 class AdminApp extends StatefulWidget {
-  const AdminApp({super.key, this.ar = false, this.forceBright, this.fixedPhase});
+  const AdminApp({super.key, this.ar = false, this.forceBright, this.fixedPhase, this.busyButton = false, this.overviewOverride});
 
   /// Arabic mirrors the layout and switches the digits. The signed-in admin's
   /// own language decides this in the real app; the shell takes it as a value
@@ -26,6 +28,13 @@ class AdminApp extends StatefulWidget {
 
   /// A gate frozen at a phase, for captures. Null is the real app.
   final GatePhase? fixedPhase;
+
+  /// Capture only: the Google button drawn in its waiting state.
+  final bool busyButton;
+
+  /// Capture only: the overview's numbers, taken from the server and handed in
+  /// so the screen can be photographed without a session.
+  final OverviewData? overviewOverride;
 
   @override
   State<AdminApp> createState() => _AdminAppState();
@@ -39,7 +48,7 @@ class _AdminAppState extends State<AdminApp> {
     super.initState();
     _gate = widget.fixedPhase == null
         ? (AdminGate()..addListener(_redraw))
-        : AdminGate.capture(widget.fixedPhase!, ar: widget.ar);
+        : AdminGate.capture(widget.fixedPhase!, ar: widget.ar, busyButton: widget.busyButton);
   }
 
   void _redraw() => setState(() {});
@@ -70,7 +79,20 @@ class _AdminAppState extends State<AdminApp> {
           ? ThemeMode.system
           : (widget.forceBright! ? ThemeMode.light : ThemeMode.dark),
       home: gate.phase == GatePhase.admin
-          ? AdminShell(ar: ar)
+          ? AdminShell(
+              ar: ar,
+              load: widget.overviewOverride != null
+                  ? () async => widget.overviewOverride!
+                  : (widget.fixedPhase == null
+                      ? AdminData(Supabase.instance.client).overview
+                      : null),
+              data: widget.fixedPhase == null
+                  ? AdminData(Supabase.instance.client)
+                  : null,
+              meId: widget.fixedPhase == null
+                  ? Supabase.instance.client.auth.currentUser?.id
+                  : null,
+            )
           : GateScreen(gate: gate),
     );
   }

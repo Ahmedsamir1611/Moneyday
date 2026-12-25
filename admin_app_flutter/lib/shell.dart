@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'data.dart';
+import 'activity_screen.dart';
+import 'releases_screen.dart';
+import 'settings_screen.dart';
+import 'users_screen.dart';
 import 'design/tokens.dart';
 
 /// The words. Arabic is written here, not translated at runtime, and every
@@ -16,13 +21,17 @@ class T {
 
   String get usersStat => ar ? 'المستخدمون' : 'Users';
   String get activeToday => ar ? 'نشِط اليوم' : 'Active today';
-  String get entriesToday => ar ? 'حركات اليوم' : 'Entries today';
+  String get joinedToday => ar ? 'انضم اليوم' : 'Joined today';
   String get currentRelease => ar ? 'الإصدار الحالي' : 'Current release';
   String get notConnected => ar
       ? 'الشاشة جاهزة، والبيانات لسه. مفيش أي رقم هنا متخترع.'
       : 'The screen is built; the data is not wired yet. Nothing here is invented.';
   String get searchUsers => ar ? 'ابحث بالاسم أو الإيميل' : 'Search by name or email';
   String get publish => ar ? 'نشر تحديث' : 'Publish update';
+  String get share => ar ? 'شير' : 'Share';
+  String get shareApk => ar
+      ? 'شير آخر نسخة مع أي حد'
+      : 'Share the latest APK with anyone';
   String get maintenance => ar ? 'وضع الصيانة' : 'Maintenance mode';
   String get banner => ar ? 'شريط الإعلان' : 'Announcement strip';
   String get signups => ar ? 'فتح التسجيل' : 'Signups open';
@@ -32,12 +41,66 @@ class T {
   String get signIn => ar ? 'تسجيل الدخول بجوجل' : 'Sign in with Google';
   String get signOut => ar ? 'تسجيل الخروج' : 'Sign out';
   String get gateBody => ar
-      ? 'الدخول بحساب المدير بس. الباقي بيشوف رسالة إن الحساب مش مدير.'
-      : 'Only the admin account gets in. Anyone else sees a plain message and nothing more.';
+      ? 'الدخول للمدير بس. أي حساب تاني بيشوف رسالة إنه مش مدير.'
+      : 'Only the admin gets in. Any other account sees a plain message.';
+  String get noMinimum => ar ? 'بدون حد أدنى' : 'None';
+  String get maintEn => ar ? 'رسالة الصيانة بالإنجليزي' : 'Maintenance message in English';
+  String get maintAr => ar ? 'رسالة الصيانة بالعربي' : 'Maintenance message in Arabic';
+  String get stripEn => ar ? 'نص الشريط بالإنجليزي' : 'Strip text in English';
+  String get stripAr => ar ? 'نص الشريط بالعربي' : 'Strip text in Arabic';
+  String get save => ar ? 'حفظ' : 'Save';
+  String get savedToServer => ar ? 'محفوظ على السيرفر.' : 'Saved on the server.';
+  String get actClaim => ar ? 'أول مدير' : 'Admin claimed';
+  String get actDisable => ar ? 'إيقاف حساب' : 'Account disabled';
+  String get actEnable => ar ? 'تفعيل حساب' : 'Account enabled';
+  String get actMakeAdmin => ar ? 'صلاحية مدير' : 'Made an admin';
+  String get actRemoveAdmin => ar ? 'شيل صلاحية مدير' : 'Removed admin';
+  String get actPublish => ar ? 'نشر إصدار' : 'Published a release';
+  String get actSaveConfig => ar ? 'حفظ الإعدادات' : 'Saved settings';
+  String get currentBadge => ar ? 'الحالي' : 'Current';
+  String get size => ar ? 'الحجم' : 'Size';
+  String get pickApk => ar ? 'اختار ملف APK' : 'Choose the APK file';
+  String get versionName => ar ? 'رقم الإصدار' : 'Version name';
+  String get versionCode => ar ? 'كود الإصدار' : 'Version code';
+  String get notesEn => ar ? 'ملاحظات بالإنجليزي' : 'Notes in English';
+  String get notesAr => ar ? 'ملاحظات بالعربي' : 'Notes in Arabic';
+  String get publishNeeds => ar
+      ? 'محتاج رقم إصدار وكود وملف APK.'
+      : 'A version name, a version code and an APK file are needed.';
+  String get stepUpload => ar ? 'برفع الملف...' : 'Uploading the file...';
+  String get stepCopy => ar ? 'بنقل نسخة لأحدث إصدار...' : 'Copying to the latest path...';
+  String get stepRecord => ar ? 'بسجّل الإصدار...' : 'Recording the version...';
+  String get stepVerify => ar ? 'بتأكد إن الملف اللي على السيرفر هو نفسه...' : 'Checking the file on the server is the same file...';
+  String get stepFlip => ar ? 'بخلّي الإصدار ده هو الحالي...' : 'Making this the current version...';
+  String get stepAudit => ar ? 'بسجّل الحركة...' : 'Writing the audit row...';
+  String get nobody => ar ? 'لا أحد' : '0';
+  String get you => ar ? 'أنت' : 'You';
+  String get noUsers => ar ? 'مفيش حسابات' : 'No accounts';
+  String get loadMore => ar ? 'هات الباقي' : 'Load more';
+  String get disable => ar ? 'إيقاف' : 'Disable';
+  String get enable => ar ? 'تفعيل' : 'Enable';
+  String get makeAdmin => ar ? 'خليه مدير' : 'Make admin';
+  String get removeAdmin => ar ? 'شيل صلاحية المدير' : 'Remove admin';
+  String get confirmDisable => ar ? 'توقف الحساب ده؟' : 'Disable this account?';
+  String get confirmEnable => ar ? 'ترجّع الحساب ده؟' : 'Enable this account again?';
+  String get confirmMakeAdmin => ar ? 'يدّيه صلاحية مدير؟' : 'Make this account an admin?';
+  String get confirmRemoveAdmin => ar ? 'تشيل صلاحية المدير؟' : 'Remove admin from this account?';
+  String get confirm => ar ? 'أيوه' : 'Confirm';
+  String get cancel => ar ? 'إلغاء' : 'Cancel';
+  String get adminBadge => ar ? 'مدير' : 'Admin';
+  String get delete => ar ? 'حذف' : 'Delete';
+  String get confirmDelete => ar ? 'حذف الحساب نهائيًا؟' : 'Delete this account for good?';
+  String get deleteBody => ar
+      ? 'الحساب وكل اللي عليه هيتمسح خلاص، ومش هينفع ترجعهم. مفيش رجوع بعد كده.'
+      : 'The account and everything it owns are removed, and cannot be brought back. This cannot be undone.';
+  String get disabledBadge => ar ? 'موقوف' : 'Disabled';
+  String get joined => ar ? 'انضم' : 'Joined';
+  String get lastSeen => ar ? 'آخر ظهور' : 'Last seen';
+  String get reading => ar ? 'بأقرأ من السيرفر...' : 'Reading from the server...';
   String get checkingAccount => ar ? 'بأتأكد من الحساب...' : 'Checking the account...';
   String get notAdminTitle => ar ? 'الحساب ده مش مدير' : 'This account is not an admin';
   String get notAdminBody => ar
-      ? 'مفيش حاجة تانية هنا. لو المفروض يكون لك صلاحية، كلّم صاحب التطبيق.'
+      ? 'مفيش حاجة تانية هنا. لو المفروض يبقى لك صلاحية، كلّم صاحب التطبيق.'
       : 'There is nothing else here. If this account should have access, ask the app owner.';
 
   String dash() => ar ? '—' : '—';
@@ -49,8 +112,25 @@ class T {
 }
 
 class AdminShell extends StatefulWidget {
-  const AdminShell({super.key, required this.ar, this.initialIndex = 0});
+  const AdminShell({
+    super.key,
+    required this.ar,
+    this.initialIndex = 0,
+    this.load,
+    this.data,
+    this.meId,
+  });
   final bool ar;
+
+  /// The overview's loader. Null means no session behind the shell (captures),
+  /// and every figure stays a dash rather than becoming a zero.
+  final Future<OverviewData> Function()? load;
+
+  /// The client the list screens read through. Null in captures.
+  final AdminData? data;
+
+  /// The signed-in admin's own id, so their row cannot offer to lock them out.
+  final String? meId;
 
   /// Which tab opens first. Only captures use anything but zero.
   final int initialIndex;
@@ -69,19 +149,61 @@ class _AdminShellState extends State<AdminShell> {
     final T t = T(widget.ar);
 
     final List<Widget> screens = <Widget>[
-      _Overview(p: p, t: t),
-      _Users(p: p, t: t),
-      _Releases(p: p, t: t),
-      _Settings(p: p, t: t),
-      _Activity(p: p, t: t),
+      _Overview(p: p, t: t, load: widget.load),
+      UsersScreen(
+        p: p,
+        t: t,
+        read: widget.data?.users,
+        write: widget.data?.setUserFlag,
+        remove: widget.data?.deleteUser,
+        meId: widget.meId,
+        header: _Header(p: p, title: t.users, sub: '', t: t),
+      ),
+      ReleasesScreen(
+        p: p,
+        t: t,
+        read: widget.data?.releases,
+        publish: widget.data?.publish,
+        header: _Header(p: p, title: t.releases, sub: '', t: t),
+      ),
+      SettingsScreen(
+        p: p,
+        t: t,
+        read: widget.data?.config,
+        save: widget.data?.saveConfig,
+        header: _Header(p: p, title: t.settings, sub: '', t: t),
+      ),
+      ActivityScreen(
+        p: p,
+        t: t,
+        read: widget.data?.actions,
+        header: _Header(p: p, title: t.activity, sub: '', t: t),
+      ),
     ];
 
     return Directionality(
       textDirection: widget.ar ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         backgroundColor: p.canvas,
-        body: SafeArea(bottom: false, child: screens[_index]),
-        bottomNavigationBar: Container(
+        // One layout for both outputs: the phone fills the width, the laptop
+        // gets the same column centred at a readable measure instead of cards
+        // stretched across the whole screen.
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: screens[_index],
+            ),
+          ),
+        ),
+        // The dock is a phone pill, not a laptop ribbon: on a wide screen it
+        // stays the width of the column and sits centred.
+        bottomNavigationBar: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Container(
           decoration: BoxDecoration(
             color: p.dock,
             border: Border(top: BorderSide(color: p.ring)),
@@ -106,6 +228,8 @@ class _AdminShellState extends State<AdminShell> {
                 NavigationDestination(icon: const Icon(Icons.tune_rounded), label: t.settings),
                 NavigationDestination(icon: const Icon(Icons.history_rounded), label: t.activity),
               ],
+            ),
+          ),
             ),
           ),
         ),
@@ -189,18 +313,60 @@ Widget _bar(Palette p, double w, {double h = 10}) => Container(
       decoration: BoxDecoration(color: p.ring, borderRadius: BorderRadius.circular(h / 2)),
     );
 
-class _Overview extends StatelessWidget {
-  const _Overview({required this.p, required this.t});
+class _Overview extends StatefulWidget {
+  const _Overview({required this.p, required this.t, this.load});
   final Palette p;
   final T t;
+  final Future<OverviewData> Function()? load;
+
+  @override
+  State<_Overview> createState() => _OverviewState();
+}
+
+class _OverviewState extends State<_Overview> {
+  OverviewData? _data;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final Future<OverviewData> Function()? load = widget.load;
+    if (load == null) return;
+    _loading = true;
+    load().then((OverviewData d) {
+      if (mounted) setState(() { _data = d; _loading = false; });
+    });
+  }
+
+  /// A figure the server answered, or a dash. Never a made-up zero.
+  String _num(int? v, T t) {
+    if (v == null) return t.dash();
+    // A count of zero is a word in Arabic: Arabic-Indic zero is a dot and
+    // reads as a stray bullet at this size.
+    if (t.ar && v == 0) return t.nobody;
+    return localizeDigits('$v', ar: t.ar);
+  }
+
+  String _release(T t) {
+    final OverviewData? d = _data;
+    if (d?.releaseName == null) return t.dash();
+    // A version string is an identifier, not a quantity: Latin digits in both
+    // languages, and the bidi algorithm handles its direction.
+    // One LTR token: a parenthesised code reorders under bidi and reads as a
+    // bug in Arabic. "0.3.82+195" stays in one piece in both languages.
+    final String code = d!.releaseCode == null ? '' : '+${d.releaseCode}';
+    return '${d.releaseName}$code';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final Palette p = widget.p;
+    final T t = widget.t;
     final List<List<String>> stats = <List<String>>[
-      <String>[t.usersStat, t.dash()],
-      <String>[t.activeToday, t.dash()],
-      <String>[t.entriesToday, t.dash()],
-      <String>[t.currentRelease, t.dash()],
+      <String>[t.usersStat, _num(_data?.users, t)],
+      <String>[t.activeToday, _num(_data?.activeToday, t)],
+      <String>[t.joinedToday, _num(_data?.joinedToday, t)],
+      <String>[t.currentRelease, _release(t)],
     ];
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.s6),
@@ -208,43 +374,76 @@ class _Overview extends StatelessWidget {
         _Header(p: p, title: t.overview, sub: 'Moneyday Admin', t: t),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
-          child: GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: Space.s3,
-            crossAxisSpacing: Space.s3,
-            childAspectRatio: 1.55,
-            children: <Widget>[
-              for (final List<String> s in stats)
-                _Card(
-                  p: p,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Align(
-                        alignment: t.ar ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Text(s[0], style: TextStyle(color: p.ink2, fontSize: 12.5)),
+          // The card hugs its content: the label and the number sit together
+          // and the card is only as tall as they need, at 364 and at laptop
+          // width. A fixed aspect ratio stretched the phone's row into two
+          // mostly-empty boxes on a wide screen.
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) {
+              final double gap = Space.s3;
+              final double w = (c.maxWidth - gap) / 2;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: <Widget>[
+                  for (final List<String> s in stats)
+                    SizedBox(
+                      width: w,
+                      child: _Card(
+                        p: p,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Align(
+                              alignment: t.ar ? Alignment.centerRight : Alignment.centerLeft,
+                              child: Text(s[0], style: TextStyle(color: p.ink2, fontSize: 12.5)),
+                            ),
+                            const SizedBox(height: Space.s2),
+                            Align(
+                              alignment: t.ar ? Alignment.centerRight : Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: t.ar ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Text(s[1],
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                        color: p.ink, fontSize: 26, fontWeight: FontWeight.w600)),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      Align(
-                        alignment: t.ar ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Text(s[1],
-                            style: TextStyle(color: p.ink, fontSize: 26, fontWeight: FontWeight.w600)),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+                    ),
+                ],
+              );
+            },
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
-          child: _Card(
-            p: p,
-            child: Text(t.notConnected, style: TextStyle(color: p.ink2, fontSize: 12.5, height: 1.5)),
+        if (_data?.error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
+            child: _Card(
+              p: p,
+              child: Text(_data!.error!, style: TextStyle(color: p.neg, fontSize: 12.5, height: 1.5)),
+            ),
+          )
+        else if (widget.load != null && _loading)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
+            child: _Card(
+              p: p,
+              child: Text(t.reading, style: TextStyle(color: p.ink3, fontSize: 12.5)),
+            ),
+          )
+        else if (widget.load == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
+            child: _Card(
+              p: p,
+              child: Text(t.notConnected, style: TextStyle(color: p.ink2, fontSize: 12.5, height: 1.5)),
+            ),
           ),
-        ),
       ],
     );
   }

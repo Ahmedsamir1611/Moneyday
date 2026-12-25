@@ -400,9 +400,24 @@ class _MoneydayAppState extends State<MoneydayApp>
         // reason. Opening the shell on a flag was how an account with 89
         // entries was drawn as an account with none.
         await startSupabase();
-        if (!hasSupabaseSession &&
-            _store.session == 'account' &&
-            _store.accountToken.isEmpty) {
+        if (hasSupabaseSession) {
+          // The session was not ready when the first frame was drawn - the
+          // client starts without being awaited - so the branch above was
+          // skipped. Without this second look the app opened in the shell with
+          // a stored session flag and no engine at all: no pull, no error, an
+          // empty Home, and a "synced" line over nothing. The web never hit it
+          // because its storage answers synchronously.
+          await _store.enterDatabaseMode();
+          _store.engineFactory = buildEngine;
+          unawaited(
+            _store.connectAccount().then((bool _) {
+              startupMark(
+                'sync (late): ${_store.lastSyncError.isEmpty ? 'ok' : 'err'} · '
+                '${_store.lastPullRows} rows · cache ${_store.cacheNote}',
+              );
+            }),
+          );
+        } else if (_store.session == 'account' && _store.accountToken.isEmpty) {
           await _store.endExpiredSession();
         }
       }

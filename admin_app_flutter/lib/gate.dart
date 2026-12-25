@@ -80,28 +80,29 @@ class GateScreen extends StatelessWidget {
                       ),
                     )
                   else if (gate.phase == GatePhase.notAdmin)
-                    _Quiet(
-                      p: p,
-                      label: t.signOut,
-                      onTap: () => gate.signOut(),
-                    )
-                  else ...<Widget>[
                     SizedBox(
                       height: 52,
-                      child: FilledButton(
-                        onPressed: () => gate.signIn(),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: kAccent,
-                          foregroundColor: Colors.white,
+                      child: OutlinedButton(
+                        onPressed: () => gate.signOut(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: p.ink,
+                          side: BorderSide(color: p.rim),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(Radii.tile),
                           ),
                         ),
                         child: Text(
-                          t.signIn,
+                          t.signOut,
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                         ),
                       ),
+                    )
+                  else ...<Widget>[
+                    _GoogleButton(
+                      t: t,
+                      p: p,
+                      busy: gate.busyButton,
+                      onTap: () => gate.signIn(),
                     ),
                     if (gate.error.isNotEmpty) ...<Widget>[
                       const SizedBox(height: Space.s3),
@@ -122,18 +123,61 @@ class GateScreen extends StatelessWidget {
   }
 }
 
-class _Quiet extends StatelessWidget {
-  const _Quiet({required this.p, required this.label, required this.onTap});
+
+/// Google's own button, to their spec rather than a tinted pill: the official
+/// four-colour G on the leading side with clear space around it, a white
+/// surface that reads on both themes, and the label in the same weight as any
+/// first-class action. In Arabic the mark moves to the right with the label,
+/// because the row takes the paragraph direction.
+class _GoogleButton extends StatelessWidget {
+  const _GoogleButton({required this.t, required this.p, required this.busy, required this.onTap});
+
+  final T t;
   final Palette p;
-  final String label;
+  final bool busy;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: TextButton(
-        onPressed: onTap,
-        child: Text(label, style: TextStyle(color: p.ink2, fontSize: 14)),
+    return SizedBox(
+      height: 52,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(Radii.tile),
+        child: InkWell(
+          onTap: busy ? null : onTap,
+          borderRadius: BorderRadius.circular(Radii.tile),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Radii.tile),
+              border: Border.all(color: p.bright ? const Color(0xFFDADCE0) : Colors.transparent),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+            child: Row(
+              textDirection: t.dir,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Image.asset('assets/google_g.png', width: 20, height: 20),
+                const SizedBox(width: Space.s3),
+                if (busy)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF1F1F1F)),
+                  )
+                else
+                  Text(
+                    t.signIn,
+                    style: const TextStyle(
+                      color: Color(0xFF1F1F1F),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
