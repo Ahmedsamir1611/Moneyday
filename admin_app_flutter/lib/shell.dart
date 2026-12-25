@@ -30,6 +30,15 @@ class T {
   String get noRelease => ar ? 'مفيش إصدار منشور' : 'No release published';
   String get nothingYet => ar ? 'مفيش حركة بعد' : 'Nothing recorded yet';
   String get signIn => ar ? 'تسجيل الدخول بجوجل' : 'Sign in with Google';
+  String get signOut => ar ? 'تسجيل الخروج' : 'Sign out';
+  String get gateBody => ar
+      ? 'الدخول بحساب المدير بس. الباقي بيشوف رسالة إن الحساب مش مدير.'
+      : 'Only the admin account gets in. Anyone else sees a plain message and nothing more.';
+  String get checkingAccount => ar ? 'بأتأكد من الحساب...' : 'Checking the account...';
+  String get notAdminTitle => ar ? 'الحساب ده مش مدير' : 'This account is not an admin';
+  String get notAdminBody => ar
+      ? 'مفيش حاجة تانية هنا. لو المفروض يكون لك صلاحية، كلّم صاحب التطبيق.'
+      : 'There is nothing else here. If this account should have access, ask the app owner.';
 
   String dash() => ar ? '—' : '—';
 
@@ -141,8 +150,10 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12.5)),
+                if (sub.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12.5)),
+                ],
               ],
             ),
           ),
@@ -249,7 +260,7 @@ class _Users extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.s6),
       children: <Widget>[
-        _Header(p: p, title: t.users, sub: 'profiles', t: t),
+        _Header(p: p, title: t.users, sub: '', t: t),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
           child: _Card(
@@ -302,7 +313,7 @@ class _Releases extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.s6),
       children: <Widget>[
-        _Header(p: p, title: t.releases, sub: 'app_releases', t: t),
+        _Header(p: p, title: t.releases, sub: '', t: t),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
           child: _Card(
@@ -311,8 +322,6 @@ class _Releases extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(t.noRelease, style: TextStyle(color: p.ink, fontSize: 15, fontWeight: FontWeight.w600)),
-                const SizedBox(height: Space.s2),
-                Text('app_releases · is_current', style: TextStyle(color: p.ink3, fontSize: 12)),
               ],
             ),
           ),
@@ -357,7 +366,7 @@ class _Settings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.s6),
       children: <Widget>[
-        _Header(p: p, title: t.settings, sub: 'app_config', t: t),
+        _Header(p: p, title: t.settings, sub: '', t: t),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
           child: _Card(
@@ -400,7 +409,7 @@ class _Activity extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: Space.s6),
       children: <Widget>[
-        _Header(p: p, title: t.activity, sub: 'admin_actions', t: t),
+        _Header(p: p, title: t.activity, sub: '', t: t),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, Space.cardGap, Space.page, 0),
           child: _Card(

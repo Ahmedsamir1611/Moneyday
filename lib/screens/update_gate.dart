@@ -222,7 +222,7 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
             right: 12,
             top: MediaQuery.of(context).padding.top + 8,
             child: Material(
-              color: dark ? const Color(0xFF141922) : const Color(0xFFFFFFFF),
+              color: p.sheet,
               borderRadius: BorderRadius.circular(14),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
@@ -266,11 +266,22 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
 
   Widget _sheet(Palette p, _UpdateWords w, AppRelease rel) {
     final bool dark = !p.bright;
+    // The panel's notes are written by hand, and one of them repeated the
+    // sheet's own closing line word for word, so it printed twice. Any note
+    // line that says the same thing as the fixed line is dropped here, in
+    // either language, whatever the release row carries.
+    String plain(String v) =>
+        v.trim().replaceFirst(RegExp(r'[.\u061F!]+$'), '').toLowerCase();
+    final Set<String> said = <String>{
+      plain(_UpdateWords(false).dataUntouched),
+      plain(_UpdateWords(true).dataUntouched),
+    };
     final List<String> notes = rel
         .notes(widget.ar)
         .split(RegExp(r'\r?\n'))
         .map((String l) => l.replaceFirst(RegExp(r'^\s*[-•*]\s*'), '').trim())
         .where((String l) => l.isNotEmpty)
+        .where((String l) => !said.contains(plain(l)))
         .take(3)
         .toList();
 

@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'auth.dart';
 import 'design/tokens.dart';
+import 'gate.dart';
 import 'shell.dart';
+import 'supabase_admin.dart';
 
-void main() => runApp(const AdminApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await startSupabase();
+  runApp(const AdminApp());
+}
 
-class AdminApp extends StatelessWidget {
-  const AdminApp({super.key, this.ar = false, this.forceBright});
+class AdminApp extends StatefulWidget {
+  const AdminApp({super.key, this.ar = false, this.forceBright, this.fixedPhase});
 
   /// Arabic mirrors the layout and switches the digits. The signed-in admin's
   /// own language decides this in the real app; the shell takes it as a value
@@ -17,8 +24,36 @@ class AdminApp extends StatelessWidget {
   /// Null follows the system, which is what ships.
   final bool? forceBright;
 
+  /// A gate frozen at a phase, for captures. Null is the real app.
+  final GatePhase? fixedPhase;
+
+  @override
+  State<AdminApp> createState() => _AdminAppState();
+}
+
+class _AdminAppState extends State<AdminApp> {
+  AdminGate? _gate;
+
+  @override
+  void initState() {
+    super.initState();
+    _gate = widget.fixedPhase == null
+        ? (AdminGate()..addListener(_redraw))
+        : AdminGate.capture(widget.fixedPhase!, ar: widget.ar);
+  }
+
+  void _redraw() => setState(() {});
+
+  @override
+  void dispose() {
+    _gate?.removeListener(_redraw);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final AdminGate gate = _gate!;
+    final bool ar = widget.fixedPhase == null ? gate.ar : widget.ar;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Moneyday Admin',
@@ -31,10 +66,12 @@ class AdminApp extends StatelessWidget {
       ],
       theme: _theme(Palette.light, ar),
       darkTheme: _theme(Palette.dark, ar),
-      themeMode: forceBright == null
+      themeMode: widget.forceBright == null
           ? ThemeMode.system
-          : (forceBright! ? ThemeMode.light : ThemeMode.dark),
-      home: AdminShell(ar: ar),
+          : (widget.forceBright! ? ThemeMode.light : ThemeMode.dark),
+      home: gate.phase == GatePhase.admin
+          ? AdminShell(ar: ar)
+          : GateScreen(gate: gate),
     );
   }
 
