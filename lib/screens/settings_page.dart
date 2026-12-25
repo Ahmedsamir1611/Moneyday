@@ -6,6 +6,7 @@ import '../design/motion.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/backup_doc.dart';
 import '../data/report_excel.dart';
@@ -16,6 +17,8 @@ import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/file_pick.dart';
 import '../data/startup_trace.dart';
+import '../data/session_storage.dart';
+import '../data/supabase.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/account_state.dart';
@@ -1033,7 +1036,7 @@ class _SettingsPageState extends State<_SettingsPage>
                   // The number a person reads. The build number after the '+'
                   // is Android's version code: it orders updates on a phone and
                   // says nothing on a settings screen.
-                  kAppVersionLabel,
+                  appVersionLabel,
                   textDirection: TextDirection.ltr,
                   style: MoneyText.base(
                     p,
@@ -1046,6 +1049,8 @@ class _SettingsPageState extends State<_SettingsPage>
               ],
             ),
           ),
+          const SizedBox(height: 18),
+          _SyncDiagnostics(store: widget.store, p: p, t: t, ar: ar),
           const SizedBox(height: 28),
           // Sign out alone at the end: its own card, its own space above it,
           // and the only red thing on the page.
@@ -1677,6 +1682,133 @@ class _SettingsPageState extends State<_SettingsPage>
     // The size is a figure he reads, so it follows the interface's digits.
     return localizeDigits(
       n < 1024 ? '$n B' : '${(n / 1024).toStringAsFixed(1)} KB',
+    );
+  }
+}
+
+
+/// What the app knows about its own session and its last read.
+///
+/// It exists because an empty screen and a refused read looked the same to the
+/// person holding the phone, three times in one day. Every line here is a fact
+/// the app already has; it is written down where he can read it to us instead
+/// of us guessing.
+class _SyncDiagnostics extends StatelessWidget {
+  const _SyncDiagnostics({
+    required this.store,
+    required this.p,
+    required this.t,
+    required this.ar,
+  });
+
+  final MoneyStore store;
+  final Palette p;
+  final MoneyStrings t;
+  final bool ar;
+
+  String _label(String en, String arText) => ar ? arText : en;
+
+  @override
+  Widget build(BuildContext context) {
+    final String uid = supabaseUserId;
+    final DateTime? expires =
+        Supabase.instance.client.auth.currentSession?.expiresAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            (Supabase.instance.client.auth.currentSession!.expiresAt ?? 0) *
+                1000,
+          );
+    final String rows = store.lastPullByTable.isEmpty
+        ? '—'
+        : store.lastPullByTable.entries
+              .map((MapEntry<String, int> e) => '${e.key} ${e.value}')
+              .join(' · ');
+    final String failures = store.lastPullFailureByTable.isEmpty
+        ? '—'
+        : store.lastPullFailureByTable.entries
+              .map((MapEntry<String, String> e) => '${e.key}: ${e.value}')
+              .join(' · ');
+    final String at = store.lastPullAt == null
+        ? '—'
+        : '${store.lastPullAt!.year}-${store.lastPullAt!.month.toString().padLeft(2, '0')}-${store.lastPullAt!.day.toString().padLeft(2, '0')} '
+              '${store.lastPullAt!.hour.toString().padLeft(2, '0')}:${store.lastPullAt!.minute.toString().padLeft(2, '0')}';
+
+    Widget line(String label, String value) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: 108,
+              child: Text(
+                label,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  color: p.ink3,
+                  height: 1.25,
+                  tracking: 0,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                style: MoneyText.base(
+                  p,
+                  size: 11.5,
+                  w: FontWeight.w600,
+                  color: p.ink2,
+                  height: 1.25,
+                  tracking: 0,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(Radii.panel),
+        border: Border.all(color: p.ring),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            _label('SYNC DIAGNOSTICS', 'تشخيص المزامنة'),
+            style: MoneyText.label(p),
+          ),
+          const SizedBox(height: 10),
+          line(
+            _label('Session', 'الجلسة'),
+            uid.isEmpty
+                ? _label('none', 'مفيش')
+                : '${uid.substring(0, uid.length < 8 ? uid.length : 8)}…',
+          ),
+          line(
+            _label('Token expires', 'انتهاء التوكن'),
+            expires == null ? '—' : '$expires'.split('.').first,
+          ),
+          FutureBuilder<String>(
+            future: SealedSessionStorage.storageState(),
+            builder: (BuildContext c, AsyncSnapshot<String> snap) =>
+                line(_label('Session storage', 'تخزين الجلسة'), snap.data ?? '…'),
+          ),
+          line(_label('Last sync', 'آخر مزامنة'), at),
+          line(_label('Rows read', 'صفوف مقروءة'), rows),
+          line(_label('Read failures', 'أخطاء القراءة'), failures),
+          line(
+            _label('Last error', 'آخر خطأ'),
+            store.lastSyncError.isEmpty ? '—' : store.lastSyncError,
+          ),
+        ],
+      ),
     );
   }
 }

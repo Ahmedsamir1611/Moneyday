@@ -64,6 +64,13 @@ class SyncReport {
   bool offline;
   String error;
 
+  /// How many rows each table's pull brought back, and the last message the
+  /// database gave for a table that failed. A screen that draws nothing has to
+  /// be readable against these numbers: an empty table and a refused read are
+  /// not the same thing, and the app must be able to say which one it saw.
+  final Map<String, int> pulledByTable = <String, int>{};
+  final Map<String, String> failureByTable = <String, String>{};
+
   /// How many rows the database refused during this run. A refusal that was
   /// read once is not announced again on every launch; the sentence stays on
   /// the row, and the screen that asks for a save gets it then.
@@ -473,10 +480,13 @@ class SyncEngine {
       // No signal is the whole phone's answer, not this table's: it is said
       // once, the way the sequential loop said it.
       report.offline = true;
+      report.failureByTable[table] = e.message;
       if (report.error.isEmpty) report.error = e.message;
     } on RemoteRejected catch (e) {
+      report.failureByTable[table] = e.message;
       if (report.error.isEmpty) report.error = '$table: ${e.message}';
     } catch (e) {
+      report.failureByTable[table] = '$e';
       if (report.error.isEmpty) report.error = '$table: $e';
     }
   }
@@ -505,6 +515,7 @@ class SyncEngine {
       for (final Row row in rows) {
         _mergeRow(table, row);
         report.pulled++;
+        report.pulledByTable[table] = (report.pulledByTable[table] ?? 0) + 1;
         final String stamp = '${row['updated_at'] ?? ''}';
         if (stamp.compareTo(newest) > 0) newest = stamp;
         final DateTime? at = DateTime.tryParse(stamp);

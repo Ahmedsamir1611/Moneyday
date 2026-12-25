@@ -29,10 +29,14 @@ class _UpdateWords {
   String get now => ar ? 'حدّث دلوقتي' : 'Update now';
   String get later => ar ? 'بعدين' : 'Later';
   String get downloading => ar ? 'جاري التنزيل' : 'Downloading';
+  // The sheet covers the screen while it downloads, so it must not tell him he
+  // can carry on using the app underneath it. It says where the download goes
+  // and that it stays here until it is done.
   String get keepUsing => ar
-      ? 'تقدر تكمل استخدام التطبيق وهو بينزل.'
-      : 'You can keep using the app while it downloads.';
+      ? 'التنزيل جوه التطبيق. سيب الشاشة دي مفتوحة لحد ما يخلص.'
+      : 'It downloads inside the app. Keep this screen open until it finishes.';
   String get cancel => ar ? 'إلغاء' : 'Cancel';
+  String get hide => ar ? 'صغّر الإشعار' : 'Hide the notice';
   String get allowInstall => ar
       ? 'أندرويد محتاج إذن تثبيت التطبيقات. فعّله في الشاشة اللي هتفتح، وارجع اضغط حدّث دلوقتي تاني.'
       : 'Android needs permission to install apps from Moneyday. Turn it on in the screen that opens, then press Update now again.';
@@ -94,6 +98,10 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   int _total = 0;
   String _problem = '';
   UpdateCancel? _cancel;
+  /// True when he pushed the download notice down. The download carries on:
+  /// the gate stays mounted above the shell, so closing the bar hides it and
+  /// nothing else. A quiet line at the top brings it back.
+  bool _hidden = false;
 
   @override
   void initState() {
@@ -302,10 +310,49 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
                 child: ColoredBox(color: const Color(0xB3000000)),
               ),
             ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: _busy ? _downloadBar(p, w) : _sheet(p, w, rel),
-          ),
+          if (_busy && _hidden)
+            Positioned(
+              left: 12,
+              right: 12,
+              top: MediaQuery.of(context).padding.top + 8,
+              child: GestureDetector(
+                onTap: () => setState(() => _hidden = false),
+                child: Material(
+                  color: p.sheet,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                    child: Row(
+                      children: <Widget>[
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            value: _progress == 0 ? null : _progress,
+                            valueColor: AlwaysStoppedAnimation<Color>(kAccent),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${w.downloading} · ${w.progress(_progress, _got, _total)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: p.ink, fontSize: 12.5, height: 1.3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: _busy ? _downloadBar(p, w) : _sheet(p, w, rel),
+            ),
         ],
       ],
     );
@@ -339,6 +386,11 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w500),
                 ),
+              ),
+              IconButton(
+                tooltip: w.hide,
+                icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: p.ink2),
+                onPressed: () => setState(() => _hidden = true),
               ),
               TextButton(
                 onPressed: _cancelDownload,

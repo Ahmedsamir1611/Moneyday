@@ -1,7 +1,7 @@
 name: moneyday
 description: "Moneyday - income, expenses, budgets, bills and accounts."
 publish_to: 'none'
-version: 0.3.82+195
+version: 0.3.84+197
 
 environment:
   sdk: ^3.14.3
@@ -9,6 +9,7 @@ environment:
 dependencies:
   archive: ^3.6.1
   crypto: ^3.0.8
+  package_info_plus: ^10.2.2
   flutter:
     sdk: flutter
   flutter_local_notifications: ^23.2.0

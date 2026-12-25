@@ -1924,6 +1924,12 @@ class MoneyStore extends ChangeNotifier {
   Timer? _pushTimer;
   String lastSyncError = '';
 
+  /// The last pull, table by table: how many rows came back and what the
+  /// database said for a table it would not answer for.
+  Map<String, int> lastPullByTable = <String, int>{};
+  Map<String, String> lastPullFailureByTable = <String, String>{};
+  DateTime? lastPullAt;
+
   /// Why the profile's own columns were refused. Kept apart from the rows on
   /// purpose: a refused profile write used to make an account save report
   /// failure, which sent the search after the wrong table.
@@ -2981,6 +2987,12 @@ class MoneyStore extends ChangeNotifier {
     _flushHeld();
     final SyncReport report = await built.sync();
     lastPullRows = report.pulled;
+    // What each table answered, kept for the diagnostics screen: an empty
+    // screen with "accounts: 0 rows" under it is a different sentence from
+    // "accounts: HTTP 401", and the app has to be able to say which it saw.
+    lastPullByTable = Map<String, int>.of(report.pulledByTable);
+    lastPullFailureByTable = Map<String, String>.of(report.failureByTable);
+    lastPullAt = DateTime.now();
     // An account that holds nothing starts on the standard tree, and the rows
     // are written as rows so the categories exist on the server too: an entry
     // points at a category by id, and a category that is only drawn on the

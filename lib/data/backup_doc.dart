@@ -35,7 +35,7 @@ Map<String, dynamic> backupDoc(MoneyData d, {DateTime? now}) =>
     <String, dynamic>{
       'format': kBackupFormat,
       'version': kBackupVersion,
-      'written_by': kAppVersion,
+      'written_by': appVersion,
       'written_at': (now ?? DateTime.now()).toIso8601String(),
       'settings': d.settings.toJson(),
       // The settings document carries the app's preferences; the profile - his

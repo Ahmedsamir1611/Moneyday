@@ -19,6 +19,7 @@ import 'data/reminders.dart';
 import 'data/secure.dart';
 import 'data/startup_trace.dart';
 import 'data/store.dart';
+import 'data/version.dart';
 import 'data/sync_engine.dart';
 import 'data/supabase.dart';
 import 'design/privacy.dart';
@@ -45,6 +46,10 @@ Future<void> main() async {
   // or writes goes through the phone's own key. Switched on before the store
   // opens, so the first read is already through the lock.
   Secure.enable();
+  // The version the app reports comes from the installed package, not from a
+  // constant compiled beside it: a build whose manifest and constant disagreed
+  // offered an update it had already installed, on every launch.
+  await loadPlatformVersion();
   startupMark('engine ready');
   // The phone's own half of the start, and the values it read for us while the
   // engine was coming up: with these, a signed-in launch never waits on the

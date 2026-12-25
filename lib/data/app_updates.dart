@@ -35,12 +35,12 @@ const String kReleaseApkUrl =
 /// The build on this phone, as pubspec states it. The number after '+' is the
 /// versionCode Android orders updates by.
 int get installedVersionCode {
-  final int plus = kAppVersion.lastIndexOf('+');
+  final int plus = appVersion.lastIndexOf('+');
   if (plus < 0) return 0;
-  return int.tryParse(kAppVersion.substring(plus + 1)) ?? 0;
+  return int.tryParse(appVersion.substring(plus + 1)) ?? 0;
 }
 
-String get installedVersionName => kAppVersionLabel;
+String get installedVersionName => appVersionLabel;
 
 /// The two rows the panel publishes.
 class AppConfig {
@@ -396,12 +396,22 @@ class AppUpdates extends ChangeNotifier {
       // the file the panel published, and it is proved below: downloading it a
       // second time makes him wait for the same 32 MB twice, which is exactly
       // what he reported. Only a wrong-sized leftover is thrown away.
-      final bool alreadyHere =
-          await file.exists() && await file.length() == rel.sizeBytes;
+      // A file that survived the trip to the install-permission screen is
+      // proved by its hash, not by its size: two releases can weigh the same,
+      // and this one and the last one do. A file that does not hash to the
+      // published value is thrown away and fetched again, which is the only
+      // honest way to be sure it is not an older build wearing the new name.
+      final bool alreadyHere = await file.exists() &&
+          await file.length() == rel.sizeBytes &&
+          (await _hashOf(file)) == rel.sha256.toLowerCase();
       if (!alreadyHere && await file.exists()) await file.delete();
       final http.Client client = http.Client();
       if (alreadyHere) {
         client.close();
+        // The file is already here and proved: the sheet opens showing a full
+        // bar rather than starting at zero, which is what made him think the
+        // download had restarted after the permission screen.
+        onProgress?.call(1.0);
         return await _proveAndInstall(file, rel);
       }
       final http.StreamedResponse resp =
@@ -435,6 +445,13 @@ class AppUpdates extends ChangeNotifier {
     } catch (e) {
       return InstallReport(InstallOutcome.network, e.toString());
     }
+  }
+
+
+  /// The sha256 of a file on disk, in the same form the panel publishes.
+  static Future<String> _hashOf(File file) async {
+    final Digest digest = await sha256.bind(file.openRead()).first;
+    return digest.toString().toLowerCase();
   }
 
   /// Proves a downloaded file is the one the panel published and the app this

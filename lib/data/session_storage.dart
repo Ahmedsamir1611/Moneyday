@@ -28,6 +28,11 @@ class SealedSessionStorage extends LocalStorage {
   /// Where the sealed session lives.
   static const String sealedKey = 'money-tracker.session.v1';
 
+  /// Set when the phone could not seal the session and the plugin's own
+  /// plaintext store was used instead. The app says so in its diagnostics
+  /// rather than leaving a phone that is signed in with no token in silence.
+  static const String unsealedKey = 'money-tracker.session.unsealed.v1';
+
   /// The plugin's own key on this project: `sb-<project ref>-auth-token`.
   static const String legacySessionKey = 'sb-kgzwyfjllqduttngwheh-auth-token';
 
@@ -52,12 +57,18 @@ class SealedSessionStorage extends LocalStorage {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? sealed = await Secure.seal(account, persistSessionString);
     if (sealed == null) {
-      // The phone could not make or use its key. Writing the token in the clear
-      // would undo the reason this file exists, so the session lives in memory
-      // for this run and he signs in again on the next launch.
+      // The phone could not make or use its key. Dropping the session here is
+      // what left a phone that says "signed in" - the address and the flag are
+      // in preferences - with a client that holds no token, and every read it
+      // made came back as an empty account. The plugin's own plaintext store is
+      // the fallback: the session survives, and the fact that it is not sealed
+      // is written down so the app can say so instead of hiding it.
+      await prefs.setString(legacyKey, persistSessionString);
+      await prefs.setBool(unsealedKey, true);
       return;
     }
     await prefs.setString(sealedKey, sealed);
+    await prefs.setBool(unsealedKey, false);
   }
 
   @override
@@ -65,6 +76,25 @@ class SealedSessionStorage extends LocalStorage {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.remove(sealedKey);
     await prefs.remove(legacyKey);
+    await prefs.remove(unsealedKey);
+  }
+
+  /// What the phone is actually holding, for the diagnostics screen: whether a
+  /// session is stored, whether it is sealed, and whether the seal failed.
+  static Future<String> storageState() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final bool unsealed = prefs.getBool(unsealedKey) ?? false;
+    final String? sealed = prefs.getString(sealedKey);
+    if (sealed != null && sealed.isNotEmpty) {
+      final SecureValue v = await Secure.open(SealedSessionStorage.account, sealed);
+      if (v.locked) return unsealed ? 'locked, plain copy in use' : 'locked';
+      return unsealed ? 'sealed, seal failed once' : 'sealed';
+    }
+    final String? plain = prefs.getString(SealedSessionStorage.legacySessionKey);
+    if (plain != null && plain.isNotEmpty) {
+      return unsealed ? 'plain (seal failed)' : 'plain';
+    }
+    return 'none';
   }
 
   Future<String?> _read() async {
@@ -72,10 +102,14 @@ class SealedSessionStorage extends LocalStorage {
     final String? sealed = prefs.getString(sealedKey);
     if (sealed != null && sealed.isNotEmpty) {
       final SecureValue value = await Secure.open(account, sealed);
-      // A value this build cannot open reads as no session for this run, and
-      // stays on disk untouched: the app opens in guest mode, which is what it
-      // already does on a phone that has never signed in.
-      if (value.locked) return null;
+      if (value.locked) {
+        // The sealed copy cannot be opened. A plaintext copy written by the
+        // fallback is still a session, so it is tried before this reads as no
+        // session at all; the sealed bytes are left exactly as they are.
+        final String? plain = prefs.getString(legacyKey);
+        if (plain != null && plain.isNotEmpty) return plain;
+        return null;
+      }
       return value.text.isEmpty ? null : value.text;
     }
     // A session written by a build before this one: plaintext, under the
