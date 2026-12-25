@@ -2443,6 +2443,10 @@ class _BarsPainter extends CustomPainter {
         : math.min(slot * 0.34, 18);
     final double radius = math.min(barW / 2, 6);
 
+    // Where the last tick drawn ended, so the next one can be dropped instead of
+    // landing on top of it. Two month names overprinted read as neither of
+    // them, and at 320 points a twelve-month axis has room for every other one.
+    double lastTickRight = -1e9;
     for (int i = 0; i < points.length; i++) {
       final ChartPoint pt = points[i];
       final double x = slot * i + slot / 2;
@@ -2489,7 +2493,11 @@ class _BarsPainter extends CustomPainter {
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        tp.paint(canvas, Offset(x - tp.width / 2, chartH + 3));
+        final double left = x - tp.width / 2;
+        if (left >= lastTickRight + 6) {
+          tp.paint(canvas, Offset(left, chartH + 3));
+          lastTickRight = left + tp.width;
+        }
       }
     }
   }
@@ -2955,6 +2963,9 @@ class _LinePainter extends CustomPainter {
       );
     }
 
+    // Same rule as the bars: a tick that would land on the one before it is
+    // dropped rather than drawn over it.
+    double lastTickRight = -1e9;
     for (int i = 0; i < pts.length; i++) {
       final String tick = points[i].tick;
       if (tick.isEmpty) continue;
@@ -2974,7 +2985,10 @@ class _LinePainter extends CustomPainter {
         0.0,
         size.width - tp.width,
       );
-      tp.paint(canvas, Offset(x, chartH + 3));
+      if (x >= lastTickRight + 6) {
+        tp.paint(canvas, Offset(x, chartH + 3));
+        lastTickRight = x + tp.width;
+      }
     }
 
     if (scaleLabel.isNotEmpty) {

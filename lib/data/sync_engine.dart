@@ -16,6 +16,7 @@
 library;
 
 import 'ledger.dart';
+import 'supabase.dart';
 import 'remote.dart';
 
 /// Tables the app syncs, in the order a first pull should fetch them, so a
@@ -214,6 +215,14 @@ class SyncEngine {
   /// nothing when there is nothing to do.
   Future<SyncReport> sync({bool pull = true}) async {
     final SyncReport report = SyncReport();
+    // A read with no session is not an account with nothing in it: the rows
+    // come back empty because the policies filtered all of them, and an empty
+    // list drawn as his ledger is the worst sentence this app can say. It is a
+    // failure with a reason instead.
+    if (!hasSupabaseSession) {
+      report.error = 'no session';
+      return report;
+    }
     try {
       await _push(report);
       // The save path sends and stops: the row this device just wrote is the

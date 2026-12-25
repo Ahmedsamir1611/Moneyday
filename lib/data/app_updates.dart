@@ -224,6 +224,11 @@ class AppUpdates extends ChangeNotifier {
   /// Set when he closes the announcement strip.
   bool bannerClosed = false;
 
+  /// True when the console has disabled this account. Read from the caller's
+  /// own profiles row on every load, and the session is dropped when it is set:
+  /// a disabled account must not keep a working session on the phone.
+  bool disabled = false;
+
   DateTime? _lastCheck;
 
   /// True when the phone has to update before it can be used: the panel's
@@ -238,6 +243,22 @@ class AppUpdates extends ChangeNotifier {
   bool get showSheet => hasUpdate && (forced || !dismissed);
 
   bool get maintenance => config?.maintenance == true;
+
+  /// A disabled account is refused here, and again by the database: the RLS
+  /// policies call account_is_active(), so a session that survives this check
+  /// still cannot read or write a row.
+  bool get accountBlocked => disabled;
+
+  /// Drops the session. Called when a load finds the account disabled, and by
+  /// the wall's own button.
+  Future<void> signOut() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {
+      // A sign-out that cannot reach the network still clears the local
+      // session on the next launch; the wall stays up regardless.
+    }
+  }
 
   bool get showBanner {
     final String text = config?.bannerText(false) ?? '';
@@ -279,6 +300,30 @@ class AppUpdates extends ChangeNotifier {
         release = AppRelease.fromRow(relRows.first as Map<String, dynamic>);
       } else {
         release = null;
+      }
+      // The caller's own row, for the disabled flag. The read is allowed for a
+      // disabled account on purpose, so the app can say why it is refusing.
+      final String? me = client.auth.currentUser?.id;
+      if (me != null) {
+        try {
+          final dynamic prof = await client
+              .from('profiles')
+              .select('disabled')
+              .eq('id', me)
+              .maybeSingle();
+          final bool now = prof is Map<String, dynamic> && prof['disabled'] == true;
+          if (now && !disabled) {
+            disabled = true;
+            // Signed out here rather than only drawn on: the wall is the
+            // explanation, the sign-out is the enforcement.
+            unawaited(signOut());
+          } else if (!now) {
+            disabled = false;
+          }
+        } catch (_) {
+          // A failed read leaves the last answer: a phone with no signal must
+          // not lock itself out because a check did not arrive.
+        }
       }
       loaded = true;
       lastError = null;
@@ -346,8 +391,19 @@ class AppUpdates extends ChangeNotifier {
     try {
       dir = await getTemporaryDirectory();
       file = File('${dir.path}/moneyday-${rel.versionName}-arm64.apk');
-      if (await file.exists()) await file.delete();
+      // Android hands the install permission on its own screen, and the app is
+      // paused or killed while it is there. A file that survived that trip is
+      // the file the panel published, and it is proved below: downloading it a
+      // second time makes him wait for the same 32 MB twice, which is exactly
+      // what he reported. Only a wrong-sized leftover is thrown away.
+      final bool alreadyHere =
+          await file.exists() && await file.length() == rel.sizeBytes;
+      if (!alreadyHere && await file.exists()) await file.delete();
       final http.Client client = http.Client();
+      if (alreadyHere) {
+        client.close();
+        return await _proveAndInstall(file, rel);
+      }
       final http.StreamedResponse resp =
           await client.send(http.Request('GET', Uri.parse(rel.apkUrl)));
       if (resp.statusCode != 200) {
@@ -375,6 +431,18 @@ class AppUpdates extends ChangeNotifier {
         return const InstallReport(InstallOutcome.cancelled);
       }
 
+      return await _proveAndInstall(file, rel);
+    } catch (e) {
+      return InstallReport(InstallOutcome.network, e.toString());
+    }
+  }
+
+  /// Proves a downloaded file is the one the panel published and the app this
+  /// phone already runs, then opens Android's installer. It is apart from the
+  /// download so a file that survived the trip to the install-permission screen
+  /// is proved and installed without being fetched a second time.
+  Future<InstallReport> _proveAndInstall(File file, AppRelease rel) async {
+    try {
       final Digest digest = await sha256.bind(file.openRead()).first;
       if (digest.toString().toLowerCase() != rel.sha256) {
         await file.delete();

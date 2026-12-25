@@ -48,6 +48,13 @@ class _UpdateWords {
   String get refused => ar ? 'المثبّت مافتحش. جرّب تاني.' : 'The installer did not open. Try again.';
   String get maintenance => ar ? 'صيانة' : 'Maintenance';
 
+  /// A disabled account. Says what happened and who to ask, not "error".
+  String get accountOff => ar ? 'الحساب مقفول' : 'Account disabled';
+  String get accountOffBody => ar
+      ? 'الحساب ده اتقفل من لوحة الإدارة، فمش هينفع يفتح التطبيق ولا يقرا أو يكتب بيانات. لو ده مش مقصود، كلّم صاحب التطبيق.'
+      : 'This account was disabled from the admin panel, so the app will not open and no data can be read or written. If this was not intended, ask the app owner.';
+  String get signOut => ar ? 'تسجيل الخروج' : 'Sign out';
+
   /// "31.6 ميجا" / "31.6 MB".
   String size(int bytes) {
     final String mb = (bytes / (1024 * 1024)).toStringAsFixed(1);
@@ -177,7 +184,44 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final Palette p = widget.palette;
     final _UpdateWords w = _UpdateWords(widget.ar);
-    final bool dark = !p.bright;
+
+    if (_u.accountBlocked) {
+      // A wall, like maintenance: nothing of the app is drawn behind it. The
+      // session is already being dropped by AppUpdates; this is the reason, and
+      // the database refuses the same account on its own account.
+      return ColoredBox(
+        color: p.canvas,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(Icons.block_rounded, size: 44, color: kAccent),
+                const SizedBox(height: 16),
+                Text(
+                  w.accountOff,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.ink, fontSize: 20, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  w.accountOffBody,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.ink2, fontSize: 14, height: 1.5),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _u.signOut,
+                  style: FilledButton.styleFrom(backgroundColor: kAccent),
+                  child: Text(w.signOut),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     if (_u.maintenance) {
       // Maintenance is a wall, not a sheet: nothing of the app is drawn behind
@@ -247,20 +291,63 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
           ),
         if (sheet) ...<Widget>[
           // A modal sheet that only Later or Cancel can close: a tap outside is
-          // swallowed rather than dismissive, and there is no drag handle.
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {},
-              child: ColoredBox(color: const Color(0xB3000000)),
+          // swallowed rather than dismissive, and there is no drag handle. While
+          // the download runs there is no scrim and no full sheet, only a bar at
+          // the bottom: he was told he could keep working, and now he can.
+          if (!_busy)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: ColoredBox(color: const Color(0xB3000000)),
+              ),
             ),
-          ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: _sheet(p, w, rel),
+            child: _busy ? _downloadBar(p, w) : _sheet(p, w, rel),
           ),
         ],
       ],
+    );
+  }
+
+  /// The download, as a bar instead of a wall: the app stays his while it runs.
+  Widget _downloadBar(Palette p, _UpdateWords w) {
+    return Material(
+      color: p.sheet,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 8, 12),
+          child: Row(
+            children: <Widget>[
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  value: _progress == 0 ? null : _progress,
+                  valueColor: AlwaysStoppedAnimation<Color>(kAccent),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '${w.downloading} · ${w.progress(_progress, _got, _total)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+              ),
+              TextButton(
+                onPressed: _cancelDownload,
+                child: Text(w.cancel, style: TextStyle(color: p.ink2, fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -385,7 +472,7 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
                     onPressed: () => _install(rel),
                     style: FilledButton.styleFrom(
                       backgroundColor: kAccent,
-                      foregroundColor: dark ? Colors.black : Colors.white,
+                      foregroundColor: dark ? Colors.white : Colors.black,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     child: Text(w.now, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),

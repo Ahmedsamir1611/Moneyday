@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -232,7 +232,13 @@ class _MoneydayAppState extends State<MoneydayApp>
   /// Every refused write, written to the log with the row it tried to send. A
   /// refusal the user reports is then a payload and a code to read, not a
   /// sentence to guess at.
-  static void _logWrite(String line) => debugPrint('moneyday $line');
+  /// Sync lines carry amounts and merchant names, so they exist in a debug
+  /// build only. `debugPrint` still writes to logcat in a release build, which
+  /// is how a money figure ends up in a log a stranger can read.
+  static void _logWrite(String line) {
+    if (!kDebugMode) return;
+    debugPrint('moneyday $line');
+  }
 
   /// A soft dip whenever the accent changes. The whole app repaints at once on
   /// a new accent, and a hard cut reads as a flicker; this fades down and back
@@ -310,7 +316,7 @@ class _MoneydayAppState extends State<MoneydayApp>
 
   @override
   void initState() {
-    SyncEngine.log = _logWrite;
+    if (kDebugMode) SyncEngine.log = _logWrite;
     super.initState();
     _inset = double.tryParse(Uri.base.queryParameters['inset'] ?? '') ?? 0;
     WidgetsBinding.instance.addObserver(this);
@@ -382,6 +388,18 @@ class _MoneydayAppState extends State<MoneydayApp>
             );
           }),
         );
+      } else {
+        // A stored flag is not a session. The client starts after the first
+        // frame, so it is asked here, once it is up: if it holds no session
+        // either, this phone is signed out and the gate comes back with the
+        // reason. Opening the shell on a flag was how an account with 89
+        // entries was drawn as an account with none.
+        await startSupabase();
+        if (!hasSupabaseSession &&
+            _store.session == 'account' &&
+            _store.accountToken.isEmpty) {
+          await _store.endExpiredSession();
+        }
       }
       if (!askedLang) _store.uiLang = _store.data.settings.lang;
       if (!askedTheme)
@@ -759,6 +777,12 @@ class _MoneydayAppState extends State<MoneydayApp>
             // The panel's three things - maintenance, the announcement strip and
             // a new build - sit above the shell and below the lock, so a locked
             // app shows none of them.
+            //
+            // A browser is not a phone: the web app is served fresh every time
+            // it is opened, so there is nothing to install and a card offering a
+            // build would be offering a download of the page he is already
+            // looking at. The updater is the phone's alone.
+            if (kIsWeb) return shell;
             return UpdateGate(
               palette: _store.lightTheme ? Palette.light : Palette.dark,
               ar: _store.uiLang == 'ar',

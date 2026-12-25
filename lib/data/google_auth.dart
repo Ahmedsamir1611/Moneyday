@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show PlatformException;
 
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -122,6 +123,14 @@ Future<SignInResult> supabaseSignInWithGoogle() async {
       message: e.code == GoogleSignInExceptionCode.canceled
           ? 'cancelled'
           : 'failed',
+    );
+  } on PlatformException catch (e) {
+    // Google's own refusal, with its own code. Code 10 is DEVELOPER_ERROR: the
+    // signing certificate this build carries is not registered against the
+    // package name in the Google Cloud project. Calling that "offline" sent us
+    // looking at the network while the answer was a fingerprint.
+    return SignInResult(
+      message: e.code == '10' ? 'googlekey' : 'failed: ${e.code}',
     );
   } catch (e) {
     return SignInResult(message: 'offline', unreachable: true);

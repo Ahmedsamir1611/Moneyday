@@ -286,9 +286,25 @@ class _SignInPageState extends State<SignInPage> {
     // yes to that one question afterwards.
     // On the account's own database the document is not read at all: the
     // session puts the store in database mode and the engine brings the rows.
+    // The session the server just gave is written down before database mode
+    // clears the token in memory: the order was the other way round, so what
+    // was persisted was an empty string, and the next launch had no session to
+    // restore and opened the shell on an empty account.
+    await widget.store.rememberSession();
+    final bool entered = await widget.store.enterDatabaseMode();
+    if (!mounted) return;
+    if (!entered) {
+      // The server answered with a session and the app could not open the
+      // account on it: he stays here with the reason rather than landing in an
+      // account with nothing in it.
+      setState(() {
+        _busy = false;
+        _error = t.accountLoadFailed;
+      });
+      return;
+    }
     final String? loadError = await widget.store
-        .enterDatabaseMode()
-        .then((_) => widget.store.connectAccount())
+        .connectAccount()
         .then((bool ok) => ok ? null : t.accountLoadFailed);
     if (!mounted) return;
     if (loadError != null) {
@@ -298,7 +314,6 @@ class _SignInPageState extends State<SignInPage> {
       });
       return;
     }
-    await widget.store.rememberSession();
     await widget.store.enterAccount();
     if (!mounted) return;
     setState(() => _busy = false);
@@ -496,6 +511,22 @@ class _SignInPageState extends State<SignInPage> {
                   enabled: !_busy,
                   revealed: _showConfirm,
                   onReveal: () => setState(() => _showConfirm = !_showConfirm),
+                ),
+              ],
+              // The session that ended by itself says so here, in the place a
+              // refusal would appear, before he types anything: a sign-in
+              // screen with no explanation reads as the app having lost him.
+              if (_error.isEmpty && widget.store.gateNotice == 'session') ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  t.authSessionEnded,
+                  style: MoneyText.base(
+                    p,
+                    size: 12,
+                    color: p.ink3,
+                    height: 1.4,
+                    tracking: 0,
+                  ),
                 ),
               ],
               if (_error.isNotEmpty) ...<Widget>[

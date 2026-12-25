@@ -8,7 +8,27 @@
 /// allowed to rename it again.
 library;
 
-import 'sms_inbox.dart';
+/// One message the phone handed us, with the two things this app decides about
+/// it: whether it is only a one-time code, and what it looks like as a payment.
+class SmsMessage {
+  const SmsMessage({
+    required this.address,
+    required this.body,
+    required this.date,
+    required this.isOtpOnly,
+    this.amount,
+  });
+  final String address;
+  final String body;
+  final DateTime date;
+
+  /// A message that carries a code and no money. It is dropped before anything
+  /// else happens to it: never queued, never stored, never shown.
+  final bool isOtpOnly;
+  final double? amount;
+
+  bool get readable => amount != null && !isOtpOnly;
+}
 
 /// One sender the app writes from.
 class SmsSource {

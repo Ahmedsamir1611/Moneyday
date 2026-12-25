@@ -5,10 +5,12 @@
 /// is decided by the row-level policies on the project, not by this file.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'ledger.dart';
 import 'remote.dart';
+import 'session_storage.dart';
 import 'supabase_remote.dart';
 import 'sync_engine.dart';
 
@@ -28,7 +30,20 @@ Future<void> startSupabase() {
 
 Future<void> _startSupabase() async {
   try {
-    await Supabase.initialize(url: kSupabaseUrl, anonKey: kSupabaseKey);
+    await Supabase.initialize(
+      url: kSupabaseUrl,
+      anonKey: kSupabaseKey,
+      // The session token goes into the phone's own lock, not into the plain
+      // preferences file beside the ledger it protects.
+      authOptions: FlutterAuthClientOptions(
+        // The phone seals the token behind its own Keystore key. A browser has
+        // no such key: there, sealing quietly stored nothing, so the session
+        // that arrives on the OAuth return was gone by the time the page had
+        // finished reloading and he landed back on the sign-in screen. On web
+        // the plugin's own storage is used; on the phone nothing changes.
+        localStorage: kIsWeb ? null : SealedSessionStorage(),
+      ),
+    );
   } catch (_) {
     // No client means no session, which means guest mode: the app still runs on
     // the device's own data rather than refusing to open.

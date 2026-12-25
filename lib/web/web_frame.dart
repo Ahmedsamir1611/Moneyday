@@ -150,8 +150,11 @@ class WebPage extends StatelessWidget {
             top: 22,
             // The narrow layout carries the dock and the floating add button at
             // the foot: the last row has to come up clear of both, so nothing
-            // stays under the button at the end of the scroll.
-            bottom: wide ? 40 : 210,
+            // stays under the button at the end of the scroll. 250 rather than
+            // 210: the button's own top edge sits 146 from the bottom, and the
+            // extra room is what keeps the last card (Analysis's Net row) from
+            // ending level with it on a page that scrolls only a little.
+            bottom: wide ? 40 : 250,
           ),
           child: Align(
             alignment: AlignmentDirectional.topCenter,
@@ -292,6 +295,126 @@ class WebCard extends StatelessWidget {
 }
 
 /// The plain card, no title: for a strip that carries its own labels.
+/// One figure in a page's summary row: a small label and the number under it.
+class WebFigure {
+  const WebFigure({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+}
+
+/// The summary row of a page.
+///
+/// Three across when the window is wide enough for three numbers to be read in
+/// full, one under the other when it is not. A figure cut to an ellipsis is not
+/// a smaller figure, it is a missing one: at 320 points the three-across row
+/// was drawing Spent and Balance as a single dot.
+class WebFigures extends StatelessWidget {
+  const WebFigures({super.key, required this.items});
+
+  final List<WebFigure> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final Palette p = MoneyScope.of(context).palette;
+    final TextStyle label = MoneyText.base(
+      p,
+      size: 10.5,
+      w: FontWeight.w600,
+      color: p.ink3,
+      height: 1.2,
+      tracking: 0.08,
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        if (c.maxWidth < 520) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (int i = 0; i < items.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: 8),
+                WebPanel(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          items[i].label.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: label,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        items[i].value,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: MoneyText.base(
+                          p,
+                          size: 17,
+                          w: FontWeight.w600,
+                          color: items[i].color,
+                          height: 1.15,
+                          tracking: -0.01,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (int i = 0; i < items.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: WebPanel(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        items[i].label.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: label,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        items[i].value,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: MoneyText.base(
+                          p,
+                          size: 19,
+                          w: FontWeight.w600,
+                          color: items[i].color,
+                          height: 1.15,
+                          tracking: -0.01,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
 class WebPanel extends StatelessWidget {
   const WebPanel({
     super.key,

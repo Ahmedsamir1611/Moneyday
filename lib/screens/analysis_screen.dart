@@ -609,7 +609,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: Space.dockBand + bottomInset(context)),
+      // The Add button floats over this page, so the last card has to end
+      // above it: the band the dock takes, plus the button's own height and a
+      // margin, or the button sits on the Net figure he is reading.
+      padding: EdgeInsets.only(
+        bottom: Space.dockBand + bottomInset(context) + 64,
+      ),
       children: <Widget>[
         TopBar(
           title: t.analysis,

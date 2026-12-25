@@ -160,7 +160,13 @@ class FadeValue extends StatelessWidget {
           ),
         );
       },
-      child: Text(value, key: ValueKey<String>(value), style: style),
+      child: Text(
+        value,
+        key: ValueKey<String>(value),
+        style: style,
+        maxLines: 1,
+        softWrap: false,
+      ),
     );
   }
 }

@@ -59,33 +59,18 @@ class WebBills extends StatelessWidget {
         if (pending)
           WebCard(title: t.bills, child: WebNote(t.loading))
         else ...<Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _Figure(
-                  label: t.billsThisMonth,
-                  value: formatMoney(due),
-                  color: p.ink,
-                  p: p,
-                ),
+          WebFigures(
+            items: <WebFigure>[
+              WebFigure(
+                label: t.billsThisMonth,
+                value: formatMoney(due),
+                color: p.ink,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Figure(
-                  label: t.paid,
-                  value: formatMoney(paid),
-                  color: p.pos,
-                  p: p,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Figure(
-                  label: t.remainingLabel,
-                  value: formatMoney(math.max(0, due - paid)),
-                  color: (due - paid) > 0 ? p.warn : p.ink3,
-                  p: p,
-                ),
+              WebFigure(label: t.paid, value: formatMoney(paid), color: p.pos),
+              WebFigure(
+                label: t.remainingLabel,
+                value: formatMoney(math.max(0, due - paid)),
+                color: (due - paid) > 0 ? p.warn : p.ink3,
               ),
             ],
           ),
@@ -457,59 +442,6 @@ class _AccentAction extends StatelessWidget {
             tracking: 0,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Figure extends StatelessWidget {
-  const _Figure({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.p,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-  final Palette p;
-
-  @override
-  Widget build(BuildContext context) {
-    return WebPanel(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: MoneyText.base(
-              p,
-              size: 10.5,
-              w: FontWeight.w600,
-              color: p.ink3,
-              height: 1.2,
-              tracking: 0.08,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: MoneyText.base(
-              p,
-              size: 19,
-              w: FontWeight.w600,
-              color: color,
-              height: 1.15,
-              tracking: -0.01,
-            ),
-          ),
-        ],
       ),
     );
   }

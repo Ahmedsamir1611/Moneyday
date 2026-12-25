@@ -35,7 +35,6 @@ import 'row_map.dart';
 import 'sync_engine.dart';
 import 'auto_notice.dart';
 import 'reminders.dart';
-import 'sms_inbox.dart';
 import 'automation.dart';
 import 'banks.dart';
 import 'sms_ledger.dart';
@@ -679,10 +678,9 @@ class MoneyStore extends ChangeNotifier {
       ar: ar,
     );
     if (sender.isNotEmpty && !b.accepts(sender)) b.senders.add(sender);
-    // A bank added before the phone has the SMS permission starts switched off.
-    // It used to start on, so the page said at once that it reads his bank
-    // messages and that it cannot - and only one of those was true.
-    if (!SmsInbox.granted) b.sms = false;
+    // A bank added here starts with reading switched off. The reader that used
+    // to fill it was taken out of the app on 22 December, so a bank that began
+    // switched on would be a switch with nothing behind it.
     await saveAuto();
     return b;
   }
@@ -1134,10 +1132,6 @@ class MoneyStore extends ChangeNotifier {
       }
     }
     _loadSmsReader(LivePrefs(prefs));
-    // Ask the phone what it actually allows, without holding the launch on a
-    // platform call: a channel that does not answer must never stop the app
-    // opening, and the page asks again itself before it draws the permission.
-    unawaited(SmsInbox.refreshPermission());
     accent = reviewAccent.isNotEmpty ? reviewAccent : data.settings.accent;
     applyAccent(accentById(accent));
     // Where this device left off, and anything guest mode kept for the account.
@@ -2835,7 +2829,12 @@ class MoneyStore extends ChangeNotifier {
   /// an account one, but it deliberately does NOT invent a token: the old
   /// server is not spoken to in this mode, and a made-up token is how a request
   /// nobody wants gets sent.
-  Future<void> enterDatabaseMode() async {
+  Future<bool> enterDatabaseMode() async {
+    // No live session means there is no account to enter. Without this the app
+    // opened an account it could not read: the queries went out unauthenticated,
+    // the row policies answered with nothing, and nothing was drawn as "no
+    // accounts yet" over a ledger that was intact on the server.
+    if (!hasSupabaseSession && accountToken.isEmpty) return false;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     // The address this phone was last signed in with has to be stamped before
     // the new one overwrites it. Without that the guard compares the new
@@ -2856,9 +2855,34 @@ class MoneyStore extends ChangeNotifier {
     session = 'account';
     accountToken = '';
     accountNeedsReauth = false;
+    gateNotice = '';
     notifyListeners();
     await persistIdentity();
+    return true;
   }
+
+  /// The session this phone was signed in with is gone: the account's client
+  /// holds no session, and the stored flag is the only thing left of it.
+  ///
+  /// Ending it here is what keeps the gate honest. The rows on the phone stay
+  /// where they are, and so does the address, so the sign-in screen comes back
+  /// with his address in it and one line saying what happened, instead of an
+  /// empty Home that reads as lost data.
+  Future<void> endExpiredSession() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kToken);
+    await prefs.remove(kSession);
+    databaseMode = false;
+    session = '';
+    accountToken = '';
+    accountNeedsReauth = false;
+    gateNotice = 'session';
+    notifyListeners();
+  }
+
+  /// What the gate says above the form when it was not reached by a plain
+  /// sign-out: '' for nothing, 'session' for a session that ended by itself.
+  String gateNotice = '';
 
   /// True when this device is on the account's database. Set at launch from
   /// the session, and it is what keeps the old document path from running
@@ -2989,8 +3013,15 @@ class MoneyStore extends ChangeNotifier {
     openOnCurrentPeriod();
     notifyListeners();
     if (report.error.isNotEmpty) {
-      lastSyncError = report.error;
-      accountLoadError = report.error;
+      // 'no session' is a code from the engine, not a sentence for a person:
+      // the screen says it in his own language, and it says what to do.
+      final String said = report.error == 'no session'
+          ? (uiLang == 'ar'
+                ? 'مفيش جلسة مفتوحة على الحساب. سجّل دخول تاني وكل حاجة زي ما هي.'
+                : 'No session is open on the account. Sign in again and everything is as it was.')
+          : report.error;
+      lastSyncError = said;
+      accountLoadError = said;
     }
     // What the account just sent is kept for the next launch's first frame.
     //
@@ -4501,7 +4532,6 @@ class MoneyStore extends ChangeNotifier {
   bool get hasLocalData =>
       data.accounts.isNotEmpty || data.entries.isNotEmpty;
   bool get readerWanted =>
-      SmsInbox.granted &&
       auto.banks.any((AutoBank b) => b.sms && b.accountId.isNotEmpty);
 
 

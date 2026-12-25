@@ -1756,6 +1756,11 @@ class MoneyStrings {
       : 'Too many attempts, try again in 15 minutes';
   // The address exists but was never confirmed: the way in is the link in the
   // mail, not a different password.
+  // The session ended on its own - a cleared browser, a restored phone - and
+  // the gate is the honest place to say it rather than an empty Home.
+  String get authSessionEnded => ar
+      ? 'الجلسة قفلت لوحدها. سجّل دخول تاني وكل بياناتك زي ما هي.'
+      : 'The session ended on its own. Sign in again and your data is as it was.';
   String get authUnconfirmed => ar
       ? 'أكد إيميلك الأول من اللينك اللي بعتناه، وبعدين سجّل دخول'
       : 'Confirm your email first with the link we sent, then sign in';

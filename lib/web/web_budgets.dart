@@ -79,33 +79,22 @@ class WebBudgets extends StatelessWidget {
         if (pending)
           WebCard(title: t.budgets, child: WebNote(t.loading))
         else ...<Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _Figure(
-                  label: t.budgets,
-                  value: formatMoney(d.budgetTotal),
-                  color: p.ink,
-                  p: p,
-                ),
+          WebFigures(
+            items: <WebFigure>[
+              WebFigure(
+                label: t.budgets,
+                value: formatMoney(d.budgetTotal),
+                color: p.ink,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Figure(
-                  label: t.spent,
-                  value: formatMoney(d.budgetSpent),
-                  color: p.neg,
-                  p: p,
-                ),
+              WebFigure(
+                label: t.spent,
+                value: formatMoney(d.budgetSpent),
+                color: p.neg,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Figure(
-                  label: t.leftInCat,
-                  value: formatMoney(d.budgetTotal - d.budgetSpent),
-                  color: d.budgetSpent > d.budgetTotal ? p.neg : p.pos,
-                  p: p,
-                ),
+              WebFigure(
+                label: t.leftInCat,
+                value: formatMoney(d.budgetTotal - d.budgetSpent),
+                color: d.budgetSpent > d.budgetTotal ? p.neg : p.pos,
               ),
             ],
           ),
@@ -428,45 +417,6 @@ class _LimitDialogState extends State<_LimitDialog> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Figure extends StatelessWidget {
-  const _Figure({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.p,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-  final Palette p;
-
-  @override
-  Widget build(BuildContext context) {
-    return WebPanel(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: MoneyText.base(p, size: 10.5, w: FontWeight.w600, color: p.ink3, height: 1.2, tracking: 0.08),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: MoneyText.base(p, size: 19, w: FontWeight.w600, color: color, height: 1.15, tracking: -0.01),
-          ),
-        ],
       ),
     );
   }

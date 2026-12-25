@@ -412,8 +412,14 @@ class _TrendPainter extends CustomPainter {
         )..layout();
         final double left = (_x(i, w, n) - tp.width / 2)
             .clamp(0.0, w - tp.width);
-        if (left < lastLeft + tp.width + 6) continue;
-        if (end != null && left + tp.width > endLeft - 6) continue;
+        // The gap is the label's own width plus a real space: at 364 points
+        // two date labels were close enough to overprint ("22 Dec" and
+        // "25 Dec"), so a label that cannot sit clear of the one before it is
+        // dropped rather than drawn on top of it.
+        if (left < lastLeft + tp.width + 14) continue;
+        // Keep a real gap from the end label as well: at 364 points "22 Dec"
+        // and "25 Dec" sat shoulder to shoulder and read as one string.
+        if (end != null && left + tp.width > endLeft - 22) continue;
         tp.paint(canvas, Offset(left, _top + h + 5));
         lastLeft = left;
       }
