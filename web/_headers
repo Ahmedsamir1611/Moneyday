@@ -29,6 +29,17 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin-allow-popups
+  # The live site answered every request, the HTML included, with a wildcard
+  # allow-origin, which lets any page on the web read this app's responses. The
+  # app is one origin talking to one origin; nothing here needs to be read by
+  # anyone else, so the only origin named is the one that serves it.
+  #
+  # Read off the hosts themselves on 25 Dec 2026 rather than assumed: this origin
+  # serves the current build (its version.json answers 0.3.82+195). The earlier
+  # project, moneyday-app.pages.dev, still answers on / and /app/, but with an
+  # older build (0.3.79+192) and its own wildcard allow-origin, so it is a stale
+  # copy of the app and not the app's origin. Nothing here names it.
+  Access-Control-Allow-Origin: https://moneyloops.pages.dev
 
 # The build's own files never change under a name, so they can be held.
 /canvaskit.wasm

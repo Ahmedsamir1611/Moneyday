@@ -79,24 +79,6 @@ class SealedSessionStorage extends LocalStorage {
     await prefs.remove(unsealedKey);
   }
 
-  /// What the phone is actually holding, for the diagnostics screen: whether a
-  /// session is stored, whether it is sealed, and whether the seal failed.
-  static Future<String> storageState() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final bool unsealed = prefs.getBool(unsealedKey) ?? false;
-    final String? sealed = prefs.getString(sealedKey);
-    if (sealed != null && sealed.isNotEmpty) {
-      final SecureValue v = await Secure.open(SealedSessionStorage.account, sealed);
-      if (v.locked) return unsealed ? 'locked, plain copy in use' : 'locked';
-      return unsealed ? 'sealed, seal failed once' : 'sealed';
-    }
-    final String? plain = prefs.getString(SealedSessionStorage.legacySessionKey);
-    if (plain != null && plain.isNotEmpty) {
-      return unsealed ? 'plain (seal failed)' : 'plain';
-    }
-    return 'none';
-  }
-
   Future<String?> _read() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? sealed = prefs.getString(sealedKey);

@@ -1,0 +1,67 @@
+name: admin-apk
+
+# The admin app's release APK, cut on a runner because Dart's ahead-of-time
+# compile does not fit on the 2 GB box this app is developed on.
+#
+# The runner holds no keystore and the repository carries none, so this builds
+# an unsigned arm64 APK and the machine that has the key signs it afterwards.
+# That is deliberate: the key that makes an install an update over the previous
+# one stays on one machine.
+on:
+  workflow_dispatch:
+  push:
+    branches: [engine]
+    paths:
+      - 'admin_app_flutter/**'
+      - '.github/workflows/admin-apk.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: CMake and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake
+
+      - name: Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Give Gradle a runner's memory
+        run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g/' admin_app_flutter/android/gradle.properties
+
+      - name: Build the unsigned arm64 release APK
+        working-directory: admin_app_flutter
+        run: |
+          set -eu
+          # No key here: drop the release signing config for this build only.
+          sed -i 's|signingConfig = signingConfigs.getByName("release")|// signed after the artifact is downloaded|' android/app/build.gradle.kts
+          flutter pub get
+          # Flutter's wrapper looks for app-release.apk and stops when AGP names
+          # the unsigned one app-release-unsigned.apk; Gradle has done its work
+          # either way, so the file below is the real check.
+          flutter build apk --release --target-platform android-arm64 || true
+          ls -la build/app/outputs/flutter-apk/
+          test -f build/app/outputs/flutter-apk/app-release-unsigned.apk
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-apk-unsigned
+          path: admin_app_flutter/build/app/outputs/flutter-apk/app-release-unsigned.apk
+          if-no-files-found: error

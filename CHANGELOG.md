@@ -1,3 +1,170 @@
+
+## 0.3.89 - the assistant speaks the app's language, 26 December 2026
+
+**Every word on the assistant screen is in the app's language.** The empty
+screen's example was Arabic inside an English screen, and the model answered in
+whatever language the question happened to be in. The app now tells the function
+which language it is in, the function answers in that language, and the screen's
+own words - the hint and its example, the error lines, "no category", the undo
+line - come from the app's localization rather than from anything the server
+sends.
+
+
+## 0.3.88 - the assistant answers, and sits in the header, 26 December 2026
+
+**The assistant answers on the phone.** Every question from the Android build
+was refused before it reached the model: the function's origin check treated a
+missing `Origin` header as a forbidden one, and a native HTTP client sends none.
+A 403 with an empty body could only show up as "the assistant is not answering".
+No `Origin` is allowed now, the refusal carries a body, and the same question
+answers in both languages.
+
+**It is in the header**, beside the avatar, on every screen: the same round
+button, one tap from any page. Settings keeps its named row so the feature can
+still be found by reading rather than by recognising an icon.
+
+**It never says it recorded something it did not.** The sentence on a write is
+the app's own, printed after the row exists; when the write is refused the
+refusal is what he reads, and when the model claims a write with nothing behind
+it the server will not send the claim at all.
+
+**The conversation stays where he left it**, on the phone, and one tap clears
+it. Nothing about the chat is stored on the server.
+
+**A signup that needs confirming says so.** The account screen no longer answers
+"wrong email or password" over an account that was just made: it says the link
+is on its way and offers to send it again.
+
+## 0.3.87 - the assistant, 26 December 2026
+
+**Settings has an Assistant, and it answers from his own ledger.** Ask it
+anything about his money and it answers with figures the server computed from
+his own rows; tell it to record something and it records it, and every entry it
+makes is a line under the answer with one tap to undo. The write goes through
+the same path the add sheet uses, so the balance rules, the sync and the undo
+are the same ones.
+
+**It never guesses a number and never picks a category on its own.** The sums
+are computed on the server and handed to the model as facts. An entry is filed
+under a category only when his sentence named one of his own; otherwise the line
+says "من غير فئة" and he fills it in. A wrong category that looks right is worse
+than a visible gap.
+
+**Deleting is refused, out loud.** "Delete the coffee expense" answers that it
+cannot delete yet, with no action behind it.
+
+
+## 0.3.86 - the notice he asked for, 26 December 2026
+
+**The download opens as the quiet line at the top.** He asked for the simple
+version: a download now starts as the thin line at the top with the percentage
+and never as a bar he has to push down first. Tapping the line opens the detail
+with Cancel; leaving it alone leaves him with the app. It still sits above the
+dock.
+
+**The sync diagnostics card is gone from Settings.** It named the bug, and the
+bug is fixed and proved on his phone: the card, the code that fed it, and the
+per-table numbers the sync kept for it are all removed rather than hidden behind
+a switch. `flutter analyze` reports no issues after the removal.
+
+## 0.3.85 - the first sync, 25 December 2026 (built, installed, proved on his phone)
+
+**The engine started before the session arrived, and nothing ever started it
+again.** That is the whole of the bug he lost a day to. On Android the app builds
+its engine during startup; the account session is restored a moment later, so the
+engine was built with no client to talk to, and the first sync never fired: the
+Home screen said "Synced" over a read that had never run, while every sync field
+in Settings sat at a dash. It looked like a broken server and it was an ordering
+mistake in the app.
+
+After the session is restored the app now checks whether it has one and, if it
+does, enters database mode, builds the engine and connects the account. Proved on
+his own phone with his own data: he installed 0.3.85 and the data was there.
+
+**"Synced" is never printed over a read that did not run.** When the app is not
+in database mode a refresh returns the reason instead of nothing, so the screen
+says what happened instead of claiming a sync it never made.
+
+**The update notice sits above the dock**, not on it.
+
+## 0.3.83 - the update sheet, 25 December 2026 (not built)
+
+Three things he reported after using 0.3.82, fixed in the code and not yet in a
+build:
+
+**The sheet gets out of his way while it downloads.** It used to say he could
+keep using the app and then cover the whole screen with a wall behind it, which
+was not true. While the download runs there is now no scrim and no sheet, only a
+bar along the bottom with the percentage and Cancel, so the app underneath is
+his again. The line about working while it downloads is gone from the full sheet
+because the full sheet is not what he sees then.
+
+**The downloaded file survives the trip to Android's permission screen.**
+Sending him to grant install permission and back used to start the 32 MB over
+from nothing, because the file was deleted before every download. A file that
+matches the published size is now kept, proved and installed instead of fetched
+again, and only a wrong-sized leftover is thrown away.
+
+**"Update now" is white in dark mode**, which is what he asked for, and black in
+light where the accent is pale.
+
+A position on what the app does and does not defend against is in
+docs/security-position.md: the beta threat model is cross-tenant access,
+privilege escalation, disabled accounts and data integrity, all four closed. A
+user editing the values on their own row is not in that model, because no server
+can tell that from a legitimate edit, so the balance rules are data-quality
+guards rather than a security boundary.
+
+## Audit B - app security, 25 December 2026 - off engine `516784c`, 0.3.83 (not built)
+
+**The app can no longer read his messages, because nothing in it does.** The message reader was taken out of the app on 22 December, but the part that asked for the right to read every message on the phone was still in the build: the READ_SMS permission, the foreground service it ran in, the battery exemption it asked for, and a live channel in `MainActivity` that could walk the inbox. A money app that can read every message on the phone, with no feature to justify it, is not something to hand to a stranger, so all of it is gone: the channel, the permission ask, the reader file, and the four manifest permissions that existed only for it. What is left in the manifest is six permissions, and the app's own source contains no reference to SMS at all.
+
+**The session token is sealed with the phone's own key.** His rows have been sealed before they touch the disk for a while now, but the token that opens the account's database was still written into the same plain file in the clear, so a phone that gave up that file gave up the account. The token now goes through the same Keystore key as everything else, and a token written by an older build is sealed on first read and the plaintext removed. If the phone cannot open a sealed token it opens signed out, and the token stays on disk untouched: a session this build cannot read is not a session he threw away.
+
+**Sync lines no longer reach a release log.** The sync engine logged what it did, amounts and merchant names included, through a printer that still writes to logcat in a release build. It now exists in a debug build only.
+
+**The web build states its own security policy.** The deploy carries a content policy, HSTS, no framing, nosniff, a referrer policy and a permissions policy, and names the app's own origin as the only one allowed to read it. This is in the repository and takes effect on the next deploy; the site that is up now predates it.
+
+## Admin app 1.3.2+6 - 25 Dec 2026
+
+Delete, on the phone as well as the browser.
+
+- A Delete chip on every row in Users, beside Disable and Make admin, in the accent tint so it does not read like the two switches. Tapping it opens a confirmation that names the account and says it cannot be undone. The row disappears only after the server has removed the account, and the list is re-read from the server rather than the row being dropped on faith. His own row still shows only "You", so the button cannot be pointed at himself.
+- The delete is done by admin_delete_user() in the database: it re-checks that the caller is an active admin, refuses the caller's own id, refuses the last admin, deletes the account's rows children-first and then the auth user. The app never holds a service key.
+- The disabled-account wall from 1.3.1 is unchanged: launch or resume reads its own profile, drops the session and says the account was disabled.
+
+Artifact: releases/admin/moneyday-admin-1.3.2.apk, 24,486,426 bytes, sha256 69c0c3bc9eaf37d3dfdce335b413cc7a6e3b23822d18624b3948fc11afeaabe5.
+Signed with the same certificate as 1.1.0, 1.2.0, 1.3.0 and 1.3.1 (SHA-256 3529C5A603FB76AD73EB9F26608A4BC2A153F642B3FD402F13B9FD1B863D7841), so it installs as an update over any of them.
+arm64 only, built with --split-per-abi, which is why the manifest reads versionCode 2006 for this ABI (Flutter multiplies the version code by 1000 and adds an ABI digit). It is still greater than every earlier build, so it updates over them.
+Built with --no-tree-shake-icons and with R8 off: on the 1 GB machine this app is developed on, the Dart frontend dies inside Gradle unless the icon tree-shaking pass is skipped, and the release shrinker was the other memory peak. The cost is about 5 MB of APK size.
+
+## Admin app 1.3.1+5 - 25 Dec 2026
+
+The app now looks like Moneyday on the home screen, and it refuses an account the panel has disabled.
+
+- Launcher icon: the same navy sharp-V M the main app uses, as a proper adaptive icon - a foreground layer, the navy background colour and a monochrome layer for themed icons - so it is not a shrunken square on any launcher. The label under it is "Admin".
+- A disabled account is refused in the app as well as at the database: the gate reads its own profile on launch and on resume, drops the session and says the account was disabled instead of failing silently.
+- The web output no longer registers a service worker. A stale worker serving an old asset map against a new index.html is what showed a blank page after a deploy; an admin panel gains nothing from an offline cache.
+- Settings no longer draws the Signups open switch. The column and the model field stay, and a save writes back the value it loaded, so hiding it changed no data. Nothing in the app or the database ever read it.
+- Release builds skip Android lint: its release analysis dies with OutOfMemoryError inside the file_picker plugin on this 1 GB machine and failed the build for a reason that has nothing to do with this app.
+
+Artifact: releases/admin/moneyday-admin-1.3.1.apk, 19,581,828 bytes, sha256 1ac0c056fa902400c93f77def670d3434103c8c2ea85bacea1ff7e2c6f10acd0.
+Signed with the same certificate as 1.1.0, 1.2.0 and 1.3.0 (SHA-256 3529C5A603FB76AD73EB9F26608A4BC2A153F642B3FD402F13B9FD1B863D7841), so it installs as an update over 1.3.0.
+Built arm64 only, as before: the bucket refuses an object over 50 MB and the universal APK is 54.3 MB.
+The database side of the disabled account is supabase/migrations/202612250001_disabled_accounts.sql and 202612250002_ban_with_a_real_date.sql, applied to the project on 25 Dec 2026.
+
+## Admin app 1.3.0+4 - 25 Dec 2026
+
+The admin app is rebuilt in Flutter, one codebase for the phone and the browser.
+
+- Five screens on real data: Overview (users, active today, joined today, current release), Users (server search, paging, disable/enable, make/remove admin, audit rows, no delete, no self-lockout), Releases (real rows, publish pipeline with hash verification before it says published), Settings (the app_config row), Activity (admin_actions).
+- Sign-in is Google's own picker on the phone and the project's OAuth redirect in a browser, then a server-side is_admin check on every launch. A non-admin sees one plain message and nothing else.
+- The console counts and manages accounts and releases. It cannot read anyone's entries or accounts - row-level security refuses both, on purpose.
+- Arabic and English, light and dark, IBM Plex and Plex Arabic, Arabic-Indic digits for quantities and Latin for identifiers.
+
+Artifact: releases/admin/moneyday-admin-1.3.0.apk, 19,531,860 bytes, sha256 119ec998f4ecd7aad020d8237ec9195931aef74a457562d2efd8312235adb495.
+Signed with the same certificate as 1.1.0 and 1.2.0 (SHA-256 3529C5A603FB76AD73EB9F26608A4BC2A153F642B3FD402F13B9FD1B863D7841), so it installs as an update.
+Built arm64 only: the bucket refuses an object over 50 MB and the universal APK is 54.2 MB.
 # Moneyday, the Flutter rebuild
 
 Newest first. One entry per build that reached Ahmed's phone, with the engine

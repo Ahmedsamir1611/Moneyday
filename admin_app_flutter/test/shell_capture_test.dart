@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/design/tokens.dart';
+import 'package:admin/auth.dart';
 import 'package:admin/main.dart';
 import 'package:admin/shell.dart';
 
@@ -76,15 +77,15 @@ void main() {
   });
 
   testWidgets('overview dark', (WidgetTester tester) async {
-    await _shot(tester, const AdminApp(ar: false, forceBright: false), 'overview-dark');
+    await _shot(tester, const AdminApp(ar: false, forceBright: false, fixedPhase: GatePhase.admin), 'overview-dark');
   });
 
   testWidgets('overview light', (WidgetTester tester) async {
-    await _shot(tester, const AdminApp(ar: false, forceBright: true), 'overview-light');
+    await _shot(tester, const AdminApp(ar: false, forceBright: true, fixedPhase: GatePhase.admin), 'overview-light');
   });
 
   testWidgets('overview arabic', (WidgetTester tester) async {
-    await _shot(tester, const AdminApp(ar: true, forceBright: false), 'overview-ar-dark');
+    await _shot(tester, const AdminApp(ar: true, forceBright: false, fixedPhase: GatePhase.admin), 'overview-ar-dark');
   });
 
   testWidgets('users dark', (WidgetTester tester) async {

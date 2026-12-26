@@ -1501,6 +1501,18 @@ class MoneyStrings {
 
   /// The account has not answered yet: a shape, never an empty state.
   String get loading => ar ? 'بنجيب بياناتك' : 'Loading your account';
+  String get assistantTitle => ar ? 'المساعد' : 'Assistant';
+  String get authCheckEmailTitle => ar ? 'اتعمل حسابك' : 'Your account is made';
+  String authCheckEmailBody(String email) => ar
+      ? 'بعتنالك لينك تأكيد على $email. افتح اللينك وهترجع هنا مسجل الدخول، وحسابك يبدأ من هناك.'
+      : 'A confirmation link is on its way to $email. Open it and you land back here signed in, and your account starts from there.';
+  String get authResend => ar ? 'ابعت اللينك تاني' : 'Send the link again';
+  String get authResent => ar ? 'بعتناه تاني. لو مش لاقيه، بص في السبام.' : 'Sent again. If it is not there, look in spam.';
+  String get authResendFailed =>
+      ar ? 'معرفناش نبعت تاني دلوقتي. جرّب بعد شوية.' : 'Could not send it again just now. Try in a little while.';
+  String get authBackToSignIn => ar ? 'رجوع' : 'Back';
+
+
 
   /// The read did not finish. Said plainly, with a retry beside it.
   String get loadFailedTitle =>

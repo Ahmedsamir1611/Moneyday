@@ -9,6 +9,7 @@ import '../data/models.dart';
 import '../data/attachments.dart';
 import '../data/store.dart';
 import '../review.dart';
+import '../screens/assistant_page.dart';
 import '../screens/settings_page.dart';
 import '../data/format.dart';
 import 'motion.dart';
@@ -162,6 +163,11 @@ class TopBar extends StatelessWidget {
                 const PrivacyButton(),
                 const SizedBox(width: 8),
               ],
+              // The assistant sits beside the avatar on every screen: he asked
+              // for it in the header, and it is the same round shape so the
+              // two read as one pair of actions rather than a new toolbar.
+              const AssistantButton(),
+              const SizedBox(width: 8),
               const ProfileButton(),
             ],
           ),
@@ -248,6 +254,44 @@ class PrivacyButton extends StatelessWidget {
 /// The way into his own file: his picture when he has set one, his initial
 /// when he has not. Shaped as an avatar rather than another round action, so
 /// it does not read as a second settings button.
+/// The assistant, one tap from every screen: the same round button as the
+/// avatar, sitting beside it. He asked for it in the header rather than behind
+/// Settings, and a question about his own money should be that close.
+class AssistantButton extends StatelessWidget {
+  const AssistantButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final MoneyStrings t = scope.strings;
+    final MoneyStore? store = MoneyStore.active;
+    final String label = t.assistantTitle;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          onTap: store == null ? null : () => showAssistant(context, store),
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: p.ring),
+            ),
+            child: Icon(Icons.auto_awesome_rounded, size: 19, color: p.accentText),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ProfileButton extends StatelessWidget {
   const ProfileButton({super.key});
 

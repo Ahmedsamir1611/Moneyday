@@ -13,24 +13,22 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * The phone side of the automation page: whether the app may read messages,
- * asking for that permission, and reading the ones from the senders he picked.
+ * The phone side of the things Dart cannot do itself: the start-up marks, the
+ * notifications, the file chooser and attachments, the ledger's lock, and the
+ * in-app update. Every rule about what a value means lives in Dart; this file
+ * hands over the raw facts.
  *
- * Only SMS is read. Nothing here decides what a message means; it hands the
- * sender, body and time to Dart, and the rules about what may be written and
- * what must never be stored live there, in one place.
+ * It used to hold the message reader as well. That feature was removed from
+ * the app on 22 December, and this file kept the channel that walked the SMS
+ * inbox for it; it is gone now, and so is the permission that made it possible.
  */
 class MainActivity : FlutterFragmentActivity() {
 
-
-    private val channelName = "moneyday/sms"
     private val bootChannel = "moneyday/boot"
     private val notifyChannel = "moneyday/notify"
     private val filesChannel = "moneyday/files"
-    private val requestCode = 7301
     private val pickCode = 7302
     private val imageCode = 7303
-    private var pendingResult: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
     private var pendingImage: MethodChannel.Result? = null
     private var pendingImageScope = "local"
@@ -53,64 +51,6 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, bootChannel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "marks" -> result.success(Boot.marks())
-                else -> result.notImplemented()
-            }
-        }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "permission" -> result.success(hasPermission())
-                "request" -> requestPermission(result)
-                "openSettings" -> {
-                    // The permission page for this app, for when the prompt will
-                    // not come back. Same shape as the notification one.
-                    val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                        .setData(Uri.fromParts("package", packageName, null))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(intent)
-                    result.success(true)
-                }
-                "read" -> {
-                    // Dart sends a number that fits in 32 bits as an int and a
-                    // bigger one as a long. Asking for a fixed type threw a cast
-                    // error on the platform thread for every read with no date
-                    // bound - which is the read the page runs - so the page was
-                    // told the call failed and blamed it on the permission.
-                    // Numbers are read as numbers and converted here.
-                    try {
-                        val senders = (call.argument<List<*>>("senders") ?: emptyList<Any?>())
-                            .mapNotNull { it as? String }
-                        val since = (call.argument<Any?>("since") as? Number)?.toLong() ?: 0L
-                        val limit = (call.argument<Any?>("limit") as? Number)?.toInt() ?: 200
-                        result.success(read(senders, since, limit))
-                    } catch (e: Throwable) {
-                        result.success(
-                            mapOf(
-                                "messages" to emptyList<Map<String, Any?>>(),
-                                "scanned" to 0,
-                                "skippedSender" to 0,
-                                "permission" to hasPermission(),
-                                "error" to (e.javaClass.simpleName + ": " + (e.message ?: "")),
-                            )
-                        )
-                    }
-                }
-                // No service and no notification: the receiver writes the
-                // message with the broadcast's own window, and the app writes
-                // anything left over when it opens.
-                "serviceFinished" -> result.success(true)
-                "setOutcome" -> {
-                    val text = call.argument<String>("text") ?: ""
-                    getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-                        .edit().putString("moneyday.sms.outcome", text).apply()
-                    result.success(true)
-                }
-                "batteryState" -> result.success(batteryState())
-                "requestBatteryExemption" -> {
-                    // Which screen opened, so the page can say where it took
-                    // him instead of guessing that it worked.
-                    result.success(requestBatteryExemption())
-                }
-                "openVendorSettings" -> result.success(openVendorSettings())
                 else -> result.notImplemented()
             }
         }
@@ -595,233 +535,5 @@ class MainActivity : FlutterFragmentActivity() {
             // A provider that will not answer still gives us the file itself.
         }
         return uri.lastPathSegment ?: "file.csv"
-    }
-
-    /**
-     * Whether this phone will leave the reader alone. Asked on every device,
-     * not only the ones known to be strict: the answer is the phone's, and
-     * guessing it from the manufacturer is how a feature silently stops.
-     */
-    private fun batteryState(): Map<String, Any?> {
-        val manager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        val exempt = manager.isIgnoringBatteryOptimizations(packageName)
-        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-        // The notification that keeps the reader alive is hidden without this
-        // on Android 13+, and a hidden one is still a running one - but he
-        // should be told the reader is running without a visible sign.
-        val notif = if (Build.VERSION.SDK_INT >= 33) {
-            ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") ==
-                PackageManager.PERMISSION_GRANTED
-        } else true
-        return mapOf(
-            "exempt" to exempt,
-            "canAsk" to canAsk,
-            "permission" to hasPermission(),
-            "manufacturer" to Build.MANUFACTURER.lowercase(java.util.Locale.ROOT),
-            "model" to Build.MODEL,
-            "notifications" to notif,
-            "receive" to hasReceive(),
-            "vendor" to (vendorIntent() != null),
-        )
-    }
-
-    /**
-     * The screen this maker puts its own battery and autostart switches on.
-     *
-     * The stock Android list is not where a Xiaomi, an Oppo or a Vivo keeps
-     * them: the app is missing from that list, so allowing it there is
-     * impossible and the warning comes back every time he tries. These are the
-     * activities those builds actually ship.
-     */
-    private fun vendorIntent(): android.content.Intent? {
-        val maker = Build.MANUFACTURER.lowercase(java.util.Locale.ROOT)
-        val target: Pair<String, String>? = when {
-            maker.contains("xiaomi") || maker.contains("redmi") || maker.contains("poco") ->
-                "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"
-            maker.contains("huawei") || maker.contains("honor") ->
-                "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
-            maker.contains("oppo") || maker.contains("realme") || maker.contains("oneplus") ->
-                "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity"
-            maker.contains("vivo") || maker.contains("iqoo") ->
-                "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
-            maker.contains("samsung") ->
-                "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity"
-            else -> null
-        }
-        if (target == null) return null
-        val intent = android.content.Intent()
-            .setComponent(android.content.ComponentName(target.first, target.second))
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        // A build that ships the package but not that activity answers false,
-        // and the page keeps its own fallback.
-        return if (intent.resolveActivity(packageManager) != null) intent else null
-    }
-
-    /**
-     * The exemption, asked from inside the app. Android shows its own dialog
-     * naming the app; the screen explains why before this is called, because a
-     * dialog with no reason reads as the app asking for a favour.
-     */
-    private fun requestBatteryExemption(): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "none"
-        val manager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        if (manager.isIgnoringBatteryOptimizations(packageName)) return "already"
-        // 1. The app's own dialog: the one place a single tap answers it.
-        try {
-            startActivity(
-                android.content.Intent(
-                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-                ).setData(Uri.fromParts("package", packageName, null))
-            )
-            return "dialog"
-        } catch (ignored: Throwable) {
-        }
-        // 2. The system's list of unrestricted apps.
-        try {
-            startActivity(
-                android.content.Intent(
-                    android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-                )
-            )
-            return "list"
-        } catch (ignored: Throwable) {
-        }
-        // 3. The maker's own screen, which is where these phones keep it.
-        val vendor = vendorIntent()
-        if (vendor != null) {
-            try {
-                startActivity(vendor)
-                return "vendor"
-            } catch (ignored: Throwable) {
-            }
-        }
-        // 4. The app's page, the last place with a route to any of the above.
-        try {
-            startActivity(
-                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.fromParts("package", packageName, null))
-            )
-            return "app"
-        } catch (ignored: Throwable) {
-        }
-        return "none"
-    }
-
-    /** The maker's own autostart screen, for the second line on the page. */
-    private fun openVendorSettings(): Boolean {
-        val intent = vendorIntent() ?: return false
-        return try {
-            startActivity(intent)
-            true
-        } catch (e: Throwable) {
-            false
-        }
-    }
-
-    private fun granted(what: String): Boolean =
-        ContextCompat.checkSelfPermission(this, what) == PackageManager.PERMISSION_GRANTED
-
-    /// Reading the inbox. This is the sweep: it asks the phone for messages that
-    /// are already there.
-    private fun hasPermission(): Boolean = granted(Manifest.permission.READ_SMS)
-
-    /// Being handed a message as it arrives. A different permission, and the one
-    /// the receiver needs: READ_SMS lets the app walk the inbox but does not
-    /// deliver SMS_RECEIVED, so a message that arrived while the app was closed
-    /// never reached the receiver at all. The app asked only for READ_SMS, so
-    /// the receiver was declared, installed, and never once fired.
-    private fun hasReceive(): Boolean = granted(Manifest.permission.RECEIVE_SMS)
-
-    private fun requestPermission(result: MethodChannel.Result) {
-        // Both, not either. This returned early the moment READ_SMS was
-        // granted, so a phone that had allowed reading was never asked for the
-        // permission that delivers a message: the prompt never appeared, the
-        // receiver never fired, and the page still said "Permission granted".
-        if (hasPermission() && hasReceive()) {
-            result.success(true)
-            return
-        }
-        if (pendingResult != null) {
-            result.error("busy", "A permission request is already open.", null)
-            return
-        }
-        pendingResult = result
-        // Both, in one prompt: the sweep and the delivery of a message that
-        // arrives while the app is closed. Asking for READ_SMS alone left the
-        // receiver permanently deaf and the failure silent.
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS),
-            requestCode,
-        )
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != this.requestCode) return
-        val readAt = permissions.indexOf(Manifest.permission.READ_SMS)
-        val granted = readAt >= 0 &&
-            readAt < grantResults.size &&
-            grantResults[readAt] == PackageManager.PERMISSION_GRANTED
-        pendingResult?.success(granted)
-        pendingResult = null
-    }
-
-    /**
-     * Reads the inbox for the given sender addresses, newest first, and says
-     * how many rows it actually walked. A scan that finds nothing has to be
-     * able to explain itself: an empty inbox and a read that never reached the
-     * messages look identical from the screen otherwise.
-     */
-    private fun read(senders: List<String>, since: Long, limit: Int): Map<String, Any?> {
-        val out = ArrayList<Map<String, Any?>>()
-        var scanned = 0
-        var skippedSender = 0
-        if (!hasPermission()) {
-            return mapOf("messages" to out, "scanned" to 0, "skippedSender" to 0, "permission" to false)
-        }
-        val wanted = senders.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
-        val uri = Uri.parse("content://sms/inbox")
-        val projection = arrayOf("address", "body", "date")
-        val selection = if (since > 0) "date > ?" else null
-        val selectionArgs = if (since > 0) arrayOf(since.toString()) else null
-        // A read that fails has to say why. An exception here used to leave the
-        // channel silent, and the screen could only guess at the cause.
-        try {
-        contentResolver.query(uri, projection, selection, selectionArgs, "date DESC")?.use { c ->
-            val addressIdx = c.getColumnIndex("address")
-            val bodyIdx = c.getColumnIndex("body")
-            val dateIdx = c.getColumnIndex("date")
-            while (c.moveToNext() && out.size < limit) {
-                scanned++
-                val address = if (addressIdx >= 0) c.getString(addressIdx) ?: "" else ""
-                if (wanted.isNotEmpty() && wanted.none { address.uppercase().contains(it) }) {
-                    skippedSender++
-                    continue
-                }
-                out.add(
-                    mapOf(
-                        "address" to address,
-                        "body" to (if (bodyIdx >= 0) c.getString(bodyIdx) ?: "" else ""),
-                        "date" to (if (dateIdx >= 0) c.getLong(dateIdx) else 0L),
-                    )
-                )
-            }
-        }
-        } catch (e: Throwable) {
-            return mapOf(
-                "messages" to out,
-                "scanned" to scanned,
-                "skippedSender" to skippedSender,
-                "permission" to hasPermission(),
-                "error" to (e.javaClass.simpleName + ": " + (e.message ?: "")),
-            )
-        }
-        return mapOf(
-            "messages" to out,
-            "scanned" to scanned,
-            "skippedSender" to skippedSender,
-            "permission" to true,
-        )
     }
 }

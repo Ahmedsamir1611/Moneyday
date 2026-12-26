@@ -103,6 +103,9 @@ Future<SignInResult> supabaseSignUp(
       token: session?.accessToken,
       email: answer.user?.email ?? email.trim(),
       verified: answer.user?.emailConfirmedAt != null,
+      // A user with no session is an account waiting for its address to be
+      // confirmed. This is the case the project is in: confirmation is on.
+      needsConfirm: answer.user != null && session == null,
     );
   } catch (e) {
     return SignInResult(message: _explain(e), unreachable:

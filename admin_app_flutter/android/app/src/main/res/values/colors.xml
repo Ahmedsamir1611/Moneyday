@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same navy the main app's icon sits on, so the two read as one product. -->
+    <color name="ic_launcher_background">#0B1748</color>
+</resources>

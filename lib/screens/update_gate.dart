@@ -98,9 +98,11 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   int _total = 0;
   String _problem = '';
   UpdateCancel? _cancel;
-  /// True when he pushed the download notice down. The download carries on:
-  /// the gate stays mounted above the shell, so closing the bar hides it and
-  /// nothing else. A quiet line at the top brings it back.
+  /// True while the download shows as the quiet line at the top instead of the
+  /// bar. A download starts here: he asked for the simple version, so the line
+  /// with the percentage is what he gets the moment the file starts moving, and
+  /// the bar with Cancel is one tap away if he wants the detail. The download
+  /// carries on either way: the gate stays mounted above the shell.
   bool _hidden = false;
 
   @override
@@ -142,6 +144,9 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
       _total = rel.sizeBytes;
       _problem = '';
       _cancel = token;
+      // The download opens as the line at the top, not as a bar he has to push
+      // down first: nothing to dismiss before the app is his again.
+      _hidden = true;
     });
     final InstallReport report = await _u.downloadAndInstall(
       rel,

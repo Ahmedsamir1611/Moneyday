@@ -7,6 +7,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'i18n/latin_digits.dart';
@@ -232,6 +233,8 @@ class MoneydayApp extends StatefulWidget {
 
 class _MoneydayAppState extends State<MoneydayApp>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  /// The client's own stream, kept so it can be cancelled with the state.
+  StreamSubscription<AuthState>? _authSub;
   late final MoneyStore _store = widget.store ?? MoneyStore();
 
   /// Every refused write, written to the log with the row it tried to send. A
@@ -297,6 +300,7 @@ class _MoneydayAppState extends State<MoneydayApp>
 
   @override
   void dispose() {
+    _authSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _store.removeListener(_watchContent);
     _store.removeListener(_watchAccent);
@@ -420,6 +424,31 @@ class _MoneydayAppState extends State<MoneydayApp>
         } else if (_store.session == 'account' && _store.accountToken.isEmpty) {
           await _store.endExpiredSession();
         }
+      }
+      // The session can arrive after both looks above, and a link is how: a
+      // confirmation or magic link lands with the tokens in the URL, and the
+      // client that reads them is the one started unawaited at the top of
+      // main(). Waiting on a second start does not help - it is already
+      // running, so the await returns before the session exists, and the app
+      // stays in guest mode while holding a real session: nothing syncs, the
+      // first account he makes never reaches the server, and the next launch
+      // waits on a read that was never going to run. So the client's own
+      // stream is what decides, whenever the session shows up.
+      try {
+        _authSub ??= Supabase.instance.client.auth.onAuthStateChange.listen((
+          AuthState state,
+        ) {
+          final bool arrived = state.event == AuthChangeEvent.signedIn ||
+              state.event == AuthChangeEvent.initialSession ||
+              state.event == AuthChangeEvent.tokenRefreshed;
+          if (!arrived || state.session == null || _store.databaseMode) return;
+          _store.enterDatabaseMode().then((_) {
+            _store.engineFactory = buildEngine;
+            unawaited(_store.connectAccount());
+          });
+        });
+      } catch (_) {
+        // No client at all: a build without an account is still a usable app.
       }
       if (!askedLang) _store.uiLang = _store.data.settings.lang;
       if (!askedTheme)

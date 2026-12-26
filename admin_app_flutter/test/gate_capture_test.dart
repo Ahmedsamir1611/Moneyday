@@ -34,6 +34,7 @@ Future<void> _shoot(WidgetTester tester, Widget app, String name) async {
   await tester.pumpWidget(app);
   await tester.runAsync(() async {
     await precacheImage(const AssetImage('assets/icon.png'), tester.element(find.byType(MaterialApp)));
+    await precacheImage(const AssetImage('assets/google_g.png'), tester.element(find.byType(MaterialApp)));
   });
   await tester.pump(const Duration(milliseconds: 300));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
@@ -56,5 +57,13 @@ void main() {
 
   testWidgets('gate sign-in light', (WidgetTester tester) async {
     await _shoot(tester, const AdminApp(fixedPhase: GatePhase.signedOut, forceBright: true), 'gate-signin-light');
+  });
+
+  testWidgets('gate sign-in busy dark', (WidgetTester tester) async {
+    await _shoot(tester, const AdminApp(fixedPhase: GatePhase.signedOut, forceBright: false, busyButton: true), 'gate-signin-busy-dark');
+  });
+
+  testWidgets('gate sign-in busy arabic', (WidgetTester tester) async {
+    await _shoot(tester, const AdminApp(fixedPhase: GatePhase.signedOut, forceBright: false, ar: true, busyButton: true), 'gate-signin-busy-ar-dark');
   });
 }

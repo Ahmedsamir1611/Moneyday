@@ -97,6 +97,10 @@ class WebHeader extends StatelessWidget {
             const WebExportButton(),
             // The eye, in the same place it holds in the app: the last control
             // before the avatar.
+            // The assistant, where he asked for it: in the header, beside the
+            // avatar, on every screen of the web too.
+            const AssistantButton(),
+            const SizedBox(width: 8),
             if (showPrivacy) ...<Widget>[
               const PrivacyButton(),
               const SizedBox(width: 8),

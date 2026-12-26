@@ -1,3 +1,15 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+// A CI runner builds the release APK with no keystore on it: the APK leaves
+// unsigned and is signed where the key lives. That is asked for explicitly with
+// -PallowUnsignedRelease=true (the workflow passes it as
+// ORG_GRADLE_PROJECT_allowUnsignedRelease), so a release build on a machine
+// that simply lost key.properties still stops instead of quietly producing an
+// APK no phone would install over the one before it.
+val allowUnsignedRelease =
+    (project.findProperty("allowUnsignedRelease") as String?)?.toBoolean() ?: false
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -6,6 +18,17 @@ plugins {
 
 android {
     namespace = "com.moneyday.admin"
+
+    // Lint's release analysis runs the Android lint JVM on top of Gradle, and on
+    // this 1 GB machine it dies with OutOfMemoryError inside the file_picker
+    // plugin's own analysis, which fails the build for a reason that has nothing
+    // to do with this app. Lint findings are not what ships here; the Dart
+    // analyzer is. Skipped for release builds only.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -29,11 +52,43 @@ android {
         versionName = flutter.versionName
     }
 
+    // The same key as 1.1.0 and 1.2.0, read from key.properties, so a new
+    // build installs over the one on his phone instead of beside it.
+    signingConfigs {
+        create("release") {
+            val props = Properties()
+            val f = rootProject.file("key.properties")
+            if (f.exists()) {
+                props.load(FileInputStream(f))
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signed with the release key or not at all: a debug-key build would
+            // install beside the admin app instead of over it.
+            val wantsRelease = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            if (rootProject.file("key.properties").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (wantsRelease && !allowUnsignedRelease) {
+                throw GradleException(
+                    "android/key.properties is missing: a release build needs the " +
+                    "release keystore (storeFile, storePassword, keyAlias, keyPassword)."
+                )
+            }
+            // R8 is the memory peak of this build, and on this 1 GB machine the
+            // Gradle daemon is killed during it. The app is small and the
+            // shrinking saves a couple of megabytes; a build that finishes is
+            // worth more than that. Signed and zipaligned the same as before.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

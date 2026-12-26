@@ -136,6 +136,9 @@
       boot.style.opacity = '0';
       setTimeout(function () { if (boot.parentNode) boot.remove(); }, 180);
     }
+    // The loader calls it once the app has been run; the event is the backstop
+    // for a first frame that arrives by another path.
+    window.moneydayBootDone = moneydayBootDone;
     window.addEventListener('flutter-first-frame', moneydayBootDone);
     // No timer here on purpose. A backstop used to remove the mark after six
     // seconds, and on a cold load the engine takes longer than that: the mark

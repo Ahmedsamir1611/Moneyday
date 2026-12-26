@@ -72,7 +72,7 @@ class _ReleasesScreenState extends State<ReleasesScreen> {
 
 
   /// Shares one release's public address through the phone's own share sheet.
-  Future<void> _share(ReleaseRow r, AdminStrings t) async {
+  Future<void> _share(ReleaseRow r, T t) async {
     final String url =
         '$kSupabaseUrl/storage/v1/object/public/releases/${r.apkPath}';
     final String text = t.ar

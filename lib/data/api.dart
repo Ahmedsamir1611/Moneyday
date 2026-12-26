@@ -13,8 +13,19 @@ const String kApiOrigin = 'https://moneyloops.pages.dev';
 /// 409 retry can be exercised against a server that answers the same contract
 /// without touching the real account.
 String apiOriginOverride = '';
-String get apiOrigin =>
-    apiOriginOverride.isEmpty ? kApiOrigin : apiOriginOverride;
+
+/// The host the app talks to. A preview build can point it at its own host with
+/// --dart-define=API_ORIGIN=..., which is how the assistant was proved end to
+/// end on a preview deployment without shipping it: the code under test and the
+/// functions under test were the same deployment, and production kept the build
+/// it already had.
+const String kApiOriginDefine = String.fromEnvironment('API_ORIGIN');
+
+String get apiOrigin {
+  if (apiOriginOverride.isNotEmpty) return apiOriginOverride;
+  if (kApiOriginDefine.isNotEmpty) return kApiOriginDefine;
+  return kApiOrigin;
+}
 
 class SignInResult {
   const SignInResult({
@@ -24,6 +35,7 @@ class SignInResult {
     this.verified = false,
     this.message,
     this.unreachable = false,
+    this.needsConfirm = false,
   });
   final String? token;
   final String? email;
@@ -35,6 +47,12 @@ class SignInResult {
 
   /// True when the request never got an answer at all.
   final bool unreachable;
+
+  /// True when the account was made but the project asks for the address to be
+  /// confirmed first, so there is no session yet. It is a success with a step
+  /// left, not a refusal: saying "wrong email or password" over an account that
+  /// was just created is a lie the person reads as a failure.
+  final bool needsConfirm;
 
   bool get ok => token != null;
 }

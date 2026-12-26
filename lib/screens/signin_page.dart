@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/api.dart';
 import '../data/auth_supabase.dart';
@@ -199,6 +200,14 @@ class _SignInPageState extends State<SignInPage> {
         username: username,
       );
       if (!mounted) return;
+      if (created.needsConfirm) {
+        // The account exists; the project wants the address confirmed before
+        // it hands out a session. This is not a failure and must never read as
+        // one: it says what happened, what to do, and offers the mail again.
+        setState(() => _busy = false);
+        await _showConfirmSent(email);
+        return;
+      }
       if (!created.ok) {
         setState(() {
           _busy = false;
@@ -262,6 +271,74 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
     await _afterToken(r);
+  }
+
+  /// The step after a signup that needs confirming: one screen, one sentence,
+  /// and a way to ask for the mail again. It replaces the old code-entry page,
+  /// which posted to endpoints this deployment does not have.
+  Future<void> _showConfirmSent(String email) async {
+    final MoneyStrings t = MoneyStrings(widget.store.uiLang);
+    bool sending = false;
+    String said = '';
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+          backgroundColor: Palette.dark.sheet,
+          title: Text(t.authCheckEmailTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(t.authCheckEmailBody(email)),
+              if (said.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                Text(said, style: const TextStyle(fontSize: 12.5)),
+              ],
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        said = '';
+                      });
+                      final String answer = await _resendConfirm(email);
+                      if (!ctx.mounted) return;
+                      setLocal(() {
+                        sending = false;
+                        said = answer;
+                      });
+                    },
+              child: Text(t.authResend),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(t.authBackToSignIn),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Ask the project for the same mail again. Its own words are shown, because
+  /// a rate limit and a broken relay are different things to the person
+  /// waiting.
+  Future<String> _resendConfirm(String email) async {
+    try {
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+      );
+      return MoneyStrings(widget.store.uiLang).authResent;
+    } catch (e) {
+      return MoneyStrings(widget.store.uiLang).authResendFailed;
+    }
   }
 
   /// What happens once the server has given a token, whichever form produced

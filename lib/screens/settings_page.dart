@@ -6,7 +6,6 @@ import '../design/motion.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/backup_doc.dart';
 import '../data/report_excel.dart';
@@ -17,13 +16,12 @@ import '../data/models.dart';
 import '../data/applock.dart';
 import '../data/file_pick.dart';
 import '../data/startup_trace.dart';
-import '../data/session_storage.dart';
-import '../data/supabase.dart';
 import '../data/store.dart';
 import '../data/version.dart';
 import '../design/account_state.dart';
 import '../design/components.dart';
 import 'profile_page.dart';
+import 'assistant_page.dart';
 import 'category_tree_page.dart';
 import '../design/theme.dart';
 import 'lock_setup.dart';
@@ -709,6 +707,72 @@ class _SettingsPageState extends State<_SettingsPage>
             const SizedBox(height: 22),
           ],
           const SizedBox(height: 22),
+          // The assistant: a question about his own money, or a sentence that
+          // records an entry. It is one tap from Settings because that is where
+          // the rest of the app's tools live, and it opens a page of its own.
+          GestureDetector(
+            onTap: () => showAssistant(context, store),
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: p.surface2,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: p.ring),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.accentWash,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 18,
+                      color: p.accentText,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          ar ? 'المساعد' : 'Assistant',
+                          style: MoneyText.base(
+                            p,
+                            size: 13.5,
+                            w: FontWeight.w700,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          ar
+                              ? 'اسأل عن فلوسك، أو قول سجّل مصروف'
+                              : 'Ask about your money, or tell it to record an entry',
+                          style: MoneyText.base(
+                            p,
+                            size: 11,
+                            color: p.ink3,
+                            height: 1.35,
+                            tracking: 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: p.ink3),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           // Where he asked for it: his categories, in Settings, as the first
           // thing on the page rather than behind another menu.
           GestureDetector(
@@ -1050,8 +1114,6 @@ class _SettingsPageState extends State<_SettingsPage>
             ),
           ),
           const SizedBox(height: 18),
-          _SyncDiagnostics(store: widget.store, p: p, t: t, ar: ar),
-          const SizedBox(height: 28),
           // Sign out alone at the end: its own card, its own space above it,
           // and the only red thing on the page.
           Semantics(
@@ -1682,133 +1744,6 @@ class _SettingsPageState extends State<_SettingsPage>
     // The size is a figure he reads, so it follows the interface's digits.
     return localizeDigits(
       n < 1024 ? '$n B' : '${(n / 1024).toStringAsFixed(1)} KB',
-    );
-  }
-}
-
-
-/// What the app knows about its own session and its last read.
-///
-/// It exists because an empty screen and a refused read looked the same to the
-/// person holding the phone, three times in one day. Every line here is a fact
-/// the app already has; it is written down where he can read it to us instead
-/// of us guessing.
-class _SyncDiagnostics extends StatelessWidget {
-  const _SyncDiagnostics({
-    required this.store,
-    required this.p,
-    required this.t,
-    required this.ar,
-  });
-
-  final MoneyStore store;
-  final Palette p;
-  final MoneyStrings t;
-  final bool ar;
-
-  String _label(String en, String arText) => ar ? arText : en;
-
-  @override
-  Widget build(BuildContext context) {
-    final String uid = supabaseUserId;
-    final DateTime? expires =
-        Supabase.instance.client.auth.currentSession?.expiresAt == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(
-            (Supabase.instance.client.auth.currentSession!.expiresAt ?? 0) *
-                1000,
-          );
-    final String rows = store.lastPullByTable.isEmpty
-        ? '—'
-        : store.lastPullByTable.entries
-              .map((MapEntry<String, int> e) => '${e.key} ${e.value}')
-              .join(' · ');
-    final String failures = store.lastPullFailureByTable.isEmpty
-        ? '—'
-        : store.lastPullFailureByTable.entries
-              .map((MapEntry<String, String> e) => '${e.key}: ${e.value}')
-              .join(' · ');
-    final String at = store.lastPullAt == null
-        ? '—'
-        : '${store.lastPullAt!.year}-${store.lastPullAt!.month.toString().padLeft(2, '0')}-${store.lastPullAt!.day.toString().padLeft(2, '0')} '
-              '${store.lastPullAt!.hour.toString().padLeft(2, '0')}:${store.lastPullAt!.minute.toString().padLeft(2, '0')}';
-
-    Widget line(String label, String value) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            SizedBox(
-              width: 108,
-              child: Text(
-                label,
-                style: MoneyText.base(
-                  p,
-                  size: 11.5,
-                  color: p.ink3,
-                  height: 1.25,
-                  tracking: 0,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                value,
-                style: MoneyText.base(
-                  p,
-                  size: 11.5,
-                  w: FontWeight.w600,
-                  color: p.ink2,
-                  height: 1.25,
-                  tracking: 0,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(Radii.panel),
-        border: Border.all(color: p.ring),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            _label('SYNC DIAGNOSTICS', 'تشخيص المزامنة'),
-            style: MoneyText.label(p),
-          ),
-          const SizedBox(height: 10),
-          line(
-            _label('Session', 'الجلسة'),
-            uid.isEmpty
-                ? _label('none', 'مفيش')
-                : '${uid.substring(0, uid.length < 8 ? uid.length : 8)}…',
-          ),
-          line(
-            _label('Token expires', 'انتهاء التوكن'),
-            expires == null ? '—' : '$expires'.split('.').first,
-          ),
-          FutureBuilder<String>(
-            future: SealedSessionStorage.storageState(),
-            builder: (BuildContext c, AsyncSnapshot<String> snap) =>
-                line(_label('Session storage', 'تخزين الجلسة'), snap.data ?? '…'),
-          ),
-          line(_label('Last sync', 'آخر مزامنة'), at),
-          line(_label('Rows read', 'صفوف مقروءة'), rows),
-          line(_label('Read failures', 'أخطاء القراءة'), failures),
-          line(
-            _label('Last error', 'آخر خطأ'),
-            store.lastSyncError.isEmpty ? '—' : store.lastSyncError,
-          ),
-        ],
-      ),
     );
   }
 }

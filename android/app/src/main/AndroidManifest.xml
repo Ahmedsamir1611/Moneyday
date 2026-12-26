@@ -6,17 +6,12 @@
          the system restore scheduled reminders after a reboot. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Reading bank messages to record entries. Asked at the moment he turns
-         message reading on, never at launch. -->
-    <uses-permission android:name="android.permission.READ_SMS"/>
-    <!-- Messages that arrive while the app is closed. The receiver parks them
-         and the service writes them, so the feature is the same on every phone
-         rather than only while a screen is open. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <!-- Asked from inside the app, with the reason on screen. Without it a
-         phone that optimises battery kills the reader without a word. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- The message reader was removed from the app on 22 December, and this is
+         the rest of it: the permission to walk the SMS inbox, the foreground
+         service it ran in, and the battery exemption it asked for. Nothing in
+         the app reads a message now, so nothing here asks for the right to. A
+         money app that can read every message on the phone, with no feature to
+         justify it, is not something to hand to a stranger. -->
     <!-- Updates: the app downloads its own next build and hands it to Android's
          installer, which refuses to replace an app signed with another key. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
