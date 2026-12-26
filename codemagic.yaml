@@ -48,6 +48,15 @@ workflows:
       - name: Build the unsigned arm64 release APK
         script: |
           set -eu
+          # GNU sed. tools/version.sh runs `sed -i "s/.../.../" file`, which is
+          # GNU syntax: BSD sed on macOS takes the script as the backup suffix
+          # and dies with "extra characters at the end of l command". Homebrew's
+          # gnu-sed puts a sed that behaves like the Linux runners this project
+          # was built on first on PATH.
+          if ! sed --version >/dev/null 2>&1; then
+            brew install gnu-sed
+            PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+          fi
           # One package in the tree carries native code and its CMake step stops
           # without Ninja. The Android SDK ships ninja inside its cmake packages.
           for d in "$ANDROID_HOME"/cmake/*/bin; do
