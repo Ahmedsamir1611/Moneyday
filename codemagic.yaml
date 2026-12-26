@@ -1,0 +1,77 @@
+# Moneyday: the Android release APK, built where there is memory for it.
+#
+# The box this app is developed on has one core and 2 GB of RAM, and Dart's
+# ahead-of-time compile does not fit there (tools/build_release.sh and the old
+# workflows say so in their own comments). GitHub Actions used to cut this
+# build; the account's included minutes are exhausted, the repository stays
+# private and nothing is paid for, so the build runs here instead.
+#
+# Why mac_mini_m2: on Codemagic's free (individual) plan the 250 monthly build
+# minutes exist only on the macOS M2 machine. Linux and Windows builds have no
+# free minutes, so pinning this instance type is what keeps the build at zero.
+#
+# No keystore here, on purpose. The runner asks Gradle for an unsigned release
+# (allowUnsignedRelease) and uploads it; the release key stays on the machine
+# that holds it and signs the APK after the artifact is downloaded. Nothing
+# secret is stored in Codemagic, and nothing secret enters the repository.
+
+workflows:
+  android-apk:
+    name: Moneyday Android release APK (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.50.3
+      java: 17
+      vars:
+        ANDROID_HOME: /usr/local/share/android-sdk
+    scripts:
+      - name: Give Gradle the runner's memory
+        script: |
+          set -eu
+          # android/gradle.properties is tuned for the 2 GB development box:
+          # a 512 MB heap, one worker, in-process Kotlin. On this machine those
+          # values only make the build slower.
+          for kv in \
+            'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' \
+            'org.gradle.workers.max=4' \
+            'kotlin.incremental=true' ; do
+            key="${kv%%=*}"
+            if grep -q "^${key}=" android/gradle.properties; then
+              sed "s|^${key}=.*|${kv}|" android/gradle.properties > /tmp/gp && mv /tmp/gp android/gradle.properties
+            else
+              printf '%s\n' "$kv" >> android/gradle.properties
+            fi
+          done
+          cat android/gradle.properties
+
+      - name: Build the unsigned arm64 release APK
+        script: |
+          set -eu
+          # One package in the tree carries native code and its CMake step stops
+          # without Ninja. The Android SDK ships ninja inside its cmake packages.
+          for d in "$ANDROID_HOME"/cmake/*/bin; do
+            if [ -x "$d/ninja" ]; then PATH="$d:$PATH"; fi
+          done
+          export PATH
+          if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
+          flutter config --android-sdk "$ANDROID_HOME" >/dev/null 2>&1 || true
+          bash tools/version.sh
+          flutter --version
+          flutter pub get
+          # Flutter's own step looks for app-release.apk and stops when AGP has
+          # named the unsigned one app-release-unsigned.apk. Gradle has done the
+          # work by then, so the exit code is not trusted here and the file
+          # itself is checked below instead.
+          ORG_GRADLE_PROJECT_allowUnsignedRelease=true \
+            flutter build apk --release --target-platform android-arm64 || true
+          APK=$(find build/app/outputs/flutter-apk build/app/outputs/apk -name '*.apk' 2>/dev/null | sort | head -1)
+          if [ -z "$APK" ]; then
+            echo "No APK was produced. The build output above is the reason."
+            exit 1
+          fi
+          V=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
+          cp "$APK" "moneyday-${V}-arm64-unsigned.apk"
+          ls -l moneyday-*.apk
+    artifacts:
+      - moneyday-*-arm64-unsigned.apk
