@@ -3003,6 +3003,7 @@ class MoneyStore extends ChangeNotifier {
     // What the database holds is what the screens show: the projection is the
     // one path from rows to the model.
     data = projectLedger(ledger, settings: data.settings, month: data.month);
+    _adoptIncomeId();
     // The rows the old rules wrote are re-filed before anything is sent: a
     // transfer the table cannot take, and money spent wearing the Transfer
     // category. Then a row an earlier build left refused is asked for again
@@ -3079,6 +3080,7 @@ class MoneyStore extends ChangeNotifier {
   bool _seedCategoriesIfEmpty(Ledger ledger) {
     final SyncEngine? e = engine;
     if (e == null || usingDemoData) return false;
+    final String scope = _seedScope();
     final List<Row> existing = ledger.visible('categories');
     // A tree that is already there is his: an account that came from the web,
     // or one an earlier build planted with ids this build would not choose. The
@@ -3103,7 +3105,8 @@ class MoneyStore extends ChangeNotifier {
           byName['$parentId|${seed.en.trim().toLowerCase()}'] ??
           byName['$parentId|${seed.ar.trim().toLowerCase()}'] ??
           '';
-      idOf[seed.id] = found.isNotEmpty ? found : uuidOf(seed.id);
+      idOf[seed.id] =
+          found.isNotEmpty ? found : uuidOf('$scope:${seed.id}');
     }
     final List<CatSeed> ordered = <CatSeed>[
       for (final CatSeed seed in kCategoryTree)
@@ -3114,7 +3117,7 @@ class MoneyStore extends ChangeNotifier {
     int order = existing.length;
     bool added = false;
     for (final CatSeed seed in ordered) {
-      final String id = idOf[seed.id] ?? uuidOf(seed.id);
+      final String id = idOf[seed.id] ?? uuidOf('$scope:${seed.id}');
       final bool there = existing.any((Row r) => '${r['id']}' == id);
       if (there) continue;
       final Category c = Category(
@@ -3128,6 +3131,41 @@ class MoneyStore extends ChangeNotifier {
       added = true;
     }
     return added;
+  }
+
+  /// Who the shipped tree is seeded for.
+  ///
+  /// Its ids are derived from this because `categories.id` is unique across the
+  /// whole table: a shared id belongs to whichever account seeded it first, and
+  /// every account after that one is refused with a duplicate key on a row the
+  /// row policies will not even show it. That refusal is what stopped a new
+  /// account's first sync dead - the account row behind it never went up
+  /// either. Deriving the ids from the account gives each account its own tree
+  /// without a schema change, and it is still deterministic, so a reinstall
+  /// seeds the same ids again instead of a second copy.
+  String _seedScope() {
+    try {
+      final String id = supabaseUserId.trim();
+      if (id.isNotEmpty) return id;
+    } catch (_) {
+      // No client in this build: the address below still scopes the tree.
+    }
+    return accountEmail.trim().toLowerCase();
+  }
+
+  /// The income root of the account that is open, by the names the tree ships
+  /// with. Read after the rows are projected, so every check that asks
+  /// [isIncomeId] gets this account's id rather than a constant that only the
+  /// first account ever owned.
+  void _adoptIncomeId() {
+    for (final Category c in data.categories) {
+      if (c.group.isNotEmpty) continue;
+      final String en = c.en.trim().toLowerCase();
+      if (en == 'income' || c.ar.trim() == 'الدخل') {
+        incomeCategoryId = c.id;
+        return;
+      }
+    }
   }
 
   /// The row a screen-level change becomes.

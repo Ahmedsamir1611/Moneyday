@@ -22,8 +22,19 @@ String newId() => _uuid.v4();
 /// uuid, so the same category carries [uuidOf]('income') there - and comparing
 /// against the name alone found nothing on the account at all, which is how the
 /// income side of the entry form came up with no categories under it.
+/// The id the income root carries on the account open right now.
+///
+/// It used to be one constant for every account, because the shipped tree was
+/// seeded with the same ids everywhere. `categories.id` is unique across the
+/// whole table, not per account, so those shared ids can only ever belong to
+/// the first account that seeded them: every account after it is refused with a
+/// duplicate key on a row it cannot even see, and its first sync never finishes.
+/// The tree is now seeded under the account's own id, so the income root's id is
+/// read from that account's tree and this is what the rest of the app asks.
+String incomeCategoryId = uuidOf('income');
+
 bool isIncomeId(String id) =>
-    id.isNotEmpty && (id == 'income' || id == uuidOf('income'));
+    id.isNotEmpty && (id == 'income' || id == incomeCategoryId);
 
 /// Whether [id] is one of ours. A legacy row carries a number as its id (the
 /// web app numbered its rows), so anything that is not a uuid belongs to an
