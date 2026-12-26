@@ -1,3 +1,32 @@
+## 0.3.93 - a trial with no account, 26 December 2026
+
+**The app can be tried without an account, and nothing it saves leaves the
+phone.** A third entry on the login screen, under the two account buttons:
+"Try without an account". What the person adds is stored under its own namespace
+on the device and is never sent anywhere: no session, no anonymous sign-in, no
+row. The old guest path was still in the tree with no way in; this gives it one
+and closes the leaks around it.
+
+- A trial writes only keys prefixed `trial:v1:`. The two writers that still used
+  the account keys (the settings pass and the budget-only save) now go through
+  the same prefix, so a signed-in launch cannot read trial rows and a trial
+  cannot land on an account's keys. The session marker and the interface
+  settings (language, theme, accent) stay shared on purpose: they are the
+  device's preferences, not the ledger.
+- A trial opens empty, always, even on a phone that was signed in a minute
+  before: the store clears the in-memory ledger before the first write.
+- A strip above every screen, in amber rather than any of the ten accents:
+  "Trial - saved on this device only", with "Create account" on the end of it.
+  It opens a notice that says what a trial is in three lines, offers "Delete
+  trial data", and the one door out.
+- The assistant and the receipt scan are off in a trial, and say why: both send
+  data to a server, so they open a door to an account instead of failing.
+- Creating an account from a trial asks one question, with no way to dismiss it
+  by accident: keep what you made (uploaded once, then the device copy is
+  deleted) or start clean (the account starts empty and the trial data is
+  deleted). Signing in to an account that already has data asks nothing and
+  never merges: the trial copy is deleted.
+
 ## 0.3.92 - the web on a phone is the app, 26 December 2026
 
 **Below the dock switch the web now draws the app's own shell.** The live web

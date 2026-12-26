@@ -11,6 +11,7 @@ import '../data/auth_supabase.dart';
 import '../data/google_auth.dart';
 import '../data/store.dart';
 import '../design/components.dart';
+import '../design/trial_bar.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
@@ -94,6 +95,12 @@ class _SignInPageState extends State<SignInPage> {
       // is nothing to choose, he is already signed out of a screen that wants
       // his account back.
       _mode = 'in';
+    }
+    // The trial's own button asks for an account, so the gate opens on the
+    // sign-up form rather than on the two ways in.
+    if (widget.store.openSignupNext) {
+      widget.store.openSignupNext = false;
+      _mode = 'up';
     }
     _readLastMethod();
     if (!widget.gate) return;
@@ -390,6 +397,39 @@ class _SignInPageState extends State<SignInPage> {
         _error = '${t.accountLoadFailed}\n$loadError';
       });
       return;
+    }
+    // The trial's one question, asked while this screen is still on the screen
+    // and the account is already loaded behind it: what was made in the trial
+    // is either carried into the account now, or deleted. Both answers clear
+    // the trial's own keys, so the question never comes back.
+    final ({int entries, int accounts, int bills}) made =
+        await widget.store.trialSummary();
+    // The question is only for an account that was just created and holds
+    // nothing: keeping a trial over a ledger that already has rows in it would
+    // replace them. Signing in to an account with its own data deletes the
+    // trial copy instead, and never merges the two.
+    final bool freshAccount =
+        widget.store.data.entries.isEmpty &&
+        widget.store.data.accounts.isEmpty;
+    if (!freshAccount) {
+      if (made.entries > 0 || made.accounts > 0 || made.bills > 0) {
+        await widget.store.discardTrialData();
+      }
+    } else if (made.entries > 0 || made.accounts > 0 || made.bills > 0) {
+      if (!mounted) return;
+      final bool keep = await showTrialKeepDialog(
+        context,
+        p: MoneyScope.of(context).palette,
+        t: t,
+        entries: made.entries,
+        accounts: made.accounts,
+        bills: made.bills,
+      );
+      if (keep) {
+        await widget.store.keepTrialInAccount();
+      } else {
+        await widget.store.discardTrialData();
+      }
     }
     await widget.store.enterAccount();
     if (!mounted) return;
@@ -791,6 +831,77 @@ class _SignInPageState extends State<SignInPage> {
 
   /// The first screen: the artwork, the brand, and the two ways in. No tabs, no
   /// form, no copy that is not one of those.
+  /// Opens the app as a trial. The store writes its own document under its own
+  /// prefix and the root rebuilds on the notification, so this screen does not
+  /// navigate anywhere itself.
+  Future<void> _startTrial() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = '';
+      _info = '';
+    });
+    await widget.store.startTrial();
+    if (!mounted) return;
+    setState(() => _busy = false);
+  }
+
+  /// The trial entry: outlined, accent, with one line under it that says what
+  /// the person is about to get. It is deliberately not a filled button: the
+  /// two ways into an account stay the strongest things on the screen.
+  Widget _trialEntry(Palette p, MoneyStrings t) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Opacity(
+          opacity: _busy ? 0.45 : 1,
+          child: Semantics(
+            button: true,
+            label: t.trialEnter,
+            child: GestureDetector(
+              onTap: _busy ? null : _startTrial,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: kAccent.withValues(alpha: 0.62)),
+                ),
+                child: Text(
+                  t.trialEnter,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MoneyText.base(
+                    p,
+                    size: 14.5,
+                    w: FontWeight.w600,
+                    height: 1.2,
+                    tracking: -0.01,
+                    color: kAccent,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 9),
+        Text(
+          t.trialEnterNote,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          style: MoneyText.base(
+            p,
+            size: 11,
+            color: p.ink3,
+            height: 1.35,
+            tracking: 0,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _landing(BuildContext context, Palette p, MoneyStrings t) {
     return Directionality(
       textDirection: t.ar ? TextDirection.rtl : TextDirection.ltr,
@@ -928,6 +1039,14 @@ class _SignInPageState extends State<SignInPage> {
                                       }),
                             ),
                             const SizedBox(height: 12),
+                            // The trial: the third way in, and the quietest.
+                            // The two account buttons stay the loud ones - a
+                            // trial is not what the app is selling - but it is
+                            // a real button rather than a link, because the
+                            // person it is for has no account and nothing to
+                            // lose by pressing it.
+                            _trialEntry(p, t),
+                            const SizedBox(height: 14),
                             // The terms line, with its two link words. Apple
                             // is not here and the divider that introduced it is
                             // not either: there is no iOS build, so a second

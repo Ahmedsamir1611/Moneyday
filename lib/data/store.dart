@@ -139,6 +139,18 @@ class MoneyStore extends ChangeNotifier {
 
   bool get atGate => session.isEmpty;
 
+  /// True while the app is running as a trial: no account, no server, and a
+  /// document of its own on this device.
+  bool get trial => session == 'guest';
+
+  /// Where a trial document lives. Every key a trial writes carries this
+  /// prefix, so nothing it saves can land on an account's key and be read by a
+  /// signed-in launch later.
+  static const String kTrialPrefix = 'trial:v1:';
+
+  /// The key a document field is written under for the session running now.
+  String docKey(String base) => trial ? '$kTrialPrefix$base' : base;
+
   /// Entries made in guest mode that he chose to keep at sign-in. They sit on
   /// this device only: no request has been made for them.
   List<Entry> pendingEntries = <Entry>[];
@@ -941,14 +953,17 @@ class MoneyStore extends ChangeNotifier {
     final SharedPreferences? live =
         early == null ? await SharedPreferences.getInstance() : null;
     final PrefsView view = early ?? LivePrefs(live!);
+    // The session comes first: it decides which namespace the document is read
+    // from, so a trial never reads a key an account wrote.
+    session = view.getString(kSession) ?? '';
     final Map<String, dynamic> raw = <String, dynamic>{
-      'settings': _decode(view.getString(kSettings)),
-      'entries': _decode(view.getString(kEntries)),
-      'accounts': _decode(view.getString(kAccounts)),
-      'categories': _decode(view.getString(kCategories)),
-      'budgets': _decode(view.getString(kBudgets)),
-      'goals': _decode(view.getString(kGoals)),
-      'bills': _decode(view.getString(kBills)),
+      'settings': _decode(view.getString(docKey(kSettings))),
+      'entries': _decode(view.getString(docKey(kEntries))),
+      'accounts': _decode(view.getString(docKey(kAccounts))),
+      'categories': _decode(view.getString(docKey(kCategories))),
+      'budgets': _decode(view.getString(docKey(kBudgets))),
+      'goals': _decode(view.getString(docKey(kGoals))),
+      'bills': _decode(view.getString(docKey(kBills))),
     };
     // The session comes first, because it decides what this device reads. A
     // guest's ledger is the document. A phone signed in to an account reads the
@@ -956,7 +971,6 @@ class MoneyStore extends ChangeNotifier {
     // there are none - which is the phone that was upgraded with data on it and
     // has never saved since. That way the old document cannot sit on screen
     // beside the database, and nothing has to be deleted to make it so.
-    session = view.getString(kSession) ?? '';
     if (session == 'account') {
       final PrefsView p = view;
       if (live != null) {
@@ -1524,7 +1538,7 @@ class MoneyStore extends ChangeNotifier {
         kCategories,
         jsonEncode(data.categories.map((Category c) => c.toJson()).toList()),
       );
-      await prefs.setString(kBudgets, jsonEncode(data.budgets));
+      await prefs.setString(docKey(kBudgets), jsonEncode(data.budgets));
       await prefs.setString(
         kEntries,
         jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()),
@@ -1630,6 +1644,154 @@ class MoneyStore extends ChangeNotifier {
     notifyListeners();
     await persist();
     return moved;
+  }
+
+  /// Opens the app as a trial: no account, no session, no server, and a
+  /// document under [kTrialPrefix] that no signed-in launch ever reads.
+  ///
+  /// It opens empty on purpose. A trial that began on whatever document the
+  /// device was holding would show one person's rows to the next, which is the
+  /// exact accident this mode must not have.
+  Future<void> startTrial() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    session = 'guest';
+    await prefs.setString(kSession, session);
+    data = emptyData();
+    pendingEntries = <Entry>[];
+    usingDemoData = false;
+    demoCleared = false;
+    databaseMode = false;
+    saveFailed = false;
+    localLocked = false;
+    loaded = true;
+    notifyListeners();
+    await persist(wait: true);
+  }
+
+  /// Everything the trial wrote, deleted from this device. Only the trial's own
+  /// namespace is touched: an account's keys are not read, not listed and not
+  /// removed here.
+  Future<void> deleteTrialData() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await discardTrialData();
+    data = emptyData();
+    pendingEntries = <Entry>[];
+    pendingDismissed = false;
+    usingDemoData = false;
+    databaseMode = false;
+    session = '';
+    await prefs.setString(kSession, session);
+    loaded = false;
+    notifyListeners();
+  }
+
+  /// Set when the trial's own button asks for the sign-up form, so the gate
+  /// opens on "create an account" rather than on the two ways in.
+  bool openSignupNext = false;
+
+  /// Leaves the trial for the sign-up form without throwing the trial away:
+  /// the document stays under its prefix until the person answers the one
+  /// question about it, and [deleteTrialData] is what finally removes it.
+  Future<void> leaveTrialForSignup() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    openSignupNext = true;
+    session = '';
+    await prefs.setString(kSession, session);
+    notifyListeners();
+  }
+
+  /// What the trial holds, read straight from its own keys without loading any
+  /// of it into the session that is running now.
+  Future<({int entries, int accounts, int bills})> trialSummary() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    int count(String key) {
+      final String? raw = prefs.getString('$kTrialPrefix$key');
+      if (raw == null || raw.isEmpty) return 0;
+      try {
+        final dynamic j = jsonDecode(raw);
+        return j is List ? j.length : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    return (
+      entries: count(kEntries),
+      accounts: count(kAccounts),
+      bills: count(kBills),
+    );
+  }
+
+  /// Everything the trial wrote, deleted, with the session left exactly as it
+  /// is. This is the "start clean" answer: the person is signed in now, and
+  /// what they made in the trial goes, without signing them back out.
+  Future<void> discardTrialData() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    for (final String k in prefs
+        .getKeys()
+        .where((String k) => k.startsWith(kTrialPrefix))
+        .toList()) {
+      await prefs.remove(k);
+    }
+    pendingEntries = <Entry>[];
+    pendingDismissed = false;
+    notifyListeners();
+  }
+
+  /// Reads the trial document into the account that was just created. It is
+  /// only ever called on a brand-new account, which holds nothing of its own,
+  /// so the trial becomes that account rather than being merged into it: both
+  /// started from the same default categories, so the rows keep their ids and
+  /// nothing has to be remapped. The trial keys go afterwards, in one pass, and
+  /// only the trial keys.
+  Future<bool> keepTrialInAccount() async {
+    // The guard that matters more than the feature: this copies the trial over
+    // the account it is called on, so it refuses to run on an account that
+    // already holds anything. A real ledger is never overwritten by a trial.
+    if (data.entries.isNotEmpty || data.accounts.isNotEmpty) return false;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? entriesRaw = prefs.getString('$kTrialPrefix$kEntries');
+    if (entriesRaw == null) return false;
+    Map<String, dynamic> read(String key) {
+      final String? raw = prefs.getString('$kTrialPrefix$key');
+      if (raw == null || raw.isEmpty) return <String, dynamic>{};
+      try {
+        final dynamic j = jsonDecode(raw);
+        if (j is Map<String, dynamic>) return j;
+        if (j is List) return <String, dynamic>{'rows': j};
+      } catch (_) {
+        // A trial blob this build cannot read keeps the account empty rather
+        // than filling it with a guess.
+      }
+      return <String, dynamic>{};
+    }
+
+    final Map<String, dynamic> raw = <String, dynamic>{
+      'settings': read(kSettings),
+      'entries': jsonDecode(entriesRaw),
+      'accounts': jsonDecode(prefs.getString('$kTrialPrefix$kAccounts') ?? '[]'),
+      'categories':
+          jsonDecode(prefs.getString('$kTrialPrefix$kCategories') ?? '[]'),
+      'budgets': jsonDecode(prefs.getString('$kTrialPrefix$kBudgets') ?? '{}'),
+      'goals': jsonDecode(prefs.getString('$kTrialPrefix$kGoals') ?? '[]'),
+      'bills': jsonDecode(prefs.getString('$kTrialPrefix$kBills') ?? '[]'),
+    };
+    final MoneyData kept = fromPayload(raw);
+    data.accounts = kept.accounts;
+    data.entries = kept.entries;
+    if (kept.categories.isNotEmpty) data.categories = kept.categories;
+    data.budgets = kept.budgets;
+    data.goals = kept.goals;
+    data.bills = kept.bills;
+    for (final String k in prefs
+        .getKeys()
+        .where((String k) => k.startsWith(kTrialPrefix))
+        .toList()) {
+      await prefs.remove(k);
+    }
+    notifyListeners();
+    await persist(wait: true);
+    return true;
   }
 
   /// Signing in when the app was not in guest mode.
@@ -3513,33 +3675,36 @@ class MoneyStore extends ChangeNotifier {
       return;
     }
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kSettings, jsonEncode(data.settings.toJson()));
     await prefs.setString(
-      kEntries,
+      docKey(kSettings),
+      jsonEncode(data.settings.toJson()),
+    );
+    await prefs.setString(
+      docKey(kEntries),
       jsonEncode(data.entries.map((Entry e) => e.toJson()).toList()),
     );
     await prefs.setString(
-      kAccounts,
+      docKey(kAccounts),
       jsonEncode(data.accounts.map((Account a) => a.toJson()).toList()),
     );
     await prefs.setString(
-      kCategories,
+      docKey(kCategories),
       jsonEncode(data.categories.map((Category c) => c.toJson()).toList()),
     );
-    await prefs.setString(kBudgets, jsonEncode(data.budgets));
+    await prefs.setString(docKey(kBudgets), jsonEncode(data.budgets));
     await prefs.setString(
-      kGoals,
+      docKey(kGoals),
       jsonEncode(data.goals.map((Goal g) => g.toJson()).toList()),
     );
     await prefs.setString(
-      kBills,
+      docKey(kBills),
       jsonEncode(data.bills.map((Bill b) => b.toJson()).toList()),
     );
-    await prefs.setString(kSms, jsonEncode(sms.toJson()));
-    await prefs.setString(kAuto, jsonEncode(auto.toJson()));
-    await prefs.setString(kDemo, usingDemoData ? '1' : '0');
+    await prefs.setString(docKey(kSms), jsonEncode(sms.toJson()));
+    await prefs.setString(docKey(kAuto), jsonEncode(auto.toJson()));
+    await prefs.setString(docKey(kDemo), usingDemoData ? '1' : '0');
     await prefs.setString(
-      kProfile,
+      docKey(kProfile),
       jsonEncode(<String, String>{
         'name': _profileName,
         'nameEn': _profileNameEn,
@@ -3553,7 +3718,10 @@ class MoneyStore extends ChangeNotifier {
     // needs its own write path and can never drift from the document. The seed
     // is not mirrored: demo rows are not his data, and a cache holding them
     // would be restored as if they were.
-    if (!usingDemoData) {
+    // A trial has no sync engine, so it keeps no ledger cache: the cache is the
+    // outbox's own copy, and a trial never has anything to send. Writing one
+    // would also put trial rows in the namespace the next account's sync reads.
+    if (!usingDemoData && !trial) {
       final Ledger cached = Ledger();
       seedLedger(cached, data);
       await LocalCache.save(
@@ -3562,7 +3730,7 @@ class MoneyStore extends ChangeNotifier {
         account: (prefs.getString(kEmail) ?? '').trim(),
       );
     }
-    syncState = 'saved locally';
+    syncState = trial ? 'on this device' : 'saved locally';
   }
 
   /// The address this account verified, kept on the device with the badge it
