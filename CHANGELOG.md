@@ -1,3 +1,25 @@
+## 0.3.92 - the web on a phone is the app, 26 December 2026
+
+**Below the dock switch the web now draws the app's own shell.** The live web
+build was the same release as the phone (0.3.91+204) and still drew a different
+Home on a phone-width window: a top bar with the Moneyday wordmark and an
+Export pill, "Home" as a page title underneath, no period row, and Expense /
+Income / Transfer / Budget as a 2x2 card with only Expense filled. The header
+also broke his own rule that a header carries the page title and nothing else.
+None of that was a version lag - the web carried its own top bar - so the fix is
+not to make the web layout resemble the app: it is to stop keeping a second
+layout at phone widths. Under 900 points the web renders `Shell`, the same
+widget the Android build renders, so the header (page title, and "Balance" under
+it on Home), the period row with its two circular arrows, the four action
+buttons in one row in their own colours, the where-it-went rows with their
+percentages and the floating dock are the app's widgets rather than copies of
+them. The desktop layout above that width is unchanged.
+
+**Export did not disappear with the pill.** It lives in Settings -> Reports, the
+Excel workbook and the PDF, exactly where the app keeps it; the header pill is
+gone at phone widths and stays on the desktop, where the header is still the
+web's own.
+
 
 ## 0.3.89 - the assistant speaks the app's language, 26 December 2026
 

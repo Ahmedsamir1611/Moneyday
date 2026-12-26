@@ -11,6 +11,7 @@ import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
 import '../screens/entry_page.dart';
+import '../shell.dart';
 import 'web_accounts.dart';
 import 'web_activity.dart';
 import 'web_analysis.dart';
@@ -22,8 +23,15 @@ import 'web_home.dart';
 
 /// The web shell: the same six screens, the same store, laid out for a window
 /// instead of a phone. The dock stands on its side and floats off the leading
-/// edge while there is room for it, and becomes the phone's bottom bar when
-/// there is not.
+/// edge.
+///
+/// A window narrower than the dock switch is a phone, and a phone gets the
+/// app's own shell rather than a web layout that only looks like it. Every
+/// screen below that width - the header that carries the page title and
+/// nothing else, the period row with its two arrows, the four coloured action
+/// buttons, the where-it-went rows and the floating dock - is drawn by the
+/// same widgets the Android build draws, so the web on a phone cannot drift
+/// from the app again. The desktop above that width keeps the web layout.
 class WebShell extends StatefulWidget {
   const WebShell({super.key, required this.store, this.initialTab = 0});
 
@@ -97,6 +105,20 @@ class _WebShellState extends State<WebShell> with SingleTickerProviderStateMixin
   }
 
   Widget _build(BuildContext context) {
+    // Below the dock switch this is a phone, and the phone's own shell is what
+    // a phone should see: the app, not an imitation of it. This is the whole
+    // of the difference the phone-width web had - a wordmark header with an
+    // Export pill, no period row, and the four actions as a 2x2 card - and it
+    // is closed by not having a second layout to keep in step at all. Export
+    // stays in Settings -> Reports, where the app keeps it, on every width.
+    if (MediaQuery.sizeOf(context).width < kWebDockSwitch) {
+      return Shell(
+        store: widget.store,
+        palette: widget.store.lightTheme ? Palette.light : Palette.dark,
+        strings: MoneyStrings(widget.store.uiLang),
+        initialTab: _tab,
+      );
+    }
     final Palette p = widget.store.lightTheme ? Palette.light : Palette.dark;
     final MoneyStrings t = MoneyStrings(widget.store.uiLang);
     return MoneyScope(

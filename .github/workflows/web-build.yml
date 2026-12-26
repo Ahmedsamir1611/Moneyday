@@ -1,0 +1,43 @@
+name: build-web
+
+# The web build, cut on a runner and uploaded as an artifact.
+#
+# It is here for the same reason the APK build is: the box this app is developed
+# on has one core and no room to compile, and the web bundle is the one artifact
+# that has to be rebuilt whenever a phone-width layout changes. Publishing is
+# still a separate, deliberate step - nothing here touches Cloudflare.
+on:
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Build the web bundle for /app/
+        run: |
+          set -eu
+          bash tools/version.sh
+          flutter pub get
+          flutter build web --release --base-href /app/
+          test -f build/web/main.dart.js
+          grep -c "$(awk '/^version:/{print $2; exit}' pubspec.yaml)" build/web/version.json || true
+          du -sh build/web
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moneyday-web
+          path: build/web
+          if-no-files-found: error
+          retention-days: 14
