@@ -375,7 +375,15 @@ class WebFigures extends StatelessWidget {
             ],
           );
         }
-        return Row(
+        // The figures share one height, and that height has to come from the
+        // tallest of them. A Row that stretches its children asks each of them
+        // for an infinite height instead, and the page sits inside a scroll
+        // view where nothing bounds it: the layout asserts, the whole page
+        // stops laying out, and the screen comes up empty with every row still
+        // present in the accessibility tree and nothing on it in pixels. That
+        // is what a laptop width showed on Activity.
+        return IntrinsicHeight(
+          child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (int i = 0; i < items.length; i++) ...<Widget>[
@@ -413,6 +421,7 @@ class WebFigures extends StatelessWidget {
               ),
             ],
           ],
+          ),
         );
       },
     );
