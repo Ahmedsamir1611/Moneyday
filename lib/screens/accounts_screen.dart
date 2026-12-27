@@ -297,8 +297,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     kindLabel: _kindLabel(t, a.kind),
                     icon: _kindIcon(a.kind),
                     balance: _balanceFor(a),
+                    // No kind prefix: the row's own icon says it is a card, and
+                    // at his phone's width the prefix pushed the figure he needs
+                    // (what is left on the card) past the end of the line.
                     subtitle: a.kind == 'card'
-                        ? '${_kindLabel(t, a.kind)} · ${t.cardAvailable} ${t.cardAvailableOf(formatMoney(_d.cardAvailable(a)), formatMoney(a.limit))}'
+                        ? '${t.cardAvailable} ${t.cardAvailableOf(formatMoney(_d.cardAvailable(a)), formatMoney(a.limit))}'
                         : '',
                     dueLabel: a.kind == 'card'
                         ? (_d.cardNextDue(a) == null
