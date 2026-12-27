@@ -6,6 +6,7 @@ import 'data/store.dart';
 import 'design/components.dart';
 import 'design/theme.dart';
 import 'design/docked_bar.dart';
+import 'design/trial_bar.dart';
 import 'design/tokens.dart';
 import 'i18n/strings.dart';
 import 'screens/accounts_screen.dart';
@@ -179,6 +180,24 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                 // layout closes the gap when a save lands.
                 if (widget.store.saveFailed)
                   _saveFailedBanner(palette, t),
+                // The trial's one line, above every screen and under the status
+                // bar. It is in the column rather than floating over a page, so
+                // it never covers a row and the layout closes the gap the
+                // moment the person has an account.
+                if (widget.store.trial)
+                  SafeArea(
+                    bottom: false,
+                    child: TrialBar(
+                      palette: palette,
+                      strings: t,
+                      onTap: () => showTrialNotice(
+                        context,
+                        store: widget.store,
+                        p: palette,
+                        t: t,
+                      ),
+                    ),
+                  ),
                 // Quiet, always there: which mode he is in, above every screen
                 // rather than floating over one of its rows.
                 Expanded(

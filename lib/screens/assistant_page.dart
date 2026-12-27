@@ -10,6 +10,7 @@ import '../data/format.dart';
 import '../data/period.dart';
 import '../data/store.dart';
 import '../design/theme.dart';
+import '../design/trial_bar.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
 
@@ -21,6 +22,18 @@ import '../i18n/strings.dart';
 /// like an entry he typed himself. Nothing is written before the line shows,
 /// and the line is not dismissible until he has seen it.
 Future<void> showAssistant(BuildContext context, MoneyStore store) {
+  // A trial never sends the ledger anywhere, and this page reads it from the
+  // server. So in a trial it is not a broken feature, it is a door to an
+  // account, and it says so before anything is typed.
+  if (store.trial) {
+    final MoneyScope scope = MoneyScope.of(context);
+    return showTrialServerNotice(
+      context,
+      store: store,
+      p: scope.palette,
+      t: scope.strings,
+    );
+  }
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (BuildContext _) => AssistantPage(store: store),

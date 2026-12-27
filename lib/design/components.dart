@@ -15,6 +15,7 @@ import '../data/format.dart';
 import 'motion.dart';
 import 'privacy.dart';
 import 'theme.dart';
+import 'trial_bar.dart';
 import 'tokens.dart';
 
 /// The M mark: accent tile, white M.
@@ -301,6 +302,28 @@ class ProfileButton extends StatelessWidget {
     final Palette p = scope.palette;
     final MoneyStrings t = scope.strings;
     final MoneyStore? store = MoneyStore.active;
+    // In a trial there is no account to have a picture or initials, so the
+    // slot is an empty dashed ring - and it opens the notice, because that is
+    // the only thing this circle could honestly mean.
+    if (store != null && store.trial) {
+      final Color ink = TrialBar.ink(p);
+      return Semantics(
+        button: true,
+        label: t.trialBadge,
+        child: GestureDetector(
+          onTap: () => showTrialNotice(context, store: store, p: p, t: t),
+          behavior: HitTestBehavior.opaque,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: DashedCircle(
+              color: ink,
+              child: Icon(Icons.person_outline_rounded, size: 20, color: ink),
+            ),
+          ),
+        ),
+      );
+    }
     final Settings? s = store?.data.settings;
     // The picture is a key into the app's attachment store, never bytes in the
     // ledger document. A record written before this build carried base64 in

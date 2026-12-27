@@ -13,6 +13,7 @@ import '../design/refusal.dart';
 import '../data/attachments.dart';
 import '../data/format.dart';
 import '../data/receipt.dart';
+import '../design/trial_bar.dart';
 import '../data/models.dart';
 import '../data/period.dart';
 import '../data/store.dart';
@@ -1141,6 +1142,17 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Future<void> _readReceipt() async {
+    // The picture is read on a server, and a trial sends nothing anywhere.
+    if (widget.store.trial) {
+      final MoneyScope scope = MoneyScope.of(context);
+      await showTrialServerNotice(
+        context,
+        store: widget.store,
+        p: scope.palette,
+        t: scope.strings,
+      );
+      return;
+    }
     setState(() {
       _reading = true;
       _read = null;

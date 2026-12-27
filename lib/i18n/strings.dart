@@ -2056,6 +2056,78 @@ class MoneyStrings {
     );
   }
 
+  // ---- Trial mode (no account, this device only) ----
+  //
+  // The app calls it a trial everywhere the person can see it. The data path
+  // behind it is still the guest path, which is why the keys say guest.
+  String get trialEnter =>
+      ar ? 'جرّب من غير حساب' : 'Try without an account';
+  String get trialEnterNote => ar
+      ? 'من غير تسجيل. اللي بتضيفه بيفضل على الجهاز ده.'
+      : 'No sign-up. What you add stays on this device.';
+  String get trialBadge =>
+      ar ? 'تجربة · البيانات على الجهاز ده بس' : 'Trial · saved on this device only';
+  String get trialCreateAccount => ar ? 'أنشئ حساب' : 'Create account';
+  String get trialTitle => ar ? 'إنت في وضع التجربة' : 'You are in trial mode';
+  String get trialBody => ar
+      ? 'كل اللي بتضيفه بيتحفظ على الجهاز ده بس. لسه مفيش حساب، ومفيش حاجة بتتبعت للسيرفر.'
+      : 'Everything you add is stored on this device only. There is no account yet, and nothing is sent to a server.';
+  String get trialRowDevice =>
+      ar ? 'مفيش حاجة بتطلع من الجهاز ده' : 'Nothing leaves this device';
+  String get trialRowDeviceBody => ar
+      ? 'مفيش حساب، ولا نسخة على السيرفر، ولا باك أب. لو مسحت التطبيق أو بيانات المتصفح، بيتمسح كله.'
+      : 'No account, no server copy, no backup. Delete the app or clear the browser and it is gone.';
+  String get trialRowServer =>
+      ar ? 'المساعد وقراءة الفاتورة مقفولين' : 'Assistant and receipt scan are off';
+  String get trialRowServerBody => ar
+      ? 'الاتنين بيبعتوا بياناتك للسيرفر. بيرجعوا أول ما تعمل حساب.'
+      : 'Both send your data to a server. They come back the moment you create an account.';
+  String get trialDelete => ar ? 'امسح بيانات التجربة' : 'Delete trial data';
+  String get trialDeleteBody => ar
+      ? 'بيمسح كل اللي ضفته ويرجعك لشاشة الدخول.'
+      : 'Wipes everything you added and goes back to sign in.';
+  String get trialKeepAndCreate => ar
+      ? 'أنشئ حساب واحفظ اللي عملته'
+      : 'Create an account and keep what I made';
+  String get trialNotNow => ar ? 'مش دلوقتي' : 'Not now';
+  String get trialAssistantTitle =>
+      ar ? 'المساعد محتاج حساب' : 'The assistant needs an account';
+  String get trialAssistantBody => ar
+      ? 'بيقرا فلوسك من السيرفر، فمقفول وإنت في وضع التجربة. مفيش حاجة بتطلع من الجهاز ده غير لما تعمل حساب.'
+      : 'It reads your money from the server, so it stays off while you are in trial. Nothing leaves this device until you create an account.';
+  String get trialReceiptRow =>
+      ar ? 'ونفس الكلام على صورة الفاتورة' : 'Same for receipt photos';
+  String get trialReceiptRowBody => ar
+      ? 'قراءة الفاتورة بتشتغل على السيرفر برضه. تقدر تسجل حركة بإيدك أو بصوتك.'
+      : 'The scan runs on a server too. You can still add an entry by hand or by voice.';
+  String get trialKeepTitle => ar ? 'تحتفظ باللي عملته؟' : 'Keep what you made?';
+  String trialKeepBody(int entries, int accounts, int bills) {
+    final String e = ar
+        ? (entries == 1 ? 'حركة واحدة' : '$entries حركة')
+        : (entries == 1 ? '1 entry' : '$entries entries');
+    final String a = ar
+        ? (accounts == 1 ? 'حساب واحد' : '$accounts حسابات')
+        : (accounts == 1 ? '1 account' : '$accounts accounts');
+    final String b = ar
+        ? (bills == 1 ? 'فاتورة واحدة' : '$bills فواتير')
+        : (bills == 1 ? '1 bill' : '$bills bills');
+    final String made = ar ? '$e و$a و$b' : '$e, $a and $b';
+    return localizeDigits(
+      ar
+          ? 'ضفت $made وإنت بتجرب. تحب تحتفظ بيهم في حسابك الجديد؟'
+          : 'You added $made while trying Moneyday. Keep them in your new account?',
+    );
+  }
+
+  String get trialKeepYes => ar ? 'احتفظ بيهم' : 'Keep it';
+  String get trialKeepYesBody => ar
+      ? 'بيترفعوا مرة واحدة على حسابك الجديد، وبعدها نسخة الجهاز بتتشال.'
+      : 'Uploads once into your new account, then deletes the copy on this device.';
+  String get trialKeepNo => ar ? 'ابدأ نضيف' : 'Start clean';
+  String get trialKeepNoBody => ar
+      ? 'حسابك الجديد يبدأ فاضي، وبيانات التجربة بتتشال.'
+      : 'Your new account starts empty and the trial data is deleted.';
+
   String get guestKeep => ar
       ? 'احتفظ بيهم وانقلهم على حسابي'
       : 'Keep them and move them to my account';
