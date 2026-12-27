@@ -88,7 +88,7 @@ MoneyData _year() {
       Entry(
         id: 'in${n++}',
         date: dateAtPeriodDay(key, 25, 1),
-        amount: 18000,
+        amount: 15000,
         type: 'in',
         categoryId: '',
         accountId: 'a1',
@@ -171,7 +171,7 @@ MoneyData _year() {
     settings: Settings(monthStart: 25),
     month: '2026-11',
     accounts: <Account>[
-      Account(id: 'a1', name: 'CIB', currency: 'EGP'),
+      Account(id: 'a1', name: 'Example Bank', currency: 'EGP'),
       Account(id: 'a2', name: 'Cash', currency: 'EGP'),
     ],
     categories: <Category>[
@@ -266,13 +266,13 @@ void main() {
     await _pump(tester, _year(), 'en');
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_exp_1m_en.png'),
+      matchesGoldenFile('goldens/shape_exp_1m_en.png'),
     );
 
     await _pump(tester, _year(), 'ar');
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_exp_1m_ar.png'),
+      matchesGoldenFile('goldens/shape_exp_1m_ar.png'),
     );
   });
 
@@ -282,7 +282,7 @@ void main() {
     await _tapTab(tester, 'Income');
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_inc_1m_en.png'),
+      matchesGoldenFile('goldens/shape_inc_1m_en.png'),
     );
   });
 
@@ -294,14 +294,14 @@ void main() {
     await _tapRange(tester, '12 months');
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_exp_12m_en.png'),
+      matchesGoldenFile('goldens/shape_exp_12m_en.png'),
     );
 
     await _pump(tester, _year(), 'ar');
     await _tapRange(tester, '١٢ شهور');
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_exp_12m_ar.png'),
+      matchesGoldenFile('goldens/shape_exp_12m_ar.png'),
     );
   });
 
@@ -313,13 +313,13 @@ void main() {
     await _tapRange(tester, '3 months');
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_exp_3m_en.png'),
+      matchesGoldenFile('goldens/shape_exp_3m_en.png'),
     );
 
     await _pump(tester, _year(), 'en', light: true);
     await expectLater(
       find.byType(AnalysisScreen),
-      matchesGoldenFile('goldens/real_exp_1m_light_en.png'),
+      matchesGoldenFile('goldens/shape_exp_1m_light_en.png'),
     );
   });
 }

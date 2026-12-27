@@ -9,8 +9,8 @@ import 'package:admin/auth.dart';
 import 'package:admin/data.dart';
 import 'package:admin/main.dart';
 
-/// Overview on the numbers the server actually holds right now: profiles
-/// count, active today, joined today, and the current row of app_releases.
+/// Overview on the fixture numbers committed in test/fixtures/overview.json:
+/// profiles count, active today, joined today, and a made-up release row.
 Future<void> _loadFonts() async {
   final String root = Platform.environment['FLUTTER_ROOT'] ?? '';
   Future<void> load(String family, String path) async {
@@ -33,7 +33,7 @@ void main() {
   setUpAll(_loadFonts);
 
   final Map<String, dynamic> raw =
-      jsonDecode(File('/tmp/real_overview.json').readAsStringSync()) as Map<String, dynamic>;
+      jsonDecode(File('test/fixtures/overview.json').readAsStringSync()) as Map<String, dynamic>;
   final OverviewData live = OverviewData(
     users: raw['users'] as int,
     activeToday: raw['activeToday'] as int,
@@ -43,9 +43,9 @@ void main() {
   );
 
   for (final (String name, bool ar, bool bright) in <(String, bool, bool)>[
-    ('overview-live-dark', false, false),
-    ('overview-live-ar-dark', true, false),
-    ('overview-live-light', false, true),
+    ('overview-fixture-dark', false, false),
+    ('overview-fixture-ar-dark', true, false),
+    ('overview-fixture-light', false, true),
   ]) {
     testWidgets(name, (WidgetTester tester) async {
       tester.view.physicalSize = const Size(728, 1600);
