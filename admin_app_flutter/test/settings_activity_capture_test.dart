@@ -32,10 +32,10 @@ void main() {
   setUpAll(_loadFonts);
 
   final ConfigRow cfg = ConfigRow.from(
-      (jsonDecode(File('/tmp/real_config.json').readAsStringSync()) as List<dynamic>).first
+      (jsonDecode(File('test/fixtures/config.json').readAsStringSync()) as List<dynamic>).first
           as Map<String, dynamic>);
   final List<ActionRow> acts =
-      (jsonDecode(File('/tmp/real_actions.json').readAsStringSync()) as List<dynamic>)
+      (jsonDecode(File('test/fixtures/actions.json').readAsStringSync()) as List<dynamic>)
           .cast<Map<String, dynamic>>()
           .map(ActionRow.from)
           .toList();
@@ -67,11 +67,11 @@ void main() {
       );
 
   for (final (String name, bool ar, bool bright) in <(String, bool, bool)>[
-    ('settings-live-dark', false, false),
-    ('settings-live-ar-dark', true, false),
-    ('settings-live-light', false, true),
-    ('activity-live-dark', false, false),
-    ('activity-live-ar-dark', true, false),
+    ('settings-fixture-dark', false, false),
+    ('settings-fixture-ar-dark', true, false),
+    ('settings-fixture-light', false, true),
+    ('activity-fixture-dark', false, false),
+    ('activity-fixture-ar-dark', true, false),
   ]) {
     testWidgets(name, (WidgetTester tester) async {
       final Palette p = bright ? Palette.light : Palette.dark;

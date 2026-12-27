@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,13 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data.dart';
 import 'package:admin/design/tokens.dart';
+import 'package:admin/releases_screen.dart';
 import 'package:admin/shell.dart';
-import 'package:admin/users_screen.dart';
 
-/// The Users screen drawn from the rows the server actually returned for the
-/// real profiles table. The read was made by an admin session outside the
-/// test (the same select the screen runs); this renders those rows through the
-/// real widget, so the picture is the real data and the real layout.
+/// Releases drawn from the fixture rows committed in
+/// test/fixtures/releases.json, through the real screen.
 Future<void> _loadFonts() async {
   final String root = Platform.environment['FLUTTER_ROOT'] ?? '';
   Future<void> load(String family, String path) async {
@@ -35,32 +34,18 @@ Future<void> _loadFonts() async {
 void main() {
   setUpAll(_loadFonts);
 
-  final List<Map<String, dynamic>> raw =
-      (jsonDecode(File('/tmp/real_users.json').readAsStringSync()) as List<dynamic>)
-          .cast<Map<String, dynamic>>();
-  // The throwaway admin used for the capture is not a person he knows.
-  final List<UserRow> rows = raw
-      .where((Map<String, dynamic> m) => !(m['email'] as String).startsWith('capture-'))
-      .map(UserRow.from)
-      .toList();
-
-  Future<UserPage> read({int offset = 0, int limit = 30, String query = ''}) async {
-    final String q = query.trim().toLowerCase();
-    final List<UserRow> hit = q.isEmpty
-        ? rows
-        : rows
-            .where((UserRow r) =>
-                r.email.toLowerCase().contains(q) || r.name.toLowerCase().contains(q))
-            .toList();
-    return UserPage(hit, false);
-  }
+  final List<ReleaseRow> rows =
+      (jsonDecode(File('test/fixtures/releases.json').readAsStringSync()) as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .map(ReleaseRow.from)
+          .toList();
 
   for (final (String name, bool ar, bool bright) in <(String, bool, bool)>[
-    ('users-live-dark', false, false),
-    ('users-live-ar-dark', true, false),
-    ('users-live-light', false, true),
+    ('releases-fixture-dark', false, false),
+    ('releases-fixture-ar-dark', true, false),
+    ('releases-fixture-light', false, true),
   ]) {
-    testWidgets('users $name', (WidgetTester tester) async {
+    testWidgets('releases $name', (WidgetTester tester) async {
       final Palette p = bright ? Palette.light : Palette.dark;
       final T t = T(ar);
       tester.view.physicalSize = const Size(728, 1600);
@@ -79,15 +64,22 @@ void main() {
           body: SafeArea(
             child: Directionality(
               textDirection: t.dir,
-              child: UsersScreen(
+              child: ReleasesScreen(
                 p: p,
                 t: t,
-                read: read,
-                meId: 'ef6cdbd9-74b2-403e-9a35-23cedbf67a61',
-                write: (String id, {bool? disabled, bool? admin}) async => null,
+                read: () async => (rows, null),
+                publish: ({
+                  required String versionName,
+                  required int versionCode,
+                  required Uint8List bytes,
+                  String? notesEn,
+                  String? notesAr,
+                  void Function(String step)? onStep,
+                }) async =>
+                    null,
                 header: Padding(
                   padding: const EdgeInsets.fromLTRB(Space.page, Space.s3, Space.page, 0),
-                  child: Text(t.users,
+                  child: Text(t.releases,
                       style: TextStyle(color: p.ink, fontSize: 22, fontWeight: FontWeight.w600)),
                 ),
               ),
@@ -97,10 +89,6 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.runAsync(() async {
-        await precacheImage(const AssetImage('assets/icon.png'), tester.element(find.byType(MaterialApp)));
-      });
-      await tester.pump();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
     });
   }

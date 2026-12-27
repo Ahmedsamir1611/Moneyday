@@ -1,0 +1,12 @@
+[
+  {
+    "maintenance": false,
+    "maintenance_en": "Moneyday is being updated. Back in a few minutes.",
+    "maintenance_ar": "موني داي بيتحدّث. راجعنا بعد دقايق.",
+    "banner_on": true,
+    "banner_en": "A new version is out.",
+    "banner_ar": "فيه نسخة جديدة.",
+    "signups_open": true,
+    "min_supported_code": 280
+  }
+]
