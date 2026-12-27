@@ -108,6 +108,22 @@ String formatMoneyRaw(num value, {bool signed = false}) {
   return localizeDigits(body);
 }
 
+/// A figure that stands on its own - a day's total above its rows - written
+/// the way those rows are written: a sign, the amount, then the currency.
+/// Zero carries no sign: a day that only moved money between his own accounts
+/// is neither a gain nor a loss. Masked with everything else when the figures
+/// are hidden.
+String formatSignedTotal(double value, String currency, bool ar) {
+  final String label = currencyLabel(currency, ar);
+  // A hidden screen hides the sign too. A "+" beside a mask still tells the
+  // eye the day came out ahead, which is the one thing the toggle exists to
+  // take off the screen; the rows under it are a bare mask, and so is this.
+  if (kFiguresHidden) return '${formatMoney(0)} $label';
+  final String body = formatMoney(value.abs());
+  final String sign = value > 0.004 ? '+' : (value < -0.004 ? '-' : '');
+  return '$sign$body $label';
+}
+
 const List<String> kMonthNames = <String>[
   'January',
   'February',

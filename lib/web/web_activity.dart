@@ -235,23 +235,7 @@ class _WebActivityState extends State<WebActivity> {
                                 ),
                               ),
                               const Spacer(),
-                              Text(
-                                formatMoney(
-                                  byDay[day]!.fold<double>(
-                                    0,
-                                    (double a, Entry e) =>
-                                        a + (e.isIncome ? 0 : e.amount),
-                                  ),
-                                ),
-                                style: MoneyText.base(
-                                  p,
-                                  size: 11,
-                                  w: FontWeight.w600,
-                                  color: p.ink3,
-                                  height: 1.2,
-                                  tracking: 0,
-                                ),
-                              ),
+                              _dayTotal(byDay[day]!, d, p, ar),
                             ],
                           ),
                         ),
@@ -308,6 +292,29 @@ class _WebActivityState extends State<WebActivity> {
           ),
         ],
       ],
+    );
+  }
+
+  /// The day's own figure beside its header: money in less money out, signed
+  /// the way the rows under it are signed and in the currency the day is
+  /// counted in. Nothing at all when the day holds no row in that currency,
+  /// rather than a zero that is not what the day was.
+  Widget _dayTotal(List<Entry> day, MoneyData d, Palette p, bool ar) {
+    final double? net = d.dayNet(day, d.moneyCurrency);
+    if (net == null) return const SizedBox.shrink();
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Text(
+        formatSignedTotal(net, d.moneyCurrency, ar),
+        style: MoneyText.base(
+          p,
+          size: 12,
+          w: FontWeight.w700,
+          color: net > 0.004 ? p.pos : (net < -0.004 ? p.ink : p.ink2),
+          height: 1.2,
+          tracking: 0,
+        ),
+      ),
     );
   }
 }

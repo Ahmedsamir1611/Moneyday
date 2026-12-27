@@ -149,6 +149,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
       byDay[e.date]!.add(e);
     }
 
+    // What each day came to, for the figure beside its header. Built from the
+    // rows this screen is drawing, so a searched or filtered list carries the
+    // total of what is left on it and the number always adds up to the amounts
+    // under it.
+    final Map<String, double> dayTotals = <String, double>{};
+    for (final String day in days) {
+      final double? net = d.dayNet(byDay[day]!, d.moneyCurrency);
+      if (net != null) dayTotals[day] = net;
+    }
+
     return Stack(
       children: <Widget>[
         // Pulling down re-reads the account, so a list that ever comes up
@@ -332,6 +342,33 @@ class _ActivityScreenState extends State<ActivityScreen> {
                               style: MoneyText.label(p),
                             ),
                           ),
+                          // What the day came to, on the line the day is named
+                          // on: the same sign, the same currency and the same
+                          // colours as the amounts under it, so the header
+                          // reads as their sum rather than as another row.
+                          if (dayTotals[day] != null)
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                formatSignedTotal(
+                                  dayTotals[day]!,
+                                  d.moneyCurrency,
+                                  ar,
+                                ),
+                                style: MoneyText.base(
+                                  p,
+                                  size: 12,
+                                  w: FontWeight.w700,
+                                  color: dayTotals[day]! > 0.004
+                                      ? p.pos
+                                      : (dayTotals[day]! < -0.004
+                                            ? p.ink
+                                            : p.ink2),
+                                  height: 1.2,
+                                  tracking: 0,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),

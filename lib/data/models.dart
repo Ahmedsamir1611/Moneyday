@@ -1233,6 +1233,25 @@ class MoneyData {
     return best;
   }
 
+  /// What one day came to: money in less money out, in [currency].
+  ///
+  /// A transfer between two of his own accounts is neither money in nor money
+  /// out, so it never moves the figure, and a row held in another currency is
+  /// not folded in - nothing on these screens adds EGP to USD. Null when the
+  /// day holds no row in [currency] at all, so a header can stay silent
+  /// instead of printing a zero that is not what the day was.
+  double? dayNet(List<Entry> day, String currency) {
+    double net = 0;
+    bool any = false;
+    for (final Entry e in day) {
+      if (e.isTransfer) continue;
+      if (currencyOfAccount(e.accountId) != currency) continue;
+      net += e.isIncome ? e.amount : -e.amount;
+      any = true;
+    }
+    return any ? net : null;
+  }
+
   /// The headline on Accounts: the currency the money is in and what it comes
   /// to. Never the display currency's empty total while money exists in
   /// another one.
