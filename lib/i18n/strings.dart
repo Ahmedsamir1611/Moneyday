@@ -485,9 +485,12 @@ class MoneyStrings {
       ar ? 'مقدرتش أحفظها على الجهاز' : 'Could not save it to the device';
   String get tagHint => ar ? 'ضيف وسوم' : 'Add a tag';
 
-  // One subtitle per tab, under the tab's own name in the header.
+  // One subtitle per tab, under the tab's own name in the header. Each one is
+  // short enough to fit the header on one line at his phone's width: the
+  // longer wording was cut off with an ellipsis ("Bills and subscriptions you
+  // add…"), which reads as a broken screen rather than a subtitle.
   String get subBills =>
-      ar ? 'فواتير واشتراكات انت ضفتها.' : 'Bills and subscriptions you added.';
+      ar ? 'فواتير واشتراكات' : 'Bills and subscriptions';
   // Short enough to fit the header on one line at his phone's width: the
   // longer sentence was cut off mid-word ("Limits you set for each c...").
   String get subBudgets => ar ? 'حدود لكل تصنيف.' : 'Limits per category.';
@@ -1552,6 +1555,15 @@ class MoneyStrings {
   String get notSavedBody => ar
       ? 'المساحة المحفوظة خلصت أو مش متاحة، فالتغيير ده على الشاشة بس.'
       : 'Storage is full or unavailable, so this change is only on screen.';
+  // The account's own refusal, which used to be recorded and never shown: the
+  // change looked saved until the next launch read the row it never managed to
+  // write.
+  String get profileRefusedTitle => ar
+      ? 'التغيير ده ماوصلش لحسابك'
+      : 'This change did not reach your account';
+  String get profileRefusedBody => ar
+      ? 'الحساب رفض الحفظ، والتغيير على الجهاز ده بس. الرسالة من السيرفر:'
+      : 'The account refused the save, so this change is only on this device. What the server said:';
   String get closeLabel => ar ? 'اقفل' : 'Close';
   String get exportLabel => ar ? 'تصدير' : 'Export';
   String get copyCsv => ar ? 'انسخ CSV' : 'Copy CSV';

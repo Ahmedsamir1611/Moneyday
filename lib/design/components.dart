@@ -208,10 +208,17 @@ class PrivacyButton extends StatelessWidget {
       valueListenable: FiguresPrivacy.hidden,
       builder: (BuildContext context, bool hidden, Widget? _) {
         final String label = hidden ? t.showFigures : t.hideFigures;
+        // One label, not two. The Semantics above the Tooltip carried the
+        // label and the Tooltip carried it again, so a screen reader read
+        // "Hide figures. Hide figures" on every page. The child's own
+        // semantics are excluded and the tap is declared here instead, so the
+        // control is still announced as a toggle and still activates.
         return Semantics(
           button: true,
           toggled: hidden,
           label: label,
+          onTap: FiguresPrivacy.toggle,
+          excludeSemantics: true,
           child: Tooltip(
             message: label,
             child: GestureDetector(
@@ -268,13 +275,19 @@ class AssistantButton extends StatelessWidget {
     final MoneyStrings t = scope.strings;
     final MoneyStore? store = MoneyStore.active;
     final String label = t.assistantTitle;
+    final VoidCallback? onTap =
+        store == null ? null : () => showAssistant(context, store);
+    // The label belongs to the Semantics, not to the Semantics and the Tooltip
+    // both: on the web the two were read out together ("Assistant Assistant").
     return Semantics(
       button: true,
       label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: Tooltip(
         message: label,
         child: GestureDetector(
-          onTap: store == null ? null : () => showAssistant(context, store),
+          onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 42,
@@ -376,15 +389,19 @@ class ProfileButton extends StatelessWidget {
               );
             },
           );
+    final VoidCallback? openProfile = store == null
+        ? null
+        : () => showSettingsPage(context, store: store);
+    // Same one-label rule as the assistant and the eye beside it.
     return Semantics(
       button: true,
       label: t.profileTitle,
+      onTap: openProfile,
+      excludeSemantics: true,
       child: Tooltip(
         message: t.profileTitle,
         child: GestureDetector(
-          onTap: store == null
-              ? null
-              : () => showSettingsPage(context, store: store),
+          onTap: openProfile,
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 42,

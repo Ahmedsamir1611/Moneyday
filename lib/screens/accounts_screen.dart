@@ -702,7 +702,11 @@ class _AccountRow extends StatelessWidget {
                     subtitle.isNotEmpty
                         ? subtitle
                         : '$kindLabel · ${t.openingBalance} ${formatMoney(account.opening)}',
-                    maxLines: 1,
+                    // A card's line carries the figure he actually needs - how
+                    // much is left on it - and one line cut it off mid-number
+                    // ("Available 9,569.28 of 2…"). Two lines fit it at his
+                    // phone's width; a row that fits on one line still does.
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
                       p,

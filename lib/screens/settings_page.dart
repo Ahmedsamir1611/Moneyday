@@ -994,6 +994,61 @@ class _SettingsPageState extends State<_SettingsPage>
               ],
             ),
           ),
+          // The account's own refusal, said out loud. Until now it was kept in
+          // the store and shown nowhere: the change looked saved and was gone on
+          // the next launch, which is the report he made about the language and
+          // the accent reverting.
+          if (store.profileError.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: p.neg.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.neg.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    t.profileRefusedTitle,
+                    style: MoneyText.base(
+                      p,
+                      size: 12.5,
+                      w: FontWeight.w700,
+                      color: p.neg,
+                      height: 1.3,
+                      tracking: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    t.profileRefusedBody,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      color: p.ink2,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    store.profileError,
+                    textDirection: TextDirection.ltr,
+                    style: MoneyText.base(
+                      p,
+                      size: 11.5,
+                      w: FontWeight.w600,
+                      color: p.ink2,
+                      height: 1.4,
+                      tracking: 0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           // A debug build shows where the cold start went, on this phone and
           // without a cable: five seconds is not one number, it is a list of
           // steps, and the slow one has to be named before it can be fixed.
