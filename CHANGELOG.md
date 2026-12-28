@@ -1,3 +1,19 @@
+## Audit pass - the last row that overflowed at 200%, 28 December 2026
+
+**The Accounts header was the one row still cut at the system's 200% text size.**
+A render-tree probe over all six screens, in English and Arabic, dark and light,
+at 364 points wide, named it: one horizontal row of `ACCOUNTS`, `Transfer` and
+`Add account`. At 200% the two links measure 199 and 273 points in a 296-point
+line, so the label was squeezed to nothing and the links ran 160 points past the
+edge.
+
+- `lib/screens/accounts_screen.dart`: the header measures its own label and links
+  at the current text size. When they fit, the row is unchanged. When they do
+  not, the label takes its own line and the two links wrap under it, end-aligned,
+  one per line if that is what fits. Nothing is scaled down and nothing is cut.
+- The probe now reports zero overflowing rows in all 24 combinations: six
+  screens, English and Arabic, dark and light, at 200%.
+
 ## Audit pass - what a second account found, 28 December 2026
 
 No version bump: this branch is an audit, not a release. The build number stays

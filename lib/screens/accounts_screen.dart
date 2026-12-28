@@ -234,31 +234,74 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, 6, Space.page, 0),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  t.accounts.toUpperCase(),
-                  style: MoneyText.label(p),
-                ),
-              ),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) {
+              final TextStyle labelStyle = MoneyText.label(p);
+              final TextStyle linkStyle = MoneyText.link(p);
+              final TextScaler scaler = MediaQuery.textScalerOf(context);
+              double measure(String s, TextStyle st) => (TextPainter(
+                text: TextSpan(text: s, style: st),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+                maxLines: 1,
+              )..layout()).width;
+              final Widget label = Text(
+                t.accounts.toUpperCase(),
+                style: labelStyle,
+              );
               // Transfer lives here rather than as a full-width button at the
               // end of the list: a wide action under a floating button is a
               // button half covered. Two links, one weight, neither of them the
               // screen's primary action.
-              if (accounts.length > 1) ...<Widget>[
+              final List<Widget> links = <Widget>[
+                if (accounts.length > 1) ...<Widget>[
+                  GestureDetector(
+                    onTap: () => showEntryPage(
+                      context,
+                      store: widget.store,
+                      type: 'xfer',
+                    ),
+                    child: Text(t.transferTitle, style: linkStyle),
+                  ),
+                ],
                 GestureDetector(
-                  onTap: () =>
-                      showEntryPage(context, store: widget.store, type: 'xfer'),
-                  child: Text(t.transferTitle, style: MoneyText.link(p)),
+                  onTap: () => _openAccount(null),
+                  child: Text(t.addAccount, style: linkStyle),
                 ),
-                const SizedBox(width: 16),
-              ],
-              GestureDetector(
-                onTap: () => _openAccount(null),
-                child: Text(t.addAccount, style: MoneyText.link(p)),
-              ),
-            ],
+              ];
+              final double linksWidth =
+                  (accounts.length > 1
+                      ? measure(t.transferTitle, linkStyle) + 16
+                      : 0) +
+                  measure(t.addAccount, linkStyle);
+              // At the system's 200% text size the two links alone are wider than
+              // the phone: the label takes its own line and the links reflow
+              // under it, end-aligned, instead of being squeezed or cut.
+              if (measure(t.accounts.toUpperCase(), labelStyle) +
+                      12 +
+                      linksWidth >
+                  c.maxWidth) {
+                // Each link can still be wider than the line on its own, so the
+                // pair wraps rather than being cut: one link per line when they
+                // cannot sit side by side.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    label,
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 16,
+                      runSpacing: 4,
+                      children: links,
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: <Widget>[Expanded(child: label), ...links],
+              );
+            },
           ),
         ),
         const SizedBox(height: 4),

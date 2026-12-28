@@ -1602,40 +1602,46 @@ class _BalancesBlockState extends State<_BalancesBlock>
               ),
             ),
             if (!empty) ...<Widget>[
-              // The figure and the share are what is left of the row after the
-              // name, so they shrink to it instead of pushing the row past the
-              // card at a 200% font (160 px of overflow on Home).
+              // The figure and the share are one group, given the room the name
+              // leaves and scaled down to it. At a 200% font the row overflowed
+              // by 160 px on Home, and a balance is the one thing on this row
+              // that must never be clipped.
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,
-                  child: Text(
-                    formatMoney(balance!),
-                    style: MoneyText.base(
-                      p,
-                      size: 13,
-                      w: FontWeight.w600,
-                      height: 1.2,
-                      tracking: 0,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 34,
-                child: Text(
-                  total > 0
-                      ? '${formatCount(((money[a.id]! / total) * 100).round())}%'
-                      : '',
-                  textAlign: TextAlign.right,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    w: FontWeight.w500,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: 0,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        formatMoney(balance!),
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w600,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          total > 0
+                              ? '${formatCount(((money[a.id]! / total) * 100).round())}%'
+                              : '',
+                          textAlign: TextAlign.right,
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            w: FontWeight.w500,
+                            color: p.ink3,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
