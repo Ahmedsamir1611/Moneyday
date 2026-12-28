@@ -3729,3 +3729,61 @@ class MoneyTextField extends StatelessWidget {
     );
   }
 }
+
+
+/// A row of short labels that reflows instead of overflowing.
+///
+/// At the phone's normal text size this draws exactly as the `Row` it replaced:
+/// the children on one line, spaced apart. Turn the system text size up and the
+/// children keep their own width and drop onto a second line rather than
+/// painting past the edge of the card. At 200% the old rows overflowed by
+/// hundreds of pixels on Home, Bills, Budget and Accounts.
+class ReflowRow extends StatelessWidget {
+  const ReflowRow({
+    super.key,
+    required this.children,
+    this.spacing = 8,
+    this.runSpacing = 4,
+    this.alignment = WrapAlignment.spaceBetween,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+  final double runSpacing;
+  final WrapAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: alignment,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: spacing,
+      runSpacing: runSpacing,
+      children: children,
+    );
+  }
+}
+
+/// The app's biggest figures stop following the system text size at 1.3x.
+///
+/// A balance at 200% is a number taller than the card that holds it, and the
+/// card is fixed. Everything else in the app follows the size the person chose;
+/// this is the one exception, and it is the size of the type, not the layout,
+/// that gives way.
+class DisplayScale extends StatelessWidget {
+  const DisplayScale({super.key, required this.child, this.max = 1.3});
+
+  final Widget child;
+  final double max;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData mq = MediaQuery.of(context);
+    final double scale = mq.textScaler.scale(100) / 100;
+    if (scale <= max) return child;
+    return MediaQuery(
+      data: mq.copyWith(textScaler: TextScaler.linear(max)),
+      child: child,
+    );
+  }
+}

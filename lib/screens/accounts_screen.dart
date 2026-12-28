@@ -1832,8 +1832,10 @@ class _GoalRow extends StatelessWidget {
                 // No forced LTR here: with the word "of" between the two
                 // figures, the pair has to read in the sentence's own
                 // direction, so Arabic reads saved, of, target from the right.
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                ReflowRow(
+                  alignment: WrapAlignment.start,
+                  spacing: 0,
+                  runSpacing: 2,
                   children: <Widget>[
                     Text(
                       formatMoney(goal.saved),

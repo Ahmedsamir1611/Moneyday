@@ -1190,7 +1190,10 @@ class _GoalBlock extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 5),
-        Row(
+        ReflowRow(
+          alignment: WrapAlignment.start,
+          spacing: 5,
+          runSpacing: 2,
           children: <Widget>[
             Directionality(
               textDirection: TextDirection.ltr,

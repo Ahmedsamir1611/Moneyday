@@ -568,7 +568,8 @@ class _BudgetHero extends StatelessWidget {
             style: MoneyText.heroLabel(p, color: Colors.white),
           ),
           const SizedBox(height: 8),
-          Row(
+          DisplayScale(
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
@@ -609,6 +610,7 @@ class _BudgetHero extends StatelessWidget {
               ),
             ],
           ),
+          ),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
@@ -635,8 +637,14 @@ class _BudgetHero extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          ReflowRow(
             children: <Widget>[
+              Wrap(
+                alignment: WrapAlignment.start,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 2,
+                children: <Widget>[
               Text(
                 budgetedLabel,
                 style: MoneyText.base(
@@ -663,7 +671,14 @@ class _BudgetHero extends StatelessWidget {
                   ),
                 ),
               ),
-              const Spacer(),
+              ],
+              ),
+              Wrap(
+                alignment: WrapAlignment.start,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 2,
+                children: <Widget>[
               Text(
                 spentLabel,
                 style: MoneyText.base(
@@ -689,6 +704,8 @@ class _BudgetHero extends StatelessWidget {
                     tracking: 0,
                   ),
                 ),
+              ),
+              ],
               ),
             ],
           ),

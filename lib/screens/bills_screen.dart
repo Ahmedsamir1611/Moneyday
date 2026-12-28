@@ -380,7 +380,8 @@ class _BillsHero extends StatelessWidget {
             style: MoneyText.heroLabel(p, color: Colors.white),
           ),
           const SizedBox(height: 8),
-          Row(
+          DisplayScale(
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
@@ -421,8 +422,9 @@ class _BillsHero extends StatelessWidget {
               ),
             ],
           ),
+          ),
           const SizedBox(height: 12),
-          Row(
+          ReflowRow(
             children: <Widget>[
               Text(
                 paidLine,
@@ -435,7 +437,12 @@ class _BillsHero extends StatelessWidget {
                   tracking: ar ? 0 : 0.01,
                 ),
               ),
-              const Spacer(),
+              Wrap(
+                alignment: WrapAlignment.start,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 2,
+                children: <Widget>[
               Text(
                 subsLabel,
                 style: MoneyText.base(
@@ -461,6 +468,8 @@ class _BillsHero extends StatelessWidget {
                     tracking: 0,
                   ),
                 ),
+              ),
+                ],
               ),
             ],
           ),
