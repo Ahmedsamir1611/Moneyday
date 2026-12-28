@@ -1832,7 +1832,12 @@ class _GoalRow extends StatelessWidget {
                 // No forced LTR here: with the word "of" between the two
                 // figures, the pair has to read in the sentence's own
                 // direction, so Arabic reads saved, of, target from the right.
-                ReflowRow(
+                //
+                // Flexible, because a Wrap asked for its ideal width takes the
+                // whole line and pushes the name out of the row: it has to be
+                // given the room that is left so it can wrap inside it.
+                Flexible(
+                  child: ReflowRow(
                   alignment: WrapAlignment.start,
                   spacing: 0,
                   runSpacing: 2,
@@ -1869,6 +1874,7 @@ class _GoalRow extends StatelessWidget {
                       ),
                     ),
                   ],
+                  ),
                 ),
               ],
             ),

@@ -579,7 +579,17 @@ class _BillLine extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 6),
+          // The trailing group - the chip, the amount and Pay - is one unit.
+          // At a 200% font it is wider than the row can give it, so it scales
+          // down as a whole rather than wrapping a button onto a second line.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
           if (late || soon) ...<Widget>[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -693,6 +703,10 @@ class _BillLine extends StatelessWidget {
               ),
             ),
           ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
