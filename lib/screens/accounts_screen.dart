@@ -236,8 +236,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
           padding: const EdgeInsets.fromLTRB(Space.page, 6, Space.page, 0),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints c) {
-              final TextStyle labelStyle = MoneyText.label(p);
-              final TextStyle linkStyle = MoneyText.link(p);
+              // The ambient text style carries the font family, which is what
+              // Arabic falls back to; measuring without it reads the wrong width
+              // and picks the wrong layout.
+              final TextStyle base = DefaultTextStyle.of(context).style;
+              final TextStyle labelStyle = base.merge(MoneyText.label(p));
+              final TextStyle linkStyle = base.merge(MoneyText.link(p));
               final TextScaler scaler = MediaQuery.textScalerOf(context);
               double measure(String s, TextStyle st) => (TextPainter(
                 text: TextSpan(text: s, style: st),
@@ -298,8 +302,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   ],
                 );
               }
+              // One line: the label takes the slack and the links keep the same
+              // 16-point gap the wrapped pair has.
               return Row(
-                children: <Widget>[Expanded(child: label), ...links],
+                children: <Widget>[
+                  Expanded(child: label),
+                  for (int i = 0; i < links.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 16),
+                    links[i],
+                  ],
+                ],
               );
             },
           ),

@@ -12,7 +12,13 @@ edge.
   not, the label takes its own line and the two links wrap under it, end-aligned,
   one per line if that is what fits. Nothing is scaled down and nothing is cut.
 - The probe now reports zero overflowing rows in all 24 combinations: six
-  screens, English and Arabic, dark and light, at 200%.
+  screens, English and Arabic, dark and light, at 200%, with the app's own
+  fonts loaded (57 horizontal rows and 172 text runs walked in each run).
+- Two follow-ups found while proving it. The row keeps the same 16-point gap
+  between its two links when they stay on one line; the wrapped pair had it and
+  the single line had lost it. And the header measures with the ambient text
+  style merged in, because Arabic falls back to Plex Arabic: measuring the link
+  style alone read the wrong width and chose the wrong arrangement in Arabic.
 
 ## Audit pass - what a second account found, 28 December 2026
 
