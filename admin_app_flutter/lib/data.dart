@@ -84,6 +84,139 @@ class UserPage {
   final String? error;
 }
 
+
+/// One host's numbers for the window.
+class HostStats {
+  const HostStats({
+    required this.host,
+    required this.loads,
+    required this.visitors,
+    required this.trials,
+    required this.apks,
+  });
+  final String host;
+  final int loads;
+  final int visitors;
+  final int trials;
+  final int apks;
+}
+
+/// One hour of today, in Cairo time.
+class HourStats {
+  const HourStats({required this.hour, required this.loads, required this.visitors});
+  final int hour;
+  final int loads;
+  final int visitors;
+}
+
+/// One day of the window, in Cairo time.
+class DayStats {
+  const DayStats({
+    required this.day,
+    required this.loads,
+    required this.visitors,
+    required this.trials,
+    required this.apks,
+  });
+  final String day;
+  final int loads;
+  final int visitors;
+  final int trials;
+  final int apks;
+}
+
+/// What the web hosts saw, as the server counted it.
+///
+/// [error] is the database's own sentence when the read was refused; the screen
+/// prints it instead of numbers. [hasAny] is the server saying whether the table
+/// holds anything at all, which is how an empty screen says so in words.
+class WebStats {
+  const WebStats({
+    required this.days,
+    required this.hasAny,
+    required this.lastHit,
+    required this.loads,
+    required this.visitors,
+    required this.trials,
+    required this.apks,
+    required this.byHost,
+    required this.hourly,
+    required this.daily,
+    this.error,
+  });
+
+  final int days;
+  final bool hasAny;
+  final DateTime? lastHit;
+  final int loads;
+  final int visitors;
+  final int trials;
+  final int apks;
+  final List<HostStats> byHost;
+  final List<HourStats> hourly;
+  final List<DayStats> daily;
+  final String? error;
+
+  static WebStats failed(String error, int days) => WebStats(
+        days: days,
+        hasAny: false,
+        lastHit: null,
+        loads: 0,
+        visitors: 0,
+        trials: 0,
+        apks: 0,
+        byHost: const <HostStats>[],
+        hourly: const <HourStats>[],
+        daily: const <DayStats>[],
+        error: error,
+      );
+
+  static int _int(Object? v) => (v is num) ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+  static WebStats from(Object? json, int days) {
+    if (json is! Map) return failed('The server answered with something that is not the stats.', days);
+    final Map<String, dynamic> m = json.cast<String, dynamic>();
+    final Map<String, dynamic> totals =
+        (m['totals'] is Map) ? (m['totals'] as Map).cast<String, dynamic>() : <String, dynamic>{};
+    List<Map<String, dynamic>> list(Object? v) => v is List
+        ? v.whereType<Map>().map((Map e) => e.cast<String, dynamic>()).toList()
+        : <Map<String, dynamic>>[];
+    return WebStats(
+      days: _int(m['days'] ?? days),
+      hasAny: m['has_any'] == true,
+      lastHit: DateTime.tryParse('${m['last_hit'] ?? ''}'),
+      loads: _int(totals['loads']),
+      visitors: _int(totals['visitors']),
+      trials: _int(totals['trials']),
+      apks: _int(totals['apks']),
+      byHost: <HostStats>[
+        for (final Map<String, dynamic> h in list(m['by_host']))
+          HostStats(
+            host: '${h['host'] ?? ''}',
+            loads: _int(h['loads']),
+            visitors: _int(h['visitors']),
+            trials: _int(h['trials']),
+            apks: _int(h['apks']),
+          ),
+      ],
+      hourly: <HourStats>[
+        for (final Map<String, dynamic> h in list(m['hourly']))
+          HourStats(hour: _int(h['hour']), loads: _int(h['loads']), visitors: _int(h['visitors'])),
+      ],
+      daily: <DayStats>[
+        for (final Map<String, dynamic> d in list(m['daily']))
+          DayStats(
+            day: '${d['day'] ?? ''}',
+            loads: _int(d['loads']),
+            visitors: _int(d['visitors']),
+            trials: _int(d['trials']),
+            apks: _int(d['apks']),
+          ),
+      ],
+    );
+  }
+}
+
 SupabaseClient clientOf(AdminData d) => d._client;
 
 class AdminData {
@@ -338,6 +471,17 @@ extension ReleasesApi on AdminData {
 
 extension SettingsApi on AdminData {
   SupabaseClient get sb2 => clientOf(this);
+
+  /// The web numbers, from the one function that is allowed to count them.
+  Future<WebStats> webStats(int days) async {
+    try {
+      final Object? res =
+          await _client.rpc('admin_web_stats', params: <String, dynamic>{'p_days': days});
+      return WebStats.from(res, days);
+    } catch (e) {
+      return WebStats.failed('$e', days);
+    }
+  }
 
   Future<(ConfigRow?, String?)> config() async {
     try {

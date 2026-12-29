@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data.dart';
 import 'activity_screen.dart';
+import 'analytics_screen.dart';
 import 'releases_screen.dart';
 import 'settings_screen.dart';
 import 'users_screen.dart';
@@ -18,6 +19,21 @@ class T {
   String get releases => ar ? 'الإصدارات' : 'Releases';
   String get settings => ar ? 'الإعدادات' : 'Settings';
   String get activity => ar ? 'السجل' : 'Activity';
+  String get analytics => ar ? 'الزيارات' : 'Analytics';
+  String get today => ar ? 'النهارده' : 'Today';
+  String get days7 => ar ? '٧ أيام' : '7 days';
+  String get days30 => ar ? '٣٠ يوم' : '30 days';
+  String get loads => ar ? 'فتحات' : 'Opens';
+  String get visitors => ar ? 'زوار' : 'Visitors';
+  String get trials => ar ? 'تجارب' : 'Trials';
+  String get apks => ar ? 'تحميلات' : 'Downloads';
+  String get lastHit => ar ? 'آخر زيارة' : 'Last visit';
+  String get byHost => ar ? 'الموقع' : 'By site';
+  String get hourByHour => ar ? 'بالساعة، النهارده' : 'Hour by hour, today';
+  String get dayByDay => ar ? 'يوم بيوم' : 'Day by day';
+  String get noVisits => ar
+      ? 'مفيش زيارات متسجلة لسه. أول ما حد يفتح، الرقم يبان هنا.'
+      : 'No visits recorded yet. The first visit will show here.';
 
   String get usersStat => ar ? 'المستخدمون' : 'Users';
   String get activeToday => ar ? 'نشِط اليوم' : 'Active today';
@@ -166,6 +182,12 @@ class _AdminShellState extends State<AdminShell> {
         publish: widget.data?.publish,
         header: _Header(p: p, title: t.releases, sub: '', t: t),
       ),
+      AnalyticsScreen(
+        p: p,
+        t: t,
+        read: widget.data?.webStats,
+        header: _Header(p: p, title: t.analytics, sub: '', t: t),
+      ),
       SettingsScreen(
         p: p,
         t: t,
@@ -225,6 +247,7 @@ class _AdminShellState extends State<AdminShell> {
                 NavigationDestination(icon: const Icon(Icons.grid_view_rounded), label: t.overview),
                 NavigationDestination(icon: const Icon(Icons.people_alt_outlined), label: t.users),
                 NavigationDestination(icon: const Icon(Icons.system_update_alt_rounded), label: t.releases),
+                NavigationDestination(icon: const Icon(Icons.insights_rounded), label: t.analytics),
                 NavigationDestination(icon: const Icon(Icons.tune_rounded), label: t.settings),
                 NavigationDestination(icon: const Icon(Icons.history_rounded), label: t.activity),
               ],
