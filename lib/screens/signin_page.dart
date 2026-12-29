@@ -90,6 +90,9 @@ class _SignInPageState extends State<SignInPage> {
   @override
   void initState() {
     super.initState();
+    // The username rule is shown under the field while it is being typed, so
+    // the screen rebuilds on every keystroke in the sign-up form.
+    _username.addListener(_onUsernameTyped);
     if (!widget.gate) {
       // Opened from inside the app, this page is the email form itself: there
       // is nothing to choose, he is already signed out of a screen that wants
@@ -606,7 +609,14 @@ class _SignInPageState extends State<SignInPage> {
               _field(p, t.emailLabel, _identity, false, enabled: !_busy),
               if (_mode == 'up') ...<Widget>[
                 const SizedBox(height: 14),
-                _field(p, t.authUserLabel, _username, false, enabled: !_busy),
+                _field(
+                  p,
+                  t.authUserLabel,
+                  _username,
+                  false,
+                  enabled: !_busy,
+                  note: _usernameNote(t),
+                ),
               ],
               const SizedBox(height: 14),
               _field(
@@ -827,6 +837,22 @@ class _SignInPageState extends State<SignInPage> {
       return;
     }
     await _afterToken(r, method: 'google');
+  }
+
+  void _onUsernameTyped() {
+    if (!mounted || _mode != 'up') return;
+    setState(() {});
+  }
+
+  /// Said while the field is being typed in, not after the button is pressed:
+  /// a space in a username is refused by the rule, and a person should learn
+  /// that from the field rather than from a refusal at the end of a form.
+  String _usernameNote(MoneyStrings t) {
+    if (_mode != 'up') return '';
+    final String typed = _username.text;
+    if (typed.isEmpty) return '';
+    if (RegExp(r'^[A-Za-z0-9._]{3,20}$').hasMatch(typed.trim())) return '';
+    return t.authUserBad;
   }
 
   /// The first screen: the artwork, the brand, and the two ways in. No tabs, no
@@ -1290,6 +1316,7 @@ class _SignInPageState extends State<SignInPage> {
     bool enabled = true,
     bool? revealed,
     VoidCallback? onReveal,
+    String note = '',
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1356,6 +1383,19 @@ class _SignInPageState extends State<SignInPage> {
             ],
           ),
         ),
+        if (note.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            note,
+            style: MoneyText.base(
+              p,
+              size: 11.5,
+              color: p.ink3,
+              height: 1.3,
+              tracking: 0,
+            ),
+          ),
+        ],
       ],
     );
   }

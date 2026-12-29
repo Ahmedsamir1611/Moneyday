@@ -100,6 +100,24 @@
     @media (prefers-reduced-motion: reduce) {
       #moneyday-boot-line i { animation: none; width: 100%; opacity: 0.45; }
     }
+    /* One sentence under the line, only for a browser that holds no copy of
+       the app yet: that is the load that waits on the bundle. The first visit
+       is the slow one and the second is not, and saying so is the difference
+       between a page that is working and a page that looks broken. It is set
+       from the script below, in the reader's language, and it never moves the
+       logo: the mark is a centred column and this is the last thing in it. */
+    #moneyday-boot-note {
+      display: none;
+      max-width: 260px;
+      padding: 0 18px;
+      text-align: center;
+      font: 400 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, "Noto Sans Arabic", sans-serif;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: -0.01em;
+    }
+    body.light #moneyday-boot-note { color: rgba(11, 23, 72, 0.55); }
+    #moneyday-boot-note.on { display: block; }
   </style>
   <script>
     (function () {
@@ -123,7 +141,34 @@
   <div id="moneyday-boot" aria-hidden="true">
     <img src="icons/Icon-192.png" alt="">
     <div id="moneyday-boot-line"><i></i></div>
+    <p id="moneyday-boot-note"></p>
   </div>
+  <script>
+    (function () {
+      // The sentence is only true, and only useful, when this browser has no
+      // copy of the app yet: that is the load that waits on the bundle. A
+      // browser that has opened the app before gets the mark alone.
+      var first = true;
+      try {
+        first = !window.localStorage.getItem('flutter.money-tracker.settings.v1');
+      } catch (e) {
+        // Storage refused: say nothing rather than claim the wrong thing.
+        first = false;
+      }
+      if (!first) return;
+      var ar = (navigator.language || '').toLowerCase().indexOf('ar') === 0;
+      var note = document.getElementById('moneyday-boot-note');
+      if (!note) return;
+      note.textContent = ar
+        ? 'بنجهّز التطبيق. أول مرة بتاخد لحظة، وبعدها بيفتح على طول.'
+        : 'Loading the app. The first time takes a moment; after that it opens quickly.';
+      if (ar) {
+        note.setAttribute('dir', 'rtl');
+        note.setAttribute('lang', 'ar');
+      }
+      note.className = 'on';
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
   <script>
     // The boot mark goes as soon as Flutter has painted its first frame; if it
