@@ -18,7 +18,7 @@ Widget _wrap(Widget child) => MaterialApp(
     );
 
 WebStats _stats() => WebStats(
-      days: 1,
+      days: 7,
       hasAny: true,
       lastHit: DateTime(2026, 12, 29, 20, 25),
       loads: 12,
@@ -31,6 +31,7 @@ WebStats _stats() => WebStats(
       ],
       hourly: const <HourStats>[HourStats(hour: 20, loads: 12, visitors: 4)],
       daily: const <DayStats>[
+        DayStats(day: '2026-12-23', loads: 4, visitors: 2, trials: 0, apks: 0),
         DayStats(day: '2026-12-29', loads: 12, visitors: 4, trials: 2, apks: 1),
       ],
     );
@@ -45,6 +46,7 @@ void main() {
       read: (int days) async => _stats(),
     )));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('12'), findsWidgets, reason: 'opens');
     expect(find.text('4'), findsWidgets, reason: 'visitors');
@@ -52,7 +54,8 @@ void main() {
     expect(find.text('moneyloops.pages.dev'), findsOneWidget);
     expect(find.text('Hour by hour, today'), findsOneWidget);
     expect(find.text('Day by day'), findsOneWidget);
-    expect(find.text('2026-12-29'), findsOneWidget);
+    expect(find.text('23/12'), findsOneWidget, reason: 'the window start');
+    expect(find.text('29/12'), findsOneWidget, reason: 'the window end');
   });
 
   testWidgets('nothing recorded says so in words, not in zeros', (

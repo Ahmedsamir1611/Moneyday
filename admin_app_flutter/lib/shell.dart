@@ -31,6 +31,12 @@ class T {
   String get byHost => ar ? 'الموقع' : 'By site';
   String get hourByHour => ar ? 'بالساعة، النهارده' : 'Hour by hour, today';
   String get dayByDay => ar ? 'يوم بيوم' : 'Day by day';
+  String get peak => ar ? 'أزحم ساعة' : 'Busiest';
+  String get best => ar ? 'أحسن يوم' : 'Best day';
+  String get openOne => ar ? 'فتحة' : 'open';
+  String get visitorOne => ar ? 'زائر' : 'visitor';
+  String get trialOne => ar ? 'تجربة' : 'trial';
+  String get downloadOne => ar ? 'تحميل' : 'download';
   String get noVisits => ar
       ? 'مفيش زيارات متسجلة لسه. أول ما حد يفتح، الرقم يبان هنا.'
       : 'No visits recorded yet. The first visit will show here.';
