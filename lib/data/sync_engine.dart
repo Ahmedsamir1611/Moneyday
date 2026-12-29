@@ -94,6 +94,27 @@ class SyncEngine {
   /// A new row. The id is the client's, made before the network is asked
   /// anything, so the row exists on the phone first.
   SyncOp insert(String table, Row row) {
+    final String key = rowKey(table, row);
+
+    // The same new row asked for twice before the first attempt has been sent
+    // is one row, not two. Two operations carry the same id, the first is
+    // written, and the second is refused as a duplicate key on a row this
+    // device itself wrote a moment earlier. A fresh account did exactly that
+    // while its default tree was being seeded: the pull that runs beside the
+    // push put the ledger back to empty, the seed ran again over rows that
+    // were still in the outbox, and the account's first sync spent its time
+    // collecting conflicts instead of finishing.
+    for (final SyncOp queued in ledger.outbox) {
+      if (queued.table != table || queued.rowId != key || queued.parked) {
+        continue;
+      }
+      if (queued.kind == TableOp.insert || queued.kind == TableOp.upsert) {
+        queued.row.addAll(row);
+        ledger.put(table, queued.row, pending: true);
+        return queued;
+      }
+    }
+
     ledger.put(table, row, pending: true);
     final SyncOp op = SyncOp(
       id: _nextOpId(),

@@ -3239,15 +3239,33 @@ class MoneyStore extends ChangeNotifier {
   ///
   /// The id a new row gets comes from the seed's own name through [uuidOf], so
   /// a row that came from the web document still finds `food`.
+  /// The account this session has already planted the shipped tree for.
+  ///
+  /// Once the tree has been asked for, it is not asked for again in this
+  /// session, even if a read that ran while those rows were still in flight
+  /// comes back without them. On a new account the second asking was a second
+  /// hundred rows in the queue, ahead of the first thing the person saved.
+  String _seededFor = '';
+
   bool _seedCategoriesIfEmpty(Ledger ledger) {
     final SyncEngine? e = engine;
     if (e == null || usingDemoData) return false;
     final String scope = _seedScope();
+    if (_seededFor == scope && scope.isNotEmpty) return false;
     final List<Row> existing = ledger.visible('categories');
     // A tree that is already there is his: an account that came from the web,
     // or one an earlier build planted with ids this build would not choose. The
     // seed never runs beside it, so it can never sit down as a second copy.
     if (existing.isNotEmpty) return false;
+    // And a tree that is on its way is not missing. The ledger is rebuilt from
+    // what the account holds, and that read can run while the rows this device
+    // just seeded are still in the outbox: the screen then shows an empty tree
+    // and the seed asks for it a second time. On a new account that was a
+    // hundred rows asked for twice, with the first save he made sitting behind
+    // them in the queue.
+    if (ledger.outbox.any((SyncOp op) => op.table == 'categories')) {
+      return false;
+    }
     // What the account already calls each of these, by name and by parent.
     final Map<String, String> byName = <String, String>{};
     for (final Row r in existing) {
@@ -3289,9 +3307,15 @@ class MoneyStore extends ChangeNotifier {
         group: seed.parent.isEmpty ? '' : (idOf[seed.parent] ?? ''),
         icon: seed.icon,
       );
-      e.insert('categories', categoryRow(c, sortOrder: order++));
+      // Asked for as an upsert, not an add: the ids are derived from the
+      // account, so a seed that runs a second time is asking for rows that are
+      // already there. Sent as an add, the database answers duplicate key and
+      // the first sync of a new account fills with refusals.
+      e.upsert('categories', categoryRow(c, sortOrder: order++),
+          onConflict: 'id');
       added = true;
     }
+    if (added && scope.isNotEmpty) _seededFor = scope;
     return added;
   }
 

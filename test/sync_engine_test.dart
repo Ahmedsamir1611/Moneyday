@@ -589,4 +589,39 @@ void main() {
     );
     check(coerce.flag(null) == false, 'a missing boolean is false');
   });
+
+  test('the same new row queued twice is one operation, not two', () async {
+    // What a fresh account hit while its default tree was being seeded: the
+    // pull that runs beside the push emptied the ledger, the seed ran again
+    // over rows still waiting in the outbox, and each of those rows was added a
+    // second time. The first add was written and the second came back as a
+    // duplicate key on a row this device had just made.
+    final Harness h = Harness();
+    h.engine.insert('categories', <String, dynamic>{
+      'id': 'c1',
+      'name_en': 'Food',
+      'name_ar': 'الأكل',
+      'sort_order': 0,
+    });
+    h.engine.insert('categories', <String, dynamic>{
+      'id': 'c1',
+      'name_en': 'Food',
+      'name_ar': 'الأكل',
+      'sort_order': 0,
+    });
+    check(h.ledger.outbox.length == 1, 'one row, one operation in the outbox');
+    check(
+      h.ledger.visible('categories').length == 1,
+      'and one row on the screen',
+    );
+
+    // A second row of its own is still its own operation.
+    h.engine.insert('categories', <String, dynamic>{
+      'id': 'c2',
+      'name_en': 'Home',
+      'name_ar': 'البيت',
+      'sort_order': 1,
+    });
+    check(h.ledger.outbox.length == 2, 'a different row is a second operation');
+  });
 }
