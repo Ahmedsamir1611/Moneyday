@@ -9,14 +9,13 @@ import '../design/tokens.dart';
 import '../i18n/strings.dart';
 import 'category_manage.dart';
 import 'icon_picker.dart';
+import '../design/motion.dart';
 
 /// Every category he has, as a tree he can read, with the icon on each row.
 /// It lives in Settings because that is where he asked to find it.
 Future<void> showCategoryTree(BuildContext context, MoneyStore store) {
   return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (BuildContext _) => CategoryTreePage(store: store),
-    ),
+    appPageRoute<void>(CategoryTreePage(store: store)),
   );
 }
 

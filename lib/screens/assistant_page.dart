@@ -13,6 +13,7 @@ import '../design/theme.dart';
 import '../design/trial_bar.dart';
 import '../design/tokens.dart';
 import '../i18n/strings.dart';
+import '../design/motion.dart';
 
 /// The assistant: he asks about his own money, and it answers from his rows.
 ///
@@ -35,9 +36,7 @@ Future<void> showAssistant(BuildContext context, MoneyStore store) {
     );
   }
   return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (BuildContext _) => AssistantPage(store: store),
-    ),
+    appPageRoute<void>(AssistantPage(store: store)),
   );
 }
 

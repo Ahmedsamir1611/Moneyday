@@ -1184,8 +1184,8 @@ class _SignInPageState extends State<SignInPage> {
       );
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (BuildContext c) => LegalPage(
+      appPageRoute<void>(
+        LegalPage(
           palette: MoneyScope.of(context).palette,
           strings: t,
           title: terms ? t.authTermsWord : t.authPrivacyWord,
