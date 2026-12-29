@@ -7,10 +7,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 /// a constant can never drift from the manifest again. One build shipped with
 /// the manifest at 0.3.83 and this string still at 0.3.82, and the app spent
 /// every launch offering an update it had already installed.
-const String kAppVersionConst = '0.3.98+211';
+const String kAppVersionConst = '0.3.99+212';
 
 /// The same version without the build number.
-const String kAppVersionLabelConst = '0.3.98';
+const String kAppVersionLabelConst = '0.3.99';
 
 /// What the app reports: the platform's answer once it has been read.
 String appVersion = kAppVersionConst;
