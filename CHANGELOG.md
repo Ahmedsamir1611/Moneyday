@@ -1,3 +1,71 @@
+## Audit pass - the last row that overflowed at 200%, 28 December 2026
+
+**The Accounts header was the one row still cut at the system's 200% text size.**
+A render-tree probe over all six screens, in English and Arabic, dark and light,
+at 364 points wide, named it: one horizontal row of `ACCOUNTS`, `Transfer` and
+`Add account`. At 200% the two links measure 199 and 273 points in a 296-point
+line, so the label was squeezed to nothing and the links ran 160 points past the
+edge.
+
+- `lib/screens/accounts_screen.dart`: the header measures its own label and links
+  at the current text size. When they fit, the row is unchanged. When they do
+  not, the label takes its own line and the two links wrap under it, end-aligned,
+  one per line if that is what fits. Nothing is scaled down and nothing is cut.
+- The probe now reports zero overflowing rows in all 24 combinations: six
+  screens, English and Arabic, dark and light, at 200%, with the app's own
+  fonts loaded (57 horizontal rows and 172 text runs walked in each run).
+- Two follow-ups found while proving it. The row keeps the same 16-point gap
+  between its two links when they stay on one line; the wrapped pair had it and
+  the single line had lost it. And the header measures with the ambient text
+  style merged in, because Arabic falls back to Plex Arabic: measuring the link
+  style alone read the wrong width and chose the wrong arrangement in Arabic.
+
+## Audit pass - what a second account found, 28 December 2026
+
+No version bump: this branch is an audit, not a release. The build number stays
+0.3.97+210 until a release is cut from it.
+
+**Every account except the admin's could not save its own profile.** The guard
+that stops an admin demoting itself asked whether the row it was writing was
+*not* an admin instead of whether it *was* one:
+
+    if old.id = auth.uid() and (new.is_admin is not true or new.disabled is true)
+
+For an ordinary account `is_admin` is false, so the condition was true on every
+update and the trigger raised "You cannot disable or demote your own admin
+account." on every save: name, theme, language, accent, month start, currency.
+The app showed the change and it was gone at the next launch, because the row it
+never wrote was read back. The one account this was tested with is the project's
+admin, so it passed there and the failure was invisible. That is the "language
+and accent revert after restart" report, four days after it was called fixed.
+
+- The guard now asks whether the row being changed is an admin's
+  (`supabase/migrations/202612270001_guard_admin_self_only_admins.sql`). An admin
+  still cannot demote or disable itself, and the last-admin check is unchanged;
+  both were re-proved against the live database after the migration.
+- **The app now says when the account refused a change.** The store kept the
+  server's sentence in `profileError` and showed it nowhere, so a refused save
+  looked saved. Settings carries the refusal, in the same red card the storage
+  failure uses, with the server's own words under it.
+
+**A screen reader said every header button twice.** "Assistant Assistant",
+"Profile Profile", "Hide figures. Hide figures": the label sat on a `Semantics`
+and again on the `Tooltip` inside it, and Flutter Web reads both. The three round
+buttons declare the label once, exclude the child's semantics and carry the tap
+themselves, so the control is still announced and still activates.
+
+**Two lines that were cut mid-word now fit.** The Bills header said "Bills and
+subscriptions you add…" on his phone's width; the subtitle is "Bills and
+subscriptions". An account row cut the figure he actually needs ("Credit card ·
+Available 9,569.28 of 2…"), so the row's second line may now take two lines.
+
+**The suite compiles again.** `test/schema_constraints_test.dart` imported the
+deleted `sms_inbox.dart`, and `test/version_label_test.dart` used the version
+constants by names they no longer have, so `flutter test` could not load either
+file and `flutter analyze lib test` reported 8 errors. Both fixed;
+`flutter analyze lib test` is clean. `test/audit_fixes_test.dart` holds the two
+behaviour changes above.
+
 ## 0.3.93 - a trial with no account, 26 December 2026
 
 **The app can be tried without an account, and nothing it saves leaves the

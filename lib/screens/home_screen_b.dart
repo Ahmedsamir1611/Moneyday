@@ -1070,18 +1070,27 @@ class _Actions extends StatelessWidget {
                   children: <Widget>[
                     Icon(icons[0], size: 19, color: Colors.white),
                     const SizedBox(width: 8),
+                    // The label scales down inside its chip rather than
+                    // truncating: at a 200% font "Expense" came out as
+                    // "Expe..." and the row overflowed by 160 px. The chips
+                    // are fixed-size controls, so the four of them keep one
+                    // row and the type inside gives way, as the hero figures
+                    // do - the only two places the app does that.
                     Flexible(
-                      child: Text(
-                        labels[0],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MoneyText.base(
-                          p,
-                          size: 12.5,
-                          w: FontWeight.w600,
-                          color: Colors.white,
-                          height: 1,
-                          tracking: 0,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          labels[0],
+                          maxLines: 1,
+                          style: MoneyText.base(
+                            p,
+                            size: 12.5,
+                            w: FontWeight.w600,
+                            color: Colors.white,
+                            height: 1,
+                            tracking: 0,
+                          ),
                         ),
                       ),
                     ),
@@ -1190,7 +1199,10 @@ class _GoalBlock extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 5),
-        Row(
+        ReflowRow(
+          alignment: WrapAlignment.start,
+          spacing: 5,
+          runSpacing: 2,
           children: <Widget>[
             Directionality(
               textDirection: TextDirection.ltr,
@@ -1590,31 +1602,46 @@ class _BalancesBlockState extends State<_BalancesBlock>
               ),
             ),
             if (!empty) ...<Widget>[
-              Text(
-                formatMoney(balance!),
-                style: MoneyText.base(
-                  p,
-                  size: 13,
-                  w: FontWeight.w600,
-                  height: 1.2,
-                  tracking: 0,
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 34,
-                child: Text(
-                  total > 0
-                      ? '${formatCount(((money[a.id]! / total) * 100).round())}%'
-                      : '',
-                  textAlign: TextAlign.right,
-                  style: MoneyText.base(
-                    p,
-                    size: 11.5,
-                    w: FontWeight.w500,
-                    color: p.ink3,
-                    height: 1.2,
-                    tracking: 0,
+              // The figure and the share are one group, given the room the name
+              // leaves and scaled down to it. At a 200% font the row overflowed
+              // by 160 px on Home, and a balance is the one thing on this row
+              // that must never be clipped.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        formatMoney(balance!),
+                        style: MoneyText.base(
+                          p,
+                          size: 13,
+                          w: FontWeight.w600,
+                          height: 1.2,
+                          tracking: 0,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          total > 0
+                              ? '${formatCount(((money[a.id]! / total) * 100).round())}%'
+                              : '',
+                          textAlign: TextAlign.right,
+                          style: MoneyText.base(
+                            p,
+                            size: 11.5,
+                            w: FontWeight.w500,
+                            color: p.ink3,
+                            height: 1.2,
+                            tracking: 0,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

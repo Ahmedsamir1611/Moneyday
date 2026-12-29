@@ -380,7 +380,8 @@ class _BillsHero extends StatelessWidget {
             style: MoneyText.heroLabel(p, color: Colors.white),
           ),
           const SizedBox(height: 8),
-          Row(
+          DisplayScale(
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
@@ -421,8 +422,9 @@ class _BillsHero extends StatelessWidget {
               ),
             ],
           ),
+          ),
           const SizedBox(height: 12),
-          Row(
+          ReflowRow(
             children: <Widget>[
               Text(
                 paidLine,
@@ -435,7 +437,12 @@ class _BillsHero extends StatelessWidget {
                   tracking: ar ? 0 : 0.01,
                 ),
               ),
-              const Spacer(),
+              Wrap(
+                alignment: WrapAlignment.start,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 2,
+                children: <Widget>[
               Text(
                 subsLabel,
                 style: MoneyText.base(
@@ -461,6 +468,8 @@ class _BillsHero extends StatelessWidget {
                     tracking: 0,
                   ),
                 ),
+              ),
+                ],
               ),
             ],
           ),
@@ -570,7 +579,17 @@ class _BillLine extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 6),
+          // The trailing group - the chip, the amount and Pay - is one unit.
+          // At a 200% font it is wider than the row can give it, so it scales
+          // down as a whole rather than wrapping a button onto a second line.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
           if (late || soon) ...<Widget>[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -684,6 +703,10 @@ class _BillLine extends StatelessWidget {
               ),
             ),
           ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

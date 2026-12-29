@@ -12,10 +12,10 @@ import 'package:moneyday/data/version.dart';
 
 void main() {
   test('the printed version has no build number', () {
-    expect(kAppVersionLabel.contains('+'), isFalse);
-    expect(kAppVersionLabel.trim(), kAppVersionLabel);
+    expect(kAppVersionLabelConst.contains('+'), isFalse);
+    expect(kAppVersionLabelConst.trim(), kAppVersionLabelConst);
     // And it is the same version, not a second one typed by hand.
-    expect(kAppVersion.startsWith(kAppVersionLabel), isTrue);
+    expect(kAppVersionConst.startsWith(kAppVersionLabelConst), isTrue);
   });
 
   test('it is the version pubspec states', () {
@@ -23,7 +23,7 @@ void main() {
     final String version = RegExp(r'^version:\s*(\S+)\s*$', multiLine: true)
         .firstMatch(pubspec)!
         .group(1)!;
-    expect(kAppVersion, version, reason: 'tools/version.sh writes this file');
-    expect(kAppVersionLabel, version.split('+').first);
+    expect(kAppVersionConst, version, reason: 'tools/version.sh writes this file');
+    expect(kAppVersionLabelConst, version.split('+').first);
   });
 }

@@ -208,10 +208,17 @@ class PrivacyButton extends StatelessWidget {
       valueListenable: FiguresPrivacy.hidden,
       builder: (BuildContext context, bool hidden, Widget? _) {
         final String label = hidden ? t.showFigures : t.hideFigures;
+        // One label, not two. The Semantics above the Tooltip carried the
+        // label and the Tooltip carried it again, so a screen reader read
+        // "Hide figures. Hide figures" on every page. The child's own
+        // semantics are excluded and the tap is declared here instead, so the
+        // control is still announced as a toggle and still activates.
         return Semantics(
           button: true,
           toggled: hidden,
           label: label,
+          onTap: FiguresPrivacy.toggle,
+          excludeSemantics: true,
           child: Tooltip(
             message: label,
             child: GestureDetector(
@@ -268,13 +275,19 @@ class AssistantButton extends StatelessWidget {
     final MoneyStrings t = scope.strings;
     final MoneyStore? store = MoneyStore.active;
     final String label = t.assistantTitle;
+    final VoidCallback? onTap =
+        store == null ? null : () => showAssistant(context, store);
+    // The label belongs to the Semantics, not to the Semantics and the Tooltip
+    // both: on the web the two were read out together ("Assistant Assistant").
     return Semantics(
       button: true,
       label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: Tooltip(
         message: label,
         child: GestureDetector(
-          onTap: store == null ? null : () => showAssistant(context, store),
+          onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 42,
@@ -376,15 +389,19 @@ class ProfileButton extends StatelessWidget {
               );
             },
           );
+    final VoidCallback? openProfile = store == null
+        ? null
+        : () => showSettingsPage(context, store: store);
+    // Same one-label rule as the assistant and the eye beside it.
     return Semantics(
       button: true,
       label: t.profileTitle,
+      onTap: openProfile,
+      excludeSemantics: true,
       child: Tooltip(
         message: t.profileTitle,
         child: GestureDetector(
-          onTap: store == null
-              ? null
-              : () => showSettingsPage(context, store: store),
+          onTap: openProfile,
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 42,
@@ -3709,6 +3726,64 @@ class MoneyTextField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// A row of short labels that reflows instead of overflowing.
+///
+/// At the phone's normal text size this draws exactly as the `Row` it replaced:
+/// the children on one line, spaced apart. Turn the system text size up and the
+/// children keep their own width and drop onto a second line rather than
+/// painting past the edge of the card. At 200% the old rows overflowed by
+/// hundreds of pixels on Home, Bills, Budget and Accounts.
+class ReflowRow extends StatelessWidget {
+  const ReflowRow({
+    super.key,
+    required this.children,
+    this.spacing = 8,
+    this.runSpacing = 4,
+    this.alignment = WrapAlignment.spaceBetween,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+  final double runSpacing;
+  final WrapAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: alignment,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: spacing,
+      runSpacing: runSpacing,
+      children: children,
+    );
+  }
+}
+
+/// The app's biggest figures stop following the system text size at 1.3x.
+///
+/// A balance at 200% is a number taller than the card that holds it, and the
+/// card is fixed. Everything else in the app follows the size the person chose;
+/// this is the one exception, and it is the size of the type, not the layout,
+/// that gives way.
+class DisplayScale extends StatelessWidget {
+  const DisplayScale({super.key, required this.child, this.max = 1.3});
+
+  final Widget child;
+  final double max;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData mq = MediaQuery.of(context);
+    final double scale = mq.textScaler.scale(100) / 100;
+    if (scale <= max) return child;
+    return MediaQuery(
+      data: mq.copyWith(textScaler: TextScaler.linear(max)),
+      child: child,
     );
   }
 }

@@ -234,31 +234,86 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Space.page, 6, Space.page, 0),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  t.accounts.toUpperCase(),
-                  style: MoneyText.label(p),
-                ),
-              ),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) {
+              // The ambient text style carries the font family, which is what
+              // Arabic falls back to; measuring without it reads the wrong width
+              // and picks the wrong layout.
+              final TextStyle base = DefaultTextStyle.of(context).style;
+              final TextStyle labelStyle = base.merge(MoneyText.label(p));
+              final TextStyle linkStyle = base.merge(MoneyText.link(p));
+              final TextScaler scaler = MediaQuery.textScalerOf(context);
+              double measure(String s, TextStyle st) => (TextPainter(
+                text: TextSpan(text: s, style: st),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+                maxLines: 1,
+              )..layout()).width;
+              final Widget label = Text(
+                t.accounts.toUpperCase(),
+                style: labelStyle,
+              );
               // Transfer lives here rather than as a full-width button at the
               // end of the list: a wide action under a floating button is a
               // button half covered. Two links, one weight, neither of them the
               // screen's primary action.
-              if (accounts.length > 1) ...<Widget>[
+              final List<Widget> links = <Widget>[
+                if (accounts.length > 1) ...<Widget>[
+                  GestureDetector(
+                    onTap: () => showEntryPage(
+                      context,
+                      store: widget.store,
+                      type: 'xfer',
+                    ),
+                    child: Text(t.transferTitle, style: linkStyle),
+                  ),
+                ],
                 GestureDetector(
-                  onTap: () =>
-                      showEntryPage(context, store: widget.store, type: 'xfer'),
-                  child: Text(t.transferTitle, style: MoneyText.link(p)),
+                  onTap: () => _openAccount(null),
+                  child: Text(t.addAccount, style: linkStyle),
                 ),
-                const SizedBox(width: 16),
-              ],
-              GestureDetector(
-                onTap: () => _openAccount(null),
-                child: Text(t.addAccount, style: MoneyText.link(p)),
-              ),
-            ],
+              ];
+              final double linksWidth =
+                  (accounts.length > 1
+                      ? measure(t.transferTitle, linkStyle) + 16
+                      : 0) +
+                  measure(t.addAccount, linkStyle);
+              // At the system's 200% text size the two links alone are wider than
+              // the phone: the label takes its own line and the links reflow
+              // under it, end-aligned, instead of being squeezed or cut.
+              if (measure(t.accounts.toUpperCase(), labelStyle) +
+                      12 +
+                      linksWidth >
+                  c.maxWidth) {
+                // Each link can still be wider than the line on its own, so the
+                // pair wraps rather than being cut: one link per line when they
+                // cannot sit side by side.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    label,
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 16,
+                      runSpacing: 4,
+                      children: links,
+                    ),
+                  ],
+                );
+              }
+              // One line: the label takes the slack and the links keep the same
+              // 16-point gap the wrapped pair has.
+              return Row(
+                children: <Widget>[
+                  Expanded(child: label),
+                  for (int i = 0; i < links.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: 16),
+                    links[i],
+                  ],
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 4),
@@ -297,8 +352,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     kindLabel: _kindLabel(t, a.kind),
                     icon: _kindIcon(a.kind),
                     balance: _balanceFor(a),
+                    // No kind prefix: the row's own icon says it is a card, and
+                    // at his phone's width the prefix pushed the figure he needs
+                    // (what is left on the card) past the end of the line.
                     subtitle: a.kind == 'card'
-                        ? '${_kindLabel(t, a.kind)} · ${t.cardAvailable} ${t.cardAvailableOf(formatMoney(_d.cardAvailable(a)), formatMoney(a.limit))}'
+                        ? '${t.cardAvailable} ${t.cardAvailableOf(formatMoney(_d.cardAvailable(a)), formatMoney(a.limit))}'
                         : '',
                     dueLabel: a.kind == 'card'
                         ? (_d.cardNextDue(a) == null
@@ -702,7 +760,11 @@ class _AccountRow extends StatelessWidget {
                     subtitle.isNotEmpty
                         ? subtitle
                         : '$kindLabel · ${t.openingBalance} ${formatMoney(account.opening)}',
-                    maxLines: 1,
+                    // A card's line carries the figure he actually needs - how
+                    // much is left on it - and one line cut it off mid-number
+                    // ("Available 9,569.28 of 2…"). Two lines fit it at his
+                    // phone's width; a row that fits on one line still does.
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: MoneyText.base(
                       p,
@@ -1825,8 +1887,15 @@ class _GoalRow extends StatelessWidget {
                 // No forced LTR here: with the word "of" between the two
                 // figures, the pair has to read in the sentence's own
                 // direction, so Arabic reads saved, of, target from the right.
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                //
+                // Flexible, because a Wrap asked for its ideal width takes the
+                // whole line and pushes the name out of the row: it has to be
+                // given the room that is left so it can wrap inside it.
+                Flexible(
+                  child: ReflowRow(
+                  alignment: WrapAlignment.start,
+                  spacing: 0,
+                  runSpacing: 2,
                   children: <Widget>[
                     Text(
                       formatMoney(goal.saved),
@@ -1860,6 +1929,7 @@ class _GoalRow extends StatelessWidget {
                       ),
                     ),
                   ],
+                  ),
                 ),
               ],
             ),
