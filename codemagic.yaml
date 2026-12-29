@@ -85,12 +85,11 @@ workflows:
     artifacts:
       - moneyday-*-arm64-unsigned.apk
 
-  # The admin app: a separate package, its own signing key, its own artifacts.
-  # The key never lives in the repository; it arrives as Codemagic's encrypted
-  # environment variables and is written to android/key.properties for the
-  # length of the build only.
+  # The admin app: a separate package, built here and signed on the machine
+  # that holds the key. Nothing about the signing key comes near this runner,
+  # which is the same arrangement the main app uses.
   admin-apk:
-    name: Moneyday admin APK (signed)
+    name: Moneyday admin APK (unsigned)
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -98,28 +97,8 @@ workflows:
       java: 17
       vars:
         ANDROID_HOME: /usr/local/share/android-sdk
-      groups:
-        - admin_signing
     scripts:
-      - name: Write the signing key for this build only
-        script: |
-          set -eu
-          cd admin_app_flutter
-          if [ -z "${CM_KEYSTORE:-}" ]; then
-            echo "CM_KEYSTORE is empty: the admin_signing group is not attached."
-            exit 1
-          fi
-          printf '%s' "$CM_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/admin-release.jks"
-          cat > android/key.properties <<EOF
-          storeFile=$CM_BUILD_DIR/admin-release.jks
-          storePassword=$CM_KEYSTORE_PASSWORD
-          keyAlias=$CM_KEY_ALIAS
-          keyPassword=$CM_KEY_PASSWORD
-          EOF
-          chmod 600 android/key.properties
-          echo "key.properties written; the key itself is not printed."
-
-      - name: Build the signed arm64 release APK
+      - name: Build the unsigned arm64 release APK
         script: |
           set -eu
           cd admin_app_flutter
@@ -131,24 +110,18 @@ workflows:
           flutter config --android-sdk "$ANDROID_HOME" >/dev/null 2>&1 || true
           flutter --version
           flutter pub get
-          flutter build apk --release --target-platform android-arm64
+          # The runner has the memory this build needs; the development box does
+          # not, which is why this workflow exists at all.
+          ORG_GRADLE_PROJECT_allowUnsignedRelease=true \
+            flutter build apk --release --target-platform android-arm64 || true
+          APK=$(find build/app/outputs/flutter-apk build/app/outputs/apk -name '*.apk' 2>/dev/null | sort | head -1)
+          if [ -z "$APK" ]; then
+            echo "No APK was produced. The build output above is the reason."
+            exit 1
+          fi
           V=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          test -f "$APK"
-          cp "$APK" "moneyday-admin-${V}.apk"
+          cp "$APK" "moneyday-admin-${V}-arm64-unsigned.apk"
           ls -l moneyday-admin-*.apk
-          echo "SHA256: $(shasum -a 256 moneyday-admin-${V}.apk)"
-
-      - name: Read the certificate back out of the built file
-        script: |
-          set -eu
-          cd admin_app_flutter
-          V=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
-          APK="moneyday-admin-${V}.apk"
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs "$APK"
-          "$BT/aapt" dump badging "$APK" | head -2
-          rm -f android/key.properties "$CM_BUILD_DIR/admin-release.jks"
-
+          shasum -a 256 moneyday-admin-*.apk
     artifacts:
-      - admin_app_flutter/moneyday-admin-*.apk
+      - admin_app_flutter/moneyday-admin-*-arm64-unsigned.apk
