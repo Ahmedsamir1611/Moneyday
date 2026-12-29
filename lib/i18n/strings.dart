@@ -410,6 +410,12 @@ class MoneyStrings {
   String get editEntryLabel => ar ? 'عدّل الحركة' : 'Edit entry';
   String deletedMany(int n) => localizeDigits(ar ? 'اتمسحوا $n' : 'Deleted $n');
 
+  /// A delete that did not take every row. The count is what actually went, and
+  /// the reason is the account's own sentence about the one that did not.
+  String deletedSome(int done, int total, String why) => localizeDigits(
+    ar ? 'اتمسح $done من $total. $why' : 'Deleted $done of $total. $why',
+  );
+
   /// The line the confirmation shows before anything is removed. It names the
   /// account and says exactly what goes with it.
   String deleteAccountConfirm(String name, int entries) => localizeDigits(

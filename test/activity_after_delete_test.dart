@@ -98,6 +98,36 @@ Future<List<String>> _fill(MoneyStore s) async {
   return ids;
 }
 
+/// The account's answer, given here instead of by a network: the tombstones a
+/// delete just queued are either taken (the operation goes) or refused (the
+/// operation is parked with the database's own sentence), by merchant name.
+void _answerLikeTheAccount(MoneyStore s, {Set<String> refuse = const <String>{}}) {
+  final ld.Ledger ledger = s.engine!.ledger;
+  for (final ld.SyncOp op in List<ld.SyncOp>.of(ledger.outbox)) {
+    if (op.table != 'entries') continue;
+    final ld.LedgerRow? row = ledger.byId('entries', op.rowId);
+    final String merchant = '${row?.row['merchant'] ?? ''}';
+    if (refuse.contains(merchant)) {
+      op.parked = true;
+      op.refusal = 'entries: the account would not take this row';
+    } else {
+      ledger.outbox.remove(op);
+    }
+  }
+}
+
+/// A settle that cannot hang on an animation that never stops.
+///
+/// The screen shows a saving indicator while a write is in flight, and on a
+/// test with no session that indicator keeps turning: `pumpAndSettle` waits for
+/// it forever and the check never runs. A sheet opens or closes in far less
+/// than these three pumps, which is all these tests need.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -113,9 +143,9 @@ void main() {
     expect(s.data.entries.length, 12);
     s.data.month = '2026-12';
 
-    final String? error = await s.deleteEntriesEverywhere(<String>[ids[3]]);
+    final EntryDeleteOutcome outcome = await s.deleteEntriesEverywhere(<String>[ids[3]]);
     await s.afterSave;
-    expect(error, isNull);
+    expect(outcome.anyRefused, isFalse);
     expect(s.data.entries.length, 11, reason: 'one row went, eleven stay');
     expect(s.data.entries.map((Entry e) => e.id), isNot(contains(ids[3])));
     for (final String id in ids) {
@@ -201,11 +231,11 @@ void main() {
     // The screen's own delete: long press the row, tap Delete, and let the
     // exit animation finish.
     await tester.longPress(find.byType(MoneyRow).at(4));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.text(MoneyStrings('en').delete).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(s.data.entries.length, 11, reason: 'one row went');
     expect(
       tester.widgetList(find.byType(MoneyRow)).length,
@@ -247,18 +277,18 @@ void main() {
     final MoneyStrings t = MoneyStrings('en');
     // Into selection: long press a row, choose Select, then tick two more.
     await tester.longPress(find.byType(MoneyRow).at(2));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.text(t.selectRow).last);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byType(MoneyRow).at(5));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byType(MoneyRow).at(6));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     // The docked bar's trash.
     await tester.tap(find.byIcon(Icons.delete_outline_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     final int left = s.data.entries.length;
     expect(left, lessThan(12), reason: 'the selected rows went');
     expect(
@@ -298,19 +328,88 @@ void main() {
     await tester.pump();
     final MoneyStrings t = MoneyStrings('en');
     await tester.longPress(find.byType(MoneyRow).at(1));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     // The menu's item enters selection; the bar's own "select all" is only on
     // screen once the menu has closed.
     await tester.tap(find.text(t.selectRow).last);
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.text(t.selectAll));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byIcon(Icons.delete_outline_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(s.data.entries, isEmpty, reason: 'every row was selected');
     expect(tester.widgetList(find.byType(MoneyRow)).length, 0);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a delete the account half refuses says so and puts the row back', (
+    WidgetTester tester,
+  ) async {
+    final MoneyStore s = await _signedIn(_Server());
+    await _fill(s);
+    s.data.month = '2026-12';
+    s.flushAfterDelete = () async =>
+        _answerLikeTheAccount(s, refuse: <String>{'Shop 6'});
+    tester.view.physicalSize = const Size(420, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          color: Colors.black,
+          child: AnimatedBuilder(
+            animation: s,
+            builder: (BuildContext c, Widget? _) => MoneyScope(
+              palette: Palette.dark,
+              strings: MoneyStrings('en'),
+              rtl: false,
+              store: s,
+              child: ActivityScreen(store: s),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final MoneyStrings t = MoneyStrings('en');
+    await tester.longPress(find.byType(MoneyRow).first);
+    await _settle(tester);
+    await tester.tap(find.text(t.selectRow).last);
+    await _settle(tester);
+    for (final String shop in <String>['Shop 5', 'Shop 6', 'Shop 7']) {
+      await tester.tap(find.textContaining(shop).first);
+      await _settle(tester);
+    }
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await _settle(tester);
+
+    expect(
+      s.data.entries.map((Entry e) => e.merchant),
+      contains('Shop 6'),
+      reason: 'the row the account kept is still in the ledger',
+    );
+    expect(s.data.entries.length, 9, reason: 'three of the four went');
+    expect(
+      tester.widgetList(find.byType(MoneyRow)).length,
+      9,
+      reason: 'and the screen draws the row that stayed',
+    );
+    // The toast pill is drawn by the app's own shell, which this harness does
+    // not build: the sentence the delete raises is read from the store.
+    expect(
+      s.toast,
+      contains('Deleted 3 of 4.'),
+      reason: 'the toast counts what actually went, and says why',
+    );
+    expect(
+      s.toast,
+      contains('would not take this row'),
+      reason: 'in the account own words',
+    );
     await tester.pump(const Duration(seconds: 5));
   });
 }

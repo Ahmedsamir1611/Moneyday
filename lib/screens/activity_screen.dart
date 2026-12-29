@@ -695,11 +695,24 @@ class _ActivityScreenState extends State<ActivityScreen> {
         _gone[e.id] = e;
       }
     });
-    final String? error = await widget.store.deleteEntriesEverywhere(ids);
+    final EntryDeleteOutcome outcome = await widget.store.deleteEntriesEverywhere(
+      ids,
+    );
     if (!mounted) return;
-    setState(_selected.clear);
-    widget.store.showToast(error ?? t.deletedMany(count));
-    _releaseGone(ids);
+    setState(() {
+      _selected.clear();
+      // A row the account would not delete is back in the ledger and must be
+      // back on the screen at once, not after the exit fade it never earned.
+      for (final String id in outcome.refused.keys) {
+        _gone.remove(id);
+      }
+    });
+    widget.store.showToast(
+      outcome.anyRefused
+          ? t.deletedSome(outcome.deleted.length, count, outcome.firstRefusal)
+          : t.deletedMany(count),
+    );
+    _releaseGone(outcome.deleted);
   }
 
   /// Lets the exit finish, then forgets the copies. A failure here leaves the

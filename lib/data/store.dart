@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:characters/characters.dart';
 
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart' show ChangeNotifier, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/tokens.dart';
@@ -3983,13 +3983,52 @@ class MoneyStore extends ChangeNotifier {
     return ids.length;
   }
 
-  Future<String?> deleteEntriesEverywhere(List<String> ids) async {
-    if (ids.isEmpty) return null;
-    final Set<String> going = ids.toSet();
+  /// Sends the tombstones a delete just queued, and nothing else.
+  ///
+  /// A seam, so the refusal path can be proved without a network: a test stands
+  /// in for the account's answer here. Nothing in the app sets it.
+  @visibleForTesting
+  Future<void> Function()? flushAfterDelete;
+
+  Future<void> _flushDelete() async {
+    final Future<void> Function()? standing = flushAfterDelete;
+    if (standing != null) {
+      await standing();
+      return;
+    }
+    await _syncEngine(announce: false);
+  }
+
+  /// What a delete actually did, row by row.
+  ///
+  /// A delete that half works must not read as a delete that worked. The rows
+  /// the account would not take come back with its own words for each of them,
+  /// so the screen can say "deleted 3 of 4" and put the fourth back where it
+  /// was, instead of saying "deleted" over a row that is still there.
+  Future<EntryDeleteOutcome> deleteEntriesEverywhere(List<String> ids) async {
+    if (ids.isEmpty) return const EntryDeleteOutcome();
+    // Only rows the ledger actually holds. An id that is already gone - deleted
+    // on another device, or twice from here - would queue a tombstone for a row
+    // that is not there, and the account would refuse it.
+    final Set<String> known = <String>{for (final Entry e in data.entries) e.id};
+    final Set<String> going = <String>{
+      for (final String id in ids)
+        if (known.contains(id)) id,
+    };
+    if (going.isEmpty) return const EntryDeleteOutcome();
     final List<Entry> removed = data.entries
         .where((Entry e) => going.contains(e.id))
         .toList();
-    if (removed.isEmpty) return null;
+    // A row is not named by its id in the account: an entry is named there by
+    // the id the database gave it, and a refusal comes back naming that. The
+    // mapping is taken while the rows are still on the screen, so a row the
+    // account would not delete can be found again and put back.
+    final Map<String, String> keyOf = <String, String>{};
+    for (final Entry e in removed) {
+      final Row? row = _rowOf('entries', e.id);
+      keyOf[row == null ? e.id : rowKey('entries', row)] = e.id;
+    }
+    final Set<String> goingKeys = keyOf.keys.toSet();
     for (final String id in going) {
       noteRemoval('entries', id);
     }
@@ -4000,23 +4039,82 @@ class MoneyStore extends ChangeNotifier {
     _mirrorPaidMarks();
     notifyListeners();
     await persist();
+
     if (databaseMode) {
-      // On the account's database the deletion is already queued on the sync
-      // engine by noteRemoval above, and the old server is not spoken to in
-      // this mode. Calling it anyway sent a Supabase token to an endpoint that
-      // answers 401, took that refusal for "the delete failed", and put the row
-      // back on the screen: a delete that had worked looked like a delete that
-      // had not, and the row returned until the next pull removed it again.
-      return null;
+      // On the account's database the deletion is queued on the sync engine by
+      // noteRemoval above, and the old server is not spoken to in this mode.
+      // Calling it anyway sent a Supabase token to an endpoint that answers 401,
+      // took that refusal for "the delete failed", and put the row back on the
+      // screen: a delete that had worked looked like a delete that had not.
+      //
+      // The tombstones are sent now rather than whenever the next save happens,
+      // because "deleted" is a sentence about the account: it is only true once
+      // the account has taken the row, and a refusal has to name its own row.
+      await _flushDelete();
+      final SyncEngine? e = engine;
+      final Map<String, String> refused = <String, String>{};
+      final Set<String> refusedKeys = <String>{};
+      if (e != null) {
+        for (final SyncOp op in e.ledger.outbox) {
+          if (op.table != 'entries' ||
+              !goingKeys.contains(op.rowId) ||
+              !op.parked) {
+            continue;
+          }
+          refused[keyOf[op.rowId] ?? op.rowId] =
+              op.refusal.isEmpty ? 'not-kept' : op.refusal;
+          refusedKeys.add(op.rowId);
+        }
+      }
+      if (refused.isNotEmpty) {
+        // A row the account would not delete is still his. Its tombstone is
+        // cleared and the parked operation dropped, so nothing tries it again
+        // behind his back, and it comes back on the screen where it was.
+        for (final String key in refusedKeys) {
+          e?.ledger.tombstones['entries']?.remove(key);
+          e?.ledger.outbox.removeWhere(
+            (SyncOp op) => op.table == 'entries' && op.rowId == key,
+          );
+        }
+        final Set<String> back = refused.keys.toSet();
+        data.entries.addAll(removed.where((Entry entry) => back.contains(entry.id)));
+        _mirrorPaidMarks();
+        notifyListeners();
+        await persist();
+      }
+      return EntryDeleteOutcome(
+        deleted: <String>[
+          for (final String id in going)
+            if (!refused.containsKey(id)) id,
+        ],
+        refused: refused,
+      );
     }
-    if (accountToken.isEmpty) return null;
-    final String? error = await removeFromAccount('entries', null, ids: going);
-    if (error != null) {
-      data.entries.addAll(removed);
+
+    if (accountToken.isEmpty) {
+      return EntryDeleteOutcome(deleted: going.toList());
+    }
+    // The old server takes a set and answers once, so it is asked row by row
+    // here: a set that fails answers nothing about which of its rows are gone,
+    // and putting back a row the server did delete is the same lie in reverse.
+    final List<String> done = <String>[];
+    final Map<String, String> refused = <String, String>{};
+    for (final String id in going) {
+      final String? error = await removeFromAccount('entries', null, ids: <String>{id});
+      if (error == null) {
+        done.add(id);
+      } else {
+        refused[id] = error;
+      }
+    }
+    if (refused.isNotEmpty) {
+      final Set<String> back = refused.keys.toSet();
+      data.entries.addAll(removed.where((Entry entry) => back.contains(entry.id)));
+      _mirrorPaidMarks();
       notifyListeners();
       await persist();
     }
-    return error;
+    return EntryDeleteOutcome(deleted: done, refused: refused);
   }
 
   /// The database's overdraft refusal, in the words he already chose.
@@ -6852,4 +6950,22 @@ class _HeldWrite {
 
   final String key;
   final Row row;
+}
+
+/// What a delete did, row by row: the rows that are gone and the ones the
+/// account would not take, with its own words for each refusal.
+class EntryDeleteOutcome {
+  const EntryDeleteOutcome({
+    this.deleted = const <String>[],
+    this.refused = const <String, String>{},
+  });
+
+  /// The rows that are gone from the account as well as from the screen.
+  final List<String> deleted;
+
+  /// The rows that are still there, id to the reason the account gave.
+  final Map<String, String> refused;
+
+  bool get anyRefused => refused.isNotEmpty;
+  String get firstRefusal => refused.isEmpty ? '' : refused.values.first;
 }
