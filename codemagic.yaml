@@ -84,3 +84,71 @@ workflows:
           ls -l moneyday-*.apk
     artifacts:
       - moneyday-*-arm64-unsigned.apk
+
+  # The admin app: a separate package, its own signing key, its own artifacts.
+  # The key never lives in the repository; it arrives as Codemagic's encrypted
+  # environment variables and is written to android/key.properties for the
+  # length of the build only.
+  admin-apk:
+    name: Moneyday admin APK (signed)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: 3.50.3
+      java: 17
+      vars:
+        ANDROID_HOME: /usr/local/share/android-sdk
+      groups:
+        - admin_signing
+    scripts:
+      - name: Write the signing key for this build only
+        script: |
+          set -eu
+          cd admin_app_flutter
+          if [ -z "${CM_KEYSTORE:-}" ]; then
+            echo "CM_KEYSTORE is empty: the admin_signing group is not attached."
+            exit 1
+          fi
+          printf '%s' "$CM_KEYSTORE" | base64 --decode > "$CM_BUILD_DIR/admin-release.jks"
+          cat > android/key.properties <<EOF
+          storeFile=$CM_BUILD_DIR/admin-release.jks
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          keyPassword=$CM_KEY_PASSWORD
+          EOF
+          chmod 600 android/key.properties
+          echo "key.properties written; the key itself is not printed."
+
+      - name: Build the signed arm64 release APK
+        script: |
+          set -eu
+          cd admin_app_flutter
+          for d in "$ANDROID_HOME"/cmake/*/bin; do
+            if [ -x "$d/ninja" ]; then PATH="$d:$PATH"; fi
+          done
+          export PATH
+          if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
+          flutter config --android-sdk "$ANDROID_HOME" >/dev/null 2>&1 || true
+          flutter --version
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+          V=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -f "$APK"
+          cp "$APK" "moneyday-admin-${V}.apk"
+          ls -l moneyday-admin-*.apk
+          echo "SHA256: $(shasum -a 256 moneyday-admin-${V}.apk)"
+
+      - name: Read the certificate back out of the built file
+        script: |
+          set -eu
+          cd admin_app_flutter
+          V=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
+          APK="moneyday-admin-${V}.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK"
+          "$BT/aapt" dump badging "$APK" | head -2
+          rm -f android/key.properties "$CM_BUILD_DIR/admin-release.jks"
+
+    artifacts:
+      - admin_app_flutter/moneyday-admin-*.apk
