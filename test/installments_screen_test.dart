@@ -15,6 +15,7 @@ import 'package:moneyday/data/sync_engine.dart';
 import 'package:moneyday/design/theme.dart';
 import 'package:moneyday/design/tokens.dart';
 import 'package:moneyday/i18n/strings.dart';
+import 'package:moneyday/screens/bills_screen.dart';
 import 'package:moneyday/screens/installments_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -215,5 +216,42 @@ void main() {
 
     // The list now shows it, with its own card.
     expect(find.text('Fridge'), findsOneWidget);
+  });
+  testWidgets('the Bills row opens the screen the way it opens on his phone',
+      (WidgetTester tester) async {
+    // The app's own shape: the scope wraps home, and the pushed screen is a
+    // route beside home and not under that scope. Reading the scope inside the
+    // pushed screen is what drew nothing on his phone; this mounts the same
+    // shape and drives it from the row.
+    final MoneyStore store = await _signedIn(_Server());
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: MoneyScope(
+          palette: Palette.light,
+          strings: const MoneyStrings('en'),
+          rtl: false,
+          store: store,
+          child: Scaffold(
+            backgroundColor: Palette.light.canvas,
+            body: BillsScreen(store: store),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const ValueKey<String>('installments-entry')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('installments-entry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // It draws, and it draws the empty state, not a grey page.
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('No installment plans yet'), findsOneWidget);
+    expect(find.text('Installments'), findsWidgets);
   });
 }
