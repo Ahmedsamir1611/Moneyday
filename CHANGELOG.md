@@ -1,3 +1,45 @@
+## 0.3.101 / 214 - installments, from the total to the last payment, 30 December 2026
+
+**A purchase split over months had nowhere to live.** Categories could be named
+after an installment, and that was all: no total, no count, no month the first
+payment falls in, and nothing to remind anyone about. The money was in his head
+and in a shop's paperwork, not in the app.
+
+- `lib/data/installment.dart`: the plan - a total, how many payments, and the
+  month the first one falls due. The app works out the rest: each payment is
+  the total divided and rounded to the piaster, and the **last payment takes
+  whatever is left**, so twelve payments of a total that does not divide evenly
+  still sum to the total exactly. Nothing here rounds silently.
+- Two tables, `installments` and `installment_payments`, one row per payment
+  per period, with row level security on both. The app's identity for a payment
+  is `installment_id|period`, and the row it writes carries the account's own
+  id, so a payment marked on the phone and a payment marked on the web are the
+  same payment.
+- `lib/data/store.dart`: `saveInstallment`, `payInstallment`,
+  `unpayInstallment`, `deleteInstallment`. Saving a plan writes the plan row
+  and one payment row per period; shortening a plan from twelve payments to ten
+  drops the two rows it no longer has and keeps the marks on the ten that
+  remain. Paying the same month twice is one payment, decided by the plan's own
+  list rather than by the caller.
+- `lib/screens/installments_screen.dart`: the list, sorted by the next payment
+  due, with what is left across every plan at the top. One plan opens to its
+  own sheet: every payment in order, the next one ringed, paid ones checked and
+  struck through, one tap to pay a month and one tap to take it back. The new
+  plan sheet takes a name, a total, a count, and the first month **picked from a
+  month picker** rather than typed, and the summary underneath updates as he
+  types. The way in is a row under the Bills month bar: money owed on a
+  schedule, listed next to the bills.
+- `lib/data/reminders.dart`: the third reminder family. A payment is due on its
+  own day, and the notice is its own slot family, so it cannot silence the
+  four-hour nudge or the bill reminders, and they cannot silence it. The two
+  older families keep their exact ids, times and bodies.
+- `lib/i18n/strings.dart`: Arabic counts in Arabic. "خطتين · ١٠ أقساط فاضلة",
+  not "٢ خطط" - one, the dual, the plural to ten, then the singular from
+  eleven. The shared counter also printed Latin digits for three to ten and
+  Arabic-Indic from eleven, so the same sentence could show both shapes; it now
+  prints Arabic-Indic throughout, which reaches the existing seconds and
+  minutes counts too.
+
 ## 0.3.100 / 213 - the delete that tells the truth, and the app's own motion, 30 December 2026
 
 **A delete that half worked read as a delete that worked.** Deleting several
