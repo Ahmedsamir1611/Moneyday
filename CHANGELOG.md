@@ -1,3 +1,50 @@
+## 0.3.100 / 213 - the delete that tells the truth, and the app's own motion, 30 December 2026
+
+**A delete that half worked read as a delete that worked.** Deleting several
+rows removed them from the list and said "deleted"; if the account refused one
+of them, that row was still there and came back on the next read. The row was
+gone locally and alive on the server, and nothing said so.
+
+- `lib/data/store.dart`: `deleteEntriesEverywhere` returns `EntryDeleteOutcome`
+  - `deleted`, `refused`, `anyRefused`, `firstRefusal` - instead of a single
+  message. Ids the ledger does not hold are dropped before anything is queued,
+  so a row deleted on another device does not queue a tombstone for a row that
+  is not there. In database mode the tombstones are flushed before the sentence
+  is spoken, and a parked refusal is read back **by the row's key in the
+  account**, which is the id the database gave it and not the app's id: the
+  first version of this compared the two, found nothing, and left the refused
+  row looking deleted, which was the defect it was written to fix. The
+  tombstone is cleared, the parked operation dropped, and the row put back. In
+  token mode the rows are asked one by one, so a set that fails cannot put back
+  a row the server did delete.
+- `lib/i18n/strings.dart`: `deletedSome(done, total, why)` - "Deleted 3 of 4.
+  <reason>" in English and Arabic, with the account's own words as the reason.
+- `lib/screens/activity_screen.dart`: the screen uses the outcome, un-ghosts a
+  refused row at once instead of after the exit fade it never earned, and the
+  toast says what actually happened.
+- `test/delete_outcome_test.dart` (new) covers the four shapes: a refused
+  tombstone does not leave the row looking deleted, the row is still there after
+  the account is read again, a delete the account takes leaves nothing queued,
+  and an id the ledger does not hold gets no tombstone. `activity_after_delete`
+  gains a screen test for the half-refused delete: four rows selected, one
+  refused, the month draws the row that stayed, and the sentence reads
+  "Deleted 3 of 4. entries: the account would not take this row".
+
+**Every push now uses the app's own motion.** Three screens still opened with
+the platform's default route: the assistant, the category tree, and the legal
+page inside sign-in. All three now use `appPageRoute`, so every push in `lib/`
+slides and fades the same way. `design/refusal.dart` stays a `PopupRoute` on
+purpose: it is a refusal, not a page.
+
+Also in this build: the first-load sentence and the username rule that went live
+with 0.3.99, and the new-account save fix.
+
+Tests: 723 passed / 157 skipped / 69 failed, against 715 / 157 / 72 before the
+work. The three that moved are the screen tests in `activity_after_delete` that
+used to hang on `pumpAndSettle` against the screen's own saving spinner; they
+now settle in bounded pumps and pass. The 69 are the same families as before
+this build, unchanged.
+
 ## Audit pass - the last row that overflowed at 200%, 28 December 2026
 
 **The Accounts header was the one row still cut at the system's 200% text size.**
