@@ -112,6 +112,7 @@ class InstallmentSheetBody extends StatefulWidget {
     this.initialCount = 12,
     this.initialFirstMonth = '',
     this.onSave,
+    this.onSavePlan,
   });
 
   final Palette p;
@@ -121,6 +122,11 @@ class InstallmentSheetBody extends StatefulWidget {
   final int initialCount;
   final String initialFirstMonth;
   final VoidCallback? onSave;
+
+  /// The plan as he typed it, handed to the screen that owns the store. The
+  /// sheet never writes anything itself: it says what he made, and the caller
+  /// decides whether it reaches the account.
+  final ValueChanged<Installment>? onSavePlan;
 
   @override
   State<InstallmentSheetBody> createState() => _InstallmentSheetBodyState();
@@ -172,11 +178,33 @@ class _InstallmentSheetBodyState extends State<InstallmentSheetBody> {
 
   void _step(int by) => setState(() => _count = (_count + by).clamp(2, 60));
 
+  /// A plan is ready when it has a name, money, and at least two payments.
+  bool get _ready =>
+      _name.text.trim().isNotEmpty && _totalValue > 0 && _count >= 2;
+
+  void _save() {
+    if (!_ready) return;
+    widget.onSavePlan?.call(_preview);
+    widget.onSave?.call();
+  }
+
+  Future<void> _pickMonth() async {
+    final String? picked = await showInstallmentMonthPicker(
+      context,
+      p: widget.p,
+      t: widget.t,
+      current: _first,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _first = picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final Palette p = widget.p;
     final MoneyStrings t = widget.t;
     final Installment plan = _preview;
+    final bool ready = _ready;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
       child: Column(
@@ -216,16 +244,27 @@ class _InstallmentSheetBodyState extends State<InstallmentSheetBody> {
               Text(t.installmentFirst,
                   style: TextStyle(color: p.ink2, fontSize: 12.5, fontWeight: FontWeight.w600)),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: p.rim),
-                ),
-                child: Text(
-                  _monthLabel(_first),
-                  style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w600),
+              GestureDetector(
+                onTap: _pickMonth,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: p.surface2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.rim),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        _monthLabel(_first),
+                        style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.expand_more_rounded, size: 16, color: p.ink3),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -233,19 +272,27 @@ class _InstallmentSheetBodyState extends State<InstallmentSheetBody> {
           const SizedBox(height: 18),
           _summary(p, t, plan),
           const SizedBox(height: 18),
-          Container(
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: kAccent,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              t.save,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+          GestureDetector(
+            onTap: ready ? _save : null,
+            behavior: HitTestBehavior.opaque,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 160),
+              opacity: ready ? 1 : 0.45,
+              child: Container(
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: kAccent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  t.save,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ),
@@ -390,4 +437,144 @@ class _InstallmentSheetBodyState extends State<InstallmentSheetBody> {
       ],
     );
   }
+}
+
+/// The month a plan starts in, picked from a year and twelve months rather
+/// than typed: a first payment is a month, and a month is a thing he taps.
+Future<String?> showInstallmentMonthPicker(
+  BuildContext context, {
+  required Palette p,
+  required MoneyStrings t,
+  required String current,
+}) {
+  final List<String> parts = current.split('-');
+  int year = int.tryParse(parts.first) ?? DateTime.now().year;
+  final int selectedMonth = parts.length > 1 ? (int.tryParse(parts[1]) ?? 1) : 1;
+  const List<String> en = <String>[
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const List<String> ar = <String>[
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  final List<String> names = t.ar ? ar : en;
+  return showModalBottomSheet<String>(
+    useSafeArea: true,
+    context: context,
+    isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    backgroundColor: Colors.transparent,
+    builder: (BuildContext ctx) => StatefulBuilder(
+      builder: (BuildContext ctx, void Function(void Function()) setSheet) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+          decoration: BoxDecoration(
+            color: p.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: p.rim,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  GestureDetector(
+                    onTap: () => setSheet(() => year -= 1),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.surface2,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: p.rim),
+                      ),
+                      child: Icon(Icons.chevron_left_rounded, size: 20, color: p.ink2),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      t.ar ? localizeDigits('$year') : '$year',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => setSheet(() => year += 1),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.surface2,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: p.rim),
+                      ),
+                      child: Icon(Icons.chevron_right_rounded, size: 20, color: p.ink2),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 3.4,
+                children: <Widget>[
+                  for (int i = 1; i <= 12; i++)
+                    GestureDetector(
+                      onTap: () => Navigator.of(ctx).pop(
+                        '$year-${i.toString().padLeft(2, '0')}',
+                      ),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: i == selectedMonth ? kAccent : p.surface2,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: i == selectedMonth ? kAccent : p.rim,
+                          ),
+                        ),
+                        child: Text(
+                          names[i - 1],
+                          style: TextStyle(
+                            color: i == selectedMonth ? Colors.white : p.ink,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

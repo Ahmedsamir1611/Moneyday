@@ -16,6 +16,7 @@ import '../review.dart';
 import '../data/period.dart';
 import '../design/date_picker.dart';
 import 'account_picker_sheet.dart';
+import 'installments_screen.dart';
 import 'category_picker_sheet.dart';
 
 /// Bills and subscriptions, in the approved B language.
@@ -182,7 +183,35 @@ class _BillsScreenState extends State<BillsScreen> {
         TopBar(
           title: t.bills,
           subtitle: t.subBills,
-          actions: <Widget>[const ProfileButton()],
+          actions: <Widget>[
+            // The plans that split a purchase over months live next to the
+            // bills: both are money owed on a schedule.
+            GestureDetector(
+              onTap: () => Navigator.of(context).push(
+                appPageRoute<void>(
+                  InstallmentsScreen(store: widget.store),
+                ),
+              ),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: 38,
+                height: 38,
+                margin: const EdgeInsetsDirectional.only(end: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.surface2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.rim),
+                ),
+                child: Icon(
+                  Icons.receipt_long_rounded,
+                  size: 19,
+                  color: p.ink2,
+                ),
+              ),
+            ),
+            const ProfileButton(),
+          ],
         ),
         const SizedBox(height: 4),
         MonthBar(

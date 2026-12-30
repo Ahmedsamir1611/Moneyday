@@ -431,7 +431,25 @@ class MoneyStrings {
   String get installmentRemaining => ar ? 'الباقي' : 'Left to pay';
   String get installmentDone => ar ? 'الخطة خلصت' : 'Plan finished';
   String get installmentLast => ar ? 'آخر قسط' : 'Last payment';
-  String installmentOf(int paid, int count) => localizeDigits('$paid / $count');
+  String get subInstallments =>
+      ar ? 'خطط بتقسطها على شهور' : 'Plans split over months';
+  String get installmentEmpty => ar
+      ? 'مفيش خطط تقسيط لسه. أي حاجة بتقسمها على شهور تتكتب هنا، والتطبيق يقسمها ويحسبلك كل قسط.'
+      : 'No installment plans yet. Anything you split over months goes here, and the app works out each payment.';
+  String get installmentPlans => ar ? 'خطط' : 'plans';
+  String get installmentPaymentsLeft => ar ? 'قسط فاضل' : 'payments left';
+  /// The hero's one line. Arabic puts the count after the noun inside the
+  /// sentence, so the two read differently on purpose.
+  String installmentSummary(int plans, int left) => ar
+      ? 'خطط: ${formatCount(plans)} · أقساط فاضلة: ${formatCount(left)}'
+      : '${formatCount(plans)} plans · ${formatCount(left)} payments left';
+  String get installmentNotSaved =>
+      ar ? 'الخطة ما اتحفظتش' : 'The plan was not saved';
+  /// Paid of the total. Arabic says it in words, because a slash between two
+  /// Arabic-Indic numbers flips them round and reads "12 / 3".
+  String installmentOf(int paid, int count) => ar
+      ? '${localizeDigits('$paid')} من ${localizeDigits('$count')}'
+      : '$paid / $count';
 
   /// The line the confirmation shows before anything is removed. It names the
   /// account and says exactly what goes with it.
