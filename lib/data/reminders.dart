@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'applock.dart';
+import 'installment.dart';
 import 'format.dart';
 import 'models.dart';
 import 'period.dart';
@@ -46,6 +47,13 @@ class Reminders {
   static const int billHour = 9;
   static const int _billBase = 4300;
   static const int _billSlots = 100;
+
+  /// The installment family: its own id base and its own slots, so adding it
+  /// cannot move a bill's slot or a daily nudge's. Three days before a payment
+  /// is due, at the same morning hour bills use.
+  static const int _installmentBase = 4400;
+  static const int _installmentSlots = 100;
+  static const int installmentLeadDays = 3;
   static const int _baseId = 4100;
   static const String _channelId = 'daily-log';
 
@@ -358,6 +366,110 @@ class Reminders {
         );
       } catch (e) {
         lastError = 'bill schedule: $e';
+      }
+    }
+  }
+
+  /// One notice per plan: three days before its next unpaid payment, at
+  /// [billHour]. If that morning has already gone by but the payment has not,
+  /// the notice moves to the next morning; a payment already past its date gets
+  /// one overdue nudge and then the plan stays quiet until the next one. Never
+  /// a stream, and never a notice for a payment already paid.
+  static List<BillNotice> installmentNotices(
+    List<Installment> plans,
+    DateTime now, {
+    String lang = 'en',
+  }) {
+    final bool ar = lang == 'ar';
+    final List<BillNotice> out = <BillNotice>[];
+    int slot = 0;
+    for (final Installment plan in plans) {
+      if (plan.paused || plan.done) continue;
+      final InstallmentPayment? next = plan.next();
+      if (next == null) continue;
+      final List<String> parts = next.month.split('-');
+      final int y = int.tryParse(parts.first) ?? now.year;
+      final int m = int.tryParse(parts.length > 1 ? parts[1] : '1') ?? 1;
+      final DateTime dueDay = DateTime(y, m, next.day);
+      final DateTime dueAt = DateTime(dueDay.year, dueDay.month, dueDay.day, billHour);
+      final DateTime lead = DateTime(dueDay.year, dueDay.month, dueDay.day - installmentLeadDays, billHour);
+      final DateTime tomorrow = DateTime(now.year, now.month, now.day + 1, billHour);
+
+      DateTime when;
+      String title;
+      String body;
+      final String amount = money(next.amount);
+      if (dueAt.isBefore(now)) {
+        // Past its date and still unpaid: one morning nudge, then quiet.
+        if (!tomorrow.isAfter(now)) continue;
+        when = tomorrow;
+        title = ar ? 'قسط لسه متدفعش' : 'An installment is unpaid';
+        body = ar
+            ? '${plan.name} · $amount كان مستحق يوم ${next.day}.'
+            : '${plan.name} · $amount was due on day ${next.day}.';
+      } else if (!lead.isBefore(now)) {
+        when = lead;
+        title = ar ? 'قسط قبل ميعاده' : 'An installment is coming';
+        body = ar
+            ? '${plan.name} · $amount مستحق يوم ${next.day}، فاضل $installmentLeadDays أيام.'
+            : '${plan.name} · $amount is due on day ${next.day}, in $installmentLeadDays days.';
+      } else {
+        // The lead morning has gone and the payment is still ahead: one nudge
+        // on the next morning rather than silence.
+        when = tomorrow;
+        title = ar ? 'قسط قرب' : 'An installment is close';
+        body = ar
+            ? '${plan.name} · $amount مستحق يوم ${next.day}.'
+            : '${plan.name} · $amount is due on day ${next.day}.';
+      }
+      out.add(BillNotice(id: _installmentBase + slot, when: when, title: title, body: body));
+      slot++;
+      if (slot >= _installmentSlots) break;
+    }
+    return out;
+  }
+
+  /// Schedules what [installmentNotices] says, replacing whatever was there.
+  /// Its slots are its own, so cancelling them cannot touch a bill's.
+  static Future<void> syncInstallments(
+    List<Installment> plans, {
+    String lang = 'en',
+  }) async {
+    if (kIsWeb) return;
+    if (!_ready) return;
+    for (int i = 0; i < _installmentSlots; i++) {
+      try {
+        await _plugin.cancel(id: _installmentBase + i);
+      } catch (_) {}
+    }
+    for (final BillNotice n in installmentNotices(plans, DateTime.now(), lang: lang)) {
+      final tz.TZDateTime when = tz.TZDateTime(
+        tz.local,
+        n.when.year,
+        n.when.month,
+        n.when.day,
+        n.when.hour,
+      );
+      try {
+        await _plugin.zonedSchedule(
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          scheduledDate: when,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'installments',
+              'Installments',
+              channelDescription: 'A payment before it is due.',
+              importance: Importance.high,
+              priority: Priority.high,
+              icon: 'ic_stat_moneyday',
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      } catch (e) {
+        lastError = 'installment schedule: $e';
       }
     }
   }
