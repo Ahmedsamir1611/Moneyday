@@ -433,15 +433,20 @@ class MoneyStrings {
   String get installmentLast => ar ? 'آخر قسط' : 'Last payment';
   String get subInstallments =>
       ar ? 'خطط بتقسطها على شهور' : 'Plans split over months';
+  String get installmentNoneYet =>
+      ar ? 'لسه مفيش خطط · اعمل خطة' : 'No plans yet · make one';
   String get installmentEmpty => ar
       ? 'مفيش خطط تقسيط لسه. أي حاجة بتقسمها على شهور تتكتب هنا، والتطبيق يقسمها ويحسبلك كل قسط.'
       : 'No installment plans yet. Anything you split over months goes here, and the app works out each payment.';
   String get installmentPlans => ar ? 'خطط' : 'plans';
   String get installmentPaymentsLeft => ar ? 'قسط فاضل' : 'payments left';
-  /// The hero's one line. Arabic puts the count after the noun inside the
-  /// sentence, so the two read differently on purpose.
+  /// The hero's one line. Arabic counts in its own grammar: one, the dual,
+  /// then the plural up to ten, then the singular again from eleven - so the
+  /// line is written, not assembled from a number and a noun.
   String installmentSummary(int plans, int left) => ar
-      ? 'خطط: ${formatCount(plans)} · أقساط فاضلة: ${formatCount(left)}'
+      ? '${_arCount(plans, 'خطة واحدة', 'خطتين', 'خطط', 'خطة')}'
+            ' · '
+            '${_arCount(left, 'قسط واحد', 'قسطين', 'أقساط فاضلة', 'قسط فاضل')}'
       : '${formatCount(plans)} plans · ${formatCount(left)} payments left';
   String get installmentNotSaved =>
       ar ? 'الخطة ما اتحفظتش' : 'The plan was not saved';
@@ -1910,7 +1915,7 @@ class MoneyStrings {
   String _arCount(int n, String one, String two, String few, String many) {
     if (n == 1) return one;
     if (n == 2) return two;
-    if (n >= 3 && n <= 10) return '$n $few';
+    if (n >= 3 && n <= 10) return '${formatCount(n)} $few';
     return localizeDigits('$n $many');
   }
 

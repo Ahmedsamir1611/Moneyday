@@ -16,6 +16,7 @@ import '../review.dart';
 import '../data/period.dart';
 import '../design/date_picker.dart';
 import 'account_picker_sheet.dart';
+import '../data/installment.dart';
 import 'installments_screen.dart';
 import 'category_picker_sheet.dart';
 
@@ -183,35 +184,6 @@ class _BillsScreenState extends State<BillsScreen> {
         TopBar(
           title: t.bills,
           subtitle: t.subBills,
-          actions: <Widget>[
-            // The plans that split a purchase over months live next to the
-            // bills: both are money owed on a schedule.
-            GestureDetector(
-              onTap: () => Navigator.of(context).push(
-                appPageRoute<void>(
-                  InstallmentsScreen(store: widget.store),
-                ),
-              ),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                width: 38,
-                height: 38,
-                margin: const EdgeInsetsDirectional.only(end: 8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.surface2,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: p.rim),
-                ),
-                child: Icon(
-                  Icons.receipt_long_rounded,
-                  size: 19,
-                  color: p.ink2,
-                ),
-              ),
-            ),
-            const ProfileButton(),
-          ],
         ),
         const SizedBox(height: 4),
         MonthBar(
@@ -224,6 +196,8 @@ class _BillsScreenState extends State<BillsScreen> {
           onNext: () => setState(() => _month = _shift(_month, 1)),
         ),
         const SizedBox(height: 14),
+        _InstallmentsEntry(store: widget.store),
+        const SizedBox(height: 12),
         _BillsHero(
           label: t.billsThisMonth,
           value: formatMoney(total),
@@ -348,6 +322,87 @@ class _BillsScreenState extends State<BillsScreen> {
 }
 
 /// The tight hero: one number, and the two facts that explain it underneath.
+/// The way into the installment plans: money owed on a schedule, listed next
+/// to the bills. The header's actions are a fixed set, so this is a row of its
+/// own under the month bar, with what the plans come to.
+class _InstallmentsEntry extends StatelessWidget {
+  const _InstallmentsEntry({required this.store});
+
+  final MoneyStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final MoneyScope scope = MoneyScope.of(context);
+    final Palette p = scope.palette;
+    final MoneyStrings t = scope.strings;
+    final List<Installment> plans = store.data.installments;
+    double left = 0;
+    for (final Installment plan in plans) {
+      if (!plan.paused) left += plan.remaining;
+    }
+    int paymentsLeft = 0;
+    for (final Installment plan in plans) {
+      if (!plan.paused) paymentsLeft += plan.count - plan.paidCount;
+    }
+    final String line = plans.isEmpty
+        ? t.installmentNoneYet
+        : '${t.installmentSummary(plans.length, paymentsLeft)}'
+            ' · ${formatMoney(left)} ${currencyLabel(store.data.moneyCurrency, t.ar)}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.page),
+      child: GestureDetector(
+        key: const ValueKey<String>('installments-entry'),
+        onTap: () => Navigator.of(context).push(
+          appPageRoute<void>(InstallmentsScreen(store: store)),
+        ),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: p.rim),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.receipt_long_rounded, size: 18, color: p.ink2),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      t.installments,
+                      style: TextStyle(
+                        color: p.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.ink3, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                t.ar ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                size: 18,
+                color: p.ink3,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BillsHero extends StatelessWidget {
   const _BillsHero({
     required this.label,

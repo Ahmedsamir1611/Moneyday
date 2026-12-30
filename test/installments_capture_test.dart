@@ -20,6 +20,7 @@ import 'package:moneyday/data/sync_engine.dart';
 import 'package:moneyday/design/theme.dart';
 import 'package:moneyday/design/tokens.dart';
 import 'package:moneyday/i18n/strings.dart';
+import 'package:moneyday/screens/bills_screen.dart';
 import 'package:moneyday/screens/installments_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -168,6 +169,8 @@ Future<void> _pump(
   tester.view.devicePixelRatio = 1;
   await tester.pumpWidget(
     MaterialApp(
+      // The red ribbon is a capture artifact: it is never on his screen.
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: kFont,
@@ -191,6 +194,37 @@ Future<void> _pump(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
+}
+
+
+/// A ring around the one thing the shot is about, drawn over the screen rather
+/// than built into it.
+class _Ring extends CustomPainter {
+  const _Ring(this.rect);
+  final Rect rect;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final RRect r = RRect.fromRectAndRadius(rect, const Radius.circular(16));
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..color = kAccent.withValues(alpha: 0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..color = kAccent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.rect != rect;
 }
 
 void main() {
@@ -252,6 +286,73 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/installments_new_sheet_picker.png'),
+    );
+  }, skip: Platform.environment['INSTALLMENTS_CAPTURE'] != '1');
+  testWidgets('the bills header, and the button that opens installments',
+      (WidgetTester tester) async {
+    final MoneyStore store = await _store(_latin(_plans));
+    await store.upsertBill(
+      Bill(id: 'b1', name: 'Internet', amount: 450, day: 8, startMonth: '2026-01'),
+    );
+    await store.upsertBill(
+      Bill(id: 'b2', name: 'Spotify', amount: 79, day: 21, sub: true, startMonth: '2026-01'),
+    );
+    await store.afterSave;
+
+    final ValueNotifier<Rect?> mark = ValueNotifier<Rect?>(null);
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    final Palette p = Palette.light;
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          fontFamily: kFont,
+          fontFamilyFallback: kFontFallback,
+          scaffoldBackgroundColor: Colors.transparent,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: kAccent,
+            brightness: Brightness.light,
+          ),
+        ),
+        home: MoneyScope(
+          palette: p,
+          strings: const MoneyStrings('en'),
+          rtl: false,
+          store: store,
+          child: Stack(
+            children: <Widget>[
+              Scaffold(
+                backgroundColor: p.canvas,
+                body: BillsScreen(store: store),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<Rect?>(
+                    valueListenable: mark,
+                    builder: (BuildContext c, Rect? rect, Widget? _) => rect == null
+                        ? const SizedBox.shrink()
+                        : CustomPaint(painter: _Ring(rect)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Where the button actually is, measured from the tree, then ringed.
+    final Rect r = tester.getRect(find.byKey(const ValueKey<String>('installments-entry')));
+    mark.value = r.inflate(5);
+    await tester.pump();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/installments_entry_bills_header.png'),
     );
   }, skip: Platform.environment['INSTALLMENTS_CAPTURE'] != '1');
 }
