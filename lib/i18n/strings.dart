@@ -416,6 +416,23 @@ class MoneyStrings {
     ar ? 'اتمسح $done من $total. $why' : 'Deleted $done of $total. $why',
   );
 
+  // ------------------------------------------------------------ installments --
+
+  String get installments => ar ? 'التقسيط' : 'Installments';
+  String get installmentName => ar ? 'الاسم' : 'Name';
+  String get installmentPayments => ar ? 'قسط' : 'payments';
+  String get installmentNew => ar ? 'خطة تقسيط جديدة' : 'New installment plan';
+  String get installmentTotal => ar ? 'المبلغ الكلي' : 'Total amount';
+  String get installmentCount => ar ? 'عدد الأقساط' : 'Number of payments';
+  String get installmentFirst => ar ? 'أول قسط' : 'First payment';
+  String get installmentPer => ar ? 'القسط' : 'Each payment';
+  String get installmentPaidOf => ar ? 'اتدفع' : 'paid';
+  String get installmentNext => ar ? 'القسط الجاي' : 'Next payment';
+  String get installmentRemaining => ar ? 'الباقي' : 'Left to pay';
+  String get installmentDone => ar ? 'الخطة خلصت' : 'Plan finished';
+  String get installmentLast => ar ? 'آخر قسط' : 'Last payment';
+  String installmentOf(int paid, int count) => localizeDigits('$paid / $count');
+
   /// The line the confirmation shows before anything is removed. It names the
   /// account and says exactly what goes with it.
   String deleteAccountConfirm(String name, int entries) => localizeDigits(
