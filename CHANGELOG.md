@@ -1,3 +1,30 @@
+## 0.3.102 / 215 - the blank screen and the bill that un-paid itself, 31 December 2026
+
+**The Installments screen opened blank on his phone.** The screen is pushed as
+a route, so it sits beside the app's home and not under the scope that wraps
+it. It read that scope in its own build, which in a release build throws and
+draws nothing at all: grey, no words, no spinner of ours. It now builds its own
+scope from the store, the way the category tree and the settings pages do.
+
+**A bill he marked paid un-paid itself, and took another bill with it.** The
+Pay button writes his own mark, with no transaction behind it, because a bill
+paid in cash never gets a bank message. On the way to the account that mark
+lost its suffix and came back as a bare month, so the mirror that drops stale
+flags read it as one from an older build and cleared it on the next save: the
+bill flipped back to Upcoming after a sync. The same mirror, running on the
+first tap, cleared the other bill's mark too. A paid month row with no
+transaction behind it now comes back as his own mark, so it survives the
+account, the mirror and every save after it.
+
+- `lib/screens/installments_screen.dart`: its own `MoneyScope` and
+  `Directionality`, built from the store, and an `AnimatedBuilder` so the list
+  follows the rows.
+- `lib/data/projection.dart`: a `bill_periods` row with an empty `entry_id` is
+  read back as `yyyy-MM#hand`, the mark the Pay button writes.
+- `lib/data/store.dart`: `payBill` keeps the date it is given instead of moving
+  a past date to today, so a payment recorded on the 22nd settles the cycle the
+  22nd falls in. This is the fault `bill_early_payment` had been failing on.
+
 ## 0.3.101 / 214 - installments, from the total to the last payment, 30 December 2026
 
 **A purchase split over months had nowhere to live.** Categories could be named

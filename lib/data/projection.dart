@@ -49,7 +49,14 @@ MoneyData projectLedger(
     if (m.isEmpty) continue;
     final String billId = coerce.text(r['bill_id']);
     if (billId.isEmpty) continue;
-    paidMonths.putIfAbsent(billId, () => <String>[]).add(m);
+    // A paid month with no transaction behind it is his own word - the mark
+    // the Pay button writes, which no bank message will ever back. The suffix
+    // has to survive the round trip: without it the mark came back from the
+    // account as a bare month, the mirror read it as a stale flag from an older
+    // build, and the next save un-paid a bill he had already paid. That is the
+    // bill that flipped back to Upcoming on his phone.
+    final bool hand = coerce.text(r['entry_id']).isEmpty;
+    paidMonths.putIfAbsent(billId, () => <String>[]).add(hand ? '$m#hand' : m);
   }
   final List<Bill> bills = <Bill>[
     for (final Row r in ledger.visible('bills'))

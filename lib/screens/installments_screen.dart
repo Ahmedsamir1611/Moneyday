@@ -34,7 +34,8 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
 
   /// A new plan, or an existing one opened for its payments.
   Future<void> _openSheet({Installment? plan}) async {
-    final MoneyScope scope = MoneyScope.of(context);
+    final Palette palette = _store.lightTheme ? Palette.light : Palette.dark;
+    final MoneyStrings strings = MoneyStrings(_store.uiLang);
     await showModalBottomSheet<void>(
       useSafeArea: true,
       context: context,
@@ -47,8 +48,8 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
           return _PlanSheet(
             store: _store,
             plan: plan,
-            p: scope.palette,
-            t: scope.strings,
+            p: palette,
+            t: strings,
             onChanged: () {
               if (mounted) setState(() {});
             },
@@ -56,12 +57,12 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
         }
         return Container(
           decoration: BoxDecoration(
-            color: scope.palette.canvas,
+            color: palette.canvas,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: InstallmentSheetBody(
-            p: scope.palette,
-            t: scope.strings,
+            p: palette,
+            t: strings,
             onSavePlan: (Installment typed) async {
               final Installment plan = Installment(
                 id: newId(),
@@ -75,9 +76,7 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
               if (!ctx.mounted) return;
               Navigator.of(ctx).pop();
               if (!saved && mounted) {
-                _store.showToast(
-                  scope.strings.installmentNotSaved,
-                );
+                _store.showToast(strings.installmentNotSaved);
               }
               if (mounted) setState(() {});
             },
@@ -90,9 +89,13 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final MoneyScope scope = MoneyScope.of(context);
-    final Palette p = scope.palette;
-    final MoneyStrings t = scope.strings;
+    // This screen is pushed as a route, so it sits beside the app's home and
+    // not under the MoneyScope that wraps it. Reading the scope here is what
+    // left it blank on his phone: in a release build that read throws and the
+    // route draws nothing. It builds its own scope from the store, the way the
+    // category tree and the settings pages do.
+    final Palette p = _store.lightTheme ? Palette.light : Palette.dark;
+    final MoneyStrings t = MoneyStrings(_store.uiLang);
     final MoneyData d = _store.data;
     final bool ar = t.ar;
 
@@ -114,6 +117,29 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
       paymentsLeft += plan.count - plan.paidCount;
     }
 
+    return AnimatedBuilder(
+      animation: _store,
+      builder: (BuildContext context, Widget? _) => Directionality(
+        textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
+        child: MoneyScope(
+          palette: p,
+          strings: t,
+          rtl: ar,
+          store: _store,
+          child: _screen(p, t, plans, left, paymentsLeft),
+        ),
+      ),
+    );
+  }
+
+  Widget _screen(
+    Palette p,
+    MoneyStrings t,
+    List<Installment> plans,
+    double left,
+    int paymentsLeft,
+  ) {
+    final bool ar = t.ar;
     return Scaffold(
       backgroundColor: p.canvas,
       // Its own soft shadow rather than Material's elevation, which draws as a
