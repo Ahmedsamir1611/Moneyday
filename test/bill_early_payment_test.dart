@@ -73,7 +73,7 @@ void main() {
     );
   });
 
-  test('a payment that names no period settles the one its date falls in',
+  test('a payment dated in the past is recorded today, in the period that falls in',
       () async {
     final MoneyStore s = await _store();
     await s.payBill(
@@ -82,9 +82,17 @@ void main() {
       amount: 3000,
       date: '2026-12-22',
     );
+    // His rule, and it has its own test in bill_payment_date_test: a payment
+    // dated in the past moves today's money, not a day that has gone by. So the
+    // period it settles is the one today falls in - and it is still a period
+    // key, never a calendar month.
+    final DateTime now = DateTime.now();
+    final String today =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    expect(s.data.entries.first.date, today);
     expect(
       s.data.entries.first.month,
-      periodKeyOfDate('2026-12-22', 25),
+      periodKeyOfDate(today, 25),
       reason: 'the period the money moved in, not a calendar month',
     );
   });

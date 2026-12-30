@@ -1,3 +1,19 @@
+## 0.3.103 / 216 - the same two fixes, without touching his rule, 31 December 2026
+
+**0.3.102 carried a change that was wrong and it is reverted here.** It let a
+payment dated in the past keep that date, which broke the rule he set: a
+payment dated in the past is recorded today, so a day that has gone by never
+moves while he watches. `bill_payment_date_test` caught it. `payBill` is back
+to his rule, and the older assertion in `bill_early_payment_test` that expected
+the other behaviour is corrected to the rule it should have been testing - the
+entry is dated today and its month is the period today falls in, never a
+calendar month.
+
+What stays from 0.3.102, unchanged and still proved: the Installments screen
+builds its own scope, so it draws when it is opened as a page; and a bill
+marked paid keeps his own mark through the account and the mirror, so it no
+longer flips back to Upcoming after a sync or takes another bill with it.
+
 ## 0.3.102 / 215 - the blank screen and the bill that un-paid itself, 31 December 2026
 
 **The Installments screen opened blank on his phone.** The screen is pushed as

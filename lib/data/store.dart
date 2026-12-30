@@ -6279,11 +6279,10 @@ class MoneyStore extends ChangeNotifier {
     // money moves on the day he says it moved.
     final String today =
         '${n.year.toString().padLeft(4, '0')}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
-    // The date he gives is the date the money moved, past or not: a payment
-    // he is recording on the 22nd must settle the cycle the 22nd falls in, and
-    // moving it to today put it in the next one. With no date at all, it is
-    // today.
-    final String paidOn = date.isEmpty ? today : date;
+    // A payment dated in the past is recorded today. This is his rule and it
+    // has its own test: recording a payment for a day that has gone by used to
+    // move a past day's balance while he watched, and today's with it.
+    final String paidOn = date.compareTo(today) < 0 ? today : date;
     final Entry entry = Entry(
       id: nextEntryId(),
       date: paidOn,
