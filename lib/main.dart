@@ -562,6 +562,10 @@ class _MoneydayAppState extends State<MoneydayApp>
       // The phone's bill notices are rebuilt from the bills on every launch, so
       // they survive a reboot and follow anything paid or paused elsewhere.
       _store.syncBillReminders();
+      // The same for installments: their notices are rebuilt from the plans on
+      // every launch, on their own slots, so neither family can silence the
+      // other.
+      _store.syncInstallmentReminders();
       // Says it once, so a ledger that came back smaller is not a mystery.
       if (_store.demoCleared)
         _store.showToast(MoneyStrings(_store.uiLang).demoClearedNote);

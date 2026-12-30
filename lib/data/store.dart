@@ -18,6 +18,7 @@ import 'picture_store.dart';
 import 'supabase.dart';
 import 'auth_supabase.dart';
 import 'ids.dart';
+import 'installment.dart';
 import 'api.dart';
 import 'balance_rule.dart';
 import 'coerce.dart' as coerce;
@@ -2138,6 +2139,23 @@ class MoneyStore extends ChangeNotifier {
         for (final Entry e in data.entries) {
           if (uuidOf(e.id) == op.rowId) return entryRow(e);
         }
+      case 'installments':
+        for (final Installment p in data.installments) {
+          if (uuidOf(p.id) == op.rowId) return installmentRow(p);
+        }
+      case 'installment_payments':
+        for (final Installment p in data.installments) {
+          for (final InstallmentPayment pay in p.schedule) {
+            if ('${uuidOf(p.id)}|${pay.month}' == op.rowId) {
+              return installmentPaymentRow(
+                planId: p.id,
+                payment: pay,
+                dueOn: pay.date,
+                paid: p.paidMonths.contains(pay.month),
+              );
+            }
+          }
+        }
       case 'accounts':
         for (final Account a in data.accounts) {
           if (uuidOf(a.id) == op.rowId) return accountRow(a);
@@ -3366,6 +3384,33 @@ class MoneyStore extends ChangeNotifier {
           if (e.id == id) return entryRow(e);
         }
         return null;
+      case 'installments':
+        for (final Installment p in data.installments) {
+          if (p.id == id) return installmentRow(p);
+        }
+        return null;
+      case 'installment_payments':
+        // Filed as `<plan id>:<period>`, the identity the ledger gives it.
+        final int at = id.lastIndexOf(':');
+        if (at <= 0) return null;
+        final String planId = id.substring(0, at);
+        final String period = id.substring(at + 1);
+        for (final Installment p in data.installments) {
+          if (p.id != planId) continue;
+          for (final InstallmentPayment pay in p.schedule) {
+            if (pay.month != period) continue;
+            return installmentPaymentRow(
+              planId: p.id,
+              payment: pay,
+              dueOn: pay.date,
+              paid: p.paidMonths.contains(pay.month),
+              paidAt: p.paidMonths.contains(pay.month)
+                  ? DateTime.now().toUtc().toIso8601String()
+                  : '',
+            );
+          }
+        }
+        return null;
       case 'accounts':
         for (final Account a in data.accounts) {
           if (a.id == id) return accountRow(a);
@@ -3811,6 +3856,142 @@ class MoneyStore extends ChangeNotifier {
   /// Keeps the phone's bill notices in step with the bills themselves. Called
   /// after anything that changes a bill, so a paid or paused bill stops
   /// speaking and a new one starts.
+  // ------------------------------------------------------------ installments --
+
+  /// The third reminder family, kept beside the other two.
+  Future<void> syncInstallmentReminders() async {
+    await Reminders.syncInstallments(data.installments, lang: uiLang);
+  }
+
+  /// Writes one row the caller already built, insert or update as the ledger
+  /// needs. A row's identity is its own: these two tables are named by their
+  /// columns, not by the app's id, so the row is handed over whole rather than
+  /// looked up again from the model after it has changed.
+  void _putRow(String table, Row row) {
+    final SyncEngine? e = engine;
+    if (e == null || usingDemoData) return;
+    try {
+      final String k = rowKey(table, row);
+      if (e.ledger.byId(table, k) == null) {
+        e.insert(table, row);
+      } else {
+        e.update(table, k, row);
+      }
+    } catch (_) {
+      // The save already landed on the phone; the engine reports its own
+      // refusals, and a row that cannot be queued must not lose the plan.
+    }
+  }
+
+  void _dropRow(String table, Row row) {
+    final SyncEngine? e = engine;
+    if (e == null || usingDemoData) return;
+    try {
+      final String k = rowKey(table, row);
+      if (e.ledger.byId(table, k) != null) e.remove(table, k);
+    } catch (_) {}
+  }
+
+  Row _paymentRowOf(Installment plan, InstallmentPayment payment, {required bool paid}) =>
+      installmentPaymentRow(
+        planId: plan.id,
+        payment: payment,
+        dueOn: payment.date,
+        paid: paid,
+        paidAt: paid ? DateTime.now().toUtc().toIso8601String() : '',
+      );
+
+  /// Saves a plan and its schedule. The plan row is what he typed; the payment
+  /// rows are what the app worked out, one per period. A payment already paid
+  /// keeps its mark when the plan is edited, and a plan shortened from twelve
+  /// to ten drops the two rows it no longer has.
+  Future<bool> saveInstallment(Installment plan) async {
+    if (plan.validate().isNotEmpty) return false;
+    final int i = data.installments.indexWhere((Installment p) => p.id == plan.id);
+    final Installment? before = i >= 0 ? data.installments[i] : null;
+    final Installment merged = before == null
+        ? plan
+        : plan.copyWith(
+            paidMonths: <String>[
+              for (final InstallmentPayment p in plan.schedule)
+                if (before.paidMonths.contains(p.month)) p.month,
+            ],
+          );
+    if (i >= 0) {
+      data.installments[i] = merged;
+    } else {
+      data.installments.add(merged);
+    }
+    _putRow('installments', installmentRow(merged));
+    for (final InstallmentPayment p in merged.schedule) {
+      _putRow(
+        'installment_payments',
+        _paymentRowOf(merged, p, paid: merged.paidMonths.contains(p.month)),
+      );
+    }
+    for (final InstallmentPayment p in (before?.schedule ?? const <InstallmentPayment>[])) {
+      if (merged.schedule.any((InstallmentPayment q) => q.month == p.month)) continue;
+      _dropRow('installment_payments', _paymentRowOf(before!, p, paid: false));
+    }
+    notifyListeners();
+    await persist();
+    await syncInstallmentReminders();
+    return true;
+  }
+
+  /// Marks one payment paid. Paying the same month twice is the same payment:
+  /// the plan's own list decides that, not the caller.
+  Future<void> payInstallment(
+    Installment plan,
+    String month, {
+    String entryId = '',
+  }) async {
+    final int i = data.installments.indexWhere((Installment p) => p.id == plan.id);
+    if (i < 0 || month.isEmpty) return;
+    final Installment paid = data.installments[i].payMonth(month);
+    data.installments[i] = paid;
+    final InstallmentPayment? payment =
+        paid.schedule.where((InstallmentPayment p) => p.month == month).firstOrNull;
+    if (payment != null) {
+      _putRow('installment_payments', _paymentRowOf(paid, payment, paid: true));
+    }
+    if (entryId.isNotEmpty) noteEdit('entries', entryId);
+    notifyListeners();
+    await persist();
+    await syncInstallmentReminders();
+  }
+
+  /// Takes a payment back. A correction, not a delete: the plan keeps its shape
+  /// and only that month is unpaid again.
+  Future<void> unpayInstallment(Installment plan, String month) async {
+    final int i = data.installments.indexWhere((Installment p) => p.id == plan.id);
+    if (i < 0 || month.isEmpty) return;
+    final Installment unpaid = data.installments[i].unpayMonth(month);
+    data.installments[i] = unpaid;
+    final InstallmentPayment? payment =
+        unpaid.schedule.where((InstallmentPayment p) => p.month == month).firstOrNull;
+    if (payment != null) {
+      _putRow('installment_payments', _paymentRowOf(unpaid, payment, paid: false));
+    }
+    notifyListeners();
+    await persist();
+    await syncInstallmentReminders();
+  }
+
+  /// Removes a plan and the payments that belonged to it.
+  Future<void> deleteInstallment(Installment plan) async {
+    final Installment? stored =
+        data.installments.where((Installment p) => p.id == plan.id).firstOrNull;
+    data.installments.removeWhere((Installment p) => p.id == plan.id);
+    _dropRow('installments', installmentRow(stored ?? plan));
+    for (final InstallmentPayment p in (stored ?? plan).schedule) {
+      _dropRow('installment_payments', _paymentRowOf(stored ?? plan, p, paid: false));
+    }
+    notifyListeners();
+    await persist();
+    await syncInstallmentReminders();
+  }
+
   Future<void> syncBillReminders() async {
     await Reminders.syncBills(
       data.bills,

@@ -19,6 +19,7 @@ import 'picture_store.dart';
 import 'coerce.dart' as coerce;
 import 'ids.dart';
 import 'ledger.dart';
+import 'installment.dart';
 import 'models.dart';
 
 /// A value that belongs in a nullable column: empty means absent.
@@ -207,6 +208,69 @@ Bill billFromRow(Row r, {List<String> paidMonths = const <String>[]}) => Bill(
   paused: coerce.flag(r['paused']),
   paidMonths: paidMonths,
 );
+
+// ------------------------------------------------------------- installments --
+
+/// A plan as the `installments` table holds it. Its payments are rows in
+/// `installment_payments`, one per period; the total, the count and the first
+/// period are the only things he typed.
+Row installmentRow(Installment plan) => <String, dynamic>{
+  'id': uuidOf(plan.id),
+  'name': plan.name,
+  'total': plan.total,
+  'payments': plan.count,
+  'first_period': plan.firstMonth,
+  'due_day': plan.dueDay,
+  'account_id': _uuidOr(plan.accountId),
+  'category_id': _uuidOr(plan.categoryId),
+  'paused': plan.paused,
+};
+
+Installment installmentFromRow(Row r, {List<String> paidMonths = const <String>[]}) =>
+    Installment(
+      id: coerce.text(r['id']),
+      name: coerce.text(r['name']),
+      total: coerce.money(r['total']),
+      count: (r['payments'] is num)
+          ? (r['payments'] as num).toInt()
+          : int.tryParse('${r['payments'] ?? ''}') ?? 2,
+      firstMonth: coerce.text(r['first_period']),
+      dueDay: (r['due_day'] is num)
+          ? (r['due_day'] as num).toInt()
+          : int.tryParse('${r['due_day'] ?? ''}') ?? 1,
+      accountId: coerce.text(r['account_id']),
+      categoryId: coerce.text(r['category_id']),
+      paused: coerce.flag(r['paused']),
+      paidMonths: paidMonths,
+    );
+
+/// One payment of one plan: which period it settles, what it costs, when it is
+/// due, and the transaction that paid it when there is one.
+Row installmentPaymentRow({
+  required String planId,
+  required InstallmentPayment payment,
+  required String dueOn,
+  String entryId = '',
+  bool paid = false,
+  String paidAt = '',
+}) => <String, dynamic>{
+  'installment_id': uuidOf(planId),
+  'period': payment.month,
+  'number': payment.number,
+  'amount': payment.amount,
+  'due_on': dueOn,
+  'entry_id': _uuidOr(entryId),
+  'paid_at': paidAt.isEmpty ? null : paidAt,
+};
+
+/// Which period a payment row names, as `yyyy-MM`, or empty when it is not one.
+String paymentPeriodOf(Row r) {
+  final String p = coerce.text(r['period']);
+  return RegExp(r'^\d{4}-\d{2}$').hasMatch(p) ? p : '';
+}
+
+/// Whether the row says the payment was made.
+bool paymentPaid(Row r) => r['paid_at'] != null && coerce.text(r['paid_at']).isNotEmpty;
 
 // ------------------------------------------------------------- bill periods --
 

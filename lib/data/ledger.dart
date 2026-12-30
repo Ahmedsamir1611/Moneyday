@@ -28,6 +28,11 @@ Row rowMatch(String table, Row row) {
         'bill_id': row['bill_id'],
         'period': row['period'],
       };
+    case 'installment_payments':
+      return <String, dynamic>{
+        'installment_id': row['installment_id'],
+        'period': row['period'],
+      };
     default:
       return <String, dynamic>{'id': row['id']};
   }

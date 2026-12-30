@@ -5,6 +5,7 @@
 library;
 
 import 'format.dart';
+import 'installment.dart';
 import 'ids.dart';
 import 'period.dart';
 
@@ -836,6 +837,7 @@ class MoneyData {
     required this.budgets,
     required this.goals,
     required this.bills,
+    this.installments = const <Installment>[],
     this.month = '',
   });
 
@@ -846,6 +848,9 @@ class MoneyData {
   Map<String, double> budgets;
   List<Goal> goals;
   List<Bill> bills;
+
+  /// Installment plans, each carrying the months it has already paid.
+  List<Installment> installments;
   String month;
 
   /// The currency this device reports in: the default in Settings. Every total

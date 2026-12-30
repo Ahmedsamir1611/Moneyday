@@ -16,6 +16,7 @@ library;
 
 import 'coerce.dart' as coerce;
 import 'ledger.dart';
+import 'installment.dart';
 import 'models.dart';
 import 'row_map.dart';
 
@@ -58,6 +59,25 @@ MoneyData projectLedger(
       ),
   ];
 
+  // A plan's paid months are its payment rows: one row per period, the same
+  // shape a bill uses, so paying and un-paying are one row either way.
+  final Map<String, List<String>> paidPayments = <String, List<String>>{};
+  for (final Row r in ledger.visible('installment_payments')) {
+    if (!paymentPaid(r)) continue;
+    final String m = paymentPeriodOf(r);
+    if (m.isEmpty) continue;
+    final String planId = coerce.text(r['installment_id']);
+    if (planId.isEmpty) continue;
+    paidPayments.putIfAbsent(planId, () => <String>[]).add(m);
+  }
+  final List<Installment> installments = <Installment>[
+    for (final Row r in ledger.visible('installments'))
+      installmentFromRow(
+        r,
+        paidMonths: paidPayments[coerce.text(r['id'])] ?? const <String>[],
+      ),
+  ];
+
   final List<Goal> goals = <Goal>[
     for (final Row r in ledger.visible('goals')) goalFromRow(r),
   ];
@@ -77,6 +97,7 @@ MoneyData projectLedger(
     budgets: budgets,
     goals: goals,
     bills: bills,
+    installments: installments,
   );
 }
 

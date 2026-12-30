@@ -28,6 +28,8 @@ const List<String> kSyncedTables = <String>[
   'bills',
   'entries',
   'bill_periods',
+  'installments',
+  'installment_payments',
   'budgets',
   'goals',
 ];
