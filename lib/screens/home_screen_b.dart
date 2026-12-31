@@ -1587,6 +1587,12 @@ class _BalancesBlockState extends State<_BalancesBlock>
             ),
             const SizedBox(width: 12),
             Expanded(
+              // The name takes three fifths of the free width and the figures
+              // two, so the figures sit at the row's trailing edge instead of
+              // stopping a column short of it. Equal shares left a dead gap
+              // under the percentages on his phone: the group only needed 97 of
+              // the 152 it was given, and the rest of its share stayed empty.
+              flex: 3,
               child: Text(
                 a.name,
                 maxLines: 1,
@@ -1607,6 +1613,8 @@ class _BalancesBlockState extends State<_BalancesBlock>
               // by 160 px on Home, and a balance is the one thing on this row
               // that must never be clipped.
               Flexible(
+                flex: 2,
+                fit: FlexFit.tight,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,

@@ -55,7 +55,13 @@ void main() {
       '25 Nov - 24 Dec',
       reason: 'his month starts on the 25th',
     );
-    expect(periodLabel('2026-12', 25, ar: false), '25 Dec - 24 Jan');
+    // A period that runs into the next year names both years, the way the
+    // Analysis screen has always written it: he asked for one period, written
+    // one way, on every screen.
+    expect(
+      periodLabel('2026-12', 25, ar: false),
+      '25 Dec 2026 - 24 Jan 2027',
+    );
     // Day 1 is the calendar month, and stays its name.
     expect(periodLabel('2026-11', 1, ar: false), 'November 2026');
   });

@@ -1,3 +1,30 @@
+## 0.3.104 / 217 - the balances block takes the width, and one period everywhere, 31 December 2026
+
+**The Account balances block on Home stopped short of the card edge.** Its rows
+were laid out with two equal flex shares: the name took half the free width and
+the figures were given the other half, but they only needed 97 of the 152 they
+were handed, so the rest of that share stayed empty. On his 364-pt phone the
+amounts and percentages ended 56 points before the edge every other card reaches.
+The name now takes three shares and the figures two, with the group pinned to
+the row's trailing edge, so the percentages finish on the same line as the
+section's own link and the budget track above it.
+
+- `lib/screens/home_screen_b.dart`: `_BalancesBlock`'s legend row - `Expanded`
+  flex 3 for the name, `Flexible` flex 2 with `FlexFit.tight` for the amount and
+  the share, still inside the `FittedBox` that keeps a 200% font from clipping a
+  balance.
+
+**The period is now written one way on every screen.** Analysis named both years
+when a cycle ran into the next one - "25 Dec 2026 - 24 Jan 2027" - and every
+other screen dropped them: "25 Dec - 24 Jan". He asked for the Analysis reading
+everywhere, so `periodLabel` in `lib/data/format.dart` now carries the year on
+both ends exactly when the two ends fall in different years, and keeps the
+month's own name when his month starts on the 1st. Home, Activity, Bills (the
+bar, the bill sheet and its range), Settings' month-start row and the account
+detail header all read through that one function; Analysis keeps its own
+multi-month label, which already had the rule. A period inside one calendar
+year reads as it always did.
+
 ## 0.3.103 / 216 - the same two fixes, without touching his rule, 31 December 2026
 
 **0.3.102 carried a change that was wrong and it is reverted here.** It let a

@@ -171,9 +171,19 @@ String periodLabel(String month, int startDay, {required bool ar}) {
   if (clampStartDay(startDay) == 1) return monthLabel(month, ar: ar);
   String ymd(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-  final String from = shortDate(ymd(periodStartOf(month, startDay)), ar: ar);
-  final String to = shortDate(ymd(periodEndOf(month, startDay)), ar: ar);
-  return '$from - $to';
+  final DateTime start = periodStartOf(month, startDay);
+  final DateTime end = periodEndOf(month, startDay);
+  // The year is named on both ends only when the period crosses one, which is
+  // the rule the Analysis screen has always used: "25 Dec 2026 - 24 Jan 2027"
+  // for a cycle that runs into the next year, "25 Nov - 24 Dec" for one that
+  // does not. He asked for one period, written one way, everywhere.
+  final bool sameYear = start.year == end.year;
+  String one(DateTime t) {
+    final String day = shortDate(ymd(t), ar: ar);
+    if (sameYear) return day;
+    return '$day ${ar ? localizeDigits('${t.year}') : t.year}';
+  }
+  return '${one(start)} - ${one(end)}';
 }
 
 /// Weekday names, short, exactly as the served bundle carries them
